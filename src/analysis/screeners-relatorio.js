@@ -153,9 +153,19 @@ async function carregarFotosOperacionais(doc,rows,opts={}){
  return map;
 }
 
+/* v1652: preço impresso = preço único (DiarioDados.px) e múltiplos = DiarioDados.multiplos (com os LIMITES de todas as
+ * telas: além do limite o PDF mostra "—"). Sem o módulo central, o retrato como antes. */
+function multUnico1652(m,row){
+ const D=w.DiarioDados;if(!D?.multiplos||!row)return null;
+ const p0=fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
+ let px=null;try{px=fin(D.px(row.ticker,m==='US'?'US':'BR',p0))}catch{px=p0}
+ try{return D.multiplos({...row,preco_referencia:p0,preco_base1652:p0},px)}catch{return null}
+}
+function pxUnico1652(m,row){const mm=multUnico1652(m,row);const p0=fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);return mm&&mm.preco>0?mm.preco:p0}
 function extrairIndicadoresComparativo(m,row,study,opts={}){
  const cur=m==='US'?'US$':'R$';
- const preco=fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
+ const mm1652=multUnico1652(m,row); // v1652
+ const preco=mm1652&&mm1652.preco>0?mm1652.preco:fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
  const calcUnico=m==='BR'?intelligence()?.precoJustoAcao:null;
  let justo=fin(row?.preco_justo??row?.justo??row?.fair_value);
  if(justo==null&&typeof calcUnico==='function'){
@@ -166,14 +176,15 @@ function extrairIndicadoresComparativo(m,row,study,opts={}){
   }catch{}
  }
  const margemSeg=fin(row?.margem_seguranca)??(justo!=null&&preco!=null&&justo>0?((justo-preco)/justo)*100:null);
- const pl=fin(row?.pl??row?.forward_pe??row?.pe);
- const pvp=fin(row?.pvp??row?.pb);
- const evEbitda=fin(row?.ev_ebitda);
+ // v1652: P/L, P/VP, EV/EBITDA e DY centrais (refeitos pelo preço único, com os LIMITES); sem o campo, o de antes.
+ const pl=mm1652&&fin(row?.pl)!=null?mm1652.pl:fin(row?.pl??row?.forward_pe??row?.pe);
+ const pvp=mm1652&&fin(row?.pvp)!=null?mm1652.pvp:fin(row?.pvp??row?.pb);
+ const evEbitda=mm1652?mm1652.ev_ebitda:fin(row?.ev_ebitda);
  const roe=fin(row?.roe);
  const roic=fin(row?.roic);
  const mgEbitda=fin(row?.margem_ebitda??row?.ebitda_margin);
  const mgLiq=fin(row?.margem_liquida??row?.net_margin);
- const dy=fin(row?.dividend_yield??row?.dy);
+ const dy=mm1652&&fin(row?.dividend_yield??row?.dy)!=null?mm1652.dy:fin(row?.dividend_yield??row?.dy);
  const divEbitda=fin(row?.div_liq_ebitda??row?.net_debt_ebitda??row?.divida_liquida_ebitda);
  const fcf=fin(row?.fcf_yield);
  const cresc=fin(row?.crescimento_receita_5a??row?.cagr_receita??row?.eps_growth_yoy??row?.crescimento_lucro_5a??row?.crescimento);
@@ -613,7 +624,7 @@ function methodology(L,m,opts={}){
   L.write('ATIVO',L.M+7,L.y+7,{font:'bold',size:7.4,color:L.C.white});
   cols.forEach(([label],i)=>L.write(label,L.M+124+i*CWID,L.y+7,{font:'bold',size:7.2,color:L.C.white}));L.y+=27;
   for(const [i,r]of rows.entries()){
-   const v=calc(r,{yieldAceitavel:yAc}),pj=pjDe(r),price=Number(r.preco_referencia)>0?Number(r.preco_referencia):null;
+   const v=calc(r,{yieldAceitavel:yAc}),pj=pjDe(r),price=pxUnico1652('BR',r)>0?pxUnico1652('BR',r):null; // v1652: margem pelo preço único (o mesmo dos métodos)
    const valor=k=>k==='proprio'?v.methods.proprio:pj[k]??null;
    const margemDe=f=>f!=null&&price!=null&&f>0?(f-price)/f*100:null;
    L.rectangle(L.M,L.y,L.CW,43,i%2?L.C.paper:L.C.panel);

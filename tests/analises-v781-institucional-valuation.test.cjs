@@ -16,10 +16,11 @@ test('fórmula própria usa lucro, payout percentual, quantidade de ações e yi
 });
 test('Bazin e Graham independentes; sem dados => N/D, nunca zero inventado (v839: estimativa do snapshot marcada)',()=>{
  const v=intel.valuationBR({preco_referencia:25,dpa_12m:2.4,lpa:4,vpa:16});
- near(v.methods.bazin,40);near(v.methods.graham,Math.sqrt(22.5*4*16));
- near(v.margins.bazin,37.5);
+ // v1652: Bazin do motor único (precoJustoAcao: DPA ÷ yield dinâmico), não mais DPA ÷ 6% fixo.
+ near(v.methods.bazin,intel.precoJustoAcao({preco_referencia:25,dpa_12m:2.4,lpa:4,vpa:16}).bazin);near(v.methods.graham,Math.sqrt(22.5*4*16));
+ near(v.margins.bazin,(v.methods.bazin-25)/v.methods.bazin*100);
  const est=intel.valuationBR({preco_referencia:30,pl:7,pvp:1.2,dividend_yield:10,payout_implicito:40});
- near(est.methods.bazin,30*.1/.06);near(est.methods.graham,Math.sqrt(22.5*(30/7)*(30/1.2)));
+ near(est.methods.bazin,30*.1/intel.precoJustoAcao({preco_referencia:30,pl:7,pvp:1.2,dividend_yield:10}).yieldBazinPct*100); // v1652: yield dinâmico do motor úniconear(est.methods.graham,Math.sqrt(22.5*(30/7)*(30/1.2)));
  assert.equal(est.estimados.bazin,true);assert.equal(est.estimados.graham,true);assert.equal(est.methods.proprio,null);
  const missing=intel.valuationBR({preco_referencia:30});
  for(const val of Object.values(missing.methods))assert.equal(val,null);

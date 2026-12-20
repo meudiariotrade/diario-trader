@@ -263,8 +263,19 @@
     return 'neutro';
   }
 
+  // v1652: ações da B3 e dos EUA usam o preço único do app (DiarioPreco: Profit fresco → o mais novo entre
+  // Profit salvo, Cotações e a rota pública), o mesmo do gráfico, Ranking, Research e Carteira.
+  const CRIPTO = /^(BTC|ETH|SOL|BNB|XRP|ADA|DOGE|LTC|DOT|AVAX|LINK|MATIC|TRX|SHIB)(USDT?|BRL)?$/;
+  function precoUnico(tk) {
+    if (!tk || CRIPTO.test(tk) || /USDT$/.test(tk) || /^(WIN|WDO|IND|DOL)/.test(tk)) return null;
+    const mk = /^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/.test(tk) ? 'BR' : /^[A-Z]{1,5}(\.[A-Z])?$/.test(tk) ? 'US' : '';
+    if (!mk) return null;
+    try { const q = w.DiarioPreco?.get?.(tk, mk); return q && num(q.px) > 0 ? { px: Number(q.px), src: q.fonte === 'Profit' ? 'Profit' : (q.fonte || 'Preço único'), at: q.at || null } : null; } catch (_) { return null; }
+  }
   function precoVivo(ticker, fallback) {
     const tk = String(ticker || '').toUpperCase();
+    const pu = precoUnico(tk); // v1652
+    if (pu) return pu;
     try {
       const pf = w.CQ?.pf?.[tk]?.px ?? w.TRM?.TR?.profit?.[tk]?.px;
       if (num(pf) > 0) return { px: Number(pf), src: 'Profit' };
@@ -272,7 +283,7 @@
       if (num(bn) > 0) return { px: Number(bn), src: 'Binance' };
       const fh = w.TRM?.TR?.px?.['FH:' + tk];
       if (num(fh) > 0) return { px: Number(fh), src: 'Finnhub' };
-      const cq = w.CQ?.d?.[tk]?.px ?? w.DiarioMarketData?.get?.(tk)?.price;
+      const cq = w.CQ?.d?.[tk]?.px ?? w.DiarioMarketData?.get?.(tk)?.px ?? w.DiarioMarketData?.get?.(tk)?.price; // v1652: o campo é px
       if (num(cq) > 0) return { px: Number(cq), src: 'Mercado' };
     } catch (_) {}
     return { px: num(fallback), src: 'Candle' };

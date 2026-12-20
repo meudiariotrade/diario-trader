@@ -605,9 +605,10 @@ function analise(e) {
     Ke = Ye > 0 ? Math.min(1, Math.max(0, Xe / Ye)) : null,
     at = Object.values(se).map((Y) => (Y.s > 0 ? Y.p / Y.s : 0)),
     rt = xtSd(at),
+    // v1652: Selic do módulo central (jrDados1652)
     dt =
-      typeof JR < "u" && JR.data && JR.data.selic && isFinite(JR.data.selic.v)
-        ? +JR.data.selic.v
+      jrDados1652().selic && isFinite(jrDados1652().selic.v)
+        ? +jrDados1652().selic.v
         : null,
     vt = dt != null ? Math.pow(1 + dt / 100, 1 / 252) - 1 : 0,
     ft = rt > 0 ? ((avg(at) - vt) / rt) * Math.sqrt(252) : null,
@@ -730,15 +731,45 @@ function analise(e) {
  <b>EV esperado</b> = win rate × ganho planejado até o alvo − (1 − win rate) × risco. <b>EV real</b> = resultado médio por trade. <b>Gap</b> = real − esperado.<br>
  <b>Sharpe</b> = (retorno diário médio − Selic diária) ÷ desvio dos retornos diários × √252 (com poucos dias é pouco confiável). <b>CV norm.</b> = desvio ÷ |média| do resultado por trade (até 1 consistente, até 2 moderado, acima errático). <b>MEP / MEN</b> = melhor / pior preço atingido dentro do trade, em % da entrada (campos opcionais no trade). <b>Tempo W vs L</b> = duração média (entrada → saída) dos ganhos contra as perdas.</div></details>`;
 }
+/* v1652: Selic, CDI e IPCA 12 m do módulo central (DiarioDados.macro) por cima de JR.data (/v1/juros), para
+ * todas as telas mostrarem o mesmo número. Sem o módulo, JR.data como antes. */
+function jrDados1652() {
+  const base = (typeof JR < "u" && JR.data) || {};
+  try {
+    const M = window.DiarioDados?.macro;
+    if (!M) return base;
+    const o = { ...base };
+    for (const k of ["selic", "cdi", "ipca12"]) {
+      const x = M[k]?.();
+      if (x && Number.isFinite(+x.v)) o[k] = { ...(base[k] || {}), v: +x.v, d: x.data || base[k]?.d, fonte: x.fonte };
+    }
+    return o;
+  } catch { return base; }
+}
+/* v1652: valor de macro (selic, cdi, ipca12, fed, us10y…) do módulo central; sem ele, o valor da própria tela. */
+function macroUnico1652(nome, reserva) {
+  try { const x = window.DiarioDados?.macro?.[nome]?.(); if (x && Number.isFinite(+x.v)) return +x.v; } catch {}
+  return reserva;
+}
 const LV = { px: {}, dl: {}, td: 0, ts: 0, err: "", ed: "", hit: {}, busy: 0 },
   LVT = ["trades", "swing", "opc"],
   lvKey = (e) =>
     String(e.ativo || "")
       .trim()
       .toUpperCase();
+// v1652: ativos da B3 e dos EUA (sem futuros e opções) que o preço único (DiarioPreco) cobre.
+const lvUnico = (e) => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(e) && !/^(WIN|WDO|IND|DOL|BGI|CCM|ICF|WSP|DI1)/.test(e) ? "BR" : /^[A-Z]{1,5}(\.[A-Z])?$/.test(e) ? "US" : "";
 function lvQ(e) {
   const t = LV.px[e];
   if (t && t.ult > 0 && Date.now() - t.up < 3e4) return { ...t, d: 0 };
+  // v1652: sem leitura da ponte nos últimos 30 s, o preço único do app (o mesmo das outras telas).
+  try {
+    const mk = lvUnico(e), q = mk && window.DiarioPreco?.get?.(e, mk);
+    if (q && +q.px > 0) {
+      const up = Date.parse(q.at || "") || Date.now();
+      return { ult: +q.px, hor: q.at ? new Date(up).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : hm(), up, d: q.fonte === "Profit" ? 0 : 1, fonte: q.fonte };
+    }
+  } catch {}
   const a = LV.dl[e];
   return a && a.ult > 0 && Date.now() - a.up < 18e4 ? { ...a, d: 1 } : null;
 }
@@ -811,40 +842,29 @@ async function lvPoll() {
   finally { LV.busy = 0; lvPaint(); lvcPaint(); }
 }
 async function lvDelayed() {
-  const e = cfg(),
-    t = /^(WIN|WDO|IND|DOL|BGI|CCM|ICF|WSP|DI1)/,
+  // v1652: sem a função precos do Supabase — pede ao preço único (DiarioPreco, rota pública do app)
+  // só os ativos abertos sem leitura da ponte; o Profit continua na frente em lvQ.
+  const P = window.DiarioPreco,
     a = [
       ...new Set(S.trades.filter((o) => isOpen(o) && lvKey(o)).map(lvKey)),
     ].filter(
-      (o) => !t.test(o) && !(LV.px[o] && Date.now() - LV.px[o].up < 3e4),
+      (o) => lvUnico(o) && !(LV.px[o] && Date.now() - LV.px[o].up < 3e4),
     );
-  if (!(!e || !a.length || Date.now() - LV.td < 15 * 6e4)) {
-    LV.td = Date.now();
-    try {
-      await tok();
-      const o = await fetch(e.url + "/functions/v1/precos", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: e.key,
-            Authorization: "Bearer " + SESS.at,
-          },
-          body: JSON.stringify({
-            br: a.filter((r) => /\d/.test(r)),
-            us: a.filter((r) => !/\d/.test(r)),
-          }),
-        }),
-        s = await o.json();
-      if (!o.ok) throw new Error(s.erro || "Erro " + o.status);
-      const n = hm();
-      for (const r of [s.br || {}, s.us || {}])
-        for (const i in r)
-          r[i] > 0 &&
-            (LV.dl[i.toUpperCase()] = { ult: +r[i], hor: n, up: Date.now() });
-      LV.ed = "";
-    } catch (o) {
-      LV.ed = String(o.message || o);
+  if (!P?.garantir || !a.length || Date.now() - LV.td < 6e4) return;
+  LV.td = Date.now();
+  try {
+    await Promise.all([
+      P.garantir(a.filter((r) => lvUnico(r) === "BR"), "BR"),
+      P.garantir(a.filter((r) => lvUnico(r) === "US"), "US"),
+    ]);
+    const n = hm();
+    for (const r of a) {
+      const q = P.get(r, lvUnico(r));
+      q && +q.px > 0 && (LV.dl[r] = { ult: +q.px, hor: n, up: Date.now() });
     }
+    LV.ed = "";
+  } catch (o) {
+    LV.ed = String(o.message || o);
   }
 }
 function buzz(e) {
@@ -880,7 +900,7 @@ function lvPaint() {
           (s.length ? " · " + s.length + " com atraso" : "") +
           "</span>"
         : s.length
-          ? '<span class="an-amb">🟡 Cotação com atraso</span> <span class="mut">· brapi/Twelve Data, ~15 min · ' +
+          ? /* v1652: a fonte com atraso agora é o preço único */ '<span class="an-amb">🟡 Cotação com atraso</span> <span class="mut">· preço único do app (o mesmo das outras telas) · ' +
             s.length +
             " ativo(s) · atualiza a cada 1 min</span>"
           : '<span class="mut">⚪ Sem cotações.' +
@@ -3777,6 +3797,9 @@ async function scFetch(e,t) {
   const symbols=[...new Set(e.slice(0,30).map(s=>String(s).trim().toUpperCase()))].filter(s=>/^\^?[A-Z0-9][A-Z0-9.\-=]{0,14}$/.test(s));
   const data=[];
   const base="https://diario-trader.lucianosilva43567.workers.dev/v1/diario";
+  // v1652: "preço atual" do Screener = preço único do app (DiarioPreco); os candles do Yahoo ficam só como histórico.
+  const PU=typeof window!=="undefined"?window.DiarioPreco:null,puOk=s=>!/^\^|=|-/.test(s);
+  try{if(PU?.garantir)await Promise.race([Promise.all([PU.garantir(symbols.filter(s=>puOk(s)&&scB3(s)),"BR"),PU.garantir(symbols.filter(s=>puOk(s)&&!scB3(s)),"US")]),new Promise(r=>setTimeout(r,8000))]);}catch{}
   const one=async s=>{
     try{
       const symbol=scB3(s)?s+".SA":s;
@@ -3786,8 +3809,12 @@ async function scFetch(e,t) {
       if(String(m.symbol||"").toUpperCase()!==symbol.toUpperCase())throw Error("Símbolo divergente");
       const c=(q?.indicators?.quote?.[0]?.close||[]).filter(v=>typeof v==="number"&&Number.isFinite(v)&&v>0);
       let intradayLastBar=false;
-      if(c.length&&Number.isFinite(m.regularMarketPrice)&&m.regularMarketPrice>0){c[c.length-1]=m.regularMarketPrice;intradayLastBar=true;}
-      return scCalcular(s,c,!!t,{fonte:"Yahoo Finance · Cloudflare",intradayLastBar,...(Number.isFinite(m.regularMarketTime)&&m.regularMarketTime>0?{dadoEm:m.regularMarketTime*1000}:{})});
+      // v1652: o último ponto usa o preço único; o regularMarketPrice do Yahoo só quando não há preço único.
+      let pu=null;try{pu=puOk(s)?PU?.get?.(s,scB3(s)?"BR":"US"):null;}catch{}
+      if(c.length&&pu&&+pu.px>0){c[c.length-1]=+pu.px;intradayLastBar=true;}
+      else if(c.length&&Number.isFinite(m.regularMarketPrice)&&m.regularMarketPrice>0){c[c.length-1]=m.regularMarketPrice;intradayLastBar=true;pu=null;}
+      const puEm=pu&&Date.parse(pu.at||"");
+      return scCalcular(s,c,!!t,{fonte:pu&&+pu.px>0?"Candles: Yahoo Finance · preço: "+(pu.fonte||"preço único"):"Yahoo Finance · Cloudflare",intradayLastBar,...(puEm>0?{dadoEm:puEm}:Number.isFinite(m.regularMarketTime)&&m.regularMarketTime>0?{dadoEm:m.regularMarketTime*1000}:{})});
     }catch{return {s,ok:false}}
   };
   // Lotes limitados para não abrir 25 pedidos simultâneos nem enviar tokens.

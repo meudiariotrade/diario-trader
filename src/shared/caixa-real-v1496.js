@@ -297,9 +297,12 @@
   }
   /* v1498: o preço segue a mesma ordem do app (Profit primeiro). Com a bolsa fechada a barra pode não ter o
    * ativo; aí vale o Preço único (rota de cotações do Cloudflare, que dá o último fechamento). */
+  /* v1652: preço único primeiro (DiarioPreco, o mesmo de todas as telas); antes dele só o Profit vivo da ponte
+   * (≤ 3 min, a mesma janela do preço único). TRM.melhorPx fica de reserva (futuros, moedas). */
   function precoAgora(tk) {
-    try { const q = w.TRM?.melhorPx?.(tk); if (q && q.px > 0) return { px: q.px, fonte: q.fonte || '' }; } catch {}
+    try { const pf = w.TRM?.profitDe?.(tk); if (pf && pf.px > 0 && Date.now() - (pf.up || 0) < 18e4) return { px: +pf.px, fonte: 'Profit' }; } catch {}
     try { const q = w.DiarioPreco?.get?.(tk); if (q && q.px > 0) return { px: q.px, fonte: q.fonte || q.src || '' }; } catch {}
+    try { const q = w.TRM?.melhorPx?.(tk); if (q && q.px > 0) return { px: q.px, fonte: q.fonte || '' }; } catch {}
     return null;
   }
   /* Sem preço na hora, pede uma leitura ao Preço único; espera no máximo o balanço chegar (sem timer). */

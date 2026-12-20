@@ -6,6 +6,12 @@
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const N=v=>{const x=Number(v);return Number.isFinite(x)?x:null};
 const R=(v,d=2)=>Number.isFinite(Number(v))?Number(Number(v).toFixed(d)):null;
+/* v1652: fonte única. Preço = DiarioDados.preco/px (Profit → o mais novo); múltiplos = DiarioDados.multiplos;
+ * Selic, CDI, IPCA 12 m = DiarioDados.macro (reserva = última leitura guardada). Sem o módulo, como antes. */
+const DD1652=()=>{try{return root.DiarioDados||null}catch{return null}};
+const nn1652=v=>v===null||v===undefined||v===''?null:N(v);
+function macroV1652(nome){try{const M=DD1652()?.macro;if(!M)return null;const f=M[nome];const x=typeof f==='function'?f():null;return x&&nn1652(x.v)!=null?nn1652(x.v):null}catch{return null}}
+function macroValor1652(nome){try{const v=DD1652()?.macro?.valor?.(nome);return nn1652(v)}catch{return null}}
 const fmt=(v,d=2)=>v==null||!Number.isFinite(Number(v))?'N/D':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const K={DT:'rtq_daytrade_v1',
  TEC:'diario-teses-auto-tec-v1083',
@@ -1416,7 +1422,11 @@ function proximoBalancoDias(ticker,opts={}){
 function avaliarQuantAcao(rRaw,opts={}){
  const mktOpt=String(opts?.market||rRaw?.mercado||rRaw?.market||'BR').toUpperCase();
  const r=typeof root?.DiarioDataRecovery?.mesclarComScreener==='function'?root.DiarioDataRecovery.mesclarComScreener(rRaw,mktOpt):rRaw;
- const px=N(r?.preco??r?.price??r?.preco_referencia),pl=N(r?.pl),pvp=N(r?.pvp),ev=N(r?.ev_ebitda),dy=N(r?.dy??r?.dividend_yield);
+ // v1652: preço único (DiarioDados.px) e P/L, P/VP, EV/EBITDA, DY refeitos por ele (DiarioDados.multiplos, com os LIMITES).
+ const D1652=DD1652(),px0=N(r?.preco??r?.price??r?.preco_referencia);
+ const px1652=D1652?.px&&r?.ticker?N(D1652.px(r.ticker,mktOpt==='US'?'US':'BR',px0)):null;
+ const mm1652=D1652?.multiplos&&px1652>0&&px0>0?D1652.multiplos({...r,preco_base1652:px0},px1652):null; // base = o preço a que os múltiplos da linha se referem
+ const px=px1652>0?px1652:px0,pl=mm1652&&nn1652(r?.pl)!=null?mm1652.pl:N(r?.pl),pvp=mm1652&&nn1652(r?.pvp)!=null?mm1652.pvp:N(r?.pvp),ev=mm1652&&nn1652(r?.ev_ebitda)!=null?mm1652.ev_ebitda:N(r?.ev_ebitda),dy=mm1652&&nn1652(r?.dy??r?.dividend_yield)!=null?mm1652.dy:N(r?.dy??r?.dividend_yield);
  const roe=N(r?.roe),roic=N(r?.roic),ml=N(r?.margem_liquida??r?.margem_liq),fcf=N(r?.fcf_yield);
  const dl=N(r?.div_liq_ebitda??r?.net_debt_ebitda??r?.dl_ebitda??r?.divida_ebitda),pay=N(r?.payout??r?.payout_implicito);
  const mom=N(r?.momentum??r?.momentum_12_1??r?.mom),mm200=N(r?.mm200??r?.dist_mm200_pct),rsi=N(r?.rsi??r?.rsi_14);
@@ -1606,7 +1616,8 @@ function detectarRegimeMercado(rows){
 /* v1637: DiarioMacroFiscal pode ser a função de analises.js ou o objeto do JSON; ler .brasil direto da função dava undefined. */
 function macroFiscalObj(){try{const m=root.DiarioMacroFiscal;const o=typeof m==='function'?m():m;return o&&typeof o==='object'?o:null}catch{return null}}
 function cdiDiarioPct(opts={}){
- const selic=N(opts.selicAnual??opts.cdiAnual??macroFiscalObj()?.brasil?.selic_meta?.valor)??14.25;
+ // v1652: Selic do módulo central (DiarioDados.macro.valor('selic')); 14,25 só sem o módulo e sem macro.
+ const selic=N(opts.selicAnual??opts.cdiAnual??macroValor1652('selic')??macroFiscalObj()?.brasil?.selic_meta?.valor)??14.25;
  const s=Math.max(0.5,Math.min(40,selic));
  return {selicAnual:R(s,2),cdiDiaPct:R((Math.pow(1+s/100,1/252)-1)*100,5)};
 }
@@ -2187,7 +2198,7 @@ function montarTravaProfit(opgRow,tipo,opts={}){
  });
  const bs=bsOpcao();
  const taxaObj=typeof taxaOpc==='function'?taxaOpc(opts):{r:0.1375};
- const rSelic=Number.isFinite(taxaObj?.r)?taxaObj.r:0.1375;
+ const rSelic=Number.isFinite(taxaObj?.r)?taxaObj.r:Math.log(1+(macroValor1652('selic')??13.75)/100); // v1652: Selic central
  let melhor=null;
  for(const v of vencs.slice(0,3)){
   const diasCorr=Math.max(1,Math.round((Date.parse(v)-Date.now())/86400000));
@@ -3170,8 +3181,11 @@ function rebalancearCarteiraUS(usRows,opts={}){
  const forcar=!!opts.forcar;
 
  const normUS=usRows.filter(r=>r&&r.ticker).map(r=>{
-  const px=N(r.preco_referencia??r.preco??r.price);
-  const pl=N(r.pl),pvp=N(r.pvp),dy=N(r.dividend_yield??r.dy);
+  // v1652: preço único (DiarioDados.px, mercado US) e P/L, P/VP, DY refeitos por ele; LPA e VPA não mudam.
+  const px0=N(r.preco_referencia??r.preco??r.price),D1652=DD1652();
+  const pxU=D1652?.px?N(D1652.px(r.ticker,'US',px0>0?px0:null)):null,px=pxU>0?pxU:px0;
+  const fU=px0>0&&px>0?px/px0:1;
+  const pl=nn1652(r.pl)!=null?N(r.pl)*fU:null,pvp=nn1652(r.pvp)!=null?N(r.pvp)*fU:null,dy=nn1652(r.dividend_yield??r.dy)!=null?N(r.dividend_yield??r.dy)/fU:null;
   const lpa=px&&pl>0?px/pl:null,vpa=px&&pvp>0?px/pvp:null;
   const graham=root.DiarioScreenersInteligencia?.grahamValor?root.DiarioScreenersInteligencia.grahamValor(lpa,vpa):null; // v1436: fonte única
   return {
@@ -4075,7 +4089,7 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
  if(escopo==='todas'||escopo==='rf'){
   const ptRf=getPatrimonio(),divRf=divisaoPatrimonio(ptRf),rfCfg=getRfSimCfg(divRf.valores.rf);
   const perfRf=RF_PERFIS[rfCfg.perfil]||RF_PERFIS.equilibrado;
-  const cdiRf=cdiAtualAnual(),ipcaRf=ipca12Atual()??4.5;
+  const cdiRf=cdiAtualAnual(),ipcaRf=ipca12Atual()??macroValor1652('ipca12')??4.5; // v1652: reserva do módulo central
   drawSectionHeader('RENDA FIXA - DIVISAO POR CLASSE DE TITULO','Perfil: '+perfRf.nome+' | Total R$ '+fmt(rfCfg.valor,2),MESAS_COR.fii);
   drawSummaryTable(
    ['CLASSE / TITULO','TIPO','PESO','VALOR (R$)','TAXA LIQ. EST.'],
@@ -4553,6 +4567,8 @@ function renderBlocoFatoresStress(posicoes){
 // e caía no preço gravado no último rebalanceamento, sem etiqueta de fonte.
 const cotVivo=(tk,fb,agora=Date.now(),mk)=>{
  const k=String(tk||'').toUpperCase();
+ // v1652: preço único = DiarioDados.preco (mesma regra de todas as telas); a cadeia antiga fica só como reserva.
+ try{const D=DD1652();if(D?.preco&&k&&!/USDT$|-USD$/.test(k)){const q=D.preco(k,mk,agora);if(q&&Number(q.px)>0)return {px:Number(q.px),src:q.fonte==='Profit'?'Profit':(q.src||'TV')};}}catch{}
  try{
   const DP=typeof window!=='undefined'?window.DiarioPreco:globalThis.DiarioPreco;
   if(DP&&k&&!/USDT$|-USD$/.test(k)){const q=DP.get(k,mk,agora);if(q&&Number(q.px)>0)return {px:Number(q.px),src:q.src||'TV'};}
@@ -4947,7 +4963,8 @@ function percentilJuroReal(cdi,ipca,realHoje){
 function montarCarteiraRf({alocado,meta,mesesMeta=6,produto='selic',pctCdi,juros,series}={}){
  const v=N(alocado)||0;if(!(v>0))return null;
  const prod=RF_PRODUTOS[produto]||RF_PRODUTOS.selic;
- const selic=N(juros?.selic?.v),cdi=N(juros?.cdi?.v)??(selic!=null?R(selic-0.1,2):null),ipca12=N(juros?.ipca12?.v);
+ // v1652: sem a leitura de /v1/juros, Selic, CDI e IPCA 12 m do módulo central (CDI sem o do dia = regra única de DiarioDados.macro.cdi).
+ const selic=nn1652(juros?.selic?.v)??macroV1652('selic'),cdi=nn1652(juros?.cdi?.v)??macroV1652('cdi')??(selic!=null?R(selic-0.1,2):null),ipca12=nn1652(juros?.ipca12?.v)??macroV1652('ipca12');
  const real=selic!=null&&ipca12!=null?R(((1+selic/100)/(1+ipca12/100)-1)*100,2):null;
  const itens=[],avisos=[];
  const reserva=meta>0?Math.min(v,meta):v;
@@ -4987,14 +5004,16 @@ function renderCarteiraRf(alocado,meta,rf){
   '<p class="rtq-meta">Dados: Selic '+(c.selic!=null?fmt(c.selic,2)+'%':'—')+' ('+E(c.fonteJuros)+'), IPCA 12 meses '+(c.ipca12!=null?fmt(c.ipca12,2)+'%':'—')+', CDI '+(c.cdi!=null?fmt(c.cdi,2)+'%':'—')+(c.cdiEstimado?' (estimado: meta − 0,10 pp)':'')+'. Regras: reserva primeiro; IPCA+ com juro real no percentil ≥ 60 do histórico; prefixado com prêmio ≥ 50 pb sobre o CDI. Simulação; não é recomendação.</p>';
 }
 function cdiAtualAnual(){
+ const c1652=macroV1652('cdi');if(c1652!=null)return c1652; // v1652: CDI do módulo central (o mesmo de todas as telas)
  const s=__rfSeries?.cdi;
  if(Array.isArray(s)&&s.length)return N(s[s.length-1][1]);
  return cdiDiarioPct().selicAnual;
 }
 function ipca12Atual(){
+ const i1652=macroV1652('ipca12');if(i1652!=null)return i1652; // v1652: IPCA 12 m do módulo central
  const s=__rfSeries?.ipca;
  if(Array.isArray(s)&&s.length>=12)return R((s.slice(-12).reduce((f,p)=>f*(1+(+p[1])/100),1)-1)*100,2);
- return N(macroFiscalObj()?.brasil?.ipca_12m?.valor)??null;
+ return N(macroFiscalObj()?.brasil?.ipca_12m?.valor)??macroValor1652('ipca12')??null;
 }
 const reais=v=>(v<0?'−':'')+'R$ '+fmt(Math.abs(v),2);
 const sinalPct=v=>v==null?'—':(v>=0?'+':'−')+fmt(Math.abs(v),2)+'%';
@@ -5175,7 +5194,7 @@ function renderAlocadorRfAvancado(alocadoPadrao,cdi,ipca){
  // v1480: o valor dividido é a parte da renda fixa no patrimônio (Visão Geral); sem patrimônio, R$ 50 mil de referência.
  const doPatrimonio=N(alocadoPadrao)>0;
  const val=doPatrimonio?N(alocadoPadrao):50000;
- const ipcaBase=N(ipca)??4.5;
+ const ipcaBase=nn1652(ipca)??macroValor1652('ipca12')??4.5; // v1652: reserva do módulo central
  const txLiqItem=it=>{
   if(it.id==='liq')return R(cdi*0.85,2);
   if(it.id==='lci')return R(cdi*0.90,2);

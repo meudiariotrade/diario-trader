@@ -68,8 +68,30 @@
     if (pf) return pf;
     const a = daLeitura(m, t), b = daRota(k);
     if (a?.src === 'Profit' && hora(a) && agora - hora(a) < PROFIT_FRESCO) return a;
+    // v1652: a mesma regra de DiarioDados.escolherPreco — entre Profit salvo, Cotações e a rota, fica o mais novo.
+    const D = root.DiarioDados;
+    if (D?.escolherPreco) {
+      const sv = cq()?.saved?.[t];
+      return D.escolherPreco({ profitSalvo: sv && num(sv.px) > 0 ? { px: num(sv.px), d1: num(sv.d1), em: sv.em } : null, outros: [a, b].filter(Boolean) }, agora);
+    }
     if (a && b) { const ha = hora(a), hb = hora(b); return hb && (!ha || hb > ha + 1000) ? b : a; }
     return a || b || null;
+  }
+
+  /** v1652: garante o preço de uma lista de ativos já (lotes de 60), para telas que montam tabelas inteiras. */
+  function garantir(tks, mk) {
+    const agora = Date.now(), lista = [];
+    for (const tk of tks || []) { const k = chave(tk, mk); if (k) { quer[k] = agora; if (!memo[k] || agora - (memo[k].lido || 0) > intervalo(agora)) lista.push(k); } }
+    if (!lista.length || root.DIARIO_DEMO || (typeof navigator !== 'undefined' && navigator.onLine === false)) return Promise.resolve(false);
+    const lotes = [];
+    for (let i = 0; i < lista.length; i += 60) lotes.push(lista.slice(i, i + 60));
+    return Promise.all(lotes.map((l) => {
+      const br = l.filter((k) => k.startsWith('BR:')).map((k) => k.slice(3)), us = l.filter((k) => k.startsWith('US:')).map((k) => k.slice(3));
+      return fetch(ROTA + '?br=' + br.join(',') + '&us=' + us.join(','), { credentials: 'omit' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { const lido = Date.now(); for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido }; return true; })
+        .catch(() => false);
+    })).then((r) => r.some(Boolean));
   }
 
   const aberta = (agora = Date.now()) => {
@@ -211,5 +233,5 @@
     }
   } catch {}
 
-  root.DiarioPreco = Object.freeze({ get, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, _pedidos: pedidos, _naTela: naTela, versao: 1455 });
+  root.DiarioPreco = Object.freeze({ get, garantir, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, _pedidos: pedidos, _naTela: naTela, versao: 1652 });
 })(typeof window !== 'undefined' ? window : globalThis);

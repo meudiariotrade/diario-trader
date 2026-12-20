@@ -108,8 +108,24 @@
     const daClasse = e.prov.filter((p) => !p.cl || p.cl === c);
     return daClasse.length ? daClasse : (c === '11' ? [] : e.prov.filter((p) => !p.cl));
   }
+  /* v1652: preço único (DiarioDados.px) quando a tela não passa o preço; e o DY "de manchete" da ação é o mesmo do
+   * Research e do Terminal: DiarioDados.multiplos(linha do Screener, preço único).dy. */
+  function pxUnico1652(tk, mk, reserva) {
+    try { const v = Number(w.DiarioDados?.px?.(tk, mk || 'BR', reserva > 0 ? reserva : null)); return v > 0 ? v : (reserva > 0 ? reserva : null); } catch { return reserva > 0 ? reserva : null; }
+  }
+  function dyUnico1652(tk, px) {
+    try {
+      const D = w.DiarioDados; if (!D?.multiplos) return null;
+      const r = w.DiarioAnalisesPlus?.rowsMap?.()?.get?.(String(tk || '').toUpperCase()); if (!r) return null;
+      const p0 = Number(r.raw?.preco_referencia), dy0 = r._base1651 ? r._base1651.dy : (r.raw?.dividend_yield ?? r.dy);
+      if (!(p0 > 0) || dy0 == null) return null;
+      const m = D.multiplos({ preco_base1652: p0, dividend_yield: dy0 }, px > 0 ? px : p0);
+      return m && fin(m.dy) ? m.dy : null;
+    } catch { return null; }
+  }
   function htmlProventos(tk, preco) {
     if (dados.br === undefined) return carregandoHtml('proventos');
+    preco = preco > 0 ? preco : pxUnico1652(tk, 'BR', null); // v1652
     const e = empresaBr(tk); const ps = proventosBr(tk);
     const blocos = [];
     if (ps.length) {
@@ -120,7 +136,8 @@
       const futuros = ps.filter((p) => (p.pag || '') >= h || (p.com || '') >= h);
       const lin = ps.slice(0, 16).map((p) => [E(p.tipo) + ((p.pag || '') >= h ? ' <span class="ap-tag st-ativa">A pagar</span>' : ''), data(p.com), p.pag ? data(p.pag) : 'a definir', 'R$ ' + nf(p.v, 4), E(p.ref || '')]);
       blocos.push(card('Proventos · ' + E(tk),
-        kv([['Soma em 12 meses (por ação)', brl(soma, 4)], ['DY 12 meses na cotação atual', dy != null ? pct(dy, 2) : '—'], ['Parte em JCP (12 meses)', soma > 0 ? pct((jcp / soma) * 100, 0) : '—'], ['Anunciados a pagar', String(futuros.length)]]) +
+        // v1652: "DY" = o mesmo número do Research/Terminal; a soma dos proventos da B3 ÷ preço fica com o nome do que é.
+        kv([['Soma em 12 meses (por ação)', brl(soma, 4)], ...(dyUnico1652(tk, preco) != null ? [['DY (o mesmo do Research)', pct(dyUnico1652(tk, preco), 2)]] : []), ['Proventos 12 meses ÷ preço', dy != null ? pct(dy, 2) : '—'], ['Parte em JCP (12 meses)', soma > 0 ? pct((jcp / soma) * 100, 0) : '—'], ['Anunciados a pagar', String(futuros.length)]]) +
         tabela(['Tipo', 'Data com', 'Pagamento', 'Valor por ação', 'Referência'], lin, [0, 0, 0, 1, 0]) +
         '<p class="ap-mut">Quem tem a ação no fim do pregão da data com recebe. JCP tem 15% de IR retido na fonte; dividendos são isentos hoje.</p>' + fonte('B3 Empresas Listadas', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="prov"'));
     }
@@ -230,7 +247,7 @@
   }
   /** Linha de FII com tipo, segmento, vacância, VP, P/VP e DY oficiais quando a CVM/B3 trazem. preco: cotação atual (Profit primeiro). */
   function ajustarFii(row, preco) {
-    const f = fundoFii(row?.ticker); const px = preco > 0 ? preco : row?.cotacao;
+    const f = fundoFii(row?.ticker); const px = preco > 0 ? preco : pxUnico1652(row?.ticker, 'BR', row?.cotacao); // v1652: preço único na falta do preço da tela
     if (!f) return px !== row?.cotacao ? { ...row, cotacao: px } : row;
     const out = { ...row, cotacao: px, fonteCvm: true, seg_cvm: f.seg || '' };
     if (f.comp?.tipo) { out.tipo = f.comp.tipo; out.comp = f.comp; }
@@ -246,7 +263,7 @@
   function htmlFii(tk, aba, ctx = {}) {
     if (dados.fii === undefined) return carregandoHtml('dados oficiais do fundo');
     const f = fundoFii(tk); if (!f) return '';
-    const m = f.meses?.[0] || {}, px = ctx.preco;
+    const m = f.meses?.[0] || {}, px = ctx.preco > 0 ? ctx.preco : pxUnico1652(tk, 'BR', null); // v1652: preço único
     if (aba === 'empresa') {
       const tri = f.tri || {}, c = f.comp || {};
       const imv = (tri.imoveis || []).map((i) => [E(i.nome || '—'), fin(i.area) ? nf(i.area, 0) + ' m²' : '—', pct(i.pinv), pct(i.vac), pct(i.inad), pct(i.rec)]);

@@ -87,6 +87,22 @@
     const idade = agora - ts;
     return idade <= PROFIT_MAX_IDADE_MS && idade >= -60000;
   };
+  // v1652: dados únicos — preço (DiarioPreco), fundamentos e macro (DiarioDados) com a mesma regra do app.
+  // Sem os módulos (testes que carregam só este arquivo) cada tela cai no cálculo antigo.
+  const dadosUnicos = () => root.DiarioDados || null;
+  const macroUnico = (nome) => { try { const f = dadosUnicos()?.macro?.[nome]; return typeof f === 'function' ? f() : null; } catch { return null; } };
+  /** v1652: preço único de uma ação (B3 ou EUA) no formato que as telas do Terminal usam: {px, ant, d1, fonte, at}. */
+  function precoUnico(tk, mk) {
+    const P = root.DiarioPreco;
+    if (!P || typeof P.get !== 'function') return undefined; // undefined = módulo ausente (usa o caminho antigo)
+    let q = null;
+    try { q = P.get(tk, mk); } catch { q = null; }
+    const px = num(q?.px);
+    if (!(px > 0)) return null;
+    const d1 = num(q.d1);
+    const ant = num(q.ant ?? q.fechamentoAnterior) ?? (d1 != null ? px / (1 + d1 / 100) : null);
+    return { px, ant, d1: d1 ?? (ant > 0 ? (px / ant - 1) * 100 : null), fonte: q.fonte || (q.src === 'Profit' ? 'Profit' : 'TradingView'), at: q.at || null };
+  }
 
   const SYMBOL_ALIASES = {
     IBOV: { cf: 'IBOV', nome: 'Ibovespa B3', dec: 0 },
@@ -244,6 +260,31 @@
     chartData: null,
     hsData: null
   };
+
+  // v1652: ponte do Profit para o DiarioPreco, que lê CQ.pf (fresco) e CQ.saved (último conhecido).
+  // O terminal.html não tem o CQ do app: o Terminal cria o seu e espelha liveProfit/liveProfitSaved nele.
+  // Se já existe um CQ (de quem abriu/embutiu), não mexe.
+  let cqDoTerminal = null;
+  try { if (!root.CQ) { cqDoTerminal = { pf: {}, saved: {}, d: {} }; root.CQ = cqDoTerminal; } } catch {}
+  function espelharProfitCQ() {
+    if (!cqDoTerminal || root.CQ !== cqDoTerminal) return;
+    Object.assign(cqDoTerminal.pf, state.cache.liveProfit || {});
+    Object.assign(cqDoTerminal.saved, state.cache.liveProfitSaved || {});
+  }
+  // v1652: entrega ao DiarioDados os arquivos de macro que o Terminal já carregou (sem novo pedido de rede).
+  function alimentarDadosUnicos() {
+    const D = dadosUnicos();
+    if (!D || typeof D.alimentar !== 'function') return;
+    try {
+      const jurItens = state.cache.cotacoes?.jur;
+      D.alimentar({
+        juros: state.cache.juros && (state.cache.juros.selic || state.cache.juros.cdi) ? state.cache.juros : null,
+        fred: state.cache.fredEua?.series ? state.cache.fredEua : null,
+        jur: Array.isArray(jurItens) && jurItens.length ? { itens: jurItens, em: state.cache.cotacoesUpdatedAt ? new Date(state.cache.cotacoesUpdatedAt).toISOString() : null } : null,
+        macroFiscal: state.cache.macroFiscal?.brasil ? state.cache.macroFiscal : null
+      });
+    } catch {}
+  }
 
   function loadSplits() {
     try {
@@ -457,7 +498,7 @@
     if (state.cache.juros && !force) return state.cache.juros;
     try {
       const d = await fetchJson(CF_V1 + 'juros', {}, 12000);
-      if (d && (d.selic || d.curva)) { state.cache.juros = d; return d; }
+      if (d && (d.selic || d.curva)) { state.cache.juros = d; alimentarDadosUnicos(); return d; } // v1652: Selic/CDI únicos
     } catch {}
     return state.cache.juros || null;
   }
@@ -503,7 +544,7 @@
   }
 
   async function ensureFred() {
-    if (!state.cache.fredEua) state.cache.fredEua = await fetchPublicJson('fred-eua.json');
+    if (!state.cache.fredEua) { state.cache.fredEua = await fetchPublicJson('fred-eua.json'); alimentarDadosUnicos(); } // v1652: Fed/Treasuries únicos
     return state.cache.fredEua;
   }
   async function ensureFocus() {
@@ -515,7 +556,7 @@
     return state.cache.commodities;
   }
   async function ensureFiscal() {
-    if (!state.cache.macroFiscal) state.cache.macroFiscal = await fetchPublicJson('macro-fiscal.json');
+    if (!state.cache.macroFiscal) { state.cache.macroFiscal = await fetchPublicJson('macro-fiscal.json'); alimentarDadosUnicos(); } // v1652: reserva do BCB
     return state.cache.macroFiscal;
   }
   async function ensureArcabouco() {
@@ -554,7 +595,8 @@
     const hitIbov = cotAll.find((x) => /^(IBOV|\^BVSP|BVSP)$/i.test(String(x?.tk || x?.s || x?.simbolo || '')));
     const liveIbov = num(hitIbov?.px ?? hitIbov?.preco ?? hitIbov?.ultimo);
     const ibov = liveIbov && liveIbov > 50000 ? liveIbov : b.ibov;
-    const selic = num(snap?.brasil?.selic?.valor) || b.selic;
+    // v1652: Selic única (DiarioDados: BCB /v1/juros → macro-fiscal → reserva única); sem o módulo, cálculo antigo
+    const selic = dadosUnicos()?.macro?.valor ? dadosUnicos().macro.valor('selic') : (num(snap?.brasil?.selic?.valor) || b.selic);
     const ntnb = b.ntnb_real;
     const factor = ibov / b.ibov;
     const plCheio = b.pl_cheio_1y * factor;
@@ -662,9 +704,15 @@
     if (msg.profit && typeof msg.profit === 'object') {
       state.cache.liveProfit = Object.assign({}, state.cache.liveProfit || {}, msg.profit);
     }
+    if (Array.isArray(msg.opcoes) && msg.opcoes.length) { // v1652: grade da ponte do Profit (a mesma do Research)
+      const m = {};
+      for (const r of msg.opcoes) if (r && r.ativo && Array.isArray(r.series)) m[String(r.ativo).toUpperCase()] = r;
+      state.cache.opcPonte = m;
+    }
     if (msg.profitSaved && typeof msg.profitSaved === 'object') {
       state.cache.liveProfitSaved = Object.assign({}, state.cache.liveProfitSaved || {}, msg.profitSaved);
     }
+    espelharProfitCQ(); // v1652: DiarioPreco lê o Profit do CQ (vale também para o caminho da janela que abriu o Terminal)
     const hasFresh = Object.values(state.cache.liveProfit || {}).some((q) => profitFresco(q)); // v1648
     if (hasFresh) state.cache.liveSources.profit = true;
     scheduleLiveRefresh();
@@ -734,8 +782,9 @@
             if (!Number.isFinite(ts) || (Date.now() - ts) <= 180000) fresh[s] = entry;
           }
           if (Object.keys(saved).length) state.cache.liveProfitSaved = Object.assign({}, state.cache.liveProfitSaved || {}, saved);
+          if (Object.keys(fresh).length) state.cache.liveProfit = Object.assign({}, state.cache.liveProfit || {}, fresh);
+          espelharProfitCQ(); // v1652: mesma cotação do Profit no DiarioPreco
           if (Object.keys(fresh).length) {
-            state.cache.liveProfit = Object.assign({}, state.cache.liveProfit || {}, fresh);
             state.cache.liveSources.profit = true;
             return true;
           }
@@ -942,6 +991,7 @@
         if (okCount > 0 || !state.cache.cotacoes) {
           state.cache.cotacoes = out;
           if (okCount > 0) state.cache.cotacoesUpdatedAt = Date.now();
+          alimentarDadosUnicos(); // v1652: Treasuries do dia (aba jur) para o DiarioDados
         }
         return state.cache.cotacoes;
       } finally {
@@ -1042,8 +1092,22 @@
     const e = Math.max(s + 1, Math.min(all.length, Math.ceil(gipView.end ?? all.length)));
     return all.slice(s, e);
   }
+  // v1652: ação dos EUA (ticker simples, não é índice/par/cripto conhecido) — usa o preço único do mercado 'US'
+  const ehAcaoUs = (u) => /^[A-Z]{1,5}(\.[A-Z])?$/.test(u) && !SYMBOL_ALIASES[u] && !CRIPTO_LIST.some((c) => c.tk === u) && !(state.cache.liveCripto || {})[u + 'USDT'];
+  /** v1652: preço único do símbolo do gráfico (só ações B3/EUA); null para índices, câmbio e cripto. */
+  function precoUnicoSym(sym) {
+    if (!sym) return null;
+    const disp = String(sym.disp || '').toUpperCase().trim();
+    if (!disp || SYMBOL_ALIASES[disp]) return null;
+    if (isBRTicker(disp)) return precoUnico(String(sym.cf || disp).toUpperCase().trim(), 'BR') || null;
+    if (ehAcaoUs(disp)) return precoUnico(disp, 'US') || null;
+    return null;
+  }
   function getLivePriceForSym(sym) {
     if (!sym) return null;
+    // v1652: ação da B3/EUA → mesma regra do app (Profit fresco → o mais novo entre Profit salvo e a rota pública)
+    const pu = precoUnicoSym(sym);
+    if (pu && pu.px > 0) return pu.px;
     const disp = String(sym.disp || '').toUpperCase().trim();
     const cf = String(sym.cf || disp).toUpperCase().trim();
     const baseCrypto = disp.replace(/USDT?$/i, '');
@@ -1831,7 +1895,7 @@
   /* ---------- Renderizadores de Componentes ---------- */
   function renderMapHtml(fullMode) {
     const MG = root.DiarioMacroGlobal;
-    const mgd = state.cache.macroGlobal;
+    const mgd = macroGlobalComFed(state.cache.macroGlobal); // v1652: EUA = Fed único
     const svgData = state.cache.mapaSvg;
     const modos = [
       ['juros', 'Juros básicos'], ['jreal', 'Juro real'], ['infl', 'Inflação'],
@@ -1878,7 +1942,10 @@
 
     const sel = MAP_COUNTRIES[state.mapSel] || MAP_COUNTRIES['076'];
     const mp = mgd?.paises?.[sel.iso];
-    const linhas = (MG && mgd && MG.linhasPais) ? MG.linhasPais(mgd, sel.iso) : [];
+    const linhas0 = (MG && mgd && MG.linhasPais) ? MG.linhasPais(mgd, sel.iso) : [];
+    // v1652: nos EUA a linha de juros mostra a faixa do Fed (ex.: 4,00–4,25%), a mesma das outras telas
+    const fedTxt = sel.iso === '840' ? mgd?.paises?.['840']?.juros?.txt : null;
+    const linhas = fedTxt ? linhas0.map((l, i) => (i === 0 ? [l[0], fedTxt, l[2], l[3], 'Fed (FRED)'] : l)) : linhas0;
     const raioX = linhas.length
       ? `<table class="bbg-tbl"><thead><tr><th>Indicador</th><th class="num">Atual</th><th class="num">Ant.</th><th>Per.</th></tr></thead><tbody>${linhas.map((l) =>
           `<tr><td>${E(l[0])} <small class="flat">${E(l[4] || '')}</small></td><td class="num amb">${E(l[1])}</td><td class="num flat">${E(l[2])}</td><td class="flat">${E(l[3])}</td></tr>`
@@ -2162,6 +2229,12 @@
   // v1648: juro básico dos EUA = ponto médio da faixa do Fed (FRED DFEDTARU/DFEDTARL, diário). O BIS só publica o fim do mês
   // e ficava um mês atrás depois de cada reunião (ex.: 3,88% em dez/2026 quando a faixa já era 4,00–4,25%).
   function fedPoliticaAtual() {
+    // v1652: Fed único (DiarioDados.macro.fed(): faixa DFEDTARL–DFEDTARU do FRED; contas pelo ponto médio .v,
+    // texto da faixa em .texto). Com o módulo carregado, nunca cai no BIS nem na taxa efetiva.
+    if (dadosUnicos()) {
+      const f = macroUnico('fed');
+      return f && num(f.v) != null ? { v: num(f.v), d: f.data, faixa: f.texto, texto: f.texto, piso: f.piso, teto: f.teto, efetiva: f.efetiva, fonte: 'Fed (FRED)' } : null;
+    }
     const u = serieFred('DFEDTARU'), l = serieFred('DFEDTARL');
     const bis = state.cache.macroGlobal?.paises?.['840']?.juros;
     if (u.length && l.length) {
@@ -2170,15 +2243,34 @@
     }
     return bis?.v != null ? { v: num(bis.v), d: bis.per, fonte: 'BIS (ponto médio, fim do mês)' } : null;
   }
+  // v1652: EUA no WMAP/WB/ranking = Fed único (meio da faixa), nunca o BIS do fim do mês; juro real ex-post e ex-ante
+  // refeitos por Fisher com o mesmo Fed (inflação e expectativa continuam as do arquivo macro global).
+  function macroGlobalComFed(mgd) {
+    const p = mgd?.paises?.['840'];
+    if (!p || !dadosUnicos()) return mgd;
+    const fed = fedPoliticaAtual();
+    if (!fed) return mgd;
+    const fisher = (j, i) => (((1 + j / 100) / (1 + i / 100)) - 1) * 100;
+    const jBis = num(p.juros?.v), infl = num(p.infl?.v);
+    const juroReal = infl != null ? { ...(p.juroReal || {}), v: Math.round(fisher(fed.v, infl) * 100) / 100, fonte: 'cálculo Fisher: Fed (meio da faixa) vs inflação 12 meses' } : p.juroReal;
+    let exAnte = p.juroRealExAnte;
+    if (exAnte?.disponivel && num(exAnte.v) != null && jBis != null) {
+      const expInfl = ((1 + jBis / 100) / (1 + num(exAnte.v) / 100) - 1) * 100; // expectativa embutida no cálculo do arquivo
+      exAnte = { ...exAnte, v: Math.round(fisher(fed.v, expInfl) * 100) / 100 };
+    }
+    const juros = { ...(p.juros || {}), v: fed.v, txt: fed.texto || null, per: fed.d, ant: p.juros?.ant, antigo: false, status: 'atualizado', fonte: 'Fed (FRED, meio da faixa)' };
+    return { ...mgd, paises: { ...mgd.paises, '840': { ...p, juros, juroReal, juroRealExAnte: exAnte } } };
+  }
   function renderWbTable(extended = false) {
-    const mgd = state.cache.macroGlobal;
+    const mgd = macroGlobalComFed(state.cache.macroGlobal); // v1652
     const paises = mgd?.paises ? Object.values(mgd.paises) : [];
     if (!paises.length) return '<div class="empty-msg">Carregando taxas soberanas globais (BIS / FMI)…</div>';
     const fedRate = fedPoliticaAtual()?.v ?? null; // v1648
     // v1648: juro 'vencido'/'defasado'/antigo não entra no ranking atual → vai para o fim, com o mês de referência
     const jVelho = (p) => !!(p.juros?.antigo || p.juros?.status === 'vencido' || p.juros?.status === 'defasado');
     const fedAt = fedPoliticaAtual();
-    const paisesAj = paises.map((p) => (p.iso2 === 'US' && fedAt && fedAt.fonte.startsWith('Fed') ? { ...p, juros: { ...p.juros, v: fedAt.v, per: fedAt.d, antigo: false, status: 'atualizado' } } : p));
+    // v1652: com o DiarioDados o país 840 já vem com o Fed único (macroGlobalComFed); sem ele, a troca antiga
+    const paisesAj = dadosUnicos() ? paises : paises.map((p) => (p.iso2 === 'US' && fedAt && fedAt.fonte.startsWith('Fed') ? { ...p, juros: { ...p.juros, v: fedAt.v, per: fedAt.d, antigo: false, status: 'atualizado' } } : p));
     const sorted = paisesAj.filter((p) => p.juros?.v != null).sort((a, b) => (jVelho(a) - jVelho(b)) || (b.juros.v - a.juros.v));
     const rows = sorted.slice(0, extended ? 24 : 18).map((p) => {
       const refVelho = jVelho(p) ? ` (ref. ${p.juros?.per || '?'})` : '';
@@ -2190,7 +2282,7 @@
       const extra = extended
         ? `<td class="num">${exAnte}</td><td class="num ${clsChg(spreadUs)}">${spreadUs !== null ? (spreadUs > 0 ? '+' : '') + fmtN(spreadUs, 2) + ' pp' : '—'}</td>`
         : '';
-      return `<tr class="clickable" data-map-jump="${E(p.iso3 || p.n)}"><td class="tk">${E(p.n)}${E(refVelho)}</td><td class="num amb">${fmtN(p.juros?.v, 2)}%</td><td class="num">${p.infl?.v != null ? fmtN(p.infl.v, 2) + '%' : '—'}</td><td class="num ${clsChg(p.juroReal?.v)}">${p.juroReal?.v != null ? fmtN(p.juroReal.v, 2) + '%' : '—'}</td>${extra}<td class="${fCls}">${E(fase + (extended ? tend : ''))}</td></tr>`;
+      return `<tr class="clickable" data-map-jump="${E(p.iso3 || p.n)}"><td class="tk">${E(p.n)}${E(refVelho)}</td><td class="num amb">${p.juros?.txt ? E(p.juros.txt) : fmtN(p.juros?.v, 2) + '%'}</td><td class="num">${p.infl?.v != null ? fmtN(p.infl.v, 2) + '%' : '—'}</td><td class="num ${clsChg(p.juroReal?.v)}">${p.juroReal?.v != null ? fmtN(p.juroReal.v, 2) + '%' : '—'}</td>${extra}<td class="${fCls}">${E(fase + (extended ? tend : ''))}</td></tr>`;
     }).join('');
     const head = extended
       ? '<tr><th>País</th><th class="num">Juro Bás.</th><th class="num">Inflação</th><th class="num">Ex-Post</th><th class="num">Ex-Ante</th><th class="num">Spread EUA</th><th>Ciclo (Atual · 6m)</th></tr>'
@@ -2437,7 +2529,9 @@
     if (cd && rows.length) syncLiveCandle(cd);
     const last = rows[rows.length - 1];
     const livePxRaw = getLivePriceForSym(sym);
-    const useLivePx = livePxRaw != null && livePxRaw > 0 && (!last || (last.c > 0 && Math.abs(livePxRaw - last.c) / last.c < 0.25));
+    // v1652: o "Último" mostra o preço único sempre que existe; os 25% só protegem contra mapeamento errado
+    // (cotação de outro ativo): cai no candle apenas se a diferença para o último candle passar de 25%.
+    const useLivePx = livePxRaw != null && livePxRaw > 0 && (!last || !(last.c > 0) || Math.abs(livePxRaw - last.c) / last.c <= 0.25);
     const gipPx = useLivePx ? livePxRaw : (last ? last.c : null);
     const gipFlash = tickCellCls(sym.disp, gipPx);
     const prev = cd?.prevClose || (rows.length > 1 ? rows[0].o : null);
@@ -3195,7 +3289,7 @@
     const macroCards = `<div class="card-grid" style="padding:8px 8px 0">
         ${cmdsKpi('Dólar global (DXY)', pm.dxy?.valor != null ? fmtN(pm.dxy.valor, 2) : '—', `<span class="${cmdsCls(pm.dxy?.var_pct)}">${cmdsPctTxt(pm.dxy?.var_pct)}</span> · DXY forte pesa nas commodities`)}
         ${cmdsKpi('Dólar / real', usdBrl ? 'R$ ' + fmtN(usdBrl, 4) : '—', 'converte Chicago para a B3')}
-        ${cmdsKpi('Treasury 10 anos', pm.us10y?.valor != null ? fmtN(pm.us10y.valor, 2) + '%' : '—', pm.juro_real_eua?.valor != null ? 'juro real ' + fmtN(pm.juro_real_eua.valor, 2) + '% (custo de carregar estoque)' : '')}
+        ${cmdsKpi('Treasury 10 anos', (() => { const t = macroUnico('us10y'); const v = t && num(t.v) != null ? num(t.v) : num(pm.us10y?.valor); return v != null ? fmtN(v, 2) + '%' : '—'; })(), /* v1652: Treasury 10 anos único (DiarioDados), o mesmo do WB e do ECST */ pm.juro_real_eua?.valor != null ? 'juro real ' + fmtN(pm.juro_real_eua.valor, 2) + '% (custo de carregar estoque)' : '')}
         ${cmdsKpi('China', pm.china?.pib != null ? 'PIB ' + fmtN(pm.china.pib, 1) + '%' : '—', pm.china ? `juros ${fmtN(pm.china.juros, 2)}% · inflação ${fmtN(pm.china.inflacao, 1)}%` : 'maior compradora de grãos e minério')}
       </div>`;
 
@@ -3303,8 +3397,10 @@
 
     // v1648: cotação ao vivo primeiro; FRED (fechamento diário) só como reserva
     const comPx = (q) => (q && num(q.px ?? q.preco) != null ? q : null);
-    const u10 = comPx(qIdx.get('US10Y')) || comPx(qIdx.get('TVC:US10Y')) || fredFallbackQuote('US10Y');
-    const u02 = comPx(qIdx.get('US02Y')) || comPx(qIdx.get('TVC:US02Y')) || fredFallbackQuote('US02Y');
+    // v1652: Treasuries únicos (DiarioDados.macro.us10y/us2y: cotação do dia e, sem ela, FRED) — iguais ao ECST
+    const tUnico = (nome) => { const t = macroUnico(nome); return t && num(t.v) != null ? { px: num(t.v), fonte: t.fonte, fred: /FRED/.test(String(t.fonte || '')), data: t.data } : null; };
+    const u10 = (dadosUnicos() ? tUnico('us10y') : null) || comPx(qIdx.get('US10Y')) || comPx(qIdx.get('TVC:US10Y')) || fredFallbackQuote('US10Y');
+    const u02 = (dadosUnicos() ? tUnico('us2y') : null) || comPx(qIdx.get('US02Y')) || comPx(qIdx.get('TVC:US02Y')) || fredFallbackQuote('US02Y');
     const dxy = qIdx.get('DXY') || qIdx.get('TVC:DXY');
     const brl = qIdx.get('USDBRL') || qIdx.get('FX_IDC:USDBRL');
     const vix = qIdx.get('VIX') || qIdx.get('TVC:VIX');
@@ -3319,9 +3415,10 @@
       spreadEua = dc ? m10.get(dc) - m02.get(dc) : null;
     }
 
-    const selicVal = num(snap?.brasil?.selic?.valor ?? mf.brasil?.selic_meta?.valor);
-    const ipcaVal = num(snap?.brasil?.ipca12m?.valor ?? mf.brasil?.ipca_12m?.valor);
-    const juroRealBr = (selicVal != null && ipcaVal != null) ? (((1 + selicVal / 100) / (1 + ipcaVal / 100) - 1) * 100) : null;
+    // v1652: Selic, IPCA 12 m e juro real ex-post do DiarioDados (mesmos números do ECST, COPOM e do app)
+    const selicVal = dadosUnicos() ? num(macroUnico('selic')?.v) : num(snap?.brasil?.selic?.valor ?? mf.brasil?.selic_meta?.valor);
+    const ipcaVal = dadosUnicos() ? num(macroUnico('ipca12')?.v) : num(snap?.brasil?.ipca12m?.valor ?? mf.brasil?.ipca_12m?.valor);
+    const juroRealBr = dadosUnicos() ? num(macroUnico('juroReal')?.v) : ((selicVal != null && ipcaVal != null) ? (((1 + selicVal / 100) / (1 + ipcaVal / 100) - 1) * 100) : null);
     // v1648: carry BR−EUA = Selic − juro básico do Fed (mesma fonte do WCRS), não Selic − Treasury 10 anos
     const fedPol = fedPoliticaAtual()?.v ?? null;
     const carryBrUs = (selicVal != null && fedPol != null) ? (selicVal - fedPol) : null;
@@ -3559,6 +3656,13 @@
   async function ensureB3Quotes(tks, force = false) {
     const cache = state.cache.b3q || (state.cache.b3q = { ts: 0, map: {} });
     const lista = [...new Set((tks || []).map((t) => String(t || '').toUpperCase()).filter(tkB3))];
+    // v1652: com o DiarioPreco, a busca é a mesma do app (garantir → /v1/cotacoes-ativos) e o mapa sai da regra única
+    if (root.DiarioPreco && typeof root.DiarioPreco.garantir === 'function') {
+      try { await root.DiarioPreco.garantir(lista, 'BR'); } catch {}
+      for (const t of lista) { const q = precoUnico(t, 'BR'); if (q) cache.map[t] = q; }
+      cache.ts = Date.now();
+      return cache.map;
+    }
     const velho = force || Date.now() - cache.ts > B3Q_TTL;
     const pedir = velho ? lista : lista.filter((t) => !cache.map[t]);
     for (let i = 0; i < pedir.length; i += 60) {
@@ -3578,6 +3682,13 @@
   async function ensureUsQuotes(tks, force = false) {
     const cache = state.cache.usq || (state.cache.usq = { ts: 0, map: {} });
     const lista = [...new Set((tks || []).map((t) => String(t || '').toUpperCase()).filter(Boolean))];
+    // v1652: mesma busca e mesma regra de preço do app (DiarioPreco) para ações dos EUA
+    if (root.DiarioPreco && typeof root.DiarioPreco.garantir === 'function') {
+      try { await root.DiarioPreco.garantir(lista, 'US'); } catch {}
+      for (const t of lista) { const q = precoUnico(t, 'US'); if (q) cache.map[t] = q; }
+      cache.ts = Date.now();
+      return cache.map;
+    }
     if (!force && Date.now() - cache.ts < B3Q_TTL && lista.every((t) => cache.map[t])) return cache.map;
     for (let i = 0; i < lista.length; i += 60) {
       const lote = lista.slice(i, i + 60);
@@ -3594,6 +3705,9 @@
     return cache.map;
   }
   function b3Quote(tk) {
+    // v1652: preço único do app (DiarioPreco.get 'BR'); o código abaixo fica só para quando o módulo não está carregado
+    const pu = precoUnico(tk, 'BR');
+    if (pu !== undefined) return pu || state.cache.b3q?.map?.[tk] || null;
     const pf = state.cache.liveProfit?.[tk];
     const pfPx = num(pf?.px ?? pf?.preco ?? pf?.ult);
     if (pfPx > 0 && profitFresco(pf)) { // v1648: só Profit fresco (≤180 s)
@@ -3602,6 +3716,12 @@
       return { px: pfPx, ant: ant ?? (d1 != null ? pfPx / (1 + d1 / 100) : null), d1, fonte: 'Profit' };
     }
     return state.cache.b3q?.map?.[tk] || null;
+  }
+  // v1652: cotação de ação dos EUA pela mesma regra (DiarioPreco.get 'US'); sem o módulo, o mapa de ensureUsQuotes
+  function usQuote(tk) {
+    const pu = precoUnico(tk, 'US');
+    if (pu !== undefined) return pu || state.cache.usq?.map?.[tk] || null;
+    return state.cache.usq?.map?.[tk] || null;
   }
 
   // Ibovespa pela conta da B3: pontos da ação = quantidade teórica × (preço − fechamento anterior) ÷ redutor.
@@ -3971,6 +4091,26 @@
     const p1 = (v) => fmtN(v, 1) + '%', p2 = (v) => fmtN(v, 2) + '%';
     const cpi = serieFred('CPIAUCSL'), core = serieFred('CPILFESL'), pce = serieFred('PCEPILFE'), ahe = serieFred('CES0500000003');
     const pay = dif(serieFred('PAYEMS'));
+    // v1652: Fed = faixa do FOMC (DFEDTARL–DFEDTARU) com o ponto médio nas contas — o mesmo DiarioDados.macro.fed()
+    const fedU = new Map(serieFred('DFEDTARU')), fedTxt = new Map();
+    const fedMeio = serieFred('DFEDTARL').filter((p) => fedU.has(p[0])).map((p) => {
+      const m = (p[1] + fedU.get(p[0])) / 2;
+      fedTxt.set(m, fmtN(p[1], 2) + '–' + fmtN(fedU.get(p[0]), 2) + '%');
+      return [p[0], m];
+    });
+    const fedUnico = fedPoliticaAtual();
+    if (dadosUnicos() && fedUnico && fedMeio.length) { const u = fedMeio[fedMeio.length - 1]; if (u[1] !== fedUnico.v) fedMeio.push([fedUnico.d || u[0], fedUnico.v]); if (fedUnico.texto) fedTxt.set(fedUnico.v, fedUnico.texto); }
+    // v1652: Treasuries = DiarioDados.macro.us10y/us2y (cotação do dia; sem ela, FRED). A série do FRED fica no gráfico.
+    const comAtual = (ser, nome) => {
+      const t = dadosUnicos() ? macroUnico(nome) : null;
+      if (!t || num(t.v) == null) return { s: ser, fonte: 'Tesouro EUA · FRED' };
+      const dt = String(t.data || '');
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : (/^\d{4}-\d{2}-\d{2}T/.test(dt) ? (brtDateKey(Date.parse(dt)) || dt.slice(0, 10)) : brtDateKey(Date.now()));
+      const u = ser[ser.length - 1];
+      const out = !u || d > u[0] ? ser.concat([[d, num(t.v)]]) : ser.slice(0, -1).concat([[u[0], num(t.v)]]);
+      return { s: out, fonte: /FRED/.test(String(t.fonte || '')) ? 'Tesouro EUA · FRED' : 'TradingView (dia) · FRED' };
+    };
+    const t2 = comAtual(serieFred('DGS2'), 'us2y'), t10 = comAtual(serieFred('DGS10'), 'us10y');
     const eua = [
       linhaE('Inflação CPI (12 meses)', yoy(cpi), p1, 'BLS · FRED', true),
       linhaE('Núcleo do CPI (12 meses)', yoy(core), p1, 'BLS · FRED', true),
@@ -3983,10 +4123,10 @@
       linhaE('Vendas no varejo (mês)', mom(serieFred('RSAFS')), p1, 'Census · FRED'),
       linhaE('Produção industrial (mês)', mom(serieFred('INDPRO')), p1, 'Fed · FRED'),
       linhaE('Confiança do consumidor (Michigan)', serieFred('UMCSENT'), (v) => fmtN(v, 1), 'U. Michigan · FRED'),
-      linhaE('Fed Funds (teto da meta)', serieFred('DFEDTARU'), p2, 'Fed · FRED'),
-      linhaE('Fed Funds efetivo', serieFred('EFFR'), p2, 'NY Fed · FRED'),
-      linhaE('Treasury 2 anos', serieFred('DGS2'), p2, 'Tesouro EUA · FRED'),
-      linhaE('Treasury 10 anos', serieFred('DGS10'), p2, 'Tesouro EUA · FRED')
+      linhaE('Fed Funds (faixa da meta)', fedMeio, (v) => fedTxt.get(v) || p2(v), 'Fed · FRED (contas pelo meio da faixa)'), // v1652
+      linhaE('Fed Funds (taxa efetiva)', serieFred('EFFR'), p2, 'NY Fed · FRED'), // v1652: efetiva rotulada, não é "o Fed"
+      linhaE('Treasury 2 anos', t2.s, p2, t2.fonte), // v1652
+      linhaE('Treasury 10 anos', t10.s, p2, t10.fonte) // v1652
     ].join('');
     const br = state.cache.macroFiscal?.brasil || {};
     const ptData = (d) => { const m = String(d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d || ''); };
@@ -4012,13 +4152,20 @@
       return { ...o, data: 'vigente', anterior: igual ? null : o.anterior };
     })();
     const cdi12 = cdi.length >= 12 ? (cdi.slice(-12).reduce((s, p) => s * (1 + num(p[1]) / 100), 1) - 1) * 100 : null;
+    // v1652: Selic, CDI (taxa atual) e IPCA 12 m do DiarioDados — os mesmos do WB, COPOM e do app.
+    // "CDI acumulado 12 meses" é outra medida (soma dos meses fechados) e continua com esse rótulo.
+    const selicU = macroUnico('selic'), cdiU = macroUnico('cdi'), ipcaU = macroUnico('ipca12');
+    const selicLinha = selicU && selicO && typeof selicO === 'object' ? { ...selicO, valor: selicU.v } : (selicU ? { valor: selicU.v, data: selicU.data } : selicO);
+    const ipcaLinha = ipcaU && br.ipca_12m && typeof br.ipca_12m === 'object' ? { ...br.ipca_12m, valor: ipcaU.v } : (ipcaU ? { valor: ipcaU.v, data: ipcaU.data } : br.ipca_12m);
+    const isoParaPt = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : d; };
     const brasil = [
-      linhaB('Selic meta', selicO, p2, 'BCB', true),
+      linhaB('Selic meta', selicLinha, p2, 'BCB', true),
+      cdiU ? linhaB('CDI (taxa atual, a.a.)', { valor: cdiU.v, data: isoParaPt(cdiU.data) }, p2, 'BCB') : '', // v1652
       cdi12 != null ? `<tr><td class="tk">CDI acumulado 12 meses</td><td class="num amb">${p2(cdi12)}</td><td class="num flat">—</td><td></td><td class="num flat">${E(dataCurta(cdi[cdi.length - 1][0]))}</td><td>${spark(cdi.slice(-24).map((p) => num(p[1])))}</td><td class="flat" style="font-size:10px">BCB</td></tr>` : '',
-      linhaB('IPCA (12 meses)', br.ipca_12m, p2, 'IBGE · BCB', true),
+      linhaB('IPCA (12 meses)', ipcaLinha, p2, 'IBGE · BCB', true), // v1652
       linhaB('IPCA (mês)', br.ipca_mes, p2, 'IBGE · BCB', true),
       linhaB('IGP-M (12 meses)', br.igpm_12m, p2, 'FGV · BCB', true),
-      linhaB('Focus: IPCA 12 meses à frente', br.focus_ipca_12m, p2, 'BCB Focus', true),
+      linhaB('Focus 12 meses: IPCA à frente', br.focus_ipca_12m, p2, 'BCB Focus', true), // v1652: horizonte de 12 meses (o COPOM mostra o Focus por ano)
       linhaB('Juro real ex-ante', br.juro_real_exante, p2, 'cálculo: Selic × Focus'),
       linhaB('Desemprego (PNAD)', br.desemprego_pnad, p1, 'IBGE', true),
       linhaB('IBC-Br (mês × mesmo mês do ano anterior)', br.ibc_br_12m, p2, 'BCB'), // v1648: bcbYoY(24363) é variação de 1 mês contra o mesmo mês do ano anterior
@@ -4050,13 +4197,12 @@
   }
 
   function renderAdrDesktop() {
-    const us = state.cache.usq?.map || {};
     const bySym = buildQuoteIndex(extractMarketRows());
     const brl = bySym.get('USDBRL') || bySym.get('FX_IDC:USDBRL');
     const brlD1 = num(brl?.d1 ?? brl?.var);
     const ibovQ = bySym.get('IBOV');
     const linhas = ADRS_BR.map(([adr, b3, nome]) => {
-      const a = us[adr];
+      const a = usQuote(adr); // v1652: preço único (EUA)
       const b = b3 === 'IBOV' ? (ibovQ ? { px: num(ibovQ.px ?? ibovQ.preco), d1: num(ibovQ.d1 ?? ibovQ.var), fonte: 'TradingView' } : null) : b3Quote(b3);
       const dif = a?.d1 != null && b?.d1 != null ? a.d1 - b.d1 : null;
       return { adr, b3, nome, a, b, dif };
@@ -4107,7 +4253,7 @@
 
   // MAPA: ranking do indicador escolhido, na região escolhida.
   function renderMapaRanking() {
-    const MG = root.DiarioMacroGlobal, mgd = state.cache.macroGlobal;
+    const MG = root.DiarioMacroGlobal, mgd = macroGlobalComFed(state.cache.macroGlobal); // v1652: EUA = Fed único
     if (!mgd || state.mapModo === 'ciclo') return '';
     // Juros básicos não estão nos modos do DiarioMacroGlobal: lê direto do país.
     const valorDe = (iso) => (MG?.MODOS?.[state.mapModo] && MG.cor ? MG.cor(mgd, iso, state.mapModo)?.v : num(mgd?.paises?.[iso]?.[state.mapModo]?.v)) ?? null;
@@ -4167,7 +4313,9 @@
 
   // WB: curvas de juros (Treasuries pelo FRED e DI pela curva do Worker).
   function wbCurvas(parte) {
-    const d2 = serieFred('DGS2').slice(-260), d10 = serieFred('DGS10').slice(-260), ff = serieFred('DFEDTARU').slice(-370);
+    // v1652: linha do Fed = meio da faixa (DFEDTARL–DFEDTARU), o mesmo número do DiarioDados.macro.fed().v (antes: teto)
+    const ffU = new Map(serieFred('DFEDTARU'));
+    const d2 = serieFred('DGS2').slice(-260), d10 = serieFred('DGS10').slice(-260), ff = serieFred('DFEDTARL').filter((p) => ffU.has(p[0])).map((p) => [p[0], (p[1] + ffU.get(p[0])) / 2]).slice(-370);
     let eua = '';
     if (d10.length > 20) {
       const t = (s) => Date.parse(s + 'T00:00:00Z');
@@ -4177,7 +4325,7 @@
       eua = svgLinhas([
         { rot: '10A', cor: '#ffb000', pts: d10.map((p) => [pos(p), p[1]]) },
         { rot: '2A', cor: '#00d4ff', pts: d2.filter((p) => t(p[0]) >= a).map((p) => [pos(p), p[1]]) },
-        { rot: 'Fed', cor: '#94a3b8', w: 1.2, pts: ffr.map((p) => [pos(p), p[1]]) }
+        { rot: 'Fed (meio)', cor: '#94a3b8', w: 1.2, pts: ffr.map((p) => [pos(p), p[1]]) }
       ], { altura: 200, rotY: (v) => fmtN(v, 2) + '%', rotX: [[0, dataCurta(d10[0][0])], [1, dataCurta(d10[d10.length - 1][0])]] });
     }
     const curva = Array.isArray(state.cache.juros?.curva) ? state.cache.juros.curva : [];
@@ -4186,7 +4334,7 @@
     if (pts.length >= 3) {
       di = svgLinhas([{ rot: 'DI', cor: '#00e676', pts: pts.map((p, i) => [i / (pts.length - 1), p.v]) }], { altura: 170, rotY: (v) => fmtN(v, 2) + '%', rotX: [[0, pts[0].rot], [0.5, pts[Math.floor(pts.length / 2)].rot], [1, pts[pts.length - 1].rot]] });
     }
-    if (parte === 'eua') return eua ? `<div class="dt-pc-only" style="padding:0 10px 10px"><div class="hs-stats-title" style="margin:10px 0 6px">Treasuries 2 e 10 anos × teto do Fed (1 ano)</div>${eua}<div class="mut v1630-nota">FRED, fechamento do dia útil anterior.</div></div>` : '';
+    if (parte === 'eua') return eua ? `<div class="dt-pc-only" style="padding:0 10px 10px"><div class="hs-stats-title" style="margin:10px 0 6px">Treasuries 2 e 10 anos × Fed, meio da faixa (1 ano)</div>${eua}<div class="mut v1630-nota">FRED, fechamento do dia útil anterior.</div></div>` : '';
     return di ? `<div class="dt-pc-only" style="padding:0 10px 10px"><div class="hs-stats-title" style="margin:10px 0 6px">Curva DI futuro (Brasil) · ${pts.length} vencimentos</div>${di}<div class="mut v1630-nota">Taxas da curva DI do Worker, do vencimento mais curto ao mais longo.</div></div>` : '';
   }
 
@@ -4236,11 +4384,27 @@
   }
   const hojeIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
+  // v1652: grade de opções única. Com a ponte do Profit (a mesma grade do Research) mais nova que o
+  // fechamento da B3, ela vale; sem ela, o arquivo COTAHIST da B3. O preço à vista é o preço único do app.
+  function omonDados(tk) {
+    const c = state.cache.opcB3 || {};
+    const b3 = tk ? c[tk] : null;
+    const pt = tk ? state.cache.opcPonte?.[tk] : null;
+    const diaPonte = pt?.updated_at ? new Date(pt.updated_at).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : '';
+    let d = b3, fonte = 'b3';
+    if (pt && Array.isArray(pt.series) && pt.series.length && (!b3?.data || diaPonte >= String(b3.data))) {
+      d = { data: diaPonte, spot: pt.spot, series: pt.series.map((x) => ({ c: x.c, t: x.t, k: num(x.k), v: x.v || '', b: num(x.b), a: num(x.a), u: num(x.u ?? x.f), n: num(x.n) || 0 })).filter((x) => x.k != null && x.v) };
+      fonte = 'ponte';
+    }
+    if (!d) return null;
+    const pu = tk ? b3Quote(tk) : null;
+    return Object.assign({}, d, { spot: num(pu?.px) > 0 ? num(pu.px) : num(d.spot), fonte, em: fonte === 'ponte' ? pt.updated_at : null });
+  }
   function renderOmonDesktop() {
     const c = state.cache.opcB3 || {};
-    const ativos = c.indice?.ativos || {};
+    const ativos = Object.assign({}, c.indice?.ativos || {}, Object.fromEntries(Object.keys(state.cache.opcPonte || {}).map((k) => [k, true])));
     const tk = ativos[state.tk] ? state.tk : (ativos.PETR4 ? 'PETR4' : Object.keys(ativos)[0]);
-    const d = tk ? c[tk] : null;
+    const d = omonDados(tk);
     const topo = `<div class="hs-bar"><span>Ativo:</span>${['PETR4', 'VALE3', 'BOVA11', 'ITUB4', 'BBAS3', 'PRIO3', 'BBDC4', 'B3SA3'].filter((t) => ativos[t]).map((t) => `<button type="button" class="pbtn${t === tk ? ' on' : ''}" data-open-omon="${E(t)}">${E(t)}</button>`).join('')}<span class="mut" style="margin-left:8px">ou digite "VALE3 OMON" · ${Object.keys(ativos).length} ativos com opções</span></div>`;
     if (!d || !Array.isArray(d.series)) return `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">OMON · Opções da B3</div></div>${topo}<div class="pane-body"><div class="empty-msg" style="padding:14px">${c.indice ? 'Carregando a grade de opções…' : 'Carregando a lista de opções da B3…'}</div></div></section>`;
     const hoje = hojeIso();
@@ -4266,11 +4430,11 @@
     const porVenc = vencs.slice(0, 8).map((v) => ({ rot: dataCurta(v), v: vivas.filter((x) => x.v === v).reduce((s, x) => s + (num(x.n) || 0), 0) }));
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 330px">
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
-        <div class="pane-hd"><div class="pane-title">OMON · Grade de opções · ${E(tk)}</div><span class="pane-badge">À vista ${spot != null ? 'R$ ' + fmtN(spot, 2) : '—'} · fechamento ${E(dataCurta(d.data))}</span></div>
+        <div class="pane-hd"><div class="pane-title">OMON · Grade de opções · ${E(tk)}</div><span class="pane-badge">À vista ${spot != null ? 'R$ ' + fmtN(spot, 2) : '—'} · ${d.fonte === 'ponte' ? 'Profit (ponte) ' + E(new Date(d.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })) : 'fechamento ' + E(dataCurta(d.data))}</span></div>
         ${topo}
         <div class="hs-bar"><span>Vencimento:</span>${vencs.slice(0, 8).map((v) => `<button type="button" class="pbtn${v === venc ? ' on' : ''}" data-omon-venc="${E(v)}">${E(dataCurta(v))}</button>`).join('')}</div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Call</th><th class="num">Compra</th><th class="num">Venda</th><th class="num">Último</th><th class="num">Negócios</th><th class="num">Strike</th><th class="num">Compra</th><th class="num">Venda</th><th class="num">Último</th><th class="num">Negócios</th><th>Put</th></tr></thead><tbody>${linhas || '<tr><td colspan="11" class="empty-msg">Sem séries neste vencimento.</td></tr>'}</tbody></table>
-        <div class="mut v1630-nota">Fechamento da B3 (COTAHIST) do dia ${E(dataCurta(d.data))}; a linha destacada é o strike mais perto do preço à vista. Código verde: call dentro do dinheiro; vermelho: put dentro do dinheiro.</div></div>
+        <div class="mut v1630-nota">${d.fonte === 'ponte' ? 'Grade do Profit enviada pela ponte (a mesma do Research)' : 'Fechamento da B3 (COTAHIST) do dia ' + E(dataCurta(d.data))}; a linha destacada é o strike mais perto do preço à vista. Código verde: call dentro do dinheiro; vermelho: put dentro do dinheiro.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only">
         <section class="pane" style="flex:0 0 auto"><div class="pane-hd"><div class="pane-title">Neste vencimento</div></div><div class="pane-body" style="overflow:visible"><div class="card-grid">
@@ -4286,10 +4450,29 @@
   }
 
   // v1648: limites documentados na BIBLIOTECA (q-multiplos): P/L > 200, P/VP > 50, EV/EBITDA > 100 e DY > 35% viram N/D
-  const FUND_CAPS = { pl: 200, pvp: 50, ev_ebitda: 100, dividend_yield: 35 };
+  // v1652: os números vêm de DiarioDados.LIMITES (os mesmos do app, Research e Screener); sem o módulo, os de sempre
+  const FUND_CAPS = (() => { const L = root.DiarioDados?.LIMITES; return L ? { pl: L.pl, pvp: L.pvp, ev_ebitda: L.ev_ebitda, dividend_yield: L.dy } : { pl: 200, pvp: 50, ev_ebitda: 100, dividend_yield: 35 }; })();
   const fundCapRow = (r) => {
     const o = { ...r, _nd: {} };
     for (const [k, lim] of Object.entries(FUND_CAPS)) { const n = num(r?.[k]); if (n !== null && n > lim) { o[k] = null; o._nd[k] = true; } }
+    return o;
+  };
+  /** v1652: múltiplos da ação refeitos pelo preço único (DiarioDados.multiplos com b3Quote): FICHA, EQS, PESQ e WPE
+   * mostram os mesmos P/L, P/VP, DY, valor de mercado e EV/EBITDA. _nd marca o que tinha dado e passou do limite. */
+  const fundUnico = (r, pxAgora) => {
+    const D = dadosUnicos();
+    if (!r || !D || typeof D.multiplos !== 'function') return r ? fundCapRow(r) : r;
+    const tk = String(r.ticker || '').toUpperCase();
+    const q = pxAgora == null && tk ? b3Quote(tk) : null;
+    const px = num(pxAgora) > 0 ? num(pxAgora) : (num(q?.px) > 0 ? num(q.px) : null);
+    const m = D.multiplos(r, px);
+    if (!m) return fundCapRow(r);
+    const tinha = { pl: num(r.pl ?? r.p_l ?? r.price_earnings_ttm), pvp: num(r.pvp ?? r.p_vp ?? r.price_book_fq), dividend_yield: num(r.dividend_yield ?? r.dy ?? r.dividends_yield_current), ev_ebitda: num(r.ev_ebitda) };
+    const o = { ...r, _nd: {}, pl: m.pl, pvp: m.pvp, dividend_yield: m.dy, ev_ebitda: m.ev_ebitda, preco_unico: m.preco, fontePxUnico: q?.fonte || null };
+    if ('dy' in r) o.dy = m.dy;
+    if ('p_vp' in r) o.p_vp = m.pvp;
+    if (m.cap != null) o.valor_mercado_brl = m.cap;
+    for (const k of Object.keys(tinha)) if (tinha[k] != null && o[k] == null) o._nd[k] = true;
     return o;
   };
   // v1648: mesma regra de banco/seguradora do analises-plus (ehBancoPerfilV1425): financialSubtype ou texto do setor
@@ -4311,12 +4494,12 @@
   };
   function renderEqsDesktop() {
     const fb = state.cache.fundBr;
-    const base = (Array.isArray(fb?.rows) ? fb.rows : []).filter((r) => num(r.liquidez_diaria_brl) >= 1e6).map(fundCapRow); // v1648: limites N/D
+    const base = (Array.isArray(fb?.rows) ? fb.rows : []).filter((r) => num(r.liquidez_diaria_brl) >= 1e6).map((r) => fundUnico(r)); // v1652: preço único + DiarioDados.multiplos (limites N/D)
     const pr = EQS_PRESETS[state.eqsPreset] || EQS_PRESETS.valor;
     const lista = base.filter((r) => { try { return pr.f(r); } catch { return false; } }).sort(pr.ord).slice(0, 40);
     const setores = new Map();
     for (const r of lista) setores.set(r.setor || '—', (setores.get(r.setor || '—') || 0) + 1);
-    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(r.setor || '')}</td><td class="num">${fmtN(r.preco_referencia, 2)}</td><td class="num">${r._nd?.pl ? 'N/D' : fmtN(r.pl, 1)}</td><td class="num">${r._nd?.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td><td class="num up">${r._nd?.dividend_yield ? 'N/D' : (r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—')}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${r._nd?.ev_ebitda ? 'N/D' : fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
+    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(r.setor || '')}</td><td class="num">${fmtN(r.preco_unico ?? r.preco_referencia, 2)}</td><td class="num">${r._nd?.pl ? 'N/D' : fmtN(r.pl, 1)}</td><td class="num">${r._nd?.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td><td class="num up">${r._nd?.dividend_yield ? 'N/D' : (r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—')}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${r._nd?.ev_ebitda ? 'N/D' : fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 300px">
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
         <div class="pane-hd"><div class="pane-title">EQS · Filtro de ações da B3</div><span class="pane-badge">${lista.length} de ${base.length} ações líquidas</span></div>
@@ -4607,7 +4790,8 @@
       const fiscal = state.cache.macroFiscal || {};
       const arcabouco = state.cache.arcaboucoFiscal || {};
       const snap = getUnifiedSnapshot();
-      const selicVal = num(snap?.brasil?.selic?.valor ?? juros.selic?.v ?? juros.selic?.valor ?? juros.selic ?? fiscal?.brasil?.selic_meta?.valor);
+      // v1652: Selic única (DiarioDados) — a mesma do WB, ECST e do app
+      const selicVal = dadosUnicos() ? num(macroUnico('selic')?.v) : num(snap?.brasil?.selic?.valor ?? juros.selic?.v ?? juros.selic?.valor ?? juros.selic ?? fiscal?.brasil?.selic_meta?.valor);
       const curva = Array.isArray(juros.curva) ? juros.curva : [];
       const curvaRows = curva.map((c) => {
         const lbl = c.rotulo ? `${c.rotulo}${c.cod ? ' · ' + c.cod : ''}` : (c.nome || c.venc || c.contrato || '');
@@ -4870,7 +5054,8 @@
       const fund = lookupFicha(state.cache.fundBr, tk);
       const fii0 = lookupFicha(state.cache.fiisBr, tk);
       const fii = fii0 ? fiiAoVivo(fii0) : null; // v1648: preço atual (Profit → TradingView)
-      const f = Object.assign({}, fii || {}, fund || {}, extras || {});
+      const fundU = fund && !fii0 ? fundUnico(fund) : fund; // v1652: múltiplos pelo preço único (iguais a EQS, PESQ e WPE)
+      const f = Object.assign({}, fii || {}, fundU || {}, extras || {});
       const fmtBi = (v) => {
         const n = num(v);
         if (n === null) return null;
@@ -4880,7 +5065,7 @@
       };
       const fmtValPct = (v) => { const n = num(v); return n === null ? null : fmtN(n, 2) + '%'; };
       // v1648: limites da BIBLIOTECA (N/D) e FCF yield só quando plausível e não-banco
-      const capNd = (v, lim, fmt) => { const n = num(v); if (n === null) return null; if (n > lim) return 'N/D'; return fmt ? fmt(n) : n; };
+      const capNd = (v, lim, fmt, k) => { if (k && f._nd?.[k]) return 'N/D'; const n = num(v); if (n === null) return null; if (n > lim) return 'N/D'; return fmt ? fmt(n) : n; }; // v1652: _nd de fundUnico
       const dyVal = f.dividend_yield ?? f.dy ?? f.DY;
       const pvpVal = f.pvp ?? f.p_vp ?? f.PVP;
       const evVal = f.ev_ebitda ?? f.evEbitda ?? f.evebitda;
@@ -4891,12 +5076,12 @@
         ['Empresa', f.empresa || null],
         ['Setor / Seg.', f.setor || f.segmento || null],
         ['Valor de Mercado', fmtBi(f.valor_mercado_brl ?? f.valor_mercado)],
-        ['P/L', capNd(f.pl ?? f.PL, FUND_CAPS.pl)],
-        ['P/VP', capNd(pvpVal, FUND_CAPS.pvp)],
-        ['Dividend Yield', capNd(fii && num(dyVal) === 0 ? null : dyVal, FUND_CAPS.dividend_yield, fmtValPct)], // v1648: DY 0 de FII = sem dado
+        ['P/L', capNd(f.pl ?? f.PL, FUND_CAPS.pl, null, 'pl')],
+        ['P/VP', capNd(pvpVal, FUND_CAPS.pvp, null, 'pvp')],
+        ['Dividend Yield', capNd(fii && num(dyVal) === 0 ? null : dyVal, FUND_CAPS.dividend_yield, fmtValPct, 'dividend_yield')], // v1648: DY 0 de FII = sem dado
         ['ROE', fmtValPct(f.roe ?? f.ROE)],
         ['ROIC', fmtValPct(f.roic)],
-        ['EV/EBITDA', capNd(evVal, FUND_CAPS.ev_ebitda)],
+        ['EV/EBITDA', capNd(evVal, FUND_CAPS.ev_ebitda, null, 'ev_ebitda')],
         ['FCF Yield', fmtValPct(fcfYieldOk(f.fcf_yield, f))],
         ['Margem Bruta', fmtValPct(mBrutaVal)],
         ['Margem Líq.', fmtValPct(mLiqVal)],
@@ -5358,9 +5543,12 @@
       // v1648: DY e ROE são níveis (sem sinal "+"); múltiplos fora dos limites da BIBLIOTECA viram N/D
       const tks = state.pesqTks.length ? state.pesqTks : ['PETR4', 'PRIO3', 'VALE3'];
       const rows = tks.map((tk) => {
-        const f = Object.assign({}, lookupFicha(state.cache.fiisBr, tk) || {}, lookupFicha(state.cache.fundBr, tk) || {}, lookupFicha(state.cache.fichasBr, tk) || {});
+        // v1652: mesma composição da FICHA — FII pelo fiiAoVivo, ação pelo fundUnico (preço único + DiarioDados.multiplos)
+        const fii0 = lookupFicha(state.cache.fiisBr, tk), fund0 = lookupFicha(state.cache.fundBr, tk);
+        const fundU = fund0 && !fii0 ? fundUnico(fund0) : fund0;
+        const f = Object.assign({}, fii0 ? fiiAoVivo(fii0) : {}, fundU || {}, lookupFicha(state.cache.fichasBr, tk) || {});
         return {
-          tk,
+          tk, nd: f._nd || {},
           pl: f.pl ?? f.PL ?? null,
           pvp: f.pvp ?? f.p_vp ?? f.PVP ?? null,
           dy: f.dividend_yield ?? f.dy ?? f.DY ?? null,
@@ -5392,11 +5580,11 @@
                 <tbody>${rows.map((r) => `<tr>
                   <td class="tk amb">${E(r.tk)}</td>
                   <td class="nm">${E(r.setor)}</td>
-                  <td class="num">${num(r.pl) > FUND_CAPS.pl ? 'N/D' : fmtN(r.pl, 2)}</td>
-                  <td class="num">${num(r.pvp) > FUND_CAPS.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td>
-                  <td class="num up">${num(r.dy) > FUND_CAPS.dividend_yield ? 'N/D' : (num(r.dy) != null ? fmtN(r.dy, 2) + '%' : '—')}</td>
+                  <td class="num">${r.nd.pl || num(r.pl) > FUND_CAPS.pl ? 'N/D' : fmtN(r.pl, 2)}</td>
+                  <td class="num">${r.nd.pvp || num(r.pvp) > FUND_CAPS.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td>
+                  <td class="num up">${r.nd.dividend_yield || num(r.dy) > FUND_CAPS.dividend_yield ? 'N/D' : (num(r.dy) != null ? fmtN(r.dy, 2) + '%' : '—')}</td>
                   <td class="num">${num(r.roe) != null ? fmtN(r.roe, 2) + '%' : '—'}</td>
-                  <td class="num">${num(r.ev) > FUND_CAPS.ev_ebitda ? 'N/D' : fmtN(r.ev, 2)}</td>
+                  <td class="num">${r.nd.ev_ebitda || num(r.ev) > FUND_CAPS.ev_ebitda ? 'N/D' : fmtN(r.ev, 2)}</td>
                   <td class="num">${fmtN(r.dl, 2)}</td>
                   <td style="white-space:nowrap">
                     <button type="button" class="pbtn" data-open-tk="${E(r.tk)}">GIP</button>
@@ -5472,7 +5660,10 @@
           state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureFiis() : null,
           state.fn === 'FICHA' ? ensureNoticias(force) : null,
-          state.fn === 'FICHA' && /11$/.test(normTicker(state.tk)) ? ensureB3Quotes([normTicker(state.tk)], force) : null // v1648: preço atual do FII na ficha
+          state.fn === 'FICHA' && /11$/.test(normTicker(state.tk)) ? ensureB3Quotes([normTicker(state.tk)], force) : null, // v1648: preço atual do FII na ficha
+          // v1652: ação da B3/EUA → preço único já na abertura (cabeçalho do GIP e múltiplos da FICHA)
+          !/11$/.test(normTicker(state.tk)) && isBRTicker(normTicker(state.tk)) ? ensureB3Quotes([normTicker(state.tk).replace(/F$/, '')], force) : null,
+          !isBRTicker(normTicker(state.tk)) && ehAcaoUs(normTicker(state.tk)) ? ensureUsQuotes([normTicker(state.tk)], force) : null
         ]);
         const cd = (cdRes && cdRes.status === 'fulfilled' && cdRes.value)
           ? cdRes.value
@@ -5543,13 +5734,14 @@
         await Promise.allSettled([ensureIndicesB3(force), ensureCotacoes(force)]);
         await ensureB3Quotes((state.cache.indicesB3?.indices?.IBOV?.itens || []).map((r) => r[0]), force);
       } else if (state.fn === 'ECST') {
-        await Promise.allSettled([ensureFred(), ensureFiscal()]);
+        await Promise.allSettled([ensureFred(), ensureFiscal(), ensureJuros(force), ensureCotacoes(force)]); // v1652: Selic/CDI e Treasuries únicos
       } else if (state.fn === 'ADR') {
         await ensureAdrs(force);
       } else if (state.fn === 'OMON') {
         await ensureOpcoesB3(normTicker(state.tk));
       } else if (state.fn === 'EQS') {
         await ensureFundBr();
+        await ensureB3Quotes((state.cache.fundBr?.rows || []).filter((r) => num(r.liquidez_diaria_brl) >= 1e6).map((r) => r.ticker), force); // v1652: coluna Preço = preço único
       } else if (state.fn === 'FII') {
         await ensureFiis();
         await ensureB3Quotes((state.cache.fiisBr?.rows || []).map((r) => r.ticker), force); // v1648: preço atual do FII
@@ -5558,9 +5750,9 @@
       } else if (state.fn === 'FLUXO') {
         await Promise.allSettled([ensureFluxo(force), ensureEwz(force)]);
       } else if (state.fn === 'MAPA') {
-        await Promise.allSettled([ensureMapaSvg(), ensureMacroGlobal()]);
+        await Promise.allSettled([ensureMapaSvg(), ensureMacroGlobal(), ensureFred()]); // v1652: EUA = Fed único (FRED)
       } else if (state.fn === 'COPOM') {
-        await Promise.allSettled([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureArcabouco(), ensureMacroGlobal()]);
+        await Promise.allSettled([ensureJuros(force), ensureFocus(), ensureFiscal(), ensureArcabouco(), ensureMacroGlobal(), ensureFred()]); // v1652: Fed na tabela WB
       } else if (state.fn === 'PULSO') {
         await Promise.allSettled([ensureSentimento(force), ensureFiscal(), ensureArcabouco(), ensureExtremos(force), ensureFluxo(force), ensureEwz(force), ensureCiclo(), ensureNoticias(force)]);
       } else if (state.fn === 'NEWS') {
@@ -5587,7 +5779,7 @@
         ]);
       } else if (state.fn === 'PESQ') {
         const tksP = state.pesqTks.length ? state.pesqTks : ['PETR4', 'PRIO3', 'VALE3'];
-        await Promise.allSettled([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force),
+        await Promise.allSettled([ensureFichasBr(), ensureFundBr(), ensureFiis(), ensureNoticias(force), ensureB3Quotes(tksP, force), // v1652: múltiplos pelo preço único
           ...tksP.map((tk) => loadCandles(tk, '1A', force).then((cd) => { (state.cache.pesqVelas || (state.cache.pesqVelas = {}))[tk] = slicePeriod(cd?.all || [], '1A'); }))]);
       }
       if (seq !== loadSeq) return;
@@ -5610,6 +5802,7 @@
     loadCandles, slicePeriod, fetchJson, fetchPublicJson, svgLinhas, barrasHtml, heatColor, setorB3, b3Quote, ibovCalc,
     ensureIndicesB3, ensureB3Quotes, ensureUsQuotes, ensureFundBr, ensureFichasBr, ensureOpcoesB3, ensureCvmReleases, ensureSecFund,
     ensureFiscal, ensureJuros, ensureAgenda, ensureCotacoes, ensureFred,
+    usQuote, fundUnico, macroUnico, fedPoliticaAtual, // v1652: mesmas regras de preço, fundamentos e macro nas funções externas
     CF_V1, renderWorkspace: () => renderWorkspace(), setStatus,
     abrir: (fn, tk) => { if (tk) state.tk = normTicker(tk); const f = FN_ALIASES[String(fn || '').toUpperCase()] || String(fn || '').toUpperCase(); if (FN_SET.has(f)) state.fn = f; syncUrl(); loadCurrentView(); },
     recarregar: (force = false) => loadCurrentView(force),

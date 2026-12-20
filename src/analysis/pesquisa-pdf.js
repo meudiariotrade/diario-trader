@@ -203,7 +203,10 @@ async function build(job){
     :tksComp.map(tk=>{
      const av=w.DiarioAnalisesPlus?.avaliarAtivo?.(tk);
      if(!av)return null;
-     return {...(av.raw||{}),ticker:av.ticker||tk,empresa:av.empresa||tk,setor:av.setor||'',preco_referencia:av.preco??av.raw?.preco_referencia,
+     // v1652: av.raw já vem com o preço único (DiarioDados.preco via aplicaProfit) e P/L, P/VP, DY refeitos por ele;
+     // sem preço do Research, o preço único do módulo central; o retrato só como última reserva. O PDF (screeners-relatorio)
+     // aplica DiarioDados.multiplos com os mesmos LIMITES antes de imprimir.
+     return {...(av.raw||{}),ticker:av.ticker||tk,empresa:av.empresa||tk,setor:av.setor||'',preco_referencia:av.preco??w.DiarioDados?.px?.(av.ticker||tk,'BR',av.raw?.preco_referencia)??av.raw?.preco_referencia,
       pontos_positivos:av.graham?.fatos||[],pontos_negativos:av.munger?.riscos||[],tecnico:av.livermore||null};
     }).filter(Boolean);
    if(rowsComp.length===2){

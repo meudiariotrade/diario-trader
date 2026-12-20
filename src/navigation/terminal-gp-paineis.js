@@ -245,7 +245,8 @@
   }
 
   function quoteOf(tk) {
-    const q=g(()=>root.TRM?.melhorPx?.(tk),null);
+    // v1652: TRM.melhorPx já devolve o preço único (DiarioPreco) para ações; sem TRM, o próprio DiarioPreco.
+    const q=g(()=>root.TRM?.melhorPx?.(tk),null)||g(()=>{const u=root.DiarioPreco?.get?.(tk);return u&&u.px>0?u:null},null);
     if(q&&Number.isFinite(q.px)&&q.px>0)return {px:q.px,chg:Number.isFinite(q.d1)?q.d1:null,label:'Cotação disponível; consulte o status de mercado'};
     const b = getBars(tk);
     if (b.length >= 2) {

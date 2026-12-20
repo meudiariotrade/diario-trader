@@ -3209,9 +3209,17 @@ function rdSvg(e, t) {
     `<svg class="rd-svg" viewBox="0 0 ${s} ${n}" role="img" aria-label="Gráfico ${RD_TFN[t.tf]} com os pivôs e a projeção de Fibonacci">${y}</svg>`
   );
 }
+// v1652: preço "agora" do Radar = ponte do Profit (≤ 30 s) e, sem ela, o preço único do app (lvQ);
+// a última leitura guardada da ponte só quando não há nenhum dos dois.
+function rdPxVivo(tk) {
+  try {
+    const q = typeof lvQ === "function" ? lvQ(String(tk || "").toUpperCase()) : null;
+    if (q && +q.ult > 0) return +q.ult;
+  } catch {}
+  return typeof LV < "u" && LV.px && LV.px[tk] ? +LV.px[tk].ult : 0;
+}
 function rdVivoTxt(e) {
-  const t =
-    typeof LV < "u" && LV.px && LV.px[e.ticker] ? +LV.px[e.ticker].ult : 0;
+  const t = rdPxVivo(e.ticker); // v1652
   if (!(t > 0) || !(+e.entrada > 0)) return "";
   const a = e.lado === "C",
     o = rdPlano(e),
@@ -3228,7 +3236,7 @@ function rdItem(e) {
     n = Array.isArray(e.contra) ? e.contra : [],
     r = rdPlano(e),
     i = e.lado === "C",
-    l = typeof LV < "u" && LV.px && LV.px[e.ticker] ? +LV.px[e.ticker].ult : 0,
+    l = rdPxVivo(e.ticker), // v1652: mesmo preço do texto "Agora"
     d = (e.fib && e.fib.tempos) || null,
     c = r.alvos
       .map(

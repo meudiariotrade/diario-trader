@@ -43,5 +43,5 @@ test('aparelho trata B3SA3 como ação brasileira', () => {
   assert.ok(re.test('B3SA3'));
   assert.ok(re.test('ABEV3'));
   assert.ok(!re.test('AAPL'));
-  assert.match(src, /versao: 1455 \}/);
+  assert.match(src, /versao: 1652 \}/); // v1652: mesma regra de DiarioDados.escolherPreco
 });

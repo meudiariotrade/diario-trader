@@ -15417,7 +15417,8 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
             if (!n) return s.carregando(a.err || "Consultando curva DI…");
             const f = n.curva || [];
             return (
-              `<div class="trsec">DI Futuros · curva de juros</div><p class="trnote">Selic ${j(n.selic)}% · CDI ${j(n.cdi)}% · ref. ${l(n.cdi_ref || "não informada")}</p>` +
+              /* v1652: Selic e CDI do módulo central (macroUnico1652) */
+              `<div class="trsec">DI Futuros · curva de juros</div><p class="trnote">Selic ${j(typeof macroUnico1652 === "function" ? macroUnico1652("selic", n.selic) : n.selic)}% · CDI ${j(typeof macroUnico1652 === "function" ? macroUnico1652("cdi", n.cdi) : n.cdi)}% · ref. ${l(n.cdi_ref || "não informada")}</p>` +
               s.tabela(
                 ["Contrato", "Taxa a.a.", "Δ pb", "Preço em"],
                 f.map(

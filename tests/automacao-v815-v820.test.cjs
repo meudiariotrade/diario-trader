@@ -130,7 +130,8 @@ test('v839: preço teto da fórmula do usuário, Bazin e Graham com estimativa d
   assert.equal(+I.precoTeto(14613000000,25,5730834040,.07).toFixed(2),9.11);
   const row={ticker:'X',preco_referencia:8,pl:6,pvp:1.2,dividend_yield:9,valor_mercado_brl:8*5730834040,payout_implicito:54};
   const v=I.valuationBR(row,{yieldAceitavel:.07});
-  assert.equal(+v.methods.bazin.toFixed(2),12);assert.equal(+v.methods.graham.toFixed(2),14.14);
+  // v1652: Bazin e Graham iguais aos do motor único (precoJustoAcao)
+  const pj=I.precoJustoAcao(row,{});assert.equal(+v.methods.bazin.toFixed(2),+pj.bazin.toFixed(2));assert.equal(+v.methods.graham.toFixed(2),14.14);assert.equal(+pj.graham.toFixed(2),14.14);
   assert.deepEqual(v.estimados,{proprio:true,bazin:true,graham:true});
   assert.equal(v.scoreActive,false,'estimativa não entra na nota');
   const m=I.valuationBR(row,{manual:{lucro:14613000000,payout:25,acoes:5730834040,yield:.07}});

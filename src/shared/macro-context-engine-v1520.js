@@ -19,10 +19,15 @@
     const mg = deps.macroGlobal || (typeof w.DiarioMacroGlobal?.resumo === 'function' ? w.DiarioMacroGlobal.resumo() : null) || {};
     const term = deps.termometro || (typeof w.TermometroAbertura670?.resumo === 'function' ? w.TermometroAbertura670.resumo() : null) || null;
 
-    const selic = fin(mf.selic ?? mf.selicPct ?? mg.selic);
-    const ipca = fin(mf.ipca ?? mf.ipca12m ?? mg.ipca);
-    const juroRealBR = fin(mf.juroRealPct ?? mf.ntnbReal ?? (selic != null && ipca != null ? ((1 + selic / 100) / (1 + ipca / 100) - 1) * 100 : null));
-    const us10y = fin(mf.us10y ?? mg.us10y ?? liq.us10y);
+    // v1652: Selic, IPCA 12 m, juro real (Fisher) e Treasury 10 anos vêm do módulo central (DiarioDados.macro),
+    // os mesmos de todas as telas. Os campos antigos (mf.selic, mf.ipca, mf.us10y, DiarioMacroGlobal.resumo)
+    // não existiam e davam sempre null; ficam só como reserva.
+    const D = deps.dados || w.DiarioDados || null;
+    const cv = (nome) => { try { const x = D?.macro?.[nome]?.(); return fin(x?.v); } catch { return null; } };
+    const selic = cv('selic') ?? fin(mf.selic ?? mf.selicPct ?? mf.brasil?.selic_meta?.valor ?? mg.selic);
+    const ipca = cv('ipca12') ?? fin(mf.ipca ?? mf.ipca12m ?? mf.brasil?.ipca_12m?.valor ?? mg.ipca);
+    const juroRealBR = cv('juroReal') ?? fin(mf.juroRealPct ?? mf.ntnbReal ?? (selic != null && ipca != null ? ((1 + selic / 100) / (1 + ipca / 100) - 1) * 100 : null));
+    const us10y = cv('us10y') ?? fin(mf.us10y ?? mg.us10y ?? liq.us10y);
     const dxy = fin(mg.dxy ?? term?.dxy);
     const ewzD1 = fin(term?.ewzD1 ?? mg.ewzD1);
     const hyOas = fin(liq.hy_oas ?? liq.hyOas);

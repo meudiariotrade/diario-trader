@@ -88,7 +88,26 @@ function lotes(indices, tam = 40) {
   return out;
 }
 
-const API = { versao: 1472, calcIndice, cotasDeAdrs, cotasDeAtivos, mesclarProfit, lotes, LIMIAR_ESTAVEL };
+/** v1652: cotas {TICKER:{px, base, at, estado, fonte}} lidas do preço único do app (DiarioPreco), o mesmo das
+ *  outras telas. base = fechamento anterior do preço único; sem ele, o da cota que já estava (reserva). */
+function cotasDoPrecoUnico(tks, P, reserva) {
+  const out = {};
+  if (!P || typeof P.get !== 'function') return out;
+  for (const t of tks || []) {
+    let q = null;
+    try { q = P.get(t, 'BR'); } catch (e) { q = null; }
+    const px = Number(q?.px);
+    if (!(px > 0)) continue;
+    let base = Number(q?.ant);
+    if (!(base > 0) && Number.isFinite(Number(q?.d1)) && q.d1 !== null) base = px / (1 + Number(q.d1) / 100);
+    if (!(base > 0)) base = Number(reserva?.[t]?.base);
+    if (!(base > 0)) continue;
+    out[t] = { px, base, at: q.at || null, estado: q.fonte === 'Profit' ? 'regular' : '', fonte: q.fonte || 'TradingView' };
+  }
+  return out;
+}
+
+const API = { versao: 1472, calcIndice, cotasDeAdrs, cotasDeAtivos, cotasDoPrecoUnico, mesclarProfit, lotes, LIMIAR_ESTAVEL };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 
 const d = w.document;
@@ -97,8 +116,9 @@ if (!d || !d.addEventListener) { w.DiarioIndicesB3 = Object.freeze(API); return;
 /* ---------- tela ---------- */
 const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
 const cqPf = () => { try { return (typeof CQ !== 'undefined' && CQ ? CQ : w.CQ)?.pf || null; } catch (e) { return w.CQ?.pf || null; } };
-/** Mapa da rede com o Profit por cima, na hora de desenhar. */
-const mapaAtual = (base) => mesclarProfit(base, cqPf());
+/** Mapa da rede com o Profit por cima, na hora de desenhar.
+ *  v1652: antes, cada ação relê o preço único (DiarioPreco), para o índice usar o mesmo preço das outras telas. */
+const mapaAtual = (base) => mesclarProfit({ ...(base || {}), ...cotasDoPrecoUnico(Object.keys(base || {}), w.DiarioPreco, base) }, cqPf());
 const ABAS = ['lab']; // v1311: um lugar só (Mercado › Pulso), antes também em Cotações
 const LS_CART = 'ib1301.carteiras', LS_SEL = 'ib1301.indice';
 const TTL_CART = 12 * 3600e3, TTL_COT = 60e3;
@@ -134,7 +154,16 @@ async function garantirCarteira(sinal) {
 async function buscarCotas(indices, sinal) {
   // v1472: TradingView primeiro (Yahoo de reserva na própria rota); o que faltar vai ao /v1/adrs.
   const out = {};
-  for (const l of lotes(indices, 60)) { // um lote por vez para não pressionar o Worker
+  // v1652: com o preço único carregado, pede por DiarioPreco.garantir (mesma rota e memória das outras telas)
+  // e lê de DiarioPreco.get; o pedido próprio a /v1/cotacoes-ativos fica só como reserva sem o módulo.
+  const P = w.DiarioPreco;
+  if (P && typeof P.garantir === 'function' && typeof P.get === 'function') {
+    for (const l of lotes(indices, 60)) { // um lote por vez para não pressionar o Worker
+      if (sinal?.aborted) { const e = new Error('cancelado'); e.name = 'AbortError'; throw e; }
+      try { await P.garantir(l, 'BR'); } catch (e) { /* segue */ }
+      Object.assign(out, cotasDoPrecoUnico(l, P));
+    }
+  } else for (const l of lotes(indices, 60)) { // um lote por vez para não pressionar o Worker
     try {
       const r = await fetch(PUB + '/v1/cotacoes-ativos?br=' + encodeURIComponent(l.join(',')), { signal: sinal, credentials: 'omit' });
       if (r.ok) Object.assign(out, cotasDeAtivos(await r.json().catch(() => null)));

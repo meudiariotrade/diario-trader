@@ -154,6 +154,24 @@
     const mercados = eua && !brasil ? ['eua'] : brasil && !eua ? ['brasil'] : ['brasil', 'eua'];
     return { tipo: acoes ? 'acoes' : setores ? 'setores' : 'economia', mercados };
   }
+  /* v1652: o número "atual" de juros e inflação vem do módulo central (DiarioDados.macro), o mesmo de todas as telas.
+   * EUA: faixa do Fed (FOMC) com o ponto médio; o fed funds mensal do arquivo fica como "efetiva, média do mês".
+   * Brasil: Selic meta e IPCA 12 m do Banco Central. Sem o módulo, a linha do arquivo como antes. */
+  function visaoUnica(mk, v) {
+    try {
+      const M = ((root && root.DiarioDados) || (typeof window !== 'undefined' ? window.DiarioDados : null))?.macro;
+      if (!M || !v) return null;
+      if (mk === 'eua' && v.id === 'juros') {
+        const f = M.fed?.(); if (!f) return null;
+        return `${MERCADOS[mk]} · Juros do Fed: faixa ${f.texto} (ponto médio ${br(f.meio ?? f.v, 3)}%)${fin(v.valor) ? `; efetiva, média do mês: ${br(v.valor, 2)}% em ${mesTxt(v.mes)}` : ''}.`;
+      }
+      if (mk === 'brasil' && (v.id === 'juros' || v.id === 'inflacao')) {
+        const x = v.id === 'juros' ? M.selic?.() : M.ipca12?.(); if (!x || !fin(x.v)) return null;
+        return `${MERCADOS[mk]} · ${v.nome}: ${br(x.v, 2)}%${x.data ? ` (${String(x.data).slice(0, 10)})` : ''}${fin(v.ha_12_meses) ? ` (há 12 meses: ${br(v.ha_12_meses, 2)}%)` : ''}.`;
+      }
+    } catch (e) { /* segue com a linha do arquivo */ }
+    return null;
+  }
   const FONTES_BASE = ['FRED (Federal Reserve de St. Louis)', 'Banco Central do Brasil (SGS)', 'B3 (índices setoriais)', 'Yahoo Finance (ETFs setoriais)'];
   const LIMITES = 'A fase usa os números revisados de hoje, e o passado pode parecer mais limpo do que foi na hora. Retorno médio por fase é frequência histórica, não promessa.';
   function linhaSetor(s) { return `${s.nome}: ${sinal(s.excesso, 2)} p.p. por mês contra o índice, venceu em ${s.bate_indice_pct}% de ${s.meses} meses${s.amostra_pequena ? ' (amostra pequena)' : ''}`; }
@@ -163,7 +181,7 @@
       const f = frase(dados, mk); if (!f) { ex.push(`${MERCADOS[mk]}: sem fase calculada agora.`); continue; }
       ex.push(f);
       const m = dados[mk];
-      for (const v of m.visao || []) ex.push(`${MERCADOS[mk]} · ${v.nome}: ${br(v.valor, 2)}${v.unidade || ''} em ${mesTxt(v.mes)}${fin(v.ha_12_meses) ? ` (há 12 meses: ${br(v.ha_12_meses, 2)}${v.unidade || ''})` : ''}.`);
+      for (const v of m.visao || []) ex.push(visaoUnica(mk, v) || `${MERCADOS[mk]} · ${v.nome}: ${br(v.valor, 2)}${v.unidade || ''} em ${mesTxt(v.mes)}${fin(v.ha_12_meses) ? ` (há 12 meses: ${br(v.ha_12_meses, 2)}${v.unidade || ''})` : ''}.`);
       const usados = m.atual?.componentes_usados, tot = m.atual?.componentes_total;
       if (fin(usados) && fin(tot) && usados < tot) obs.push(`${MERCADOS[mk]}: a fase usou ${usados} de ${tot} indicadores neste mês.`);
       const ant = m.antecedentes?.leitura;

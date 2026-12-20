@@ -2397,14 +2397,16 @@ function opgHtml() {
     return `<div class="card" id="opgbox"><b>Opções</b><div class="sm" style="margin-top:4px;color:var(${OPG.err ? "--am" : "--mut"})">${esc(OPG.err || (OPG.busy || !OPG.ts ? "Carregando…" : "Nenhuma grade ainda. Com a ponte do Profit Cloudflare (v1212+) rodando, as opções dos 24 ativos mais líquidos da B3 (PETR4, VALE3, BOVA11, ITUB4, BBAS3, BBDC4, PRIO3, WEGE3, ELET3, RENT3, SUZB3, ABEV3, B3SA3, GGBR4, EMBR3, MGLU3 e mais) aparecem aqui automaticamente em segundos."))}</div><div class="sm" style="margin-top:6px;color:var(--mut)">Atualizado: ${OPG.ts ? new Date(OPG.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–"}</div></div>`;
   const t = e.find((b) => b.ativo === OPG.a) ? OPG.a : e[0].ativo,
     a = e.find((b) => b.ativo === t),
-    o = [...new Set((a.series || []).map((b) => String(b.m)))].sort((x, y) =>
+    // v1652: só vencimentos que ainda não passaram (a série de 18/12 seguia na lista no fim de semana).
+    o = [...new Set((a.series || []).map((b) => String(b.m)))].filter((b) => String(opgVenc(a, b)) >= loc().slice(0, 10)).sort((x, y) =>
       String(opgVenc(a, x)).localeCompare(String(opgVenc(a, y))),
     ),
     s = o.includes(String(OPG.m))
       ? String(OPG.m)
       : o.find((b) => opDias(loc().slice(0, 10), opgVenc(a, b)) >= 3) || o[0],
     n = s ? opgSeries(a, s) : [],
-    r = +a.spot,
+    // v1652: preço à vista = preço único do app (Profit → TradingView); a grade só sem ele.
+    r = (() => { try { const q = window.DiarioPreco?.get?.(t, "BR"); return q && +q.px > 0 ? +q.px : +a.spot; } catch { return +a.spot; } })(),
     i = [...new Set(n.map((b) => b.k))],
     l = [...new Set(n.filter((b) => b.lq).map((b) => b.k))],
     d = (OPG.todas || !l.length ? i : l).sort((b, y) => b - y),

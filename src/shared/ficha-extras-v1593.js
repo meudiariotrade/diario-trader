@@ -354,8 +354,13 @@
   /* ---------- Preço auxiliar (ao vivo ou último candle) ---------- */
   async function precoOuCandle(tk, sig) {
     try {
+      // v1652: TRM.melhorPx já devolve o preço único (DiarioPreco) para ações.
       const q = w.TRM?.melhorPx?.(tk);
       if (q && q.px > 0) return { px: +q.px, fonte: q.fonte || 'Ao vivo' };
+    } catch {}
+    try {
+      // v1652: sem TRM, o próprio preço único (moedas de 6 letras ficam com as Cotações abaixo).
+      if (!/^[A-Z]{6}$/.test(norm(tk))) { const q = w.DiarioPreco?.get?.(tk); if (q && q.px > 0) return { px: +q.px, fonte: q.fonte || 'Preço único' }; }
     } catch {}
     try {
       const d0 = w.CQ?.d;
@@ -429,15 +434,19 @@
   async function getMacroTaxas(sig) {
     if (macroCache && Date.now() - macroTs < 900000) return macroCache;
     try {
+      // v1652: Selic e Fed do módulo central (DiarioDados.macro), os mesmos de todas as telas. Os campos lidos antes
+      // (/v1/macro mercados.fed.valor e /v1/juros rJ.fed) não existiam. Com o módulo, /v1/juros não é pedido aqui.
+      const D = w.DiarioDados;
       const [rJ, rM] = await Promise.all([
-        fetch(`${PUB}/v1/juros`, { signal: sig }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        D?.carregar ? D.carregar().then(() => null).catch(() => null) : fetch(`${PUB}/v1/juros`, { signal: sig }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch(`${PUB}/v1/macro`, { signal: sig }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
       const taxas = {};
-      const selic = Number(rJ?.selic?.taxa ?? rJ?.selic ?? rM?.brasil?.selic?.valor ?? rM?.brasil?.selic);
+      const cSelic = D?.macro?.selic?.(), cFed = D?.macro?.fed?.();
+      const selic = Number(cSelic?.v ?? rJ?.selic?.taxa ?? rJ?.selic?.v ?? rJ?.selic ?? rM?.brasil?.selic?.valor ?? rM?.brasil?.selic);
       if (Number.isFinite(selic) && selic > 0) taxas.BRL = { v: selic, nome: 'Selic' };
-      const fed = Number(rM?.mercados?.fed?.valor ?? rM?.mercados?.us_rate ?? rJ?.fed);
-      if (Number.isFinite(fed) && fed > 0) taxas.USD = { v: fed, nome: 'Fed Funds' };
+      const fed = Number(cFed?.v ?? rM?.mercados?.fed?.valor ?? rM?.mercados?.us_rate ?? rJ?.fed);
+      if (Number.isFinite(fed) && fed > 0) taxas.USD = { v: fed, nome: cFed?.texto ? 'Fed Funds (' + cFed.texto + ')' : 'Fed Funds' };
       const bce = Number(rM?.mercados?.bce?.valor ?? rM?.mercados?.ecb);
       if (Number.isFinite(bce) && bce > 0) taxas.EUR = { v: bce, nome: 'BCE' };
       const boe = Number(rM?.mercados?.boe?.valor);

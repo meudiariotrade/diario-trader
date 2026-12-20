@@ -219,12 +219,15 @@ async function varrCarrega(e) {
         const snap = await window.DiarioScreeners.top10("br", !!e);
         const rows = Array.isArray(snap?.rows) ? snap.rows : [];
         if (rows.length) {
+          // v1652: pede o preço único dos 10 antes de montar (um pedido, mesma rota das outras telas).
+          try { await window.DiarioDados?.garantirPrecos?.(rows.slice(0, 10).map((r) => r.ticker), "BR"); } catch {}
           JRN.varr = {
             dia: t,
             parcial: false,
             fonte: "Research Rankings (snapshot canônico)",
             ranking: rows.slice(0, 10).map((r) => ({
               ticker: r.ticker,
+              tk: r.ticker, // v1652: a tabela lê "tk" (antes saía sem o código)
               nome: r.empresa || r.ticker,
               preco: Number(r.preco_referencia) || null,
               nota: Number(r.score_quant_br) || null,
@@ -245,6 +248,14 @@ async function varrCarrega(e) {
     ((JRN.varrBusy = 0), jrPinta());
   }
 }
+// v1652: preço da tabela = preço único do app (o mesmo do gráfico, Ranking e Research); o preço da coleta só sem cotação.
+function varrPreco(s) {
+  try {
+    const D = window.DiarioDados, tk = s.tk || s.ticker;
+    if (D?.px && tk) return D.px(tk, "BR", s.preco);
+  } catch {}
+  return s.preco;
+}
 function varrHtml() {
   const e = JRN.varr;
   if (!e || !e.ranking || !e.ranking.length)
@@ -263,7 +274,7 @@ function varrHtml() {
     o = e.ranking
       .map(
         (s) =>
-          `<tr><td><b>${esc(s.tk)}</b></td><td>${t(s.preco)}</td><td>${t(s.graham)}</td><td>${t(s.bazin)}</td><td class="g"><b>${a(s.potencial_medio_pct)}</b></td></tr>`,
+          `<tr><td><b>${esc(s.tk || s.ticker)}</b></td><td>${t(varrPreco(s))}</td><td>${t(s.graham)}</td><td>${t(s.bazin)}</td><td class="g"><b>${a(s.potencial_medio_pct)}</b></td></tr>`,
       )
       .join("");
   return `<section class="jrsec"><h3>Oportunidades fundamentalistas</h3>
@@ -1599,7 +1610,7 @@ function jeSecoes(e) {
     });
   }
   {
-    const c = (typeof JR < "u" && JR.data) || {},
+    const c = typeof jrDados1652 === "function" ? jrDados1652() : (typeof JR < "u" && JR.data) || {}, // v1652: módulo central
       p = s.find(
         (x) => /^d[o\xf3]lar(?!.*futuro)/i.test(x.n || "") || x.k === "dolar",
       ),
@@ -2449,7 +2460,7 @@ function jrFechHtml(e) {
     : "";
 }
 function jrIndHtml(e) {
-  const t = (typeof JR < "u" && JR.data) || {},
+  const t = typeof jrDados1652 === "function" ? jrDados1652() : (typeof JR < "u" && JR.data) || {}, // v1652: módulo central
     a = (n) =>
       Number(n).toLocaleString("pt-BR", {
         minimumFractionDigits: 2,

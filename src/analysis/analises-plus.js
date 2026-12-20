@@ -388,8 +388,9 @@ function pregaoB3(now){
  * Agora: Profit ao vivo → o mais novo entre Profit salvo e a rota pública /v1/cotacoes-ativos (TradingView, a mesma
  * do Mercado) → retrato do screener. P/L, P/VP, DY e valor de mercado acompanham o preço usado. Sem timer: busca ao
  * abrir, no "↻ Preços" e no redesenho quando a leitura passa de 60 s (pregão) ou 5 min (fechado). */
-const PX1651={map:{},at:0,busy:null};
-const ROTA_PX1651='https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos';
+// v1652: sem busca e sem mapa próprios — o Research pede os preços ao módulo central (DiarioDados.garantirPrecos →
+// DiarioPreco.garantir, a mesma rota pública em lotes de 60) e lê DiarioDados.preco, a mesma regra do app e do Terminal.
+const PX1651={at:0,busy:null};
 function precosPublicos1651(forcar){
  if(!st.rows?.rows?.length||w.DIARIO_DEMO)return Promise.resolve(false);
  const now=Date.now(),ttl=pregaoB3(now)?60000:300000;
@@ -397,43 +398,56 @@ function precosPublicos1651(forcar){
  if(!forcar&&now-PX1651.at<ttl)return Promise.resolve(false);
  PX1651.at=now;
  const tks=[...new Set(st.rows.rows.map(r=>String(r.ticker||'').toUpperCase()).filter(t=>/^[A-Z][A-Z0-9]{3}\d{1,2}[A-Z]?$/.test(t)))];
- const lotes=[];for(let i=0;i<tks.length;i+=60)lotes.push(tks.slice(i,i+60));
- PX1651.busy=Promise.allSettled(lotes.map(l=>fetch(ROTA_PX1651+'?br='+encodeURIComponent(l.join(',')),{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():null))).then(res=>{
-  let novo=false;const lido=Date.now();
-  for(const x of res){const it=x.status==='fulfilled'?x.value?.itens:null;if(!it)continue;
-   for(const [k,q] of Object.entries(it)){if(!/^BR:/.test(k))continue;const px=N(q?.px);if(!(px>0))continue;PX1651.map[k.slice(3)]={px,d1:N(q?.d1),em:q?.at||q?.horarioPreco||null,fonte:q?.fonte||'TradingView',lido};novo=true}}
-  return novo;
- }).catch(()=>false).finally(()=>{PX1651.busy=null});
+ const D=dd1652();
+ PX1651.busy=Promise.resolve(D?.garantirPrecos?D.garantirPrecos(tks,'BR'):false).then(x=>!!x).catch(()=>false).finally(()=>{PX1651.busy=null});
  return PX1651.busy;
 }
-function horaPx1651(o){const t=Date.parse(o?.em||o?.at||'');return Number.isFinite(t)?t:(o?.lido||0)}
+// v1652: preço único do ativo (DiarioDados.preco) com a mesma marcação de antes: Profit ao vivo / Profit · FECHADO / TradingView.
+function dd1652(){try{return typeof w!=='undefined'&&w?w.DiarioDados||null:null}catch{return null}}
+function precoUnico1652(tk,mk){try{return dd1652()?.preco?.(tk,mk||'BR')||null}catch{return null}}
+// v1652: mesmos LIMITES de exibição de todas as telas (P/L > 200, P/VP > 50, EV/EBITDA > 100, DY > 35% → "—").
+function lim1652(v,k){const n=N(v);if(n==null)return null;const L=dd1652()?.LIMITES;if(!L||L[k]==null)return n;return k==='dy'?(n<0||n>L.dy?null:n):(Math.abs(n)>L[k]?null:n)}
+function pxUnico1652(tk,mk,reserva){const q=precoUnico1652(tk,mk);return q&&Number(q.px)>0?Number(q.px):(N(reserva)>0?N(reserva):null)}
 function aplicaProfit(){
  if(!st.rows)return 0;
- const P=ponteCache('live'),F=ponteCache('saved'),M=(typeof CQ!=='undefined'&&CQ?.d)?CQ.d:{},now=Date.now(),aberto=pregaoB3(now);
+ const D=dd1652(),now=Date.now(),aberto=pregaoB3(now);
+ // Reserva só sem o módulo central (testes antigos): o caminho de antes (Profit ao vivo → Profit salvo → Mercado).
+ const P=D?.preco?null:ponteCache('live'),F=D?.preco?null:ponteCache('saved'),M=D?.preco?null:((typeof CQ!=='undefined'&&CQ?.d)?CQ.d:{});
  let vivos=0,fechados=0;
  for(const r of st.rows.rows){
   // Restaurar sempre o preço do snapshot em vez de perpetuar um overlay antigo.
-  if(!r._base1651)r._base1651={pl:r.pl,pvp:r.pvp,dy:r.dy,cap:r.cap};
+  if(!r._base1651)r._base1651={pl:r.pl,pvp:r.pvp,dy:r.dy,cap:r.cap,ev:r.ev_ebitda};
   r.preco=N(r.raw?.preco_referencia);
   r.d1=null;r.profit=0;r.profitFechado=0;r.precoEm=null;r.precoFonte='Screener';
-  const vivo=P[r.ticker],ultimo=F[r.ticker]||vivo,mkt=M[r.ticker],pub=PX1651.map[r.ticker];
-  const salvoOk=validoNegocio(ultimo,now,6*86400000);
-  const hSalvo=salvoOk?(Date.parse(ultimo.em||'')||0):0,hPub=pub?horaPx1651(pub):0;
-  if(aberto&&validoNegocio(vivo,now,180000)){
-   r.preco=Number(vivo.px);r.d1=N(vivo.d1);
-   r.profit=1;r.precoEm=vivo.em;r.precoFonte='Profit';vivos++;
-  }else if(salvoOk&&!(hPub>hSalvo+60000)){
-   r.preco=Number(ultimo.px);r.d1=N(ultimo.d1);
-   r.profitFechado=1;r.precoEm=ultimo.em;r.precoFonte='Profit · FECHADO';fechados++;
-  }else if(pub){
-   r.preco=pub.px;r.d1=pub.d1;r.precoEm=pub.em;r.precoFonte=pub.fonte==='TradingView'?'TradingView':pub.fonte;
-  }else if(mkt&&Number(mkt.px??mkt.ult)>0){
-   r.preco=Number(mkt.px??mkt.ult);r.d1=N(mkt.d1??mkt.var);
-   r.precoEm=mkt.em||null;r.precoFonte='Mercado / TV';
+  if(D?.preco){
+   // v1652: preço = DiarioDados.preco (Profit ao vivo → o mais novo entre Profit salvo, Cotações e a rota pública).
+   const q=precoUnico1652(r.ticker,'BR');
+   if(q&&Number(q.px)>0){
+    r.preco=Number(q.px);r.d1=N(q.d1);r.precoEm=q.at||null;
+    if(q.fonte==='Profit'){
+     const t=Date.parse(q.at||''),fresco=q.aoVivo||(Number.isFinite(t)&&now-t<180000);
+     if(aberto&&fresco){r.profit=1;r.precoFonte='Profit';vivos++}
+     else{r.profitFechado=1;r.precoFonte='Profit · FECHADO';fechados++}
+    }else r.precoFonte=q.fonte==='TradingView'||!q.fonte?'TradingView':q.fonte;
+   }
+  }else{
+   const vivo=P[r.ticker],ultimo=F[r.ticker]||vivo,mkt=M[r.ticker];
+   if(aberto&&validoNegocio(vivo,now,180000)){
+    r.preco=Number(vivo.px);r.d1=N(vivo.d1);
+    r.profit=1;r.precoEm=vivo.em;r.precoFonte='Profit';vivos++;
+   }else if(validoNegocio(ultimo,now,6*86400000)){
+    r.preco=Number(ultimo.px);r.d1=N(ultimo.d1);
+    r.profitFechado=1;r.precoEm=ultimo.em;r.precoFonte='Profit · FECHADO';fechados++;
+   }else if(mkt&&Number(mkt.px??mkt.ult)>0){
+    r.preco=Number(mkt.px??mkt.ult);r.d1=N(mkt.d1??mkt.var);
+    r.precoEm=mkt.em||null;r.precoFonte='Mercado / TV';
+   }
   }
-  // v1651: múltiplos de preço refeitos com o preço usado (lucro, patrimônio e proventos continuam os do balanço)
+  // v1652: múltiplos refeitos pela regra central (DiarioDados.multiplos, com os mesmos LIMITES de todas as telas).
   const p0=N(r.raw?.preco_referencia),b=r._base1651;
-  if(p0>0&&r.preco>0){const f=r.preco/p0;r.pl=b.pl!=null?b.pl*f:b.pl;r.pvp=b.pvp!=null?b.pvp*f:b.pvp;r.dy=b.dy!=null?b.dy/f:b.dy;r.cap=b.cap!=null?b.cap*f:b.cap}
+  const m=D?.multiplos?D.multiplos({preco_base1652:p0,pl:b.pl,pvp:b.pvp,dividend_yield:b.dy,valor_mercado_brl:b.cap,ev_ebitda:b.ev},r.preco):null;
+  if(m){r.pl=m.pl;r.pvp=m.pvp;r.dy=m.dy;r.cap=m.cap;r.ev_ebitda=m.ev_ebitda}
+  else if(p0>0&&r.preco>0){const f=r.preco/p0;r.pl=b.pl!=null?b.pl*f:b.pl;r.pvp=b.pvp!=null?b.pvp*f:b.pvp;r.dy=b.dy!=null?b.dy/f:b.dy;r.cap=b.cap!=null?b.cap*f:b.cap;r.ev_ebitda=b.ev}
  }
  st.nProfit=vivos;st.nProfitFechado=fechados;
  st.precoMaisNovo1651=st.rows.rows.reduce((m,r)=>{const t=Date.parse(r.precoEm||'');return Number.isFinite(t)&&t>m?t:m},0)||null;
@@ -710,14 +724,14 @@ function viewUsRank(){
   '<div class="ap-mpresets ap-rksort-bar" style="display:flex" aria-label="Ordenação de rankings EUA">'+[['score','Score EUA'],['cons','Consolidado'],['plroe','P/L × ROE'],['mag','Fórmula Mágica'],['rdy','Total Yield']].map(([k,lbl])=>'<button type="button" class="ap-chip'+(usSort===k?' on':'')+'" data-ap-ussort="'+k+'">'+lbl+'</button>').join('')+'</div>'+
   '<div class="ap-mpresets" style="display:flex" aria-label="Presets EUA">'+Object.entries(PRESETS_US).map(([k,p])=>'<button type="button" class="ap-chip'+(uf.preset===k?' on':'')+'" data-ap-uspreset="'+k+'" title="'+E(p.d)+'">'+E(p.n)+'</button>').join('')+'</div>'+
   '<div class="ap-mcards">'+(top.length?top.map(r=>{
-   const px=N(r.preco_referencia??r.preco??r.price),pe=N(r.forward_pe??r.pl),roic=N(r.roic),fcfm=N(r.fcf_margin),tsy=N(r.total_shareholder_yield??r.dividend_yield),nota=scNota(r);
+   const px=pxUnico1652(r.ticker,'US',r.preco_referencia??r.preco??r.price),pe=lim1652(r.forward_pe??r.pl,'pl'),roic=N(r.roic),fcfm=N(r.fcf_margin),tsy=N(r.total_shareholder_yield??r.dividend_yield),nota=scNota(r); // v1652: preço único (DiarioDados.preco, mercado US); retrato só como reserva
    const rk=usRk.get(String(r.ticker).toUpperCase())||null;
    const rkPill=usSort==='cons'&&rk?.cons!=null?'<span class="ap-pill ap-rk-pill">Cons. #'+rk.cons+' ('+Math.round((rk.consPct||0)*100)+'%)</span>':usSort==='plroe'&&rk?.plroe!=null?'<span class="ap-pill ap-rk-pill">P/L×ROE #'+rk.plroe+'</span>':usSort==='mag'&&rk?.mag!=null?'<span class="ap-pill ap-rk-pill">F. Mágica #'+rk.mag+'</span>':(rk?.cons!=null?'<span class="ap-pill ap-rk-pill">Cons. #'+rk.cons+'</span>':'');
    return '<article class="ap-mcard" data-ap-usabrir="'+E(r.ticker)+'"><div class="ap-mc-top"><span class="ap-nota" style="--p:'+(N(nota)?Math.min(100,N(nota)*25):50)+'">'+E(nota)+'</span><div class="ap-mc-id"><b>'+logo(r.ticker)+E(r.ticker)+(rkPill?' '+rkPill:'')+'</b><small>'+E(r.empresa||r.company_name||r.setor||'')+'</small></div><div class="ap-mc-px"><b>'+E(usd(px))+'</b><small class="ap-mut">'+E(r.setor||r.sector||'EUA')+'</small></div></div>'+
     '<div class="ap-mc-met"><span>Fwd P/E <b>'+(pe!=null?fmt(pe,1)+'x':'—')+'</b></span><span>ROIC <b>'+(roic!=null?pct(roic):'—')+'</b></span><span>FCF <b>'+(fcfm!=null?pct(fcfm):'—')+'</b></span><span>Yield <b>'+(tsy!=null?pct(tsy):'—')+'</b></span></div></article>';
   }).join(''):'<p class="ap-card ap-vazio ap-mut">Nenhuma ação americana passa nesses filtros.</p>')+'</div>'+
   '<div class="ap-scroll ap-fii-desk"><table class="ap-t"><thead><tr><th class="ap-stk">Ativo EUA</th><th>Setor</th><th class="ap-n">Nota</th><th class="ap-n'+(usSort==='cons'?' on':'')+'" data-ap-ussort="cons">Consolidado</th><th class="ap-n'+(usSort==='plroe'?' on':'')+'" data-ap-ussort="plroe">P/L × ROE</th><th class="ap-n">Preço</th><th class="ap-n">Fwd P/E</th><th class="ap-n">PEG</th><th class="ap-n">ROIC</th><th class="ap-n">FCF Marg.</th><th class="ap-n">Total Yield</th><th class="ap-n">Mom 12m</th></tr></thead><tbody>'+
-  (top.length?top.map(r=>{const rk=usRk.get(String(r.ticker).toUpperCase())||null;return '<tr data-ap-usabrir="'+E(r.ticker)+'"><td class="ap-stk">'+logo(r.ticker)+'<b>'+E(r.ticker)+'</b><small>'+E(r.empresa||r.company_name||'')+'</small></td><td>'+E(r.setor||r.sector||'—')+'</td><td class="ap-n"><b>'+E(scNota(r))+'</b></td><td class="ap-n">'+(rk?.cons!=null?'<b>#'+rk.cons+'</b><small class="ap-mut" style="display:block">'+Math.round((rk.consPct||0)*100)+'% · '+rk.consListas+'L</small>':'—')+'</td><td class="ap-n">'+(rk?.plroe!=null?'<b>#'+rk.plroe+'</b>':'—')+'</td><td class="ap-n">'+E(usd(N(r.preco_referencia??r.preco??r.price)))+'</td><td class="ap-n">'+(N(r.forward_pe??r.pl)!=null?fmt(N(r.forward_pe??r.pl),1)+'x':'—')+'</td><td class="ap-n">'+(N(r.peg_ratio)!=null?fmt(N(r.peg_ratio),2):'—')+'</td><td class="ap-n">'+(N(r.roic)!=null?pct(N(r.roic)):'—')+'</td><td class="ap-n">'+(N(r.fcf_margin)!=null?pct(N(r.fcf_margin)):'—')+'</td><td class="ap-n">'+(N(r.total_shareholder_yield??r.dividend_yield)!=null?pct(N(r.total_shareholder_yield??r.dividend_yield)):'—')+'</td><td class="ap-n '+cor(N(r.momentum_12_1))+'">'+sinal(N(r.momentum_12_1),1)+'</td></tr>';}).join(''):'<tr><td colspan="12" class="ap-vazio">Nenhuma ação americana passa nesses filtros.</td></tr>')+'</tbody></table></div>'+selBarra1525('us')+t10Html('us');
+  (top.length?top.map(r=>{const rk=usRk.get(String(r.ticker).toUpperCase())||null;return '<tr data-ap-usabrir="'+E(r.ticker)+'"><td class="ap-stk">'+logo(r.ticker)+'<b>'+E(r.ticker)+'</b><small>'+E(r.empresa||r.company_name||'')+'</small></td><td>'+E(r.setor||r.sector||'—')+'</td><td class="ap-n"><b>'+E(scNota(r))+'</b></td><td class="ap-n">'+(rk?.cons!=null?'<b>#'+rk.cons+'</b><small class="ap-mut" style="display:block">'+Math.round((rk.consPct||0)*100)+'% · '+rk.consListas+'L</small>':'—')+'</td><td class="ap-n">'+(rk?.plroe!=null?'<b>#'+rk.plroe+'</b>':'—')+'</td><td class="ap-n">'+E(usd(pxUnico1652(r.ticker,'US',r.preco_referencia??r.preco??r.price)))+'</td><td class="ap-n">'+(lim1652(r.forward_pe??r.pl,'pl')!=null?fmt(lim1652(r.forward_pe??r.pl,'pl'),1)+'x':'—')+'</td><td class="ap-n">'+(N(r.peg_ratio)!=null?fmt(N(r.peg_ratio),2):'—')+'</td><td class="ap-n">'+(N(r.roic)!=null?pct(N(r.roic)):'—')+'</td><td class="ap-n">'+(N(r.fcf_margin)!=null?pct(N(r.fcf_margin)):'—')+'</td><td class="ap-n">'+(N(r.total_shareholder_yield??r.dividend_yield)!=null?pct(N(r.total_shareholder_yield??r.dividend_yield)):'—')+'</td><td class="ap-n '+cor(N(r.momentum_12_1))+'">'+sinal(N(r.momentum_12_1),1)+'</td></tr>';}).join(''):'<tr><td colspan="12" class="ap-vazio">Nenhuma ação americana passa nesses filtros.</td></tr>')+'</tbody></table></div>'+selBarra1525('us')+t10Html('us');
 }
 function viewEtfsRank(){
  if(!st.etfQuotes&&!st.etfLoading&&!st.etfErr)setTimeout(()=>carregarEtfs(false),0);
@@ -728,7 +742,9 @@ function viewEtfsRank(){
  const rows=lista.map(e=>{
   const pLive=e.mkt==='BR'?(P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null):null;
   const q=Q[e.tk]||null;
-  const px=N(pLive?.ult??pLive?.px??q?.px),d1=N(pLive?.var??pLive?.d1??q?.d1);
+  // v1652: preço único (DiarioDados.preco); Profit/CQ/lista dos ETFs só como reserva.
+  const u=precoUnico1652(e.tk,e.mkt);
+  const px=N(u?.px)>0?N(u.px):N(pLive?.ult??pLive?.px??q?.px),d1=N(u?.px)>0&&N(u?.d1)!=null?N(u.d1):N(pLive?.var??pLive?.d1??q?.d1);
   return {...e,px,d1};
  });
  const nBr=ETFS_B3.filter(e=>e.mkt==='BR').length,nUs=ETFS_B3.filter(e=>e.mkt==='US').length;
@@ -1394,7 +1410,8 @@ function viewUsAtivo(r){
  const usd=v=>v==null?'—':'US$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const biUsd=v=>v==null||!Number.isFinite(Number(v))?'—':Math.abs(v)>=1e12?'US$ '+fmt(v/1e12,2)+' tri':Math.abs(v)>=1e9?'US$ '+fmt(v/1e9,1)+' bi':'US$ '+fmt(v/1e6,0)+' mi';
  const cons=w.DiarioConsensoBtc?.consenso_us?.[tk]||null;
- const px=N(cons?.close??r.preco_referencia??r.preco??r.price),pe=N(cons?.forwardPE??r.forward_pe??r.pl),peg=N(r.peg_ratio),roic=N(r.roic),roe=N(r.roe),fcfm=N(r.fcf_margin),r40=N(r.rule_of_40),tsy=N(r.total_shareholder_yield??r.dividend_yield),sc=N(r.score_quant_us??r.score_total??r.score);
+ const px=pxUnico1652(tk,'US',cons?.close??r.preco_referencia??r.preco??r.price),pe= // v1652: preço único (DiarioDados.preco, US); consenso/retrato só de reserva
+  lim1652(cons?.forwardPE??r.forward_pe??r.pl,'pl'),peg=N(r.peg_ratio),roic=N(r.roic),roe=N(r.roe),fcfm=N(r.fcf_margin),r40=N(r.rule_of_40),tsy=N(r.total_shareholder_yield??r.dividend_yield),sc=N(r.score_quant_us??r.score_total??r.score);
  const sc100=sc!=null?Math.max(0,Math.min(100,Math.round(sc>4?sc:sc*25))):0;
  const circ=2*Math.PI*34,dash=(circ*sc100/100).toFixed(1);
  const eixosUs={
@@ -1816,7 +1833,9 @@ function fcBr(tk,aba,preco){const f=FC();if(!f)return '';fcPreparar(['br','fundo
  if(aba==='empresa')return f.htmlEmpresaBr(tk);
  return ''}
 /* Cotação do Profit primeiro (ao vivo no pregão, último negócio salvo fora dele) e depois Mercado/TV. */
-function pxProfit1633(tk){try{const now=Date.now(),P=ponteCache('live'),F=ponteCache('saved'),vivo=P[tk],ult=F[tk]||vivo;
+// v1652: preço da ficha/FIIs/proventos = DiarioDados.preco (mesma regra de todas as telas); o caminho antigo fica como reserva.
+function pxProfit1633(tk){try{const q=precoUnico1652(tk,'BR');if(q&&Number(q.px)>0){const t=Date.parse(q.at||'');const fr=q.aoVivo||(Number.isFinite(t)&&Date.now()-t<180000);return{px:Number(q.px),fonte:q.fonte==='Profit'?(fr&&pregaoB3(Date.now())?'Profit':'Profit · FECHADO'):(q.fonte||'TradingView'),em:q.at||null}}}catch{}return pxProfit1633Reserva(tk)}
+function pxProfit1633Reserva(tk){try{const now=Date.now(),P=ponteCache('live'),F=ponteCache('saved'),vivo=P[tk],ult=F[tk]||vivo;
  if(pregaoB3(now)&&validoNegocio(vivo,now,180000))return{px:Number(vivo.px),fonte:'Profit',em:vivo.em};
  if(validoNegocio(ult,now,6*86400000))return{px:Number(ult.px),fonte:'Profit · FECHADO',em:ult.em};
  const M=(typeof CQ!=='undefined'&&CQ?.d)?CQ.d:{},m=M[tk];if(m&&Number(m.px??m.ult)>0)return{px:Number(m.px??m.ult),fonte:'Mercado / TV',em:m.em||null}}catch{}return null}
@@ -1982,7 +2001,7 @@ function viewTeses(){
  const setAlertas=a=>{try{localStorage.setItem(K_AL,JSON.stringify(a))}catch{}};
  const checkAlerta=a=>{
   const tk=String(a.tk||'').toUpperCase(),fii=st.fiis?.rows?.find(x=>x.ticker===tk),ac=st.rows?.map.get(tk),P=pf();
-  const px=N(P[tk]?.ult??P[tk]?.px??ac?.preco??fii?.cotacao);
+  const px=pxUnico1652(tk,'BR',N(P[tk]?.ult??P[tk]?.px??ac?.preco??fii?.cotacao)); // v1652: preço único (DiarioDados.preco); o antigo fica de reserva
   const pvp=N(fii?.p_vp??ac?.pvp);
   const val=a.tipo==='pvp'?pvp:px;
   if(val==null||!(a.alvo>0))return {val,hit:false};
@@ -2022,7 +2041,8 @@ function viewTeses(){
  const manualHtml='<div class="ap-teses"><header class="ap-bar ap-teses-head"><div><h3>Minhas teses manuais</h3><p class="ap-mut">'+l.length+' tese(s) · salvas neste aparelho (inclua no backup)</p></div>'+(ed?'':'<button type="button" class="ui-cta" data-noclaro data-ap-novatese="">+ Nova tese</button>')+'</header>'+arqHtml+alertasHtml+form+
   (l.length?'<div class="ap-tgrid">'+l.sort((a,b)=>(a.status==='ativa'?0:1)-(b.status==='ativa'?0:1)).map(card).join('')+'</div>':ed?'':'<section class="ap-card ap-vazio"><h4>Nenhuma tese documentada</h4><p class="ap-mut">Faça o valuation na página do ativo, registre aqui o preço-alvo e os critérios e acompanhe a evolução.</p></section>')+'</div>';
  const P=pf();
- const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null;return {...e,px:N(c?.ult??c?.px),d1:N(c?.var??c?.d1)};});
+ // v1652: ETFs da Mesa Quant com o preço único (DiarioDados.preco); Profit/CQ só como reserva.
+ const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null,u=precoUnico1652(e.tk,e.mkt);return {...e,px:N(u?.px)>0?N(u.px):N(c?.ult??c?.px),d1:N(u?.px)>0&&N(u?.d1)!=null?N(u.d1):N(c?.var??c?.d1)};});
  if(!st.fiis?.rows?.length&&!st.fiiLoading&&!st.fiiErr)setTimeout(()=>carregarFiis(false),0);
  if(!st.usRows?.length&&!st.usLoading&&!st.usErr)void carregarUS(false);
  if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,etfs:etfsLive});}catch{}
@@ -2674,10 +2694,11 @@ function avaliarAtivo(tk){
     ticker:r.ticker,empresa:r.empresa||r.raw?.empresa||r.raw?.company_name||r.ticker,
     setor:r.setor||r.raw?.setor||r.raw?.sector||'',
     preco_referencia:r.preco??r.raw?.preco_referencia??null,
-    pl:r.pl??r.raw?.pl??null,pvp:r.pvp??r.raw?.pvp??null,ev_ebitda:r.ev_ebitda??r.raw?.ev_ebitda??null,
+    // v1652: múltiplos já refeitos pelo preço único; null (além dos LIMITES) não volta para o valor bruto do retrato.
+    pl:r.pl!==undefined?r.pl:r.raw?.pl??null,pvp:r.pvp!==undefined?r.pvp:r.raw?.pvp??null,ev_ebitda:r.ev_ebitda!==undefined?r.ev_ebitda:r.raw?.ev_ebitda??null,
     roe:r.roe??r.raw?.roe??null,roic:r.roic??r.raw?.roic??null,
     margem_liquida:r.margem_liquida??r.raw?.margem_liquida??null,
-    dividend_yield:r.dy??r.raw?.dividend_yield??null,dy:r.dy??r.raw?.dy??null,
+    dividend_yield:r.dy!==undefined?r.dy:r.raw?.dividend_yield??null,dy:r.dy!==undefined?r.dy:r.raw?.dy??null,
     div_liq_ebitda:r.div_liq_ebitda??r.raw?.div_liq_ebitda??r.raw?.divida_liquida_ebitda??null,
     fcf_yield:r.fcf_yield??r.raw?.fcf_yield??null,
     payout_implicito:r.payout??r.raw?.payout_implicito??null,

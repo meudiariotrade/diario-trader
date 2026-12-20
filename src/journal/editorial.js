@@ -120,10 +120,12 @@
     let tetos={};try{tetos=JSON.parse(localStorage.getItem('dt-teto-v1')||'{}')||{}}catch{}
     const tks=[...new Set([...I.meusAtivos(),...Object.keys(tetos)])].filter(t=>/^[A-Z]{4}\d{1,2}$/.test(t)).slice(0,20);if(!tks.length)return '';
     if(!SA.rows&&!SA.busy&&Date.now()-SA.at>600000&&w.DiarioScreeners?.metricasPublicas){SA.busy=true;SA.at=Date.now();
-      w.DiarioScreeners.metricasPublicas('BR',tks).then(r=>{SA.rows=r?.rows||[];}).catch(()=>{SA.rows=[];}).finally(()=>{SA.busy=false;try{jrPinta()}catch(_){}});}
+      w.DiarioScreeners.metricasPublicas('BR',tks).then(async r=>{SA.rows=r?.rows||[];try{await w.DiarioDados?.garantirPrecos?.(tks,'BR')}catch(_){}}) /* v1652: preço único dos seus ativos */.catch(()=>{SA.rows=[];}).finally(()=>{SA.busy=false;try{jrPinta()}catch(_){}});}
     if(!SA.rows?.length)return SA.busy?'<section class="jrsec"><h3>Seus ativos · preço teto</h3><p class="sm mut">Carregando…</p></section>':'';
     const nf=(x,d=2)=>x==null||!Number.isFinite(x)?'—':Number(x).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-    const L=SA.rows.map(r=>{const v=V.valuationBR(r,{manual:tetos[r.ticker]||null});return {tk:r.ticker,px:r.preco_referencia,teto:v?.methods?.proprio,mg:v?.margins?.proprio,est:!!v?.estimados?.proprio,bazin:v?.methods?.bazin,graham:v?.methods?.graham}}).filter(x=>x.teto!=null).sort((a,b)=>(b.mg??-999)-(a.mg??-999));
+    /* v1652: preço = preço único do app; P/L, P/VP e DY refeitos por ele (DiarioDados.reprecificar) antes do preço teto e da margem. */
+    const D=w.DiarioDados,unico=r=>{if(!D?.px)return r;const px=D.px(r.ticker,'BR',r.preco_referencia);if(!(px>0)||px===Number(r.preco_referencia))return r;const c={...r};try{D.reprecificar(c,px)}catch(_){}c.preco_referencia=px;return c};
+    const L=SA.rows.map(unico).map(r=>{const v=V.valuationBR(r,{manual:tetos[r.ticker]||null});return {tk:r.ticker,px:r.preco_referencia,teto:v?.methods?.proprio,mg:v?.margins?.proprio,est:!!v?.estimados?.proprio,bazin:v?.methods?.bazin,graham:v?.methods?.graham}}).filter(x=>x.teto!=null).sort((a,b)=>(b.mg??-999)-(a.mg??-999));
     if(!L.length)return '';
     return '<details class="jrsec jr841 jr-gaveta"><summary>Seus ativos · preço teto <span class="jr-gaveta-n">('+L.length+')</span></summary><div class="jrvtab"><table><thead><tr><th>Ativo</th><th>Preço</th><th>Preço teto</th><th>Margem</th><th>Bazin</th><th>Graham</th></tr></thead><tbody>'+
       L.map(x=>'<tr><td><b>'+esc(x.tk)+'</b></td><td>'+nf(x.px)+'</td><td>'+nf(x.teto)+(x.est?' <small class="mut">est.</small>':'')+'</td><td class="'+(x.mg>0?'g':'r')+'">'+(x.mg>0?'+':'')+nf(x.mg,1)+'%'+(x.mg>0?' · abaixo do teto':'')+'</td><td>'+nf(x.bazin)+'</td><td>'+nf(x.graham)+'</td></tr>').join('')+

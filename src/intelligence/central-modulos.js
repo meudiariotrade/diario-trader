@@ -81,7 +81,11 @@
     return { itens: L, contradicoes, naoConfirmadas: L.filter((x) => x.validacao === 'fonte_unica').length };
   }
   function eventosRadar(tk, o = {}) { try { return Array.isArray(o.radar) ? o.radar : (w.DiarioRadarEventos?.doAtivo?.(tk) || []); } catch { return []; } }
-  function precoVivo(tk) { try { const q = w.TRM?.melhorPx?.(tk); return q && q.px > 0 ? q : null; } catch { return null; } }
+  // v1652: TRM.melhorPx já devolve o preço único (DiarioPreco) para ações; sem TRM, o próprio DiarioPreco.
+  function precoVivo(tk) {
+    try { const q = w.TRM?.melhorPx?.(tk); if (q && q.px > 0) return q; } catch {}
+    try { const q = w.DiarioPreco?.get?.(tk); return q && q.px > 0 ? q : null; } catch { return null; }
+  }
   function dossiesCom(tk) {
     try {
       const L = w.DiarioAureaInvestigacao?.carregarDossies?.() || [];
