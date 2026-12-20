@@ -10731,12 +10731,12 @@ html:root body #app #cfg1657 .cfg1657-head h1{margin:0!important;font-size:22px!
 html:root body #app #cfg1657 .cfg1657-head p{margin:6px 0 12px!important;font-size:13px!important;line-height:1.5!important;color:var(--cfg-sub)!important}
 html:root body #app #cfg1657 .cfg1657-tabs{display:grid!important;position:static!important;visibility:visible!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px;padding:0;border:0;background:none}
 html:root body #app #cfg1657 .cfg1657-tabs>[role=tab]{display:flex!important;align-items:center;justify-content:center;min-width:0;min-height:44px;margin:0;padding:8px 10px;border-radius:10px;border:1px solid var(--cfg-line);background:var(--cfg-tile);color:var(--ui-title,#E2E8F0);font:600 13px/1.25 system-ui,-apple-system,sans-serif;text-align:center;white-space:normal;word-break:normal;overflow-wrap:normal;cursor:pointer;touch-action:manipulation;box-shadow:none;transition:none}
-html:root body #app #cfg1657 .cfg1657-tabs>[role=tab][aria-selected=true]{background:rgba(251,191,36,.16);border-color:rgba(245,158,11,.62);color:var(--ui-num,#FFFFFF)}
+html:root body #app #cfg1657 .cfg1657-tabs>[role=tab]:is(:hover,:focus,:active){background:var(--cfg-tile)!important;color:var(--ui-title,#E2E8F0)!important;border-color:var(--cfg-line)!important}
+html:root body #app #cfg1657 .cfg1657-tabs>[role=tab][aria-selected=true]{background:rgba(251,191,36,.16)!important;border-color:rgba(245,158,11,.62)!important;color:var(--ui-num,#FFFFFF)!important}
 html:root body #app #cfg1657 .cfg1657-tabs>[role=tab]:focus-visible,html:root body #app #cfg1657 .cfg1657-link:focus-visible,html:root body #app #cfg1657 .cfg1657-painel:focus-visible{outline:2px solid #F59E0B;outline-offset:2px}
 html:root body #app #cfg1657 .cfg1657-painel[hidden]{display:none!important}
 html:root body #app #cfg1657 .cfg1657-painel{display:block;min-width:0}
-html:root body #app #cfg1657 .cfg1657-ph h2{margin:0!important;font-size:18px!important;line-height:1.3;color:var(--ui-title,#E2E8F0)!important;border:0!important;padding:0!important;min-height:0!important;cursor:default}
-html:root body #app #cfg1657 .cfg1657-ph p{margin:4px 0 12px!important;font-size:13px!important;line-height:1.5;color:var(--cfg-sub)!important}
+html:root body #app #cfg1657 p.cfg1657-ph{margin:0 0 12px!important;font-size:13px!important;line-height:1.5;color:var(--cfg-sub)!important}
 html:root body #app #cfg1657 .cfg1657-links{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 12px}
 html:root body #app #cfg1657 .cfg1657-link{display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:56px;margin:0;padding:12px 16px;border-radius:12px;border:1px solid rgba(172,132,57,.75);background:var(--cfg-tile);color:var(--ui-title,#E2E8F0);text-align:left;cursor:pointer;touch-action:manipulation;white-space:normal}
 html:root body #app #cfg1657 .cfg1657-link b{display:block;font-size:14px;line-height:1.3}
@@ -10752,9 +10752,9 @@ html:root body #app #cfg1657 .cfg1657-links{grid-template-columns:repeat(auto-fi
 html:root body #app #cfg1657 .cfg1657-blocos{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
 }
 html[data-v427-tema=claro] body #app #cfg1657{--cfg-sub:#4F4A3F;--cfg-line:rgba(26,27,30,.16);--cfg-tile:#FBFAF6}
-html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab]{color:#1A1B1E}
-html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab][aria-selected=true]{background:rgba(245,158,11,.18);border-color:#876931;color:#14151A}
-html[data-v427-tema=claro] body #app #cfg1657 :is(.cfg1657-head h1,.cfg1657-ph h2){color:#14151A!important}
+html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab],html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab]:is(:hover,:focus,:active){background:#FBFAF6!important;color:#1A1B1E!important;border-color:rgba(26,27,30,.16)!important}
+html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-tabs>[role=tab][aria-selected=true]{background:#F3DFB8!important;border-color:#876931!important;color:#14151A!important}
+html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-head h1{color:#14151A!important}
 html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-link{border-color:#876931;color:#1A1B1E}
 html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-link>span[aria-hidden]{color:#705729}
 @media(prefers-reduced-transparency:reduce){html:root body #app #cfg1657{--cfg-tile:#17181a}}

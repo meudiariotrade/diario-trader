@@ -32,6 +32,10 @@ function montaDom() {
   return w;
 }
 const desenha = (w, rota) => { w.eval(`tab=${JSON.stringify(rota)}`); w.dispatchEvent(new w.Event('diario:render')); };
+function temNavegador() {
+  if (process.env.CHROMIUM_PATH || fs.existsSync('/usr/bin/chromium')) return true;
+  try { return fs.existsSync(require('playwright').chromium.executablePath()); } catch { return false; }
+}
 const abaDe = (w, sel) => w.document.querySelector(sel)?.closest('.cfg1657-painel')?.id.replace('cfg1657-p-', '');
 
 test('v1657: cada bloco de Configurações vai para a sub-aba do seu tema e nada é apagado', { skip: !fs.existsSync(path.join(raiz, 'node_modules/jsdom')) }, () => {
@@ -53,6 +57,8 @@ test('v1657: cada bloco de Configurações vai para a sub-aba do seu tema e nada
   // Aparência, segurança e gestão.
   for (const sel of ['#ms-modo', '#tema', '#cores', '#pc', '#pcnota', '#inicard', '#dens', '#densp']) assert.equal(abaDe(w, sel), 'preferencias', sel);
   assert.equal(d.querySelector('#cfg1657-p-preferencias .cfg1657-blocos').firstElementChild.id, 'ms-modo', 'Modo do aplicativo abre a sub-aba Aparência');
+  // Alertas: o cartão de alertas primeiro, depois WhatsApp e Siri.
+  assert.deepEqual([...d.querySelectorAll('#cfg1657-p-alertas .cfg1657-blocos > *')].map((n) => n.id || n.className), ['m355-alerts-link', 'atl842', 'cfg1657-bloco']);
   assert.equal(abaDe(w, '#lkc'), 'seguranca');
   assert.equal(abaDe(w, '#parceiro'), 'gestao');
   assert.equal(abaDe(w, '#familia'), 'gestao');
@@ -90,6 +96,10 @@ test('v1657: trocar de sub-aba, teclado, blocos que chegam depois e volta de uma
   const bk = d.createElement('section'); bk.id = 'v512-bk'; d.querySelector('.dt395-native-mais').appendChild(bk);
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(abaDe(w, '#v512-bk'), 'conta');
+  // O diagnóstico de fontes (posto no fim do #app, fora da lista) vai para Status do sistema.
+  const dg = d.createElement('details'); dg.id = 'diagnostico-contexto'; d.getElementById('app').appendChild(dg);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(abaDe(w, '#diagnostico-contexto'), 'sistema');
   // Sai para Status do sistema e volta: abre a sub-aba Status do sistema.
   desenha(w, 'status');
   desenha(w, 'mais');
@@ -112,7 +122,7 @@ test('v1657: o cartão principal de Configurações não depende do render sínc
   assert.match(ler('src/app-theme.css'), /v1657 — Configurações por tema/);
 });
 
-test('v1657 (navegador): Mais › Configurações abre na tela principal mesmo com a animação de troca de tela', { timeout: 120000, skip: !fs.existsSync(path.join(raiz, 'node_modules/playwright')) }, async () => {
+test('v1657 (navegador): Mais › Configurações abre na tela principal mesmo com a animação de troca de tela', { timeout: 120000, skip: !temNavegador() }, async () => {
   const { withApp } = require('./helpers/app.cjs');
   await withApp(async (browser, base) => {
     for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {

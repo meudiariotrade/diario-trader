@@ -51,6 +51,15 @@
   // Fica fora das sub-abas (escondido, nunca apagado): o cartão antigo de atalhos (vira os botões das sub-abas),
   // o título "Preferências" (cada sub-aba tem o seu) e a Máquina do Tempo (é do Mercado: Mercado › Tempo).
   const FORA = ["#dt414-settings", ".mt1341-mais-link", ".platform-area"];
+  // Ordem dentro de cada sub-aba, mesmo quando um bloco chega depois (Atalhos do iPhone, backups).
+  const ORDEM = ["#ms-modo", '[data-cfg-bloco^="Aparência"]', '[data-cfg-bloco^="No computador"]', "#inicard", '[data-cfg-bloco^="Densidade"]',
+    ".m355-alerts-link", "#atl842", '[data-cfg-bloco^="Atalhos da Siri"]', '[data-cfg-bloco^="Parceiro"]', '[data-cfg-bloco^="Modo fam"]'];
+  const posicao = (el) => { const i = ORDEM.findIndex((sel) => el.matches(sel)); return i < 0 ? ORDEM.length : i; };
+  function coloca(alvo, el) {
+    const k = posicao(el);
+    const depois = [...alvo.children].find((n) => n !== el && posicao(n) > k);
+    depois ? alvo.insertBefore(el, depois) : alvo.appendChild(el);
+  }
 
   let abaAtual = "conta";
   let ultimaRota = null;
@@ -105,7 +114,7 @@
             `<button type="button" class="cfg1657-link" data-dt414-go="${rota}"><span><b>${esc(t)}</b><small>${esc(s)}</small></span><span aria-hidden="true">›</span></button>`,
         )
         .join("");
-      return `<div role="tabpanel" id="cfg1657-p-${id}" class="cfg1657-painel" aria-labelledby="cfg1657-t-${id}" tabindex="0" hidden><header class="cfg1657-ph"><h2>${esc(nome)}</h2><p>${esc(sub)}</p></header>${links ? `<div class="cfg1657-links">${links}</div>` : ""}<div class="cfg1657-blocos"></div></div>`;
+      return `<div role="tabpanel" id="cfg1657-p-${id}" class="cfg1657-painel" aria-labelledby="cfg1657-t-${id}" tabindex="0" hidden><p class="cfg1657-ph">${esc(sub)}</p>${links ? `<div class="cfg1657-links">${links}</div>` : ""}<div class="cfg1657-blocos"></div></div>`;
     }).join("");
     box.innerHTML = `<header class="cfg1657-head"><h1>Configurações</h1><p>Escolha um tema. Cada parte do aplicativo fica no seu lugar.</p></header><div class="cfg1657-tabs" role="tablist" aria-label="Temas de Configurações">${abas}</div>${paineis}`;
     return box;
@@ -180,14 +189,16 @@
             limpaSimples(n);
             sec.appendChild(n);
           }
-          destino(aba).appendChild(sec);
+          coloca(destino(aba), sec);
           continue;
         }
         const aba = abaDoElemento(el) || "preferencias";
         limpaSimples(el);
-        // O Modo do aplicativo abre a sub-aba Aparência, mesmo quando chega depois dos outros blocos.
-        el.id === "ms-modo" ? destino(aba).prepend(el) : destino(aba).appendChild(el);
+        coloca(destino(aba), el);
       }
+      // O diagnóstico de fontes é posto no fim do #app (fora da lista): vai para Status do sistema.
+      const diag = appVivo()?.querySelector("#diagnostico-contexto");
+      if (diag && !box.contains(diag)) coloca(destino("sistema"), diag);
       mostra(abaAtual, false);
     } finally {
       ocupado = false;
