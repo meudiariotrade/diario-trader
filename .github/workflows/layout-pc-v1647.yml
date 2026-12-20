@@ -19,6 +19,7 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/v1644-funcoes-bloomberg.test.cjs && exit 1
       - name: Navegador
         run: |
           browser="$(command -v google-chrome || command -v chromium || true)"
