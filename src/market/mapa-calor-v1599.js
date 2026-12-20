@@ -775,8 +775,8 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     const peso = n => 0.45 + Math.ceil(n / pl); // cabeçalho ≈ meia linha de blocos
     const total = secs.reduce((a, s) => a + peso(s.ativos.length), 0);
     const alvo = total / cols;
-    // Bloco maior que ~70% da altura média de uma coluna vira partes do mesmo tamanho.
-    const maxLinhas = Math.max(3, Math.floor(alvo * 0.7));
+    // Bloco maior que ~50% da altura média de uma coluna vira partes do mesmo tamanho.
+    const maxLinhas = Math.max(3, Math.floor(alvo * 0.5));
     const pedacos = [];
     for (const sec of secs) {
       const linhas = Math.ceil(sec.ativos.length / pl);
@@ -788,12 +788,15 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
         if (ativos.length) pedacos.push({ ...sec, ativos, parte: [i + 1, n] });
       }
     }
+    // Maiores primeiro, cada um na coluna mais baixa; depois cada coluna volta à ordem original dos setores.
     const colunas = Array.from({ length: cols }, () => ({ h: 0, itens: [] }));
-    for (const p of pedacos) {
+    pedacos.forEach((p, i) => { p.ordem = i; });
+    for (const p of pedacos.slice().sort((a, b) => peso(b.ativos.length) - peso(a.ativos.length) || a.ordem - b.ordem)) {
       const c = colunas.reduce((m, x) => (x.h < m.h - 0.01 ? x : m), colunas[0]);
       c.itens.push(p);
       c.h += peso(p.ativos.length);
     }
+    for (const c of colunas) c.itens.sort((a, b) => a.ordem - b.ordem);
     return `<div class="mc1599-grid mc1647-cols" style="--mc-cols:${cols}" data-mc-pl="${pl}">${colunas.map(c => `<div class="mc1647-col">${c.itens.map(secHtml).join('')}</div>`).join('')}</div>`;
   }
 
