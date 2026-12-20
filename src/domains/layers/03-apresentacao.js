@@ -3490,15 +3490,28 @@ try {
       const local = fold.parentElement === aside ? aside : fold.parentElement === main ? main : null;
       let alvo = null;
       if (innerWidth >= 1024) {
-        const hf = fold.offsetHeight + 12,
-          hm = main.offsetHeight - (local === main ? hf : 0),
-          ha = aside.offsetHeight - (local === aside ? hf : 0);
-        const opcoes = [[Math.abs(hm - ha), null], [Math.abs(hm - (ha + hf)), aside], [Math.abs(hm + hf - ha), main]];
+        /* A altura da caixa muda com a largura: mede como ficaria em cada coluna. */
+        const altura = (col) => {
+          if (fold.parentElement === col) return fold.offsetHeight + 12;
+          const w0 = fold.style.width, na = fold.classList.contains("dt1647-na-coluna");
+          fold.classList.add("dt1647-na-coluna");
+          fold.style.width = col.clientWidth + "px";
+          const h = fold.offsetHeight + 12;
+          fold.style.width = w0;
+          fold.classList.toggle("dt1647-na-coluna", na);
+          return h;
+        };
+        const hAtual = local ? fold.offsetHeight + 12 : 0,
+          hm = main.offsetHeight - (local === main ? hAtual : 0),
+          ha = aside.offsetHeight - (local === aside ? hAtual : 0),
+          hfA = altura(aside),
+          hfM = altura(main);
+        const opcoes = [[Math.abs(hm - ha), null], [Math.abs(hm - (ha + hfA)), aside], [Math.abs(hm + hfM - ha), main]];
         /* Só troca de lugar quando ganha mais de 40px, para não ficar pulando. */
         const atual = opcoes.find((o) => o[1] === local);
         opcoes.sort((a, b) => a[0] - b[0]);
         alvo = atual && atual[0] - opcoes[0][0] <= 40 ? local : opcoes[0][1];
-        fold.dataset.v1647med = hm + "," + ha + "," + hf;
+        fold.dataset.v1647med = hm + "," + ha + "," + hfA + "," + hfM;
       }
       if (alvo === local) return;
       if (alvo) alvo.appendChild(fold);
