@@ -109,7 +109,8 @@ test('v1621: payload TradingView usa index_filters e fallback Cboe decodifica SP
   const urlsChamadas = [];
   const mockResponder = (body, _req, _env, status = 200) => ({ status, body });
 
-  const hoje = new Date();
+  // v1657: vencimento de amanhã. Com o de hoje o teste falhava depois das 21h UTC (contratoVivo: o contrato já venceu).
+  const hoje = new Date(Date.now() + 864e5);
   const yy = String(hoje.getUTCFullYear()).slice(-2);
   const mm = String(hoje.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(hoje.getUTCDate()).padStart(2, '0');
