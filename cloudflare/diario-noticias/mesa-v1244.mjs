@@ -119,11 +119,47 @@ export function medirReacao(series, t0, agora = Date.now()) {
   return out;
 }
 
+/* v1656: foto de cada notícia da Mesa. 1º a foto que o feed da matéria trouxe (snap.itens, ligada pelo link);
+   sem ela, a og:image da página da matéria, poucas por rodada e uma tentativa a cada 6 h. Sem foto, fica vazio
+   (o app mostra foto do tema e do país, ou nenhuma). */
+export const OG_POR_RODADA_V1656 = 6;
+const OG_RETENTA_MS_V1656 = 6 * 3600000;
+const IMG_LIXO_V1656 = /feedburner|gravatar|s\.w\.org|\/emoji|pixel|tracking|doubleclick|\/ads?\/|profile_images|\/avatars?\/|logo|1x1|spacer|blank\.gif|default-?(?:og|share|image)|placeholder/i;
+export function imgValidaV1656(u) {
+  const x = String(u || '').trim().replace(/&amp;/g, '&');
+  return /^https:\/\/[^\s"'<>]+$/.test(x) && x.length <= 400 && !IMG_LIXO_V1656.test(x) ? x : '';
+}
+export function fotoDoFeedV1656(e, porLink) {
+  const fontes = (e?.fontes || []).slice().sort((a, b) => ts(b.publicadoEm) - ts(a.publicadoEm));
+  for (const f of fontes) { const u = imgValidaV1656(porLink.get(f.url)); if (u) return u; }
+  return '';
+}
+export function lerOgImageV1656(html) {
+  const h = String(html || '').slice(0, 300000);
+  for (const nome of ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']) {
+    const n = nome.replace(/:/g, '\\:');
+    const re1 = new RegExp('<meta\\b[^>]*(?:property|name)=["\']' + n + '["\'][^>]*\\bcontent=["\']([^"\']+)["\']', 'i');
+    const re2 = new RegExp('<meta\\b[^>]*\\bcontent=["\']([^"\']+)["\'][^>]*(?:property|name)=["\']' + n + '["\']', 'i');
+    const u = imgValidaV1656((re1.exec(h) || re2.exec(h) || [])[1]);
+    if (u) return u;
+  }
+  return '';
+}
+function linkDaMateriaV1656(e) {
+  return (e?.fontes || []).map(f => String(f.url || '')).find(u => /^https:\/\//.test(u) && !/^https:\/\/(?:news\.google\.com|(?:www\.)?(?:x|twitter)\.com|fxtwitter\.com)\//i.test(u)) || '';
+}
+async function ogImageV1656(fetcher, url) {
+  const r = await fetcher(url, { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; DiarioTraderPublicFeed/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(4000) });
+  if (!r.ok || !/text\/html/i.test(r.headers.get('content-type') || 'text/html')) return '';
+  return lerOgImageV1656(await r.text());
+}
+
 /** Roda no cron depois que o snapshot de notícias é gravado. */
-export async function mesaCronV1244(env, snap, agora = Date.now()) {
+export async function mesaCronV1244(env, snap, agora = Date.now(), fetcher = globalThis.fetch) {
   if (!env?.NEWS_CACHE || !Array.isArray(snap?.eventos)) return null;
   const antes = await env.NEWS_CACHE.get(MESA_KV, 'json').catch(() => null);
   const velhos = new Map((antes?.itens || []).map(x => [x.id, x]));
+  const porLink = new Map((Array.isArray(snap?.itens) ? snap.itens : []).filter(x => x?.l && x?.img).map(x => [x.l, x.img]));
   const itens = [];
   for (const e of snap.eventos) {
     if (!e?.id || !e.titulo || agora - ts(e.ultimaAtualizacao) > 36 * 3600000) continue;
@@ -135,6 +171,8 @@ export async function mesaCronV1244(env, snap, agora = Date.now()) {
       fontes: (e.fontes || []).slice(-6).map(f => ({ nome: curto(f.nome || f.fonte || '', 60), url: f.url, publicadoEm: f.publicadoEm, titulo: curto(f.titulo || '', 200) })),
       ia: v?.ia && v.titulo === curto(e.titulo, 240) ? v.ia : null,
       reacao: v?.reacao || null,
+      img: fotoDoFeedV1656(e, porLink) || imgValidaV1656(v?.img) || '',
+      imgBusca: v?.imgBusca || null,
     });
   }
   itens.sort((a, b) => b.nota - a.nota || ts(b.ultima) - ts(a.ultima));
@@ -145,6 +183,16 @@ export async function mesaCronV1244(env, snap, agora = Date.now()) {
     await Promise.all(SERIES.map(async s => { series[s.k] = await velas(fetch, s.sym).catch(() => []); }));
     for (const it of precisam.slice(0, 10)) it.reacao = medirReacao(series, ts(it.primeira), agora) || it.reacao;
   }
+  // v1656: og:image da matéria para as notícias da Mesa que o feed trouxe sem foto (as de maior nota primeiro).
+  const semFoto = itens.slice(0, MAX_ITENS).filter(it => !it.img && agora - ts(it.imgBusca) >= OG_RETENTA_MS_V1656)
+    .map(it => ({ it, url: linkDaMateriaV1656(it) })).filter(x => x.url).slice(0, OG_POR_RODADA_V1656);
+  if (semFoto.length && env.FOTO_OG !== '0') {
+    await Promise.all(semFoto.map(async ({ it, url }) => {
+      it.imgBusca = new Date(agora).toISOString();
+      try { it.img = await ogImageV1656(fetcher, url) || ''; } catch { /* sem foto: o app decide pelo tema */ }
+    }));
+  }
+  for (const it of itens) { if (!it.img) delete it.img; if (!it.imgBusca) delete it.imgBusca; }
   let feitas = 0;
   for (const it of itens) {
     if (feitas >= MAX_IA_POR_RODADA) break;
