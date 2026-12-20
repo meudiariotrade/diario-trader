@@ -66,6 +66,8 @@
     ntFiltro: '',   // '' | crit | forte | vivo
     ntTicker: '',   // filtro por ticker quente
     ntBusca: '', ntBuscaOn: false, sinteseOn: false,
+    ntOrdem: 'tempo', // v1647: tempo (Ao Vivo) | nota
+    ntLimite: 60,
     agModo: 'econ', // econ | balancos
     falando: false,
   };
@@ -130,6 +132,68 @@
       }
     } catch {}
     return out;
+  }
+
+  /* ---------- v1647: Mesa + Wire numa lista só ----------
+   * O Wire (Mercado › Notícias, portais, X, Finnhub, CVM…) entra na mesma lista da Mesa, sem repetir a
+   * mesma manchete. Nenhuma fonte fica de fora: tudo que o Wire trouxe aparece aqui, com o símbolo da fonte. */
+  const chaveTit = t => sem(t).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 12).join(' ');
+  const hashTxt = t => { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
+  const TICKER_ALIAS = [[/\bpetrobras\b/i, 'PETR4'], [/\bvale\b/i, 'VALE3'], [/\bita[uú]\b/i, 'ITUB4'], [/\bbradesco\b/i, 'BBDC4'], [/\bbanco do brasil\b/i, 'BBAS3'], [/\bweg\b/i, 'WEGE3'], [/\bambev\b/i, 'ABEV3'], [/\bsuzano\b/i, 'SUZB3'], [/\blocaliza\b/i, 'RENT3'], [/\bbitcoin\b|\bbtc\b/i, 'BTC']];
+  function tickersDoTitulo(t) {
+    const set = new Set((String(t || '').match(/\b[A-Z]{4}(?:3|4|5|6|11)\b/g) || []));
+    for (const [re, tk] of TICKER_ALIAS) if (re.test(t)) set.add(tk);
+    return [...set].slice(0, 3);
+  }
+  let wireCache = { ref: null, chaves: '', itens: [] };
+  function wireItens(mesaItens) {
+    const lista = g(() => MKT.items, null);
+    if (!Array.isArray(lista) || !lista.length) return [];
+    const chavesMesa = new Set();
+    for (const it of mesaItens) { chavesMesa.add(chaveTit(it.titulo)); if (it.ia?.titulo_pt) chavesMesa.add(chaveTit(it.ia.titulo_pt)); }
+    const assinatura = mesaItens.length + ':' + (mesaItens[0]?.id || '');
+    if (wireCache.ref === lista && wireCache.chaves === assinatura) return wireCache.itens;
+    const vistos = new Set(), out = [];
+    for (const n of lista) {
+      const t = String(n?.t || '').trim();
+      if (!t) continue;
+      const k = chaveTit(t);
+      if (!k || chavesMesa.has(k) || vistos.has(k)) continue;
+      vistos.add(k);
+      const ms = typeof n.d === 'number' ? n.d : Date.parse(n.d);
+      const quando = Number.isFinite(ms) ? new Date(ms).toISOString() : '';
+      const url = /^https:\/\//.test(String(n.l || '')) ? String(n.l) : '';
+      const fonte = String(n.a || 'Wire').trim();
+      const cats = Array.isArray(n.c) ? n.c.map(String) : [];
+      out.push({ id: 'w:' + hashTxt(k), titulo: t, fonte, wire: true, ultima: quando, primeira: quando, nota: 0, cats,
+        urgente: cats.some(c => sem(c) === 'urgente'), img: n.img, ativos: tickersDoTitulo(t),
+        fontes: url ? [{ nome: fonte, url }] : [] });
+    }
+    wireCache = { ref: lista, chaves: assinatura, itens: out };
+    return out;
+  }
+  /* Lista da Central: Mesa + Wire, a mais recente primeiro (ou por nota, se você escolher). */
+  function todosItens() {
+    const mesa = st.mesa?.itens || [];
+    const lista = mesa.concat(wireItens(mesa));
+    const t = it => Date.parse(it.ultima || it.primeira || 0) || 0;
+    return st.ntOrdem === 'nota'
+      ? lista.slice().sort((a, b) => (b.nota | 0) - (a.nota | 0) || t(b) - t(a))
+      : lista.slice().sort((a, b) => t(b) - t(a));
+  }
+  const acharItem = id => todosItens().find(x => String(x.id) === String(id));
+  /* Símbolo da fonte (o mesmo do Wire): InfoMoney, Investing, CNBC, X, CVM… */
+  function fonteDe(it) {
+    if (it.wire) return it.fonte || 'Wire';
+    const f = (it.fontes || []).find(x => x && x.nome) || null;
+    return (f && f.nome) || it.fonte || '';
+  }
+  function seloFonte(it) {
+    const nome = fonteDe(it);
+    if (!nome) return '';
+    const logo = g(() => root.mkNewsLogoBadge?.(nome), '') || '';
+    const extras = !it.wire && it.nFontes > 1 ? ` <small>+${it.nFontes - 1}</small>` : '';
+    return `<span class="mtv-efonte">${logo}<span>${esc(nome)}</span>${extras}</span>`;
   }
 
   /* ---------- números do dado (código calcula) ---------- */
@@ -366,8 +430,10 @@
     const idadeMin = Math.max(0, (Date.now() - Date.parse(it.ultima || 0)) / 60000);
     const lida = st.lidas.includes(it.id);
     const nova = idadeMin <= 20 && !lida;
-    const tagCls = it.nota >= 75 ? 'r' : it.nota >= 60 ? 'am' : 'bl';
-    const tagTxt = it.nota >= 75 ? `${it.nota} · BREAKING` : it.nota >= 60 ? `${it.nota} · DESTAQUE` : `${it.nota} · MESA`;
+    // v1647: notícia do Wire mostra a editoria (Ações, Macro…) no lugar da nota da Mesa.
+    const catWire = it.wire ? (it.urgente ? 'URGENTE' : String((it.cats || []).find(c => sem(c) !== 'urgente') || 'WIRE').toUpperCase().slice(0, 18)) : '';
+    const tagCls = it.wire ? (it.urgente ? 'r' : 'bl') : it.nota >= 75 ? 'r' : it.nota >= 60 ? 'am' : 'bl';
+    const tagTxt = it.wire ? catWire : it.nota >= 75 ? `${it.nota} · BREAKING` : it.nota >= 60 ? `${it.nota} · DESTAQUE` : `${it.nota} · MESA`;
     const reacChips = it.reacao?.ativos
       ? Object.entries(it.reacao.ativos).map(([k, v]) => `<span class="mtv-rc ${v.r15 > 0 ? 'g' : v.r15 < 0 ? 'r' : ''}">${k === 'ibov' ? 'IBOV' : 'USD'} ${esc(pc(v.r15))}</span>`).join('')
       : '';
@@ -382,6 +448,7 @@
         ${naCart ? '<span class="mtv-etag am">🛡 CARTEIRA</span>' : ''}
         ${reacChips}
       </div>
+      ${seloFonte(it)}
       <h4 class="mtv-ecard-tit">${esc(t)}</h4>
       <div class="mtv-ecard-foot">
         <span class="mtv-ecard-meta">${esc(tempoRel(it.ultima))}${it.nFontes > 1 ? ' · ' + it.nFontes + ' fontes' : ''}${ativos.length ? ' · ' + ativos.slice(0, 3).map(a => `<b class="mtv-mtk${carteiraSet?.has(a) ? ' g' : ''}">${esc(a)}</b>`).join(' ') : ''}</span>
@@ -398,7 +465,7 @@ ${it.ia?.acompanhar ? `<p><b>Acompanhar.</b> ${esc(it.ia.acompanhar)}</p>` : ''}
 ${it.reacao ? `<p class="mtv-reacao"><b>Reação medida.</b> ${esc(it.reacao.texto || '')}</p>` : ''}
 ${ativos.length ? `<div class="mtv-chips">${ativos.map(a => `<button type="button" class="chip${carteiraSet?.has(a) ? ' g' : ''}" data-mtv-tk="${esc(a)}" title="Abrir ${esc(a)} no Research">${esc(a)}</button>`).join('')}</div>` : ''}
 ${comAcoes ? `<div class="mtv-acts"><button type="button" class="mtv-act pri" data-mtv-aurea="${esc(it.id)}">✦ Perguntar à Áurea</button>${tkPri ? `<button type="button" class="mtv-act" data-mtv-tk="${esc(tkPri)}">📈 Ver ${esc(tkPri)}</button>` : ''}<button type="button" class="mtv-act" data-mtv-diario="${esc(it.id)}">📌 Salvar no Diário</button></div>` : ''}
-<p class="sm mut"><b>Por que essa nota:</b> ${esc((it.motivos || []).join(' · ') || 'sem sinais fortes')}.${it.ia?.resumo ? ' Texto escrito por IA a partir das fontes; confira nos links.' : ''}</p>
+${it.wire ? `<p class="sm mut"><b>Fonte:</b> ${esc(fonteDe(it))} · chegou pelo Wire, sem nota da Mesa. Toque no link para ler a matéria.</p>` : `<p class="sm mut"><b>Por que essa nota:</b> ${esc((it.motivos || []).join(' · ') || 'sem sinais fortes')}.${it.ia?.resumo ? ' Texto escrito por IA a partir das fontes; confira nos links.' : ''}</p>`}
 <div class="mtv-fontes">${fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.nome || 'Fonte')}</a>`).join('')}</div>
 </div>` : ''}</article>`;
   }
@@ -588,11 +655,11 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
     const colFeed = `<div class="mtv-dcard mtv-dcard-feed">
   <div class="mtv-dcard-hd">
     <b><span class="mtv-dot-vivo"></span> Ao Vivo · Mesa &amp; Wire (${filtrados.length})</b>
-    <span class="sm mut">${st.mesa ? esc(hora(st.mesa.atualizadoEm)) : ''}</span>
+    <span class="mtv-dord" role="group" aria-label="Ordem das notícias"><button type="button" data-mtv-ordem="tempo" aria-pressed="${st.ntOrdem !== 'nota'}" class="${st.ntOrdem !== 'nota' ? 'on' : ''}">Recentes</button><button type="button" data-mtv-ordem="nota" aria-pressed="${st.ntOrdem === 'nota'}" class="${st.ntOrdem === 'nota' ? 'on' : ''}">Relevância</button><span class="sm mut">${st.mesa ? esc(hora(st.mesa.atualizadoEm)) : ''}</span></span>
   </div>
   ${(dados.length || prox.length) ? `<div class="mtv-dados mtv-dados-desk">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''}</div>`; }).join('')}${prox.map(e => `<div class="mtv-dado is-prox"><span class="mtv-pais">⏰ ${esc(hora(e.em))}</span> <b>${esc(e.p)} · ${esc(e.t)}</b></div>`).join('')}</div>` : ''}
   <div class="mtv-dfeed-list">
-    ${!st.mesa ? '<p class="sm mut">Carregando a redação de notícias…</p>' : filtrados.length ? filtrados.slice(0, 32).map(it => card(it, st.aberto === it.id, cart, true)).join('') : '<p class="sm mut">Nenhuma notícia encontrada para este filtro.</p>'}
+    ${!st.mesa && !filtrados.length ? '<p class="sm mut">Carregando a redação de notícias…</p>' : filtrados.length ? filtrados.slice(0, st.ntLimite || 60).map(it => card(it, st.aberto === it.id, cart, true)).join('') + (filtrados.length > (st.ntLimite || 60) ? `<button type="button" class="mtv-dmais" data-mtv-mais="1">Mostrar mais ${Math.min(60, filtrados.length - (st.ntLimite || 60))} notícias</button>` : '') : '<p class="sm mut">Nenhuma notícia encontrada para este filtro.</p>'}
   </div>
 </div>`;
 
@@ -654,7 +721,9 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
   }
 
   function blocoCentralNoticias() {
-    const todos = st.mesa?.itens || [];
+    // v1647: Wire e CVM saíram do submenu: o Wire entrou na lista Ao Vivo e o CVM virou filtro ao lado de Commodities.
+    if (st.ntModo === 'wire' || st.ntModo === 'cvm') { if (st.ntModo === 'cvm') st.ntDriver = 'emp'; st.ntModo = 'mesa'; }
+    const todos = todosItens();
     const cart = meusAtivos();
     const dados = dadosHoje();
     const prox = agendaAgora();
@@ -662,7 +731,6 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
 
     const drvObj = DRIVERS.find(x => x.id === st.ntDriver) || null;
     const filtrados = todos.filter(it => {
-      if (st.ntModo === 'cvm' && !casaDriver(it, DRIVERS.find(x => x.id === 'emp'))) return false;
       if (st.ntModo === 'carteira' && !(it.ativos || []).some(a => cart.has(a))) return false;
       if (drvObj && !casaDriver(it, drvObj)) return false;
       if (st.ntFiltro === 'crit' && (it.nota | 0) < 75) return false;
@@ -692,15 +760,11 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
       ['bomdia', 'Bom Dia'],
       ['fechamento', 'Fechamento'],
       ['carteira', `Carteira (${nCart})`],
-      ['cvm', `CVM (${nCvm})`],
-      ['wire', 'Wire'],
     ];
 
-    const ehFeed = ['mesa', 'cvm', 'carteira'].includes(st.ntModo);
+    const ehFeed = ['mesa', 'carteira'].includes(st.ntModo);
     let corpoHtml = '';
-    if (st.ntModo === 'wire') {
-      corpoHtml = '';
-    } else if (st.ntModo === 'revista') {
+    if (st.ntModo === 'revista') {
       corpoHtml = typeof root.RevistaTecnica?.shell === 'function'
         ? `<div class="mtv-jr-inline mtv-rv-inline">${root.RevistaTecnica.shell()}</div>`
         : '<p class="sm mut">Carregando Revista de Fim de Semana…</p>';
@@ -719,16 +783,18 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
       corpoHtml = typeof jrRenderEstudio === 'function'
         ? `<div class="mtv-jr-inline" id="mtv-estudio-inline">${jrRenderEstudio(st.ntModo)}</div>`
         : '<p class="sm mut">Carregando estúdio editorial…</p>';
-    } else if (!st.mesa) {
+    } else if (!st.mesa && !filtrados.length) {
       corpoHtml = '<p class="sm mut">Carregando a redação de notícias…</p>';
     } else if (filtrados.length) {
-      corpoHtml = filtrados.slice(0, 28).map(it => card(it, st.aberto === it.id, cart, true)).join('');
+      corpoHtml = filtrados.slice(0, st.ntLimite || 60).map(it => card(it, st.aberto === it.id, cart, true)).join('') + (filtrados.length > (st.ntLimite || 60) ? `<button type="button" class="mtv-dmais" data-mtv-mais="1">Mostrar mais ${Math.min(60, filtrados.length - (st.ntLimite || 60))} notícias</button>` : '');
     } else {
       corpoHtml = `<p class="sm mut">${st.ntModo === 'carteira' ? 'Nenhuma notícia recente citou diretamente os ativos da sua Carteira Real.' : 'Nenhuma notícia encontrada para este filtro.'}</p>`;
     }
 
     const driversChips = DRIVERS.map(d => {
       const n = todos.filter(it => casaDriver(it, d)).length;
+      // v1647: o CVM fica sempre à vista, logo depois de Commodities (antes era uma aba do submenu).
+      if (d.id === 'emp') return `<button type="button" class="mtv-chip${st.ntDriver === d.id ? ' on' : ''}" data-mtv-drv="emp" title="Fatos relevantes, balanços e comunicados (CVM e SEC)">CVM <b>${n}</b></button>`;
       if (!n) return '';
       return `<button type="button" class="mtv-chip${st.ntDriver === d.id ? ' on' : ''}" data-mtv-drv="${d.id}">${esc(d.rot)} <b>${n}</b></button>`;
     }).filter(Boolean).join('');
@@ -1319,6 +1385,8 @@ ${alertasHtml}
 
   // v1316: repinta a sub-aba quando os dados que saíram chegam (uma vez por pedido, sem timer)
   root.addEventListener?.('diario:dados-saiu', () => { if (st.agModo === 'dados') pinta(); });
+  // v1647: quando o Wire termina de buscar (portais, X, Finnhub), a lista Ao Vivo já inclui as notícias novas.
+  doc.addEventListener('diario:noticias', () => { if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt') pinta(); });
   doc.addEventListener('click', e => {
     const delc = e.target.closest?.('[data-mtv-delc]');
     if (delc) {
@@ -1329,7 +1397,7 @@ ${alertasHtml}
       salva(); pinta(); return;
     }
     const au = e.target.closest?.('[data-mtv-aurea]');
-    if (au) { e.preventDefault(); e.stopPropagation(); abrirNaAurea((st.mesa?.itens || []).find(x => x.id === au.dataset.mtvAurea)); return; }
+    if (au) { e.preventDefault(); e.stopPropagation(); abrirNaAurea(acharItem(au.dataset.mtvAurea)); return; }
     const ab = e.target.closest?.('[data-mtv-abre]');
     if (ab) {
       e.preventDefault();
@@ -1387,6 +1455,9 @@ ${alertasHtml}
       if (ev) abrirNaAurea({ titulo: `${ev.p || ''} ${ev.t}: divulgado ${ev.atual}${ev.proj ? ' (projeção ' + ev.proj + ')' : ''}${ev.ant ? ' · anterior ' + ev.ant : ''}`, ia: { resumo: 'Indicador econômico divulgado hoje na Agenda.' } });
       return;
     }
+    const ord = e.target.closest?.('[data-mtv-ordem]');
+    if (ord) { e.preventDefault(); st.ntOrdem = ord.dataset.mtvOrdem === 'nota' ? 'nota' : 'tempo'; st.ntLimite = 60; pinta(); return; }
+    if (e.target.closest?.('[data-mtv-mais]')) { e.preventDefault(); st.ntLimite = (st.ntLimite || 60) + 60; pinta(); return; }
     const drv = e.target.closest?.('[data-mtv-drv]');
     if (drv) { e.preventDefault(); st.ntDriver = st.ntDriver === drv.dataset.mtvDrv ? '' : drv.dataset.mtvDrv; pinta(); return; }
     const flt = e.target.closest?.('[data-mtv-flt]');
@@ -1465,7 +1536,7 @@ ${alertasHtml}
     }
 
     const di = e.target.closest?.('[data-mtv-diario]');
-    if (di) { e.preventDefault(); salvarNoDiario((st.mesa?.itens || []).find(x => x.id === di.dataset.mtvDiario)); return; }
+    if (di) { e.preventDefault(); salvarNoDiario(acharItem(di.dataset.mtvDiario)); return; }
     const tk = e.target.closest?.('[data-mtv-tk]');
     if (tk) {
       e.preventDefault();
