@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/auditoria-terminal-coleta-v1648.mjs'
       - 'scripts/auditoria-terminal-coleta2-v1648.mjs'
+      - 'scripts/auditoria-terminal-coleta3-v1648.mjs'
       - '.github/workflows/auditoria-terminal-v1648.yml'
   workflow_dispatch:
 
@@ -22,8 +23,7 @@ jobs:
           node-version: 22
       - name: Coletar app e fontes originais
         run: |
-          node scripts/auditoria-terminal-coleta2-v1648.mjs "$RUNNER_TEMP/aud"
-          node scripts/auditoria-terminal-coleta-v1648.mjs "$RUNNER_TEMP/aud"
+          node scripts/auditoria-terminal-coleta3-v1648.mjs "$RUNNER_TEMP/aud"
       - name: Publicar a coleta num ramo próprio
         run: |
           RAMO="dados-auditoria-terminal-${GITHUB_RUN_ID}"
