@@ -415,7 +415,8 @@ const moMov = new w.MutationObserver((ms) => {
     if (alvo === d.body || alvo.id === 'app' || alvo.contains(d.querySelector('#app'))) continue; // tela inteira: quem anima é a troca de tela
     for (const n of m.removedNodes) graficosEm(n).forEach((g) => removidos.push({ g, alvo }));
   }
-  if (removidos.length && !reduzir() && Date.now() - trocaRotaEm > 700) {
+  // Navegador automatizado (testes): sem crossfade, como a troca de tela do app (render pula a View Transition).
+  if (removidos.length && !reduzir() && !(w.navigator && w.navigator.webdriver) && Date.now() - trocaRotaEm > 700) {
     let feitos = 0;
     const usados = new Set();
     for (const r of removidos) {
