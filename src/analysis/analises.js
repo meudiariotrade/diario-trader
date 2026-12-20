@@ -450,7 +450,8 @@ function report(){
     // v1429: Bazin, Graham e o preço justo da mesma fonte dos Rankings e dos PDFs.
     const pj=SI.precoJustoAcao?SI.precoJustoAcao(row,w.DiarioMacroFiscal||{}):{},rk=w.DiarioAnalisesPlus?.precoJustoAtivo?.(row.ticker);
     const val={proprio:v.methods.proprio,bazin:rk?.bazin??pj.bazin??null,bazinHistorico:pj.bazinHistorico??null,graham:rk?.graham??pj.graham??null,justo:rk?.justo??pj.justo??null};
-    const px=Number(row.preco_referencia)>0?Number(row.preco_referencia):null;
+    // v1651: margem pelo mesmo preço do resto do app (Research → Profit/TradingView), não pela base do snapshot.
+    const pxv=Number(rk?.preco)>0?Number(rk.preco):Number(w.DiarioPreco?.get?.(row.ticker,'br')?.px),px=pxv>0?pxv:Number(row.preco_referencia)>0?Number(row.preco_referencia):null;
     return '<tr><th>'+E(row.ticker)+'</th>'+['proprio','bazin','bazinHistorico','graham','justo'].map(k=>{const f=val[k],mg=f>0&&px?(f-px)/f*100:null;
      return '<td>'+E(n(f))+'<small> '+(mg===null?'—':mg.toFixed(1)+'%')+'</small></td>'}).join('')+'</tr>';
    }).join('')+'</tbody></table></div></section>';
@@ -683,7 +684,8 @@ function chart(m,s){
 /* v846: gráficos fundamentalistas da ficha — desenhados no aparelho (SVG), sem nova consulta. */
 const MENOR_MELHOR=new Set(['pl','pvp','ev_ebitda','div_liq_ebitda','forward_pe','peg_ratio','divida_liquida_ebitda','p_l','p_vp','net_debt_ebitda','ev_fcf','short_interest_pct']);
 function graficoValuation(row,v){
- const preco=Number(row?.preco_referencia);if(!v||!(preco>0))return '';
+ // v1651: preço atual (Profit → TradingView) quando houver; senão a base do snapshot.
+ const pv=Number(w.DiarioAnalisesPlus?.precoJustoAtivo?.(row?.ticker)?.preco)||Number(w.DiarioPreco?.get?.(row?.ticker,'br')?.px),preco=pv>0?pv:Number(row?.preco_referencia);if(!v||!(preco>0))return '';
  const itens=[['proprio','Sua fórmula'],['bazin','Bazin 6%'],['bazinDinamico','Bazin dinâmico'],['graham','Graham']].map(([k,l])=>[l,Number(v.methods?.[k])]).filter(x=>x[1]>0);
  if(!itens.length)return '';
  const max=Math.max(preco,...itens.map(x=>x[1]))*1.12,W=320,lin=26,H=itens.length*lin+30,x0=104,larg=W-x0-8,px=x=>x0+larg*x/max;
