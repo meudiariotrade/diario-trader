@@ -287,7 +287,7 @@
      const alta=m.tipo==='fundo'||(m.tipo==='rompimento'&&/cima/.test(m.rotulo));
      marc.push({time:tempo(m.t),position:m.tipo==='topo'||(m.tipo==='rompimento'&&!alta)?'aboveBar':'belowBar',shape:m.tipo==='topo'?'arrowDown':m.tipo==='fundo'?'arrowUp':'circle',color:dois?cores()[a.agente]:cor,text:pre+(m.tipo==='topo'||m.tipo==='fundo'?(st.detalhe!=='completo'?(m.tipo==='topo'?'T':'F'):(m.evidencia?.seq||m.rotulo.split(' ')[0])):'Romp.'),_t:m.t});
     }else if(m.forma==='serie'){
-     try{const s=st.chart.addSeries(L.LineSeries,{color:cores().mm[m.evidencia?.n]||cor,lineWidth:1.5,lineStyle:tracejado?2:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:dois?pre.trim():''});
+     try{const s=st.chart.addSeries(L.LineSeries,{color:cores().mm[m.evidencia?.n]||cor,lineWidth:1.5,lineType:2/* v1650: média em curva suave */,lineStyle:tracejado?2:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:dois?pre.trim():''});
       const vistos=new Set();s.setData(m.pontos.map(q=>({time:tempo(q.t),value:q.p})).filter(q=>{const k=String(q.time);if(vistos.has(k))return false;vistos.add(k);return true}));st.medias.push(s)}catch{}
     }else if(m.forma!=='info'){
      formas.push({m,cor,outro:tracejado,curto:pre+curto(m),destaque:m.id===st.destaque});
@@ -343,7 +343,10 @@
  }
 
  /* ---------------- dados e gráfico ---------------- */
+ /* v1650: o zoom que a pessoa deu no gráfico volta quando ela sai e retorna à tela (por ativo e período). */
+ const zoomSalvo=new Map();
  function destruirGrafico(){
+  try{if(st.chart&&st.usuarioMexeu&&st.ctx?.ticker){const r=st.chart.timeScale().getVisibleLogicalRange();if(r){zoomSalvo.set(st.ctx.ticker+'|'+st.tf,{from:r.from,to:r.to});if(zoomSalvo.size>20)zoomSalvo.delete(zoomSalvo.keys().next().value)}}}catch{}
   try{st.abort?.abort()}catch{}st.abort=null;
   try{st.chart?.remove()}catch{}
   st.chart=null;st.velas=null;st.vol=null;st.prim=null;st.linhas=[];st.medias=[];st.marcadores=null;st.chartEl=null;st.tMs=[];
@@ -395,6 +398,7 @@
    const antes=st.ctx;st.ctx=ctx;
    if(!antes||antes.dados?.ate!==ctx.dados?.ate||antes.ticker!==ctx.ticker)aplicarDados();
    if(!antes||antes.ticker!==ctx.ticker){desenharAnalise();if(st.analise)enquadrarAnalise(st.analise);else enquadrar(padraoEnq(st.agente))}
+   if(!antes){const z=zoomSalvo.get(ctx.ticker+'|'+st.tf);if(z&&st.chart){st.programatico++;try{st.chart.timeScale().setVisibleLogicalRange(z)}catch{}requestAnimationFrame(()=>requestAnimationFrame(()=>{st.programatico=Math.max(0,st.programatico-1)}));st.usuarioMexeu=true}}
   }catch(e){
    if(ac.signal.aborted)return;
    const msg=String(e?.message||e);

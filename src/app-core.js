@@ -27365,8 +27365,15 @@ function render0() {
 }
 var __lastTabV1325 = null;
 function render() {
-  const mudouAba = __lastTabV1325 !== null && __lastTabV1325 !== tab;
+  const abaAnterior = __lastTabV1325;
+  const mudouAba = abaAnterior !== null && abaAnterior !== tab;
   __lastTabV1325 = tab;
+  /* v1650: direção do Fade + Slide (avançar no menu entra pela direita, voltar pela esquerda). */
+  if (mudouAba && typeof document !== "undefined") {
+    try {
+      document.documentElement.dataset.dtNav = String(window.DiarioTransicao?.direcaoRota?.(abaAnterior, tab) || 0);
+    } catch {}
+  }
   const runRender = () => {
     window.__dtDesenhoAdiado = false;
     try {

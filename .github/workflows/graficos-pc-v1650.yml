@@ -1,0 +1,46 @@
+name: Fotos dos gráficos (v1650)
+on:
+  push:
+    branches: ["graficos-pc-*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: graficos-pc-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fotos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Testes da v1650 (com jsdom)
+        run: node --test tests/v1650-graficos-proporcionais.test.cjs tests/v1303-transicao-tela.test.cjs tests/v1438-cotacoes-vivas.test.cjs
+      - name: Navegador
+        run: |
+          browser="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$browser" ]; then echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+      - name: Antes (site publicado)
+        if: ${{ !contains(github.event.head_commit.message, '[so-depois]') }}
+        env:
+          SAIDA: test-results/graficos-antes
+        run: node scripts/graficos-pc-v1650.cjs https://meudiariotrade.github.io/diario-trader
+      - name: Build local da candidata
+        run: npm run build
+      - name: Depois (candidata local)
+        env:
+          SAIDA: test-results/graficos-depois
+        run: node scripts/graficos-pc-v1650.cjs
+      - name: Fotos num ramo para conferência
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/fotos && cp -r test-results/graficos-* /tmp/fotos/ || true
+          cd /tmp/fotos && git init -q && git checkout -q -b "fotos-graficos-${GITHUB_RUN_ID}"
+          git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "fotos ${GITHUB_RUN_ID}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:"fotos-graficos-${GITHUB_RUN_ID}"
