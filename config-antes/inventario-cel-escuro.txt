@@ -1,0 +1,56 @@
+# 1ª entrada (DiarioRotas.navigate(mais))
+{"tab":"mais","titulo":"Configurações","apps":1,"fantasmas":0,"dt414NoVivo":false,"dt414EmFantasma":false,"cfgAbas":false,"cfgAba":null,"scrollY":0,"overflowX":0}
+section#ms-modo.card.ms-modo [y=144 h=172] «Modo do aplicativo»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=324 h=29] «Preferências»
+p.mut [y=361 h=23] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=399 h=125] «Máquina do Tempo»
+section.m355-alerts-link [y=536 h=189] «Alertas e notificações»
+h2 [y=749 h=48] «Aparência»
+div.seg.studio-tabs [y=0 h=0 OCULTO] «AutomáticoClaroEscuro»
+div.seg.studio-tabs [y=0 h=0 OCULTO] «ExecutivoEdgeAuroraEsmeralda»
+h2 [y=821 h=48] «No computador»
+div.seg.studio-tabs [y=0 h=0 OCULTO] «Tela inteira (menu ao lado)Igual ao celular»
+div.sm.mut [y=0 h=0 OCULTO] «Em tela larga (computador ou tablet deitado) o app usa a largura toda,»
+h2 [y=893 h=48] «Bloqueio do app»
+div#lkc.card [y=0 h=0 OCULTO] «Desligado: qualquer pessoa com o seu celular desbloqueado vê o app. Li»
+h2 [y=965 h=48] «Atalhos da Siri»
+div.card [y=0 h=0 OCULTO] «No app Atalhos do iPhone: novo atalho → Abrir URL → cole o link → dê o»
+div#inicard.card [y=0 h=0 OCULTO] «Abrir o app direto emInícioAo vivoMeu dia · BrasilMeu dia · EUAInglêsV»
+h2 [y=1037 h=48] «Parceiro de responsabilidade»
+div.card [y=0 h=0 OCULTO] «Um mentor ou amigo recebe um link que mostra só a sua disciplina da se»
+h2 [y=1109 h=48] «Modo família»
+div.card [y=0 h=0 OCULTO] «Um resumo simples da semana, sem valores, para dividir com quem acompa»
+h2 [y=1181 h=48] «Densidade da interface»
+p.mut.sm [y=0 h=0 OCULTO] «Confortável para escrever e usar no celular. Compacta para comparar ma»
+div.pro-subtabs.studio-tabs [y=0 h=0 OCULTO] «ConfortávelCompacta»
+section#atl842.card.atl842 [y=1235 h=161] «Atalhos do iPhone · WhatsApp»
+
+# 2ª entrada (DiarioRotas.navigate(mais))
+{"tab":"mais","titulo":"Configurações","apps":1,"fantasmas":0,"dt414NoVivo":true,"dt414EmFantasma":false,"cfgAbas":false,"cfgAba":null,"scrollY":0,"overflowX":0}
+section#dt414-settings [y=138 h=352] «Configurações»
+section#atl842.card.atl842 [y=506 h=161] «Atalhos do iPhone · WhatsApp»
+section#ms-modo.card.ms-modo [y=673 h=172] «Modo do aplicativo»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=853 h=29] «Preferências»
+p.mut [y=890 h=23] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=927 h=125] «Máquina do Tempo»
+section.m355-alerts-link [y=1064 h=189] «Alertas e notificações»
+h2 [y=1278 h=48] «Aparência»
+div.seg.studio-tabs [y=0 h=0 OCULTO] «AutomáticoClaroEscuro»
+div.seg.studio-tabs [y=0 h=0 OCULTO] «ExecutivoEdgeAuroraEsmeralda»
+h2 [y=1350 h=48] «No computador»
+div.seg.studio-tabs [y=0 h=0 OCULTO] «Tela inteira (menu ao lado)Igual ao celular»
+div.sm.mut [y=0 h=0 OCULTO] «Em tela larga (computador ou tablet deitado) o app usa a largura toda,»
+h2 [y=1422 h=48] «Bloqueio do app»
+div#lkc.card [y=0 h=0 OCULTO] «Desligado: qualquer pessoa com o seu celular desbloqueado vê o app. Li»
+h2 [y=1494 h=48] «Atalhos da Siri»
+div.card [y=0 h=0 OCULTO] «No app Atalhos do iPhone: novo atalho → Abrir URL → cole o link → dê o»
+div#inicard.card [y=0 h=0 OCULTO] «Abrir o app direto emInícioAo vivoMeu dia · BrasilMeu dia · EUAInglêsV»
+h2 [y=1566 h=48] «Parceiro de responsabilidade»
+div.card [y=0 h=0 OCULTO] «Um mentor ou amigo recebe um link que mostra só a sua disciplina da se»
+h2 [y=1638 h=48] «Modo família»
+div.card [y=0 h=0 OCULTO] «Um resumo simples da semana, sem valores, para dividir com quem acompa»
+h2 [y=1710 h=48] «Densidade da interface»
+p.mut.sm [y=0 h=0 OCULTO] «Confortável para escrever e usar no celular. Compacta para comparar ma»
+div.pro-subtabs.studio-tabs [y=0 h=0 OCULTO] «ConfortávelCompacta»
