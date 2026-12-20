@@ -4339,9 +4339,21 @@
     if (n === 0 && (k === 'dy' || ((k === 'vacancia' || k === 'cap_rate') && fiiSemImovel(r)))) return null;
     return n;
   };
+  // v1648: preço do FII pela regra do app (Profit aberto primeiro; sem ele, TradingView pela rota /v1/cotacoes-ativos).
+  // O arquivo do Fundamentus traz o preço do dia da coleta; DY, P/VP e FFO yield são refeitos com o preço atual
+  // (rendimentos de 12 meses, VP e FFO por cota continuam os da coleta).
+  const fiiAoVivo = (r) => {
+    const q = r?.ticker ? b3Quote(String(r.ticker).toUpperCase()) : null;
+    const px = num(q?.px), c0 = num(r?.cotacao);
+    if (!(px > 0) || !(c0 > 0)) return r;
+    const f = c0 / px;
+    const dy = num(r.dy), pvp = num(r.p_vp), ffo = num(r.ffo_yield);
+    return { ...r, cotacao: px, cotacao_coleta: c0, dy: dy != null ? dy * f : r.dy, p_vp: pvp != null ? pvp / f : r.p_vp, ffo_yield: ffo != null ? ffo * f : r.ffo_yield, fontePx: q.fonte || 'TradingView' };
+  };
   function renderFiiDesktop() {
     const d = state.cache.fiisBr;
-    const rows0 = Array.isArray(d?.rows) ? d.rows : [];
+    const rows0 = (Array.isArray(d?.rows) ? d.rows : []).map(fiiAoVivo);
+    const fontesPx = [...new Set(rows0.map((r) => r.fontePx).filter(Boolean))];
     const tipos = ['Todos', ...[...new Set(rows0.map((r) => r.tipo).filter(Boolean))]];
     const tipo = tipos.includes(state.fiiTipo) ? state.fiiTipo : 'Todos';
     const lista = rows0.filter((r) => tipo === 'Todos' || r.tipo === tipo).filter((r) => num(r.liquidez) >= 5e5).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 40);
@@ -4354,7 +4366,7 @@
         <div class="pane-hd"><div class="pane-title">FII · Fundos imobiliários</div><span class="pane-badge">${rows0.length} fundos · NTN-B ref. ${d?.ntnb_ref != null ? fmtN(d.ntnb_ref, 1) + '%' : '—'}</span></div>
         <div class="hs-bar">${tipos.map((t) => `<button type="button" class="pbtn${t === tipo ? ' on' : ''}" data-fii-tipo="${E(t)}">${E(t)}</button>`).join('')}<span class="mut" style="margin-left:8px">Ordem pela nota do app · liquidez diária acima de R$ 500 mil</span></div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Fundo</th><th>Segmento</th><th>Tipo</th><th class="num">Cotação</th><th class="num">DY 12m</th><th class="num">P/VP</th><th class="num">FFO yield</th><th class="num">Vacância</th><th class="num">Nota</th><th>Alerta</th></tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty-msg">${d ? 'Sem fundos neste filtro.' : 'Carregando FIIs…'}</td></tr>`}</tbody></table>
-        <div class="mut v1630-nota">Dados do Fundamentus em ${E(dataCurta(dataBrIso(d?.gerado_em)))}. DY alto com P/VP muito baixo pode ser armadilha: o alerta da linha diz quando.</div></div>
+        <div class="mut v1630-nota">Rendimentos, VP e vacância do Fundamentus/CVM em ${E(dataCurta(dataBrIso(d?.gerado_em)))}. ${fontesPx.length ? `Preço atual pelo ${E(fontesPx.join(' e '))} (Profit quando aberto), com DY e P/VP refeitos por esse preço.` : 'Preço da coleta (cotações ao vivo indisponíveis agora).'} DY alto com P/VP muito baixo pode ser armadilha: o alerta da linha diz quando.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">DY médio por segmento</div></div>
         <div class="pane-body">${barrasHtml(segs.map((x) => ({ rot: x.rot + ' (' + x.n + ')', v: x.v })), { fmt: (v) => fmtN(v, 1) + '%' })}<div class="mut v1630-nota">Média simples do DY de 12 meses dos fundos de cada segmento com pelo menos 3 fundos.</div></div>
@@ -4856,7 +4868,8 @@
       const tk = normTicker(state.tk);
       const extras = lookupFicha(state.cache.fichasBr, tk);
       const fund = lookupFicha(state.cache.fundBr, tk);
-      const fii = lookupFicha(state.cache.fiisBr, tk);
+      const fii0 = lookupFicha(state.cache.fiisBr, tk);
+      const fii = fii0 ? fiiAoVivo(fii0) : null; // v1648: preço atual (Profit → TradingView)
       const f = Object.assign({}, fii || {}, fund || {}, extras || {});
       const fmtBi = (v) => {
         const n = num(v);
@@ -5458,7 +5471,8 @@
           state.fn === 'FICHA' ? ensureFichasBr() : null,
           state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureFiis() : null,
-          state.fn === 'FICHA' ? ensureNoticias(force) : null
+          state.fn === 'FICHA' ? ensureNoticias(force) : null,
+          state.fn === 'FICHA' && /11$/.test(normTicker(state.tk)) ? ensureB3Quotes([normTicker(state.tk)], force) : null // v1648: preço atual do FII na ficha
         ]);
         const cd = (cdRes && cdRes.status === 'fulfilled' && cdRes.value)
           ? cdRes.value
@@ -5538,6 +5552,7 @@
         await ensureFundBr();
       } else if (state.fn === 'FII') {
         await ensureFiis();
+        await ensureB3Quotes((state.cache.fiisBr?.rows || []).map((r) => r.ticker), force); // v1648: preço atual do FII
       } else if (state.fn === 'EVTS') {
         await ensureCvmReleases();
       } else if (state.fn === 'FLUXO') {

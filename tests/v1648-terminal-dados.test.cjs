@@ -186,3 +186,15 @@ test('v1648 status: "Atrasado 15 min" / "Fechado" em vez de "Ao Vivo" sem Profit
 test('v1648: o arquivo continua válido como JavaScript', () => {
   assert.doesNotThrow(() => new vm.Script(SRC, { filename: 'terminal-pro-v1563.js' }));
 });
+
+test('v1648 FII: preço atual (Profit → TradingView) e DY/P/VP refeitos por ele', () => {
+  const fs = require('node:fs');
+  const S = fs.readFileSync(require('node:path').join(__dirname, '..', 'src', 'terminal-pro-v1563.js'), 'utf8');
+  assert.match(S, /const fiiAoVivo = \(r\) =>/);
+  assert.match(S, /dy: dy != null \? dy \* f : r\.dy, p_vp: pvp != null \? pvp \/ f : r\.p_vp/);
+  assert.match(S, /ensureB3Quotes\(\(state\.cache\.fiisBr\?\.rows \|\| \[\]\)\.map\(\(r\) => r\.ticker\), force\)/);
+  // conta: DY 10% a R$ 100 → a R$ 80 vira 12,5%; P/VP 1,00 → 0,80
+  const c0 = 100, px = 80, f = c0 / px;
+  assert.equal(+(10 * f).toFixed(4), 12.5);
+  assert.equal(+(1 / f).toFixed(4), 0.8);
+});
