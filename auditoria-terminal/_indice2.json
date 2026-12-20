@@ -1,0 +1,245 @@
+{
+ "coletadoEm": "2026-12-20T14:53:31.602Z",
+ "itens": [
+  {
+   "nome": "fred2-DGS10",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 74403
+  },
+  {
+   "nome": "fred2-DGS2",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 73126
+  },
+  {
+   "nome": "fred2-CPIAUCSL",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 73128
+  },
+  {
+   "nome": "fred2-CPILFESL",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 73128
+  },
+  {
+   "nome": "fred2-UNRATE",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 73128
+  },
+  {
+   "nome": "fred2-DFEDTARU",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 73128
+  },
+  {
+   "nome": "fred2-DFEDTARL",
+   "status": 0,
+   "erro": "fetch failed",
+   "ms": 73128
+  },
+  {
+   "nome": "treasury-2026",
+   "status": 200,
+   "bytes": 19712,
+   "ms": 187
+  },
+  {
+   "nome": "bls-cpi",
+   "status": 200,
+   "bytes": 3293,
+   "ms": 503
+  },
+  {
+   "nome": "yahoo2-^BVSP",
+   "status": 429,
+   "bytes": 19,
+   "ms": 73
+  },
+  {
+   "nome": "yahoo2-BRL=X",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-PETR4.SA",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-VALE3.SA",
+   "status": 429,
+   "bytes": 19,
+   "ms": 16
+  },
+  {
+   "nome": "yahoo2-LTC-USD",
+   "status": 429,
+   "bytes": 19,
+   "ms": 16
+  },
+  {
+   "nome": "yahoo2-LINK-USD",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-ZS=F",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-KC=F",
+   "status": 429,
+   "bytes": 19,
+   "ms": 16
+  },
+  {
+   "nome": "yahoo2-^N225",
+   "status": 429,
+   "bytes": 19,
+   "ms": 18
+  },
+  {
+   "nome": "yahoo2-^FTSE",
+   "status": 429,
+   "bytes": 19,
+   "ms": 20
+  },
+  {
+   "nome": "yahoo2-GC=F",
+   "status": 429,
+   "bytes": 19,
+   "ms": 80
+  },
+  {
+   "nome": "yahoo2-EMBJ",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-LTC",
+   "status": 429,
+   "bytes": 19,
+   "ms": 16
+  },
+  {
+   "nome": "yahoo2-CAF",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-div-PETR4.SA",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-div-SANB11.SA",
+   "status": 429,
+   "bytes": 19,
+   "ms": 16
+  },
+  {
+   "nome": "yahoo2-div-ITUB4.SA",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "yahoo2-div-WEGE3.SA",
+   "status": 429,
+   "bytes": 19,
+   "ms": 17
+  },
+  {
+   "nome": "b3-proventos-PETROBRAS-p2",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45001
+  },
+  {
+   "nome": "b3-proventos-PETROBRAS-p3",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45000
+  },
+  {
+   "nome": "b3-proventos-PETROBRAS-p4",
+   "status": 0,
+   "erro": "The operation was aborted due to timeout",
+   "ms": 45000
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p2",
+   "status": 200,
+   "bytes": 38273,
+   "ms": 34096
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p3",
+   "status": 200,
+   "bytes": 38482,
+   "ms": 1033
+  },
+  {
+   "nome": "b3-proventos-ITAUUNIBANCO-p4",
+   "status": 200,
+   "bytes": 39124,
+   "ms": 285
+  },
+  {
+   "nome": "b3-proventos-SANTANDER_BR-p2",
+   "status": 200,
+   "bytes": 39463,
+   "ms": 282
+  },
+  {
+   "nome": "b3-proventos-SANTANDER_BR-p3",
+   "status": 200,
+   "bytes": 20797,
+   "ms": 236
+  },
+  {
+   "nome": "b3-proventos-SANTANDER_BR-p4",
+   "status": 200,
+   "bytes": 87,
+   "ms": 233
+  },
+  {
+   "nome": "b3-proventos-WEG-p2",
+   "status": 200,
+   "bytes": 9452,
+   "ms": 255
+  },
+  {
+   "nome": "b3-proventos-WEG-p3",
+   "status": 200,
+   "bytes": 87,
+   "ms": 219
+  },
+  {
+   "nome": "b3-proventos-WEG-p4",
+   "status": 200,
+   "bytes": 87,
+   "ms": 262
+  },
+  {
+   "nome": "b3-cotahist-18122026",
+   "status": 200,
+   "bytes": 549135,
+   "ms": 2143
+  }
+ ]
+}
