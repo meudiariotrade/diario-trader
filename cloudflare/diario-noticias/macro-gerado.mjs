@@ -253,7 +253,7 @@ export function escolheExt(d                                      , agoraMs = Da
 /** Brasil em NY fora do pregão: EWZ e as ADRs das maiores empresas (pré-mercado, overnight ou pós-mercado). */
 export const ADRS                                         = [
   { s: 'AMEX:EWZ', tk: 'EWZ', w: 2 }, { s: 'NYSE:PBR', tk: 'PBR (Petrobras)', w: 1 }, { s: 'NYSE:VALE', tk: 'VALE', w: 1 }, { s: 'NYSE:ITUB', tk: 'ITUB (Itaú)', w: 1 },
-  { s: 'NYSE:BBD', tk: 'BBD (Bradesco)', w: 0.7 }, { s: 'NYSE:ABEV', tk: 'ABEV (Ambev)', w: 0.5 }, { s: 'NYSE:EMBJ', tk: 'EMBJ (Embraer)', w: 0.4 }, // v1648: Embraer negocia como EMBJ na NYSE (ERJ não devolve cotação)
+  { s: 'NYSE:BBD', tk: 'BBD (Bradesco)', w: 0.7 }, { s: 'NYSE:ABEV', tk: 'ABEV (Ambev)', w: 0.5 }, { s: 'NYSE:EMBJ', tk: 'EMBJ (Embraer)', w: 0.4 },
 ];
 /** Média ponderada do Brasil em NY (só o que tem preço fora do pregão; o pregão normal a B3 já viu). */
 export function brasilEmNY(ext                                        ) {

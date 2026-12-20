@@ -119,7 +119,7 @@ export function escolheExt(d: (number | null)[] | null | undefined, agoraMs = Da
 /** Brasil em NY fora do pregão: EWZ e as ADRs das maiores empresas (pré-mercado, overnight ou pós-mercado). */
 export const ADRS: { s: string; tk: string; w: number }[] = [
   { s: 'AMEX:EWZ', tk: 'EWZ', w: 2 }, { s: 'NYSE:PBR', tk: 'PBR (Petrobras)', w: 1 }, { s: 'NYSE:VALE', tk: 'VALE', w: 1 }, { s: 'NYSE:ITUB', tk: 'ITUB (Itaú)', w: 1 },
-  { s: 'NYSE:BBD', tk: 'BBD (Bradesco)', w: 0.7 }, { s: 'NYSE:ABEV', tk: 'ABEV (Ambev)', w: 0.5 }, { s: 'NYSE:ERJ', tk: 'ERJ (Embraer)', w: 0.4 },
+  { s: 'NYSE:BBD', tk: 'BBD (Bradesco)', w: 0.7 }, { s: 'NYSE:ABEV', tk: 'ABEV (Ambev)', w: 0.5 }, { s: 'NYSE:EMBJ', tk: 'EMBJ (Embraer)', w: 0.4 },
 ];
 /** Média ponderada do Brasil em NY (só o que tem preço fora do pregão; o pregão normal a B3 já viu). */
 export function brasilEmNY(ext: Record<string, Ext | null | undefined>) {
@@ -459,7 +459,7 @@ export const ABAS: Record<string, { nome: string; itens: Cq[] }> = {
   ] },
   adr: { nome: 'ADRs', itens: [
     U('AMEX', 'EWZ', 'EWZ (Brasil em NY)'), U('NYSE', 'PBR', 'Petrobras'), U('NYSE', 'VALE', 'Vale'), U('NYSE', 'ITUB', 'Itaú'), U('NYSE', 'BBD', 'Bradesco'),
-    U('NYSE', 'ABEV', 'Ambev'), U('NYSE', 'SBS', 'Sabesp'), U('NYSE', 'ERJ', 'Embraer'), U('NYSE', 'GGB', 'Gerdau'), U('NYSE', 'SID', 'CSN'), U('NYSE', 'SUZ', 'Suzano'),
+    U('NYSE', 'ABEV', 'Ambev'), U('NYSE', 'SBS', 'Sabesp'), U('NYSE', 'EMBJ', 'Embraer'), U('NYSE', 'GGB', 'Gerdau'), U('NYSE', 'SID', 'CSN'), U('NYSE', 'SUZ', 'Suzano'),
     U('NYSE', 'CIG', 'Cemig'), U('NYSE', 'NU', 'Nubank'), U('NASDAQ', 'XP', 'XP'), U('NASDAQ', 'STNE', 'StoneCo'), U('NYSE', 'PAGS', 'PagSeguro'), U('NYSE', 'BSBR', 'Santander Brasil'),
   ] },
   fx: { nome: 'Moedas', itens: [
