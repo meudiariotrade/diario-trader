@@ -176,7 +176,8 @@ async function chamaGemini(p: Provedor, modelo: string, system: string, prompt: 
   return texto && c?.finishReason !== 'MAX_TOKENS' ? { texto } : { status: 0, erro: 'resposta ' + (c?.finishReason || 'vazia') };
 }
 
-async function chamaCloudflareAI(modelo: string, system: string, prompt: string, json: boolean, temp: number, ms: number) {
+// v1645: cfMaxTokens só para pedidos longos (Jornal); as outras abas seguem com 2400 tokens e 18 s.
+async function chamaCloudflareAI(modelo: string, system: string, prompt: string, json: boolean, temp: number, ms: number, cfMaxTokens = 0) {
   const cfAi = (globalThis as any).__CF_AI_V1410;
   if (!cfAi || typeof cfAi.run !== 'function') return { status: 503, erro: 'binding AI indisponível' };
   let timer: any = null;
@@ -185,10 +186,10 @@ async function chamaCloudflareAI(modelo: string, system: string, prompt: string,
     const out: any = await Promise.race([
       cfAi.run(modelo, {
         messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }],
-        max_tokens: json ? 2400 : 2048,
+        max_tokens: cfMaxTokens > 0 ? cfMaxTokens : (json ? 2400 : 2048),
         temperature: temp,
       }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), Math.max(4000, Math.min(ms, 18000))); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), Math.max(4000, Math.min(ms, cfMaxTokens > 0 ? 120000 : 18000))); }),
     ]);
     const bruto = typeof out === 'string' ? out : (out?.response || out?.choices?.[0]?.message?.content || '');
     const texto = String(bruto || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
@@ -256,7 +257,7 @@ export type Resposta = { texto: string; provedor: string; modelo: string; rotulo
  * Gera texto com failover entre os provedores ativos.
  * Em 429: 1 nova tentativa rápida no mesmo modelo, depois pausa o provedor e passa ao próximo.
  */
-export async function gerarTexto(system: string, prompt: string, opt: { json?: boolean; temp?: number; ate?: number; env?: Env; fetcher?: typeof fetch; preferir?: string[]; excluir?: string[]; porTentativaMs?: number; validar?: (texto:string)=>string|null; geminiModelos?: string[]; umModeloPorProvedor?: boolean } = {}): Promise<Resposta> {
+export async function gerarTexto(system: string, prompt: string, opt: { json?: boolean; temp?: number; ate?: number; env?: Env; fetcher?: typeof fetch; preferir?: string[]; excluir?: string[]; porTentativaMs?: number; validar?: (texto:string)=>string|null; geminiModelos?: string[]; umModeloPorProvedor?: boolean; cfMaxTokens?: number } = {}): Promise<Resposta> {
   system = especializarSistema(system);
   const fetcher = opt.fetcher || fetch, env = opt.env ? opt.env : await envComVault(ENV0, fetcher), ate = opt.ate || Date.now() + 55_000, temp = opt.temp ?? 0.4, erros: string[] = [];
   // No Jornal o Gemini já foi tentado como principal: não repetir o mesmo
@@ -293,8 +294,8 @@ export async function gerarTexto(system: string, prompt: string, opt: { json?: b
         const resta = ate - Date.now();
         if (resta < 6000) { erros.push('prazo esgotado antes de ' + p.nome); return falha(erros); }
         try {
-          const ms = Math.min(resta - 1500, opt.porTentativaMs || 30_000);
-          const r: any = p.tipo === 'gemini' ? await chamaGemini(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher) : p.tipo === 'cloudflare' ? await chamaCloudflareAI(modelo, system, prompt, !!opt.json, temp, ms) : await chamaOpenAI(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher);
+          const ms = p.tipo === 'cloudflare' && opt.cfMaxTokens ? resta - 1500 : Math.min(resta - 1500, opt.porTentativaMs || 30_000);
+          const r: any = p.tipo === 'gemini' ? await chamaGemini(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher) : p.tipo === 'cloudflare' ? await chamaCloudflareAI(modelo, system, prompt, !!opt.json, temp, ms, opt.cfMaxTokens || 0) : await chamaOpenAI(p, modelo, system, prompt, !!opt.json, temp, ms, fetcher);
           if (r.texto && opt.validar) {
             const motivo = opt.validar(r.texto);
             if (motivo) {
