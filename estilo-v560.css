@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 e436bd327e10cd45b1c37f6740a3f8c2a20a45b60c8a658d4a2b6bc84c055f63 */
+/* Gerado de src/app-theme.css · SHA256 b9dcabdd382fb6cfd20fbedf1de96482ce4f90fbffe7792898bc80f3630b3b21 */
 :root{--ui-bg:#08090D;--ui-chrome:#0C0E14;--ui-card:#12151E;--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:#F59E0B;--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:#94A3B8;--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:#B45309;--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9767,6 +9767,20 @@ html[data-v427-tema=claro] .ds1316 .ds-t,html[data-v427-tema=claro] .ds1316 .ds-
 html[data-v427-tema=claro] .ds1316 .ds-nums b{color:#000}
 html[data-v427-tema=claro] .ds1316 .ds-l,html[data-v427-tema=claro] .ds1316 .mut,html[data-v427-tema=claro] .ds1316 .ds-nums small{color:#444}
 html[data-v427-tema=claro] .ds1316 .ds-tag{color:#3730a3}
+/* v1647 — Saiu o dado no padrão das outras telas: filtros numa linha (sem campos esticados) e dados em 2 colunas no PC */
+html body #app .ds1316 .ds-filtros{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;margin:0!important}
+html body #app .ds1316 .ds-filtros select{flex:0 0 auto!important;width:auto!important;max-width:100%!important;min-height:36px!important;padding:4px 10px!important;border-radius:var(--lg-r-ctl,10px)!important;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12))!important;background:var(--lg-l2,rgba(255,255,255,.035))!important;color:#E2E8F0!important;font-size:13px!important}
+html body #app .ds1316 .ds-filtros input{flex:1 1 220px!important;width:auto!important;min-width:160px!important;min-height:36px!important;padding:4px 10px!important;border-radius:var(--lg-r-ctl,10px)!important;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12))!important;background:var(--lg-l2,rgba(255,255,255,.035))!important;color:#E2E8F0!important;font-size:13px!important}
+.ds1316 .ds-lista{display:grid;gap:10px;min-width:0}
+@media(min-width:1024px){.ds1316 .ds-lista{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}}
+@media(max-width:900px){html body #app .ds1316 .ds-filtros select,html body #app .ds1316 .ds-filtros input{min-height:40px!important;font-size:16px!important}html body #app .ds1316 .ds-filtros select{flex:1 1 140px!important}}
+html[data-v427-tema=claro] body #app .ds1316 .ds-filtros select,html[data-v427-tema=claro] body #app .ds1316 .ds-filtros input{color:#1a1a1a!important;background:#fff!important}
+/* v1647 — Rotina (Depois): Preparação do dia vai para a coluna mais curta ou de ponta a ponta embaixo delas (formulário e Observações lado a lado) */
+html:root body #app .dt1647-prep-largo{margin-top:12px!important}
+@media(min-width:1024px){html:root body #app .dt1647-prep-largo:not(.dt1647-na-coluna)>.v810-more-inner{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}html:root body #app .dt1647-prep-largo:not(.dt1647-na-coluna)>.v810-more-inner>*{margin:0!important}}
+html:root body #app .dt1647-prep-largo.dt1647-na-coluna{margin-top:0!important}
+/* v1647 — Trades no PC: Revisão rápida em 2 colunas, para a coluna da direita não passar da esquerda e deixar vazio embaixo dela */
+@media(min-width:1024px){html:root body #app .dt975-ops .ui-aside .v4-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html:root body #app .dt975-ops .ui-aside .v4-actions .v4-primarybtn,html:root body #app .dt975-ops .ui-aside .v4-actions>button:nth-last-child(2):nth-child(odd){grid-column:1/-1}html:root body #app .dt975-ops .ui-aside .v4-actions button{font-size:14px;padding:0 12px;gap:8px}}
 
 /* v1317 — blocos do mapa (WMAP): a cor do país vem do modo (bolsa, juros, macro, surpresa). A regra genérica de
  * botões nativos (.dt393-native button:not(.on)) apagava essa cor com !important; aqui ela volta pela variável. */
