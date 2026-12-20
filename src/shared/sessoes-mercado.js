@@ -112,5 +112,6 @@
   for(const at of [...new Set(candidates)].sort((a,b)=>a-b))if(signature(context(at))!==current)return at;
   return now+24*3600000;
  }
- root.DiarioSessoes=Object.freeze({session,context,nextTransition,local,shift,tradingDay,adjacent,sources,version:3,us23h:US_23H_DESDE,coverage:'2026-2027'});
+ root.DiarioSessoes=Object.freeze({session,context,nextTransition,local,shift,tradingDay,adjacent,sources,version:3,us23h:US_23H_DESDE,coverage:'2026-2027',
+  /* v1644: calendário para a tela CDR do Terminal (só leitura). */ calendario:Object.freeze({brClosed,usClosed,usEarly,brCinzas})});
 })(typeof window!=='undefined'?window:globalThis);

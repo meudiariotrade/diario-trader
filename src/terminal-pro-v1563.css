@@ -556,3 +556,15 @@ tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
 .v1636-t-g b{font-size:14px}.v1636-t-g span{font-size:12.5px}
 .v1636-t-p b{font-size:10px}.v1636-t-p span{font-size:9.5px}
 .v1636-t-xs b{font-size:8.5px}.v1636-t-xs span{display:none}
+
+/* v1644 — funções do Bloomberg que faltavam (HP, VAP, QR, HVT, BETA, SI, HDS, CACS, GF, TRA, MGMT, MEMB, WPE, CDR, ECDR, MA, ESG, CRPR) */
+.x1644-vap{display:flex;flex-direction:column;gap:1px;font-variant-numeric:tabular-nums}
+.x1644-vap-l{display:grid;grid-template-columns:78px minmax(0,1fr) 72px 44px;align-items:center;gap:8px;min-height:15px;font-size:11px;padding:0 4px;border-radius:2px}
+.x1644-vap-l span.num{text-align:right;color:var(--txt-dim)}
+.x1644-vap-t{height:11px;background:rgba(148,163,184,.08);border-radius:2px;overflow:hidden}
+.x1644-vap-t i{display:block;height:100%;border-radius:2px}
+.x1644-vap-l b{text-align:right;font-weight:600}
+.x1644-vap-l em{font-style:normal;font-size:10px;color:var(--amber);font-weight:700}
+.x1644-vap-ult{outline:1px solid rgba(255,176,0,.55)}
+@media (max-width:900px){.x1644-vap-l{grid-template-columns:64px minmax(0,1fr) 60px 36px;min-height:18px}}
+.x1644-kv-txt{font-size:13px!important;line-height:1.3;white-space:normal;overflow-wrap:anywhere;font-weight:700}

@@ -835,6 +835,8 @@
       const hasProfitCache = Object.keys(state.cache.liveProfit || {}).length > 0;
       state.cache.liveSources.profit = !!(edgeOk || localOk || hasProfitCache);
       scheduleLiveRefresh();
+      const extLive = EXT_FNS.get(state.fn);
+      if (extLive?.live) await extLive.live(extApi);
     } catch {}
     finally { livePollInFlight = false; }
   }
@@ -4190,6 +4192,13 @@
     const ws = doc.getElementById('bbg-workspace');
     if (!ws) return;
     state.cache.renderSeq = (state.cache.renderSeq || 0) + 1;
+    // v1644: funções novas de módulos externos (terminal-funcoes-v1644.js) desenham a tela inteira.
+    const extDef = EXT_FNS.get(state.fn);
+    if (extDef) {
+      doc.querySelectorAll('#bbg-fn-bar .bk').forEach((b) => { b.classList.toggle('active', b.dataset.fn === state.fn); });
+      try { ws.innerHTML = extDef.render(extApi); } catch (err) { ws.innerHTML = `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">${E(state.fn)}</div></div><div class="pane-body"><div class="empty-msg" style="padding:14px">Não consegui montar esta tela: ${E(err?.message || 'erro')}</div></div></section>`; }
+      return;
+    }
 
     // Marca tecla ativa
     doc.querySelectorAll('#bbg-fn-bar .bk').forEach((b) => {
@@ -5210,7 +5219,9 @@
     setStatus('Atualizando ' + state.fn + '…', 'warn');
     try { renderWorkspace(); } catch {}
     try {
-      if (state.fn === 'GIP' || state.fn === 'FICHA') {
+      if (EXT_FNS.has(state.fn)) {
+        await EXT_FNS.get(state.fn).load?.(extApi, force, () => seq === loadSeq);
+      } else if (state.fn === 'GIP' || state.fn === 'FICHA') {
         const [cdRes] = await Promise.allSettled([
           loadCandles(state.tk, state.per, force),
           ensureMacroGlobal(),
@@ -5346,6 +5357,36 @@
     }
   }
 
+  /* ---------- v1644: registro de funções externas (Bloomberg que faltavam) ---------- */
+  // Módulos como terminal-funcoes-v1644.js registram { fn, aliases, tk, titulo, load, render, click, live }.
+  // O núcleo só entrega os utilitários e as fontes que já existem; nada de Supabase.
+  const EXT_FNS = new Map();
+  const extApi = {
+    state, E, num, fmtN, fmtPct, clsChg, fmtDt, fmtTime, brtDateKey, dataCurta, hojeIso, normTicker, isBRTicker, resolveSymbol,
+    loadCandles, slicePeriod, fetchJson, fetchPublicJson, svgLinhas, barrasHtml, heatColor, setorB3, b3Quote, ibovCalc,
+    ensureIndicesB3, ensureB3Quotes, ensureUsQuotes, ensureFundBr, ensureFichasBr, ensureOpcoesB3, ensureCvmReleases, ensureSecFund,
+    ensureFiscal, ensureJuros, ensureAgenda, ensureCotacoes, ensureFred,
+    CF_V1, renderWorkspace: () => renderWorkspace(), setStatus,
+    abrir: (fn, tk) => { if (tk) state.tk = normTicker(tk); const f = FN_ALIASES[String(fn || '').toUpperCase()] || String(fn || '').toUpperCase(); if (FN_SET.has(f)) state.fn = f; syncUrl(); loadCurrentView(); },
+    recarregar: (force = false) => loadCurrentView(force),
+    funcoes: () => [...EXT_FNS.values()]
+  };
+  function registerExtFn(def) {
+    if (!def || !/^[A-Z0-9]{2,8}$/.test(String(def.fn || '')) || typeof def.render !== 'function') return false;
+    EXT_FNS.set(def.fn, def);
+    FN_SET.add(def.fn);
+    for (const a of def.aliases || []) if (/^[A-Z0-9]{2,12}$/.test(a) && !FN_SET.has(a) && !FN_ALIASES[a]) FN_ALIASES[a] = def.fn;
+    if (def.titulo && !SUGGESTIONS.some(([k]) => k === def.fn)) SUGGESTIONS.push([def.fn, def.titulo]);
+    return true;
+  }
+  function extClick(t) {
+    const def = EXT_FNS.get(state.fn);
+    try { if (def?.click && def.click(extApi, t) === true) return true; } catch {}
+    const ab = t.closest('[data-x-fn]');
+    if (ab) { extApi.abrir(ab.dataset.xFn, ab.dataset.xTk || null); return true; }
+    return false;
+  }
+
   /* ---------- Parser de Comandos Bloomberg ---------- */
   const FN_SET = new Set(['GIP', 'HS', 'LAUNCHPAD', 'WEI', 'CMDS', 'WCRS', 'WB', 'CRIPTO', 'MAPA', 'COPOM', 'NEWS', 'ECO', 'PULSO', 'FLUXO', 'GEX', 'FICHA', 'BIBLIOTECA', 'REL', 'HIST', 'CEN', 'PESQ', 'MOST', 'IMAP', 'ECST', 'ADR', 'OMON', 'EQS', 'FII', 'EVTS']);
   const FN_ALIASES = { TOP: 'NEWS', CRYPTO: 'CRIPTO', CRIPTOS: 'CRIPTO', WMAP: 'MAPA', MAP: 'MAPA', WIRP: 'COPOM', DIFUT: 'COPOM', GC: 'COPOM', GLCO: 'CMDS', FX: 'WCRS', G: 'GIP', GP: 'GIP', BIB: 'BIBLIOTECA', ESTRATEGIAS: 'BIBLIOTECA', RELACOES: 'REL', CENARIOS: 'CEN', PESQUISA: 'PESQ', HISTORICO: 'HIST', VANNA: 'GEX', CHARM: 'GEX', '0DTE': 'GEX', DEALER: 'GEX', MOV: 'MOST', ALTAS: 'MOST', BAIXAS: 'MOST', HEAT: 'IMAP', CALOR: 'IMAP', ECON: 'ECST', MACRO: 'ECST', ADRS: 'ADR', CORR: 'REL', CORRELACAO: 'REL', OPCOES: 'OMON', OPC: 'OMON', SCREENER: 'EQS', FILTRO: 'EQS', FIIS: 'FII', EVENTOS: 'EVTS', RESULTADOS: 'EVTS', CVM: 'EVTS' };
@@ -5392,7 +5433,7 @@
     try {
       const p = new URLSearchParams();
       p.set('fn', state.fn);
-      if (state.fn === 'GIP' || state.fn === 'FICHA' || state.fn === 'OMON') p.set('tk', state.tk);
+      if (state.fn === 'GIP' || state.fn === 'FICHA' || state.fn === 'OMON' || EXT_FNS.get(state.fn)?.tk) p.set('tk', state.tk);
       if (state.fn === 'BIBLIOTECA') p.set('est', state.bibId);
       if (state.fn === 'HS') { p.set('a', state.hsA); p.set('b', state.hsB); p.set('op', state.hsOp); }
       history.replaceState(null, '', '?' + p.toString());
@@ -5421,6 +5462,7 @@
   doc.addEventListener('click', (e) => {
     const t = e.target;
     if (!t || !t.closest) return;
+    if (extClick(t)) return;
 
     const mapaSw = t.closest('[data-mapa-switch]');
     if (mapaSw) {
@@ -5877,6 +5919,10 @@
   } catch {}
   try { if (root.parent && root.parent !== root) root.parent.postMessage({ type: 'dt1575:request-sync' }, root.location.origin); } catch {}
   try { if (bridgeBc) bridgeBc.postMessage({ type: 'dt1575:request-sync' }); } catch {}
+
+  // v1644: registra as funções externas carregadas antes deste arquivo e aceita as que vierem depois.
+  root.DiarioTerminalProExt = Object.freeze({ register: (d) => registerExtFn(d), api: extApi });
+  for (const d of (Array.isArray(root.__dtProExtFila) ? root.__dtProExtFila.splice(0) : [])) registerExtFn(d);
 
   // Boot inicial via query string
   const qs = new URLSearchParams(root.location.search);
