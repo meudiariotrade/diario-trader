@@ -1,0 +1,123 @@
+div#liq-sys-banner [267,166 1139x60]
+  div [267,166 1139x60] «Reverse Repo do Fed secou para US$ 0.5 bi» "  "
+    div [1251,176 142x40] "  "
+      button.btn.s [1251,176 92x40] "Ver gráfico"
+section#dt393-workspace.dt393-workspace [267,236 1139x1832]
+  div.dt393-native.dt395-native-mercado.m404-internal [267,236 1139x1832]
+    div.m403-section-header [267,236 1139x108]
+      nav.m403-primary-tabs [267,236 1139x54]
+        button [272,241 180x44] "Mapa de Calor"
+        button [454,241 141x44] "Cotações"
+        button.on [599,241 134x44] "Notícias"
+        button [736,241 130x44] "Agenda"
+        button [869,241 115x44] "Pulso"
+        button [986,241 171x44] "Long & Short"
+        button [1160,241 115x44] "Fluxo"
+        button [1278,241 122x44] "Tempo"
+      div [267,302 1139x36]
+        details.ct-det.ct1446.ct-prec [267,302 1139x36] «Já aconteceu antes? (suas investigações)»
+          summary [267,302 1139x36] "Já aconteceu antes? (suas investigações)"
+          div.ct-acts [267,369 1139x40]
+            button.ct-btn.ct-pri [267,369 183x40] "Abrir a Máquina do Tempo"
+    div#mtv-nt [267,368 1139x1040]
+      section#mtv-hub.card.mtv-mesa.mtv-hub [267,368 1139x1040] "      "
+        div.mtv-hd1 [292,393 1089x62] «Central de Notícias» "  "
+          div.mtv-hd1-t [307,414 170x21]
+            b [307,414 134x21] "Central de Notícias"
+          div.mtv-tools [1199,404 166x40] "   "
+            button.mtv-ic [1199,406 73x36]
+        div.mtv-modos [292,461 1089x50]
+          button [297,466 91x40] "Mesa (80)"
+          button [394,466 63x40] "Jornal"
+          button [463,466 120x40] "✦ Revista FDS"
+          button [589,466 80x40] "Bom Dia"
+          button [675,466 107x40] "Fechamento"
+          button [788,466 102x40] "Carteira (0)"
+          button.on [896,466 78x40] "CVM (0)"
+        div.mtv-pulso [292,517 1089x44]
+          button.mtv-pchip [579,526 70x26] "Pulso"
+        div.mtv-strip [292,569 1089x58] "      "
+          button.mtv-chip [345,578 61x40] "≥75"
+          button.mtv-chip [412,578 88x40] "Reação"
+          button.mtv-chip [560,578 63x40] "WIN"
+          button.mtv-chip [629,578 68x40] "WDO"
+          button.mtv-chip [703,578 121x40] "Juros & Macro"
+          button.mtv-chip [830,578 114x40] "EUA · Wall St"
+          button.mtv-chip [950,578 103x40] "Fiscal & BC"
+          button.mtv-chip [1059,578 115x40] "Commodities"
+        div.mtv-desk-grid [292,635 1089x748]
+          div.mtv-dcard.mtv-dcard-feed [292,635 429x108] «Ao Vivo · Mesa & Wire (0)» "  "
+            div.mtv-dcard-hd [307,648 399x29] "  "
+            div.mtv-dfeed-list [307,685 399x46] " "
+          div.mtv-dcol [733,635 318x748] "   "
+            div.mtv-dcard [733,635 318x146] «Bom Dia Mercado» "   "
+              div.mtv-dcard-hd [748,648 288x29]
+              ul.mtv-dbullets [748,685 288x35]
+              button.mtv-dlink [748,728 104x40] "Ler completo ›"
+            div.mtv-dcard [733,793 318x336] «Jornal & Revista» "   "
+              div.mtv-dcard-hd [748,806 288x29]
+              ul.mtv-dbullets [748,842 288x225]
+              div.mtv-dlinks-row [748,1075 288x40] "  "
+            div.mtv-dcard [733,1140 318x243] «Fechamento do Pregão» "   "
+              div.mtv-dcard-hd [748,1153 288x29]
+              ul.mtv-dbullets [748,1190 288x133]
+              button.mtv-dlink [748,1330 104x40] "Ler completo ›"
+          div.mtv-dcol [1063,635 318x568] "   "
+            div.mtv-dcard [1063,635 318x273] «Impacto por Acontecimento e Ativo» "     "
+              div.mtv-dcard-hd [1078,648 288x48]
+              div.mtv-dimp-tit [1078,704 288x35] "Agenda de Mercados: IPCA-15 e PIB dos EUA são Dest"
+              p.mtv-dimp-txt [1078,745 288x54] "O IPCA-15 e o PIB dos EUA serão divulgados. Esses "
+              div.mtv-dtks [1078,807 288x40]
+              div.mtv-dlinks-row [1078,855 288x40] "  "
+            div.mtv-dcard [1063,920 318x99] «CVM · Fatos Relevantes (0)» "  "
+              div.mtv-dcard-hd [1078,933 288x28]
+            div.mtv-dcard [1063,1032 318x171] «Sua Carteira (0)» "  "
+              div.mtv-dcard-hd [1078,1045 288x28]
+              div.mtv-dempty [1078,1081 288x109]
+    section.card [267,1432 1139x636] «Notícias por acontecimento e por ativo»
+      div.top [292,1457 1089x20]
+        b [292,1457 1089x20] "Notícias por acontecimento e por ativo"
+      div.sm [292,1485 1089x558] «Importantes agora»
+        div.i833-row.imp [292,1505 1089x217] " "
+          div.i833-estudo [292,1561 1089x151] «Por que importa:»
+            div.sm [304,1571 1065x39] "Mexe no custo de importação, na inflação implícita"
+            div [304,1616 1065x40]
+              button.btn.s [304,1616 77x40] "SUZB3"
+              button.btn.s [386,1616 61x40] "WIN"
+              button.btn.s [453,1616 66x40] "WDO"
+            details [304,1664 1065x38] «Ver impacto nos ativos (3) e laboratório»
+              summary [305,1665 1063x36] "Ver impacto nos ativos (3) e laboratório"
+              ul.i833-lig [305,1707 1063x71]
+              button.i833-lab [305,1785 147x40] "Abrir no laboratório"
+        div.i833-row.imp [292,1722 1089x217] " "
+          div.i833-estudo [292,1778 1089x151] «Por que importa:»
+            div.sm [304,1788 1065x39] "Altera a precificação da curva de juros (DI): taxa"
+            div [304,1833 1065x40]
+              button.btn.s [304,1833 72x40] "ITUB4"
+              button.btn.s [382,1833 61x40] "WIN"
+              button.btn.s [448,1833 66x40] "WDO"
+            details [304,1881 1065x38] «Ver impacto nos ativos (3) e laboratório»
+              summary [305,1882 1063x36] "Ver impacto nos ativos (3) e laboratório"
+              ul.i833-lig [305,1924 1063x71]
+              button.i833-lab [305,2002 147x40] "Abrir no laboratório"
+        details.i833-mais [292,1949 1089x42] «Outras 98 notícias agrupadas»
+          summary [293,1950 1087x40] "Outras 98 notícias agrupadas"
+          div.i833-row [293,1990 1087x58]
+          div.i833-row [293,2048 1087x58]
+          div.i833-row [293,2106 1087x78]
+            b [293,2117 1066x35] "A administração Trump está impulsionando a aprovaç"
+          div.i833-row [293,2183 1087x58]
+          div.i833-row [293,2241 1087x58]
+          div.i833-row [293,2299 1087x58]
+          div.i833-row [293,2357 1087x58]
+          div.i833-row [293,2415 1087x58]
+          div.i833-row [293,2473 1087x58]
+          div.i833-row [293,2531 1087x58]
+          div.i833-row [293,2589 1087x58]
+          div.i833-row [293,2647 1087x58]
+        details.i833-mais [292,2001 1089x42] «Alertas por ativo»
+          summary [293,2002 1087x40] "Alertas por ativo"
+          div.sm [293,2048 1087x40]
+            button.btn.s [293,2048 320x40] "Ativar alertas Web Push por ativo"
+            button.btn.s [616,2048 254x40] "Avisos locais (app aberto)"
+          p.mut.sm [293,2101 593x39] "Web Push usa sua inscrição em Configurações → Aler"

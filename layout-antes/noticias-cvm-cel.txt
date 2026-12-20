@@ -1,0 +1,51 @@
+div#liq-sys-banner [10,142 370x60]
+  div [10,142 370x60] «Reverse Repo do Fed secou para US$ 0.5 bi» "  "
+    div [23,156 194x33] " "
+      b [23,157 184x30] "Reverse Repo do Fed secou para US$ 0.5 bi"
+    div [225,152 142x40] "  "
+      button.btn.s [225,152 92x40] "Ver gráfico"
+section#dt393-workspace.dt393-workspace [10,212 370x630]
+  div.dt393-native.dt395-native-mercado.m404-internal [10,212 370x630]
+    div.m403-section-header [10,212 370x153]
+      nav.m403-primary-tabs [10,212 370x91]
+        button [14,216 93x40] "Mapa de Calor"
+        button [110,216 63x40] "Cotações"
+        button [14,259 176x40] "Fluxo"
+        button [193,259 183x40] "Tempo"
+      div [10,309 370x56]
+        details.ct-det.ct1446.ct-prec [10,309 370x56] «Já aconteceu antes? (suas investigações)»
+          summary [10,319 370x36] "Já aconteceu antes? (suas investigações)"
+          p.ct-mut [10,361 370x34] "Nenhuma investigação guardada neste aparelho ainda"
+          div.ct-acts [10,403 370x40]
+            button.ct-btn.ct-pri [10,403 183x40] "Abrir a Máquina do Tempo"
+    div#mtv-nt [10,371 370x465]
+      section#mtv-hub.card.mtv-mesa.mtv-hub [10,371 370x465] "      "
+        div.mtv-hd1 [23,384 344x67] «Central de Notícias» "  "
+          div.mtv-hd1-t [23,384 170x21]
+            b [23,384 134x21] "Central de Notícias"
+          div.mtv-tools [23,411 173x40] "   "
+            button.mtv-ic [23,413 73x36]
+        div.mtv-modos [23,457 344x50]
+          button [24,460 91x40] "Mesa (80)"
+          button [121,460 63x40] "Jornal"
+          button [191,460 120x40] "✦ Revista FDS"
+          button [316,460 80x40] "Bom Dia"
+          button [402,460 107x40] "Fechamento"
+          button [515,460 102x40] "Carteira (0)"
+          button.on [623,460 78x40] "CVM (0)"
+        div.mtv-pulso [23,513 344x61]
+          button.mtv-pchip [33,542 70x26] "Pulso"
+        div.mtv-strip [23,580 344x40] "      "
+          button.mtv-chip [67,582 67x32] "≥75"
+          button.mtv-chip [140,582 95x32] "Reação"
+          button.mtv-chip [300,582 69x32] "WIN"
+          button.mtv-chip [375,582 74x32] "WDO"
+          button.mtv-chip [455,582 129x32] "Juros & Macro"
+          button.mtv-chip [590,582 122x32] "EUA · Wall St"
+          button.mtv-chip [718,582 110x32] "Fiscal & BC"
+          button.mtv-chip [834,582 123x32] "Commodities"
+        div.mtv-mob-body [23,633 344x177] «Linha do tempo de hoje» "  "
+          div.mtv-linha [23,666 344x144]
+            ol [23,701 344x38]
+              li [23,701 344x38] " Agenda de Mercados: IPCA-15 e PIB dos EUA são Des"
+            p.sm.mut [23,752 344x59] "Reação = variação em 15 min depois do horário, com"
