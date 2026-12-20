@@ -1,0 +1,81 @@
+div#liq-sys-banner [272,166 1608x60]
+  div [272,166 1608x60] «Reverse Repo do Fed secou para US$ 0.5 bi» "  "
+    div [1725,176 142x40] "  "
+      button.btn.s [1725,176 92x40] "Ver gráfico"
+section#dt393-workspace.dt393-workspace [272,236 1608x610]
+  div.dt393-native.dt395-native-mercado [272,236 1608x610] «Mercado»
+    div.m403-section-header [272,236 1608x54]
+      nav.m403-primary-tabs [272,236 1608x54]
+        button.on [277,241 238x44] "Mapa de Calor"
+        button [518,241 200x44] "Cotações"
+        button [721,241 192x44] "Notícias"
+        button [917,241 189x44] "Agenda"
+        button [1109,241 173x44] "Pulso"
+        button [1285,241 230x44] "Long & Short"
+        button [1518,241 173x44] "Fluxo"
+        button [1694,241 181x44] "Tempo"
+    h1 [272,302 1608x38] "Mercado"
+    div#mc1599-root.mc1599 [272,356 1608x490] "      "
+      div.mc1599-bar [272,356 1608x35] "  "
+        div.mc1599-srcs [1657,364 221x20]
+      div.mc1599-ctrl [272,391 1608x52] "  "
+        div.mc1599-pills [272,399 360x40]
+          button.mc1599-pill [272,399 61x40] "Todos"
+          button.mc1599-pill [338,399 82x40] "B3 Brasil"
+          button.mc1599-pill [425,399 109x40] "EUA · Wall St"
+          button.mc1599-pill.on [540,399 93x40] "Cripto 24h"
+        div.mc1599-acts [1657,399 223x40] "    "
+          button.mc1599-btn.on [1657,399 92x40] "Todos (238)"
+      div.mc1599-search-row [272,443 1608x60]
+        input.mc1599-search [272,449 1608x48]
+      div.mc1599-grid.mc1647-cols [272,504 1608x291]
+        div.mc1647-col [272,508 395x279]
+          section.mc1599-sec [272,508 395x279] "  "
+            div.mc1599-tiles [279,534 381x246]
+              div.mc1599-tile.lg [287,534 123x82] "    "
+              div.mc1599-tile.lg [416,534 123x82] "    "
+              div.mc1599-tile [537,534 123x82] "    "
+              div.mc1599-tile [279,622 123x82] "    "
+              div.mc1599-tile [408,622 123x82] "    "
+              div.mc1599-tile [537,622 123x82] "    "
+              div.mc1599-tile [279,710 123x70] "    "
+              div.mc1599-tile [408,710 123x70] "    "
+              div.mc1599-tile [537,710 123x70] "    "
+        div.mc1647-col [677,508 395x256]
+          section.mc1599-sec [677,508 395x256] "  "
+            div.mc1599-tiles [684,534 381x223]
+              div.mc1599-tile.lg [692,534 123x70] "    "
+              div.mc1599-tile [812,534 123x70] "    "
+              div.mc1599-tile [941,534 123x70] "    "
+              div.mc1599-tile [684,610 123x70] "    "
+              div.mc1599-tile [812,610 123x70] "    "
+              div.mc1599-tile [941,610 123x70] "    "
+              div.mc1599-tile [684,687 123x70] "    "
+              div.mc1599-tile [812,687 123x70] "    "
+              div.mc1599-tile [941,687 123x70] "    "
+        div.mc1647-col [1081,508 395x256]
+          section.mc1599-sec [1081,508 395x256] "  "
+            div.mc1599-tiles [1088,534 381x223]
+              div.mc1599-tile.lg [1096,534 123x70] "    "
+              div.mc1599-tile [1217,534 123x70] "    "
+              div.mc1599-tile [1346,534 123x70] "    "
+              div.mc1599-tile [1088,610 123x70] "    "
+              div.mc1599-tile [1217,610 123x70] "    "
+              div.mc1599-tile [1346,610 123x70] "    "
+              div.mc1599-tile [1088,687 123x70] "    "
+              div.mc1599-tile [1217,687 123x70] "    "
+              div.mc1599-tile [1346,687 123x70] "    "
+        div.mc1647-col [1486,508 395x256]
+          section.mc1599-sec [1486,508 395x256] "  "
+            div.mc1599-tiles [1493,534 381x223]
+              div.mc1599-tile [1493,534 123x70] "    "
+              div.mc1599-tile [1621,534 123x70] "    "
+              div.mc1599-tile [1750,534 123x70] "    "
+              div.mc1599-tile [1493,610 123x70] "    "
+              div.mc1599-tile [1621,610 123x70] "    "
+              div.mc1599-tile [1750,610 123x70] "    "
+              div.mc1599-tile [1493,687 123x70] "    "
+              div.mc1599-tile [1621,687 123x70] "    "
+              div.mc1599-tile [1750,687 123x70] "    "
+      div.mc1599-leg [272,795 1608x23]
+      div.sm.mut [272,818 1608x29] "Exibindo 36 de 238 ativos · Toque em qualquer bloc"

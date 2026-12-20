@@ -1,0 +1,98 @@
+div.org-opsnav [272,157 600x48]
+  button.on [277,162 194x38] "Hoje"
+  button [475,162 194x38] "Histórico"
+  button [673,162 194x38] "Desempenho"
+div.v4-panel [272,217 1608x1687]
+  div.v4-page.v4-ops.v829-ops [273,218 1606x1685]
+    section.v4-card.dt975-ops-hero [273,218 1606x365] "        "
+      div.dt975-ops-top [289,235 1574x27] "  "
+        span.dt975-badge.ok [1726,235 137x27] "● Risco sob controle"
+      strong.dt975-ops-pl.v-neg [289,270 1574x35] "−R$ 100,00"
+      div.dt975-rwrap [289,339 1574x33] "  "
+      div.dt975-ops-acts.dt976-ops-acts3 [289,385 1574x55] "   "
+        button.dt975-btn-gold [289,385 624x44] "+ Registrar"
+        button.dt975-btn-glass [921,385 391x44] "15s"
+        button.dt975-btn-glass [1320,385 543x44] "Calculadora"
+      div [289,449 1574x22] "  "
+        button.dt975-badge [289,449 192x22] "Configurar Trava & Limites"
+        div [1727,449 136x22] "  "
+          button.dt975-badge [1786,449 77x22] "Contratos"
+      div.dt983-evit-pop [289,479 1574x41] "    "
+        button [352,488 80x32] "Sem setup"
+        button [438,488 106x32] "Mercado lateral"
+        button [550,488 107x32] "Fora do horário"
+      div.dt983-candle [289,530 1574x36]
+    section#dt393-workspace.dt393-workspace.v4-tools-ws.v1647-dia-topo [273,635 1606x714] «Por modalidade»
+      div.v4-tools-head [290,652 1572x138] «Por modalidade»
+        h2 [290,652 1572x24]
+          span [318,652 135x24] "Por modalidade"
+        div.v4-tabs [290,684 1572x50]
+          button [295,689 515x40] "Modalidades"
+          button.on [818,689 515x40] "Visão geral"
+          button [1342,689 515x40] "Importar"
+        button.btn.s [290,740 427x40] "Mesa Quant Lab (QuantStats · Stress Test · Black-S"
+      div.dt393-native.dt395-native-ops [290,802 1572x530] «Operações»
+        section.card [290,810 1572x370] «Auditoria e condições operacionais»
+          div.top [315,835 1522x20]
+            b [315,835 1522x20] "Auditoria e condições operacionais"
+          div.sm [315,864 1522x292]
+            div.i2-cols [315,864 1522x292] «Por horário»
+              div.i2-col [315,864 747x186] «WINDEMO»
+              div.i2-col [1090,864 747x292] «Desempenho por condição de mercado»
+        details#ops-audit-691.a691-root [290,1194 1572x46] «Auditoria & Monte Carlo Horários · EV · Risco · Disciplina»
+          summary [290,1195 1540x44] "Auditoria & Monte Carlo"
+        div.g2 [290,1292 1572x40]
+          button.btn.s [290,1292 782x40] "Estatísticas gerais"
+          button.btn.s [1080,1292 782x40] "Revisão da semana"
+    div.ui-split.v829-split [273,1385 1606x519]
+      div.ui-main [273,1385 898x519]
+        section.v4-card [273,1385 898x216] «Trades de hoje1 trade(s)»
+          header.v4-head [298,1410 848x28] «Trades de hoje»
+            h2 [298,1410 780x27]
+              span [328,1410 137x27] "Trades de hoje"
+          div.v4-tablewrap.dt975-trdesk [282,1450 848x126]
+            table.v4-table [298,1450 816x126]
+              thead [299,1450 815x57]
+              tbody [299,1506 815x69]
+        section.v4-card [273,1615 898x131] «Posições monitoradas% RiscoR$ Resultado»
+          header.v4-head [298,1640 848x43] «Posições monitoradas»
+            h2 [298,1647 669x27]
+              span [328,1647 209x27] "Posições monitoradas"
+            div.v4-seg [975,1640 171x42]
+              button.on [976,1641 69x40] "% Risco"
+              button [1044,1641 100x40] "R$ Resultado"
+          p.v4-empty [298,1695 848x22] "Nenhuma operação aberta registrada."
+        details.v4-card.dt978-radar [273,1760 898x68] «RADAR DE GATILHOS DO DIA0 nível(is)» "   "
+          summary [289,1776 866x36]
+          div.dt978-radar-form [289,1822 866x52] "   "
+            input#dt978-rtk [289,1826 390x48]
+            input#dt978-rpx [686,1826 390x48]
+            button.dt975-btn-gold [1084,1822 71x52] "+ Nível"
+        details.v4-card [273,1842 898x62] «Disciplina, Humor × Dinheiro & Revisão Semanal»
+          summary [288,1855 868x36] "Disciplina, Humor × Dinheiro & Revisão Semanal"
+          div [288,1901 868x388]
+            div.v4-tablewrap [272,1954 868x126]
+              table.v4-table [288,1954 836x126]
+            div.v4-tablewrap [272,2113 868x126]
+              table.v4-table [288,2113 836x126]
+            div [288,2249 868x40]
+              button.btn.s [288,2249 298x40] "✦ Fechar Semana com a Áurea (2 trades / 7d)"
+      aside.ui-aside [1189,1385 690x498]
+        section.v4-card [1189,1385 690x274] «Revisão rápida»
+          header.v4-head [1214,1410 640x28] «Revisão rápida»
+            h2 [1214,1410 640x27]
+              span [1244,1410 140x27] "Revisão rápida"
+          div.v4-actions [1214,1477 640x156] "    "
+            button [1214,1477 316x50] "Adicionar print ao último trade"
+            button [1538,1477 316x50] "Registro rápido"
+            button [1214,1535 316x50] "Ver checklist do dia"
+            button [1538,1535 316x50] "Marcar erro emocional"
+            button.v4-primarybtn [1214,1593 640x40] "Registrar aprendizado no diário"
+        section.v4-card [1189,1672 690x211] «SugestõesContexto: suas operações»
+          header.v4-head [1214,1697 640x31] «Sugestões»
+            h2 [1214,1699 465x27]
+              span [1244,1699 99x27] "Sugestões"
+            span.v4-ctx [1687,1697 167x30] "Contexto: suas operações"
+          ul.v4-tips [1214,1768 640x46]
+            li.v4-none [1214,1772 640x38] "Registre trades para receber sugestões."
+          button.v4-link [1214,1814 130x44] "Perguntar à IA"
