@@ -121,7 +121,7 @@ test('v1657 (navegador): Mais › Configurações abre na tela principal mesmo c
       const erros = [];
       p.on('pageerror', (e) => erros.push(e.message));
       await p.route('https://**', (r) => r.abort());
-      await p.goto(base + '/?demo=1&capa=0');
+      await p.goto(base + '/?capa=0');
       await p.locator('#splash').waitFor({ state: 'hidden' });
       // Igual ao iPhone: sem a marca de automação a troca de tela usa View Transition (desenho adiado).
       await p.evaluate(() => { try { Object.defineProperty(navigator, 'webdriver', { get: () => false, configurable: true }); } catch {} });
