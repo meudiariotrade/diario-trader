@@ -10,6 +10,9 @@ test('v1111: Duelo usa histórico real quando o ativo não está na base do Scre
  assert.match(fs.readFileSync('analises.css','utf8'),/\.an-duelo-form input\{[^}]*font-size:16px/);
 });
 test('v1111: pacote de produção do Worker aceita B3SA3',()=>{
+ // v1648: o pacote de produção usa o mapa único de candles.mjs (antes havia uma cópia minificada antiga)
  const s=fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs','utf8');
- assert.ok(s.includes('if(/^[A-Z][A-Z0-9]{2}[A-Z]\\d{1,2}F?$/.test(o))return n(o.replace(/F$/,"")+".SA");'));
+ assert.match(s,/import \{mapa as mapaV1648\} from '\.\/candles\.mjs'/);
+ const c=fs.readFileSync('cloudflare/diario-noticias/candles.mjs','utf8');
+ assert.ok(/\[A-Z\]\[A-Z0-9\]\{2\}\[A-Z\]\\d\{1,2\}F\?\$/.test(c),'regra de ticker B3 com dígito no meio (B3SA3) continua no mapa');
 });

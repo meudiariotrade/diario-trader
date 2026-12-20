@@ -30,7 +30,7 @@
     return api.fmtN(n, 0);
   };
   const fmtR = (api, v, moeda = 'R$') => { const n = api.num(v); return n == null ? '—' : moeda + ' ' + fmtVol(api, n); };
-  const dKey = (api, t) => api.brtDateKey(t);
+  const dKey = (api, t) => (api.diaBarra || api.brtDateKey)(t); // v1648: câmbio/cripto à 00:00 UTC no dia certo
   const dCurta = (api, d) => api.dataCurta(d);
   const media = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
   const desvio = (a) => { if (a.length < 2) return null; const m = media(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
@@ -81,6 +81,81 @@
     return m;
   }
   const classeDoTicker = (tk) => { const m = String(tk || '').match(/(\d{1,2})F?$/); return m ? m[1] : ''; };
+
+  /* ---------- v1648: auxiliares puros da auditoria de dados (expostos para os testes) ---------- */
+  // v1648: multiplicador do contrato futuro da B3 em R$ por ponto: WIN R$ 0,20; IND R$ 1; WDO R$ 10; DOL R$ 50
+  // (WDO e DOL são cotados em R$ por US$ 1.000, então o ponto vale 10 e 50 reais). Fora dos futuros, 1.
+  const MULT_FUT = { WIN: 0.2, IND: 1, WDO: 10, DOL: 50 };
+  const raizFuturo = (tk) => { const m = /^(WIN|IND|WDO|DOL)/.exec(String(tk || '').toUpperCase()); return m ? m[1] : ''; };
+  const multContrato = (tk) => MULT_FUT[raizFuturo(tk)] || 1;
+  // v1648: financeiro de um negócio em R$. Na ponte estimada (profit_rtd_cf) a quantidade sai do volume financeiro
+  // do Profit (R$) ÷ preço, então preço × quantidade já está em reais e não leva o multiplicador de novo;
+  // no Times & Trades importado a quantidade é em contratos e leva o multiplicador.
+  const financeiroNeg = (n, tk) => {
+    const px = Number(n?.price), qt = Number(n?.quantity);
+    if (!(px > 0 && qt > 0)) return null;
+    return px * qt * (n.source === 'profit_rtd_cf' ? 1 : multContrato(tk || n.ticker));
+  };
+  // v1648: proventos da B3 de um papel. A unit (classe 11) tem linha própria (a soma das ações que a compõem);
+  // quando ela existe, só ela vale — antes entravam as linhas ON, PN e unit juntas (SANB11 contava em dobro).
+  // Unit sem linha própria fica sem proventos (somar ON + PN não dá o valor da unit) e volta marcada.
+  function proventosDaClasse(prov, cl) {
+    const ls = Array.isArray(prov) ? prov : [];
+    if (cl === '11') {
+      const da11 = ls.filter((p) => p.cl === '11');
+      if (da11.length) return { lista: da11, semUnit: false };
+      const semClasse = ls.filter((p) => !p.cl);
+      return { lista: semClasse, semUnit: ls.length > semClasse.length };
+    }
+    return { lista: ls.filter((p) => !p.cl || !cl || p.cl === cl), semUnit: false };
+  }
+  // v1648: base de cada período do retorno total = último fechamento ANTES do início (YTD: antes de 1º de janeiro;
+  // demais: no dia de início ou no último pregão antes dele). Antes pegava o primeiro pregão depois, pulando um dia.
+  function indiceBase(rows, k, fimT, dias) {
+    const iniT = k === 'YTD' ? Date.UTC(new Date(fimT * 1000).getUTCFullYear(), 0, 1) / 1000 : fimT - dias * DIA;
+    let i0 = -1;
+    for (let i = 0; i < rows.length; i++) { if (k === 'YTD' ? rows[i].t < iniT : rows[i].t <= iniT) i0 = i; else break; }
+    // Mesma folga de antes para a janela longa: se as velas começam até 7 dias depois do início, usa a primeira.
+    if (i0 < 0 && k !== 'YTD' && rows.length && rows[0].t <= iniT + 7 * DIA) i0 = 0;
+    return { i0, iniT };
+  }
+  // v1648: fator de desdobramento/grupamento da B3 em linguagem de gente. A B3 manda o desdobramento como % de aumento
+  // (900 = cada ação vira 10, 1:10) e o grupamento como razão (0,1 = 10 ações viram 1, 10:1); bonificação em %.
+  function fatorLegivel(api, tipo, f) {
+    const n = Number(f), t = String(tipo || '').toUpperCase();
+    if (!(n > 0)) return 'fator não informado';
+    const q = (x) => api.fmtN(x, Math.abs(x - Math.round(x)) < 1e-6 ? 0 : 2);
+    if (t === 'DESDOBRAMENTO') { const k = 1 + n / 100; return `1:${q(k)} (cada ação vira ${q(k)})`; }
+    if (t === 'GRUPAMENTO') { const k = 1 / n; return `${q(k)}:1 (${q(k)} ações viram 1)`; }
+    if (t === 'BONIFICACAO') return `bonificação de ${api.fmtN(n, 2)}% em ações`;
+    return `fator ${api.fmtN(n, 4)} (como a B3 informa)`;
+  }
+  // v1648: NTN-B de referência = a de vencimento mais perto de 10 anos (prefere a com juros semestrais no empate).
+  function ntnbDezAnos(n) {
+    const ts = Array.isArray(n?.titulos) ? n.titulos : [];
+    const base = Date.parse((n?.dataBase || '') + 'T12:00:00Z') || Date.now();
+    const alvo = base + 10 * 365.25 * DIA * 1000;
+    let melhor = null;
+    for (const t of ts) {
+      if (!/^NTN-B/.test(String(t.codigo || ''))) continue;
+      const taxa = Number.isFinite(t.taxaCompra) ? t.taxaCompra : Number.isFinite(t.taxaVenda) ? t.taxaVenda : null;
+      const v = Date.parse(String(t.vencimento || '') + 'T12:00:00Z');
+      if (taxa == null || !Number.isFinite(v)) continue;
+      const dist = Math.abs(v - alvo);
+      if (!melhor || dist < melhor.dist - DIA * 1000 || (Math.abs(dist - melhor.dist) <= DIA * 1000 && t.codigo === 'NTN-B' && melhor.codigo !== 'NTN-B')) melhor = { dist, taxa, venc: t.vencimento, codigo: t.codigo, data: n.dataBase };
+    }
+    return melhor;
+  }
+  // v1648: ofertas que contam no total: só as encerradas (o valor é o registrado na CVM; caducadas e em andamento ficam fora).
+  const ofertaConcluida = (o) => /encerrad/i.test(String(o?.situacao || ''));
+  // v1648: membros do S&P 500 com mais de uma classe (GOOG/GOOGL, FOX/FOXA, NWS/NWSA, BRK.A/BRK.B) carregam cada um
+  // o valor de mercado da empresa inteira na SEC; conta a empresa uma vez só (a classe de maior valor; a outra fica sem peso).
+  function semClasseDupla(lista, cikDe) {
+    const porCik = new Map();
+    for (const a of lista) { const ck = cikDe(a.t); if (!ck || !(a.cap > 0)) continue; const x = porCik.get(ck); if (!x || a.cap > x.cap) porCik.set(ck, a); }
+    return lista.map((a) => { const ck = cikDe(a.t); return ck && a.cap > 0 && porCik.get(ck) !== a ? { ...a, cap: null, dupla: porCik.get(ck).t } : a; });
+  }
+  root.DiarioTerminalFuncoes1648 = Object.freeze({ multContrato, financeiroNeg, proventosDaClasse, indiceBase, fatorLegivel, ntnbDezAnos, ofertaConcluida, semClasseDupla });
 
   // Velas diárias alinhadas por data (Brasília).
   function porData(api, rows) { const m = new Map(); for (const r of rows || []) m.set(dKey(api, r.t), r); return m; }
@@ -259,14 +334,16 @@
       else if (q.erro && !neg.length) corpo = vazio(api, 'Não consegui ler a ponte agora (' + q.erro + '). Tento de novo em 10 segundos.');
       else {
         const lado = (s) => (String(s).toLowerCase() === 'buy' ? '<span class="up">COMPRA</span>' : String(s).toLowerCase() === 'sell' ? '<span class="dn">VENDA</span>' : '<span class="flat">—</span>');
-        const tr = neg.slice(0, 300).map((n) => { const px = api.num(n.price), qt = api.num(n.quantity); return `<tr><td class="num flat">${E(new Date(n.traded_at).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td><td class="num amb">${fmtN(px, 2)}</td><td class="num">${fmtN(qt, 0)}</td><td class="num flat">${px && qt ? fmtR(api, px * qt) : '—'}</td><td>${lado(n.side)}</td><td class="flat">${E(n.source === 'profit_rtd_cf' ? 'Ponte (estimado)' : (n.buyer && n.buyer !== 'RTD' ? n.buyer + ' → ' + (n.seller || '') : 'Times & Trades'))}</td></tr>`; }).join('');
+        // v1648: financeiro com o multiplicador do contrato (WIN, IND, WDO, DOL); na ponte estimada de um futuro a quantidade não é de contratos.
+        const fut = !!raizFuturo(tk);
+        const tr = neg.slice(0, 300).map((n) => { const px = api.num(n.price), qt = api.num(n.quantity), fin = financeiroNeg(n, tk); return `<tr><td class="num flat">${E(new Date(n.traded_at).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td><td class="num amb">${fmtN(px, 2)}</td><td class="num">${fut && n.source === 'profit_rtd_cf' ? '—' : fmtN(qt, 0)}</td><td class="num flat">${fin != null ? fmtR(api, fin) : '—'}</td><td>${lado(n.side)}</td><td class="flat">${E(n.source === 'profit_rtd_cf' ? 'Ponte (estimado)' : (n.buyer && n.buyer !== 'RTD' ? n.buyer + ' → ' + (n.seller || '') : 'Times & Trades'))}</td></tr>`; }).join('');
         corpo = tabela('<th class="num">Hora</th><th class="num">Preço</th><th class="num">Quantidade</th><th class="num">Financeiro</th><th>Agressor</th><th>Origem</th>', tr, `Sem negócios de ${E(tk)} hoje na ponte. A ponte precisa estar ligada com ${E(tk)} na lista de ativos.`, 6);
       }
       // Agressão por janela de 5 minutos.
       const jan = new Map();
       let qc = 0, qv = 0;
       for (const n of neg) {
-        const px = api.num(n.price) || 0, qt = api.num(n.quantity) || 0, fin = px * qt;
+        const fin = financeiroNeg(n, tk) || 0; // v1648: com o multiplicador do contrato nos futuros
         const d = new Date(n.traded_at); const m = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
         const k = m.slice(0, 3) + String(Math.floor(Number(m.slice(3)) / 5) * 5).padStart(2, '0');
         const x = jan.get(k) || { c: 0, v: 0 };
@@ -275,16 +352,16 @@
       }
       const janelas = [...jan.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14).map(([k, x]) => ({ rot: k, v: x.c - x.v }));
       const fl = q?.fl;
-      const maiores = [...neg].sort((a, b) => (api.num(b.price) * api.num(b.quantity)) - (api.num(a.price) * api.num(a.quantity))).slice(0, 8);
+      const maiores = [...neg].sort((a, b) => (financeiroNeg(b, tk) || 0) - (financeiroNeg(a, tk) || 0)).slice(0, 8); // v1648
       const lateral = (neg.length || fl) ? painel(api, 'Agressão de hoje', kpis(api, [
         fl ? ['Saldo do dia (ponte)', fmtR(api, fl.saldo), `compra ${fmtR(api, fl.compra)} · venda ${fmtR(api, fl.venda)}`, api.clsChg(fl.saldo)] : null,
         ['Saldo nos negócios listados', fmtR(api, qc - qv), `${neg.length} negócios`, api.clsChg(qc - qv)],
         fl ? ['Negócios no dia', fmtN(fl.neg, 0), `volume ${fmtR(api, fl.vol)}`] : null
-      ]) + (janelas.length ? `<div class="hs-stats-title" style="margin:10px 0 6px">Saldo por janela de 5 minutos</div>${api.barrasHtml(janelas, { fmt: (v) => fmtR(api, v) })}` : '') + (maiores.length ? `<div class="hs-stats-title" style="margin:10px 0 6px">Maiores negócios</div>${tabela('<th class="num">Hora</th><th class="num">Preço</th><th class="num">Financeiro</th>', maiores.map((n) => `<tr><td class="num flat">${E(new Date(n.traded_at).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td><td class="num">${fmtN(n.price, 2)}</td><td class="num amb">${fmtR(api, api.num(n.price) * api.num(n.quantity))}</td></tr>`).join(''), '', 3)}` : '')) : '';
+      ]) + (janelas.length ? `<div class="hs-stats-title" style="margin:10px 0 6px">Saldo por janela de 5 minutos</div>${api.barrasHtml(janelas, { fmt: (v) => fmtR(api, v) })}` : '') + (maiores.length ? `<div class="hs-stats-title" style="margin:10px 0 6px">Maiores negócios</div>${tabela('<th class="num">Hora</th><th class="num">Preço</th><th class="num">Financeiro</th>', maiores.map((n) => `<tr><td class="num flat">${E(new Date(n.traded_at).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td><td class="num">${fmtN(n.price, 2)}</td><td class="num amb">${fmtR(api, financeiroNeg(n, tk))}</td></tr>`).join(''), '', 3)}` : '')) : '';
       return tela(api, {
         titulo: `QR · Negócios de hoje · ${E(tk)}`, badge: q?.em ? 'lido às ' + E(new Date(q.em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' })) + ' · atualiza a cada 10 s' : '',
         barras: menuAtivo(api, 'QR'), corpo,
-        nota: 'Negócios da ponte do Profit guardados na Cloudflare (D1), só da sua conta. A ponte deduz o agressor pela direção do preço entre uma leitura e outra; um Times & Trades exportado do Profit e importado no Fluxo aparece aqui com o agressor real.',
+        nota: 'Negócios da ponte do Profit guardados na Cloudflare (D1), só da sua conta. A ponte deduz o agressor pela direção do preço entre uma leitura e outra; um Times & Trades exportado do Profit e importado no Fluxo aparece aqui com o agressor real.' + (raizFuturo(tk) ? ` Financeiro de ${E(raizFuturo(tk))} em reais: pontos × contratos × R$ ${fmtN(multContrato(tk), 2)} por ponto; na ponte estimada a quantidade de contratos não é conhecida (vem do volume financeiro do Profit).` : ''), // v1648
         lateral
       });
     }
@@ -305,11 +382,18 @@
     for (let i = 0; i < 70; i++) { const m = (lo + hi) / 2; if (bs(S, K, T, r, m, call) > preco) hi = m; else lo = m; }
     return (lo + hi) / 2 * 100;
   }
-  function selic(api) {
-    const mf = api.state.cache.macroFiscal;
-    const s = api.num(mf?.brasil?.selic_meta?.valor) ?? api.num(api.state.cache.juros?.selic?.valor ?? api.state.cache.juros?.selic);
-    return s != null && s > 0 && s < 60 ? s : 14.25;
+  // v1648: Selic na ordem que o resto do Terminal usa: /v1/juros ao vivo (selic.v), depois a meta do Banco Central
+  // em macro-fiscal.json; os 14,25% fixos só entram quando nenhuma das duas carregou, e aí a tela avisa.
+  function selicInfo(api) {
+    const j = api.state.cache.juros, mf = api.state.cache.macroFiscal;
+    const ok = (v) => { const n = api.num(v); return n != null && n > 0 && n < 60 ? n : null; };
+    const vivo = ok(j?.selic?.v ?? j?.selic?.valor ?? (typeof j?.selic === 'number' ? j.selic : null));
+    if (vivo != null) return { v: vivo, fonte: 'juros ao vivo', reserva: false };
+    const meta = ok(mf?.brasil?.selic_meta?.valor);
+    if (meta != null) return { v: meta, fonte: 'meta do Banco Central', reserva: false };
+    return { v: 14.25, fonte: 'valor de reserva (sem a Selic carregada)', reserva: true };
   }
+  const selic = (api) => selicInfo(api).v;
   function superficie(api, d) {
     if (!d || !Array.isArray(d.series) || !(api.num(d.spot) > 0)) return null;
     const S = api.num(d.spot), r = Math.log(1 + selic(api) / 100);
@@ -341,7 +425,7 @@
     fn: 'HVT', tk: true, aliases: ['SKEW', 'HVG', 'OVDV', 'IVOL', 'VOLAT', 'HIVG'], titulo: 'Volatilidade histórica × implícita, skew e estrutura a termo',
     async load(api, force) {
       const tk = api.state.tk;
-      await Promise.allSettled([api.loadCandles(tk, '5A', force), api.ensureFiscal(), ehBR(api, tk) ? api.ensureOpcoesB3(tk) : null]);
+      await Promise.allSettled([api.loadCandles(tk, '5A', force), api.ensureFiscal(), api.ensureJuros ? api.ensureJuros() : null, ehBR(api, tk) ? api.ensureOpcoesB3(tk) : null]); // v1648: Selic ao vivo
     },
     render(api) {
       const { state, E, fmtN, resolveSymbol } = api;
@@ -382,7 +466,7 @@
       return tela(api, {
         titulo: `HVT · Volatilidade · ${E(sym.disp)}`, badge: sup ? `à vista ${fmtN(sup.S, 2)} · opções de ${E(dCurta(api, sup.data))}` : E(sym.nome || ''),
         barras: menuAtivo(api, 'HVT'), corpo: rows.length ? corpo : vazio(api, cd ? 'Sem velas para calcular.' : 'Carregando as velas…'),
-        nota: `Histórica = desvio dos retornos diários (log) × √252. ${ehBR(api, tk) ? (opc ? `Implícita por Black-Scholes no último preço de cada opção (B3, COTAHIST), Selic de ${fmtN(selic(api), 2)}% como juro; opção com pouco negócio pode ter preço velho.` : `${E(tk)} não tem opções líquidas na base da B3.`) : 'Implícita só para opções da B3; para SPX, SPY, QQQ e EWZ use o GEX.'}`,
+        nota: `Histórica = desvio dos retornos diários (log) × √252. ${ehBR(api, tk) ? (opc ? `Implícita por Black-Scholes no último preço de cada opção (B3, COTAHIST), Selic de ${fmtN(selic(api), 2)}% como juro (${E(selicInfo(api).fonte)}${selicInfo(api).reserva ? '; confira a IV' : ''}); opção com pouco negócio pode ter preço velho.` : `${E(tk)} não tem opções líquidas na base da B3.`) : 'Implícita só para opções da B3; para SPX, SPY, QQQ e EWZ use o GEX.'}`,
         lateral
       });
     }
@@ -481,8 +565,8 @@
         ['Ações alugadas', fmtVol(api, x.q), `R$ ${fmtVol(api, x.v)} em aberto`],
         ['% das ações em circulação', circ ? fmtN(x.q / circ * 100, 2) + '%' : '—', circ ? `${fmtVol(api, circ)} em circulação (FRE)` : 'sem o free float na CVM'],
         ['Dias para zerar', adv ? fmtN(x.q / adv, 1) : '—', adv ? `volume médio de 20 pregões ${fmtVol(api, adv)}` : ''],
-        hist.length >= 2 ? ['Variação no período', api.fmtPct((x.q / api.num(hist[0][1]) - 1) * 100, 1), `desde ${dCurta(api, hist[0][0])}`, api.clsChg(x.q - api.num(hist[0][1]))] : null
-      ]) + (graf ? `<div class="hs-stats-title" style="margin:12px 0 6px">Ações alugadas por dia</div>${graf}` : '');
+        hist.length >= 2 ? ['Variação no período', api.fmtPct((x.q / api.num(hist[0][1]) - 1) * 100, 1), `desde ${dCurta(api, hist[0][0])}`, api.clsChg(x.q - api.num(hist[0][1]))] : ['Variação no período', '—', hist.length === 1 ? `só 1 dia na base (${E(dCurta(api, hist[0][0]))})` : 'sem histórico na base'] // v1648: histórico de 1 dia fica dito, não some
+      ]) + (graf ? `<div class="hs-stats-title" style="margin:12px 0 6px">Ações alugadas por dia</div>${graf}` : hist.length && hist.length < 3 ? `<div class="mut v1630-nota">Histórico de aluguel com ${hist.length} ${hist.length === 1 ? 'dia' : 'dias'} na base (desde ${E(dCurta(api, hist[0][0]))}); o gráfico aparece a partir de 3 dias.</div>` : '');
       // Mais alugadas do mercado (% das ações em circulação).
       const ranking = al ? Object.entries(al.ativos || {}).map(([t, a]) => { const e = empresaBr(api, t).fx; const c2 = classeDoTicker(t); const cc = e?.ff ? (c2 === '3' ? e.ff.on : ['4', '5', '6'].includes(c2) ? e.ff.pn : e.ff.acoes) || e.ff.acoes : null; return { t, pct: cc ? a.q / cc * 100 : null, v: a.v }; }).filter((r) => r.pct != null && r.pct < 100 && r.v > 5e6).sort((a, b) => b.pct - a.pct).slice(0, 15) : [];
       return tela(api, {
@@ -517,18 +601,21 @@
       const { fc, fx } = empresaBr(api, tk);
       const ac = (fx?.acionistas || []).map((a) => `<tr><td class="nm">${E(a.nome)}</td><td class="num amb">${fmtN(a.pct, 2)}%</td><td>${a.ctrl ? '<span class="amb">controlador</span>' : ''}</td></tr>`).join('');
       const ff = fx?.ff;
-      const ins = fc?.ins || [];
+      // v1648: compras e vendas de insiders sem a tesouraria (g.cia = a própria companhia recomprando ou entregando ações);
+      // a recompra aparece à parte. Antes a recompra da empresa somava como "compra de insider".
+      const ins = (fc?.ins || []).map((m) => { const cia = m.g?.cia || {}; return { ...m, c: Math.max(0, (m.c || 0) - (cia.c || 0)), v: Math.max(0, (m.v || 0) - (cia.v || 0)), ciaC: cia.c || 0, ciaV: cia.v || 0 }; });
       const tri = ins.map((m) => `<tr><td class="num flat">${E(dCurta(api, m.m))}</td><td class="num up">${m.c ? fmtR(api, m.c) : '—'}</td><td class="num dn">${m.v ? fmtR(api, m.v) : '—'}</td><td class="num ${api.clsChg((m.c || 0) - (m.v || 0))}">${fmtR(api, (m.c || 0) - (m.v || 0))}</td><td class="flat" style="white-space:normal">${E(Object.entries(m.g || {}).map(([g, x]) => `${GRUPOS[g] || g}: ${x.c ? '+' + fmtVol(api, x.c) : ''}${x.v ? ' −' + fmtVol(api, x.v) : ''}`).join(' · '))}</td></tr>`).join('');
-      const tot = ins.reduce((s, m) => ({ c: s.c + (m.c || 0), v: s.v + (m.v || 0) }), { c: 0, v: 0 });
+      const tot = ins.reduce((s, m) => ({ c: s.c + (m.c || 0), v: s.v + (m.v || 0), ciaC: s.ciaC + m.ciaC, ciaV: s.ciaV + m.ciaV }), { c: 0, v: 0, ciaC: 0, ciaV: 0 });
       const carregando = !c1644(api).fc;
       return tela(api, {
-        titulo: `HDS · Acionistas · ${E(tk)}`, badge: ff ? `free float ${fmtN(ff.pct, 1)}% · ${E(dCurta(api, ff.data))}` : '',
+        titulo: `HDS · Acionistas · ${E(tk)}`, badge: ff ? `free float ${fmtN(ff.pct, 1)}%${/^\d{4}/.test(String(ff.data || '')) ? ' · FRE ' + E(String(ff.data).slice(0, 4)) : ''}` : '', // v1648: a data do FRE é a de referência do formulário (ex.: 31/12 do ano), não a da leitura
         barras: menuAtivo(api, 'HDS'),
-        corpo: `<div class="hs-stats-title" style="margin-bottom:6px">Maiores acionistas diretos (Formulário de Referência)</div>${tabela('<th>Acionista</th><th class="num">% do capital</th><th></th>', ac, carregando ? 'Carregando…' : 'A CVM não traz a lista de acionistas desta empresa.', 3)}<div class="hs-stats-title" style="margin:12px 0 6px">Negociação de administradores e controladores por mês (VLMO)</div>${tabela('<th class="num">Mês</th><th class="num">Compras</th><th class="num">Vendas</th><th class="num">Saldo</th><th>Por grupo</th>', tri, carregando ? 'Carregando…' : 'Sem negociação informada nos últimos 12 meses.', 5)}`,
+        corpo: `<div class="hs-stats-title" style="margin-bottom:6px">Maiores acionistas diretos (Formulário de Referência)</div>${tabela('<th>Acionista</th><th class="num">% do capital</th><th></th>', ac, carregando ? 'Carregando…' : 'A CVM não traz a lista de acionistas desta empresa.', 3)}<div class="hs-stats-title" style="margin:12px 0 6px">Negociação de administradores e controladores por mês (VLMO)</div>${tabela('<th class="num">Mês</th><th class="num">Compras (sem tesouraria)</th><th class="num">Vendas (sem tesouraria)</th><th class="num">Saldo</th><th>Por grupo</th>', tri, carregando ? 'Carregando…' : 'Sem negociação informada nos últimos 12 meses.', 5)}`,
         nota: 'CVM: Formulário de Referência (acionistas e free float) e VLMO consolidado (valores mobiliários negociados por diretoria, conselhos, controlador e tesouraria).',
         lateral: painel(api, 'Resumo', kpis(api, [
           ff ? ['Ações em circulação', fmtVol(api, ff.acoes), `${fmtN(ff.pct, 1)}% do total${ff.on ? ` · ON ${fmtVol(api, ff.on)}` : ''}${ff.pn ? ` · PN ${fmtVol(api, ff.pn)}` : ''}`] : null,
-          ['Compras de insiders (12 meses)', fmtR(api, tot.c), '', 'up'], ['Vendas de insiders (12 meses)', fmtR(api, tot.v), '', 'dn']
+          ['Compras de insiders (12 meses)', fmtR(api, tot.c), 'diretoria, conselhos e controlador', 'up'], ['Vendas de insiders (12 meses)', fmtR(api, tot.v), 'sem a tesouraria', 'dn'],
+          tot.ciaC || tot.ciaV ? ['Recompra (tesouraria, 12 meses)', fmtR(api, tot.ciaC), tot.ciaV ? `saída da tesouraria ${fmtR(api, tot.ciaV)}` : 'a própria companhia comprando'] : null // v1648
         ]))
       });
     }
@@ -539,11 +626,11 @@
     const { fc, fx } = empresaBr(api, tk);
     const cl = classeDoTicker(tk);
     const ev = [];
-    for (const p of fc?.prov || []) if (!p.cl || p.cl === cl || cl === '11') {
+    for (const p of proventosDaClasse(fc?.prov, cl).lista) { // v1648: unit usa só a linha da unit (antes cada provento aparecia 3 vezes)
       if (p.com) ev.push({ d: p.com, tipo: p.tipo, txt: `Data com · R$ ${api.fmtN(p.v, 4)} por ação${p.ref ? ' · ' + p.ref : ''}`, cls: 'amb' });
       if (p.pag) ev.push({ d: p.pag, tipo: p.tipo, txt: `Pagamento · R$ ${api.fmtN(p.v, 4)} por ação`, cls: 'up' });
     }
-    for (const s of fc?.spl || []) if (!s.cl || s.cl === cl) ev.push({ d: s.com, tipo: s.tipo.charAt(0) + s.tipo.slice(1).toLowerCase(), txt: `Fator ${api.fmtN(s.f, 4)}` });
+    for (const s of fc?.spl || []) if (!s.cl || s.cl === cl) ev.push({ d: s.com, tipo: s.tipo.charAt(0) + s.tipo.slice(1).toLowerCase(), txt: fatorLegivel(api, s.tipo, s.f) }); // v1648: 1:10 / 10:1 em vez do fator cru
     for (const s of fc?.sub || []) ev.push({ d: s.com, tipo: 'Subscrição', txt: `${api.fmtN(s.pct, 2)}% a R$ ${api.fmtN(s.preco, 2)}` });
     for (const e of fc?.ev || []) ev.push({ d: e.d, tipo: e.tipo, txt: e.txt, link: e.link });
     for (const d of fc?.deb || []) if (d.venc) ev.push({ d: d.venc, tipo: 'Vencimento de debênture', txt: `${fmtR(api, d.valor)}${d.idx ? ' · ' + d.idx : ''}${d.serie ? ' · série ' + d.serie : ''}` });
@@ -572,11 +659,13 @@
       const pas = ev.filter((e) => e.d < hoje).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 40);
       const linha = (e) => `<tr><td class="num ${e.d >= hoje ? 'amb' : 'flat'}">${E(dCurta(api, e.d))}</td><td class="${e.cls || ''}">${E(e.tipo || '')}</td><td style="white-space:normal">${linkCvm(api, e)}</td></tr>`;
       const carregando = !c1644(api).fc;
-      const porTipo = new Map(); for (const e of pas) porTipo.set(e.tipo, (porTipo.get(e.tipo) || 0) + 1);
+      // v1648: a lista de passados traz eventos antigos (desdobramentos de anos atrás); a contagem por tipo é só dos últimos 12 meses.
+      const corte12 = new Date(Date.parse(hoje + 'T12:00:00Z') - 365 * DIA * 1000).toISOString().slice(0, 10);
+      const porTipo = new Map(); for (const e of pas) if (e.d >= corte12) porTipo.set(e.tipo, (porTipo.get(e.tipo) || 0) + 1);
       return tela(api, {
         titulo: `CACS · Agenda do ativo · ${E(tk)}`, badge: `${fut.length} próximos · ${pas.length} passados`,
         barras: menuAtivo(api, 'CACS'),
-        corpo: `<div class="hs-stats-title" style="margin-bottom:6px">Próximos</div>${tabela('<th class="num">Data</th><th>Evento</th><th>Detalhe</th>', fut.map(linha).join(''), carregando ? 'Carregando…' : 'Nada marcado à frente nas bases da B3 e da CVM.', 3)}<div class="hs-stats-title" style="margin:12px 0 6px">Últimos 12 meses</div>${tabela('<th class="num">Data</th><th>Evento</th><th>Detalhe</th>', pas.map(linha).join(''), carregando ? 'Carregando…' : 'Sem eventos.', 3)}`,
+        corpo: `<div class="hs-stats-title" style="margin-bottom:6px">Próximos</div>${tabela('<th class="num">Data</th><th>Evento</th><th>Detalhe</th>', fut.map(linha).join(''), carregando ? 'Carregando…' : 'Nada marcado à frente nas bases da B3 e da CVM.', 3)}<div class="hs-stats-title" style="margin:12px 0 6px">Anteriores (mais recentes primeiro)</div>${tabela('<th class="num">Data</th><th>Evento</th><th>Detalhe</th>', pas.map(linha).join(''), carregando ? 'Carregando…' : 'Sem eventos.', 3)}`,
         nota: 'B3 (proventos, desdobramentos e subscrições), CVM IPE (comunicados e fatos relevantes), CVM Ofertas (debêntures) e releases de resultado. Data com: quem tem a ação no fim do dia leva o provento.',
         lateral: porTipo.size ? painel(api, 'Eventos por tipo (12 meses)', api.barrasHtml([...porTipo.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ rot: k, v: n, barra: 'neu', cls: 'amb' })), { fmt: (v) => api.fmtN(v, 0) })) : ''
       });
@@ -617,7 +706,10 @@
       const serie = modo === 'T' ? tri : anos;
       // P/L do fim de cada ano com o número de ações atual (aproximado).
       const cd = state.cache.candles.get(api.resolveSymbol(tk).cf + '|1d10a') || state.cache.candles.get(api.resolveSymbol(tk).cf + '|1d5a');
-      const nAcoes = api.num(fx?.acoes?.n);
+      // v1648: unit (classe 11) não é uma ação: preço da unit × total de ações ON+PN inflava o valor de mercado 2 a 5 vezes
+      // (SANB11, TAEE11, KLBN11). A base não traz quantas ações cada unit tem, então o P/L da unit fica em branco.
+      const ehUnit = classeDoTicker(tk) === '11';
+      const nAcoes = ehUnit ? null : api.num(fx?.acoes?.n);
       const pxFimAno = (ano) => { let px = null; for (const r of cd?.all || []) if (dKey(api, r.t).slice(0, 4) === ano) px = r.c; return px; };
       const linhas = serie.map((x) => {
         const ml = x.rec ? x.luc / x.rec * 100 : null, me = x.rec && x.ebit != null ? x.ebit / x.rec * 100 : null, roe = x.pl > 0 && x.luc != null ? x.luc / x.pl * 100 * (modo === 'T' ? 4 : 1) : null;
@@ -635,7 +727,7 @@
         titulo: `GF · Fundamentos no tempo · ${E(tk)}`, badge: E(h?.empresas?.[cnpj]?.n || ''),
         barras: menuAtivo(api, 'GF') + `<div class="hs-bar"><span>Base:</span>${botoes(api, [['A', 'Anual (DFP)'], ['T', 'Trimestral (ITR)']], modo, 'data-gf-modo')}</div>`,
         corpo: tabela(`<th class="num">${modo === 'T' ? 'Trimestre' : 'Ano'}</th><th class="num">Receita</th><th class="num">EBIT</th><th class="num">Lucro</th><th class="num">Margem EBIT</th><th class="num">Margem líq.</th><th class="num">ROE${modo === 'T' ? ' (anualiz.)' : ''}</th><th class="num">Dívida líquida</th>${modo === 'A' ? '<th class="num">P/L fim do ano</th>' : ''}`, tr, h || fc ? 'A CVM não tem demonstrações desta empresa na base.' : 'Carregando as demonstrações…', modo === 'A' ? 9 : 8) + (graf ? `<div class="hs-stats-title" style="margin:12px 0 6px">Margem líquida e ROE</div>${graf}` : ''),
-        nota: 'CVM: DFP (anual) e ITR (trimestres isolados). Dívida líquida = empréstimos e debêntures − caixa. P/L do fim do ano usa o fechamento do último pregão do ano e o número de ações de hoje, por isso é aproximado onde houve recompra, emissão ou desdobramento.',
+        nota: 'CVM: DFP (anual) e ITR (trimestres isolados). Dívida líquida = empréstimos e debêntures − caixa. P/L do fim do ano usa o fechamento do último pregão do ano e o número de ações de hoje, por isso é aproximado onde houve recompra, emissão ou desdobramento.' + (ehUnit ? ' Para units o P/L fica em branco: a base não diz quantas ações formam cada unit, e o preço da unit vezes todas as ações daria um valor de mercado várias vezes maior.' : ' O preço deste papel vale para todas as ações (ON e PN juntas); onde ON e PN têm preços diferentes, o P/L é só uma aproximação.'), // v1648
         lateral: lucros.length ? painel(api, 'Lucro líquido', api.barrasHtml(lucros, { fmt: (v) => fmtR(api, v) })) : ''
       });
     }
@@ -645,7 +737,8 @@
   function retornoTotal(api, rows, prov, cl) {
     // Provento entra no primeiro pregão depois da data com (data ex), reinvestido no fechamento.
     const pv = new Map();
-    for (const p of prov || []) { if (!p.com || !(p.v > 0) || (p.cl && cl && p.cl !== cl && cl !== '11')) continue; pv.set(p.com, (pv.get(p.com) || 0) + p.v); }
+    // v1648: unit usa só a linha da unit (antes ON + PN + unit somavam juntas e o provento da SANB11 entrava em dobro).
+    for (const p of proventosDaClasse(prov, cl).lista) { if (!p.com || !(p.v > 0)) continue; pv.set(p.com, (pv.get(p.com) || 0) + p.v); }
     const datas = [...pv.keys()].sort();
     const out = []; let idx = 1, j = 0;
     for (let i = 0; i < rows.length; i++) {
@@ -663,34 +756,59 @@
     async load(api, force) {
       const tk = api.state.tk;
       await Promise.allSettled([api.loadCandles(tk, '5A', force), api.loadCandles(ehBR(api, tk) ? 'IBOV' : 'SPX', '5A', force), pub(api, 'rf', 'rf-series.json'), ehBR(api, tk) ? pub(api, 'fc', 'fichas-completas-br.json') : null]);
+      // v1648: FII não está nas fichas das companhias; os rendimentos vêm de fiis-cvm.json (B3), só quando o ticker é de FII.
+      if (ehBR(api, tk) && /11$/.test(tk) && !empresaBr(api, tk).cnpj) await pub(api, 'fii', 'fiis-cvm.json');
     },
     render(api) {
       const { state, E, fmtN, fmtPct, resolveSymbol } = api;
       const tk = state.tk, br = ehBR(api, tk);
       const velas = (x) => (state.cache.candles.get(resolveSymbol(x).cf + '|1d5a') || state.cache.candles.get(resolveSymbol(x).cf + '|1d'))?.all || [];
       const rows = velas(tk), ref = velas(br ? 'IBOV' : 'SPX');
-      const { fc } = br ? empresaBr(api, tk) : {};
-      const tr = retornoTotal(api, rows, fc?.prov, classeDoTicker(tk));
+      const { fc, cnpj } = br ? empresaBr(api, tk) : {};
+      // v1648: de onde vêm os proventos e desde quando a base cobre. A base da B3 só tem cerca de 12 meses de proventos;
+      // período que começa antes disso não pode ter o retorno "com proventos" (seria o retorno só de preço com outro nome).
+      const c = c1644(api), cl = classeDoTicker(tk);
+      const primeiraData = (listas) => { let m = null; for (const ls of listas) for (const p of ls || []) if (p?.com && (!m || p.com < m)) m = p.com; return m; };
+      const fii = br && !cnpj && /11$/.test(tk) ? c.fii?.fundos?.[tk] || null : null;
+      let provs = null, provDesde = null, semProv = '';
+      if (br && cnpj) {
+        if (c.provDesdeFc === undefined && c.fc) c.provDesdeFc = primeiraData(Object.values(c.fc.empresas || {}).map((e) => e.prov));
+        const sel = proventosDaClasse(fc?.prov, cl);
+        if (sel.semUnit) semProv = 'a B3 não informa os proventos da unit (só os das ações ON e PN)';
+        else if (!(fc?.prov || []).length) semProv = 'a base da B3 não trouxe proventos deste papel';
+        else { provs = fc.prov; provDesde = c.provDesdeFc || null; }
+      } else if (fii) {
+        if (c.provDesdeFii === undefined && c.fii) c.provDesdeFii = primeiraData(Object.values(c.fii.fundos || {}).map((f) => f.rend));
+        // Rendimentos e amortizações: as duas são dinheiro pago ao cotista e a cota cai no dia ex nas duas.
+        provs = (fii.rend || []).map((r) => ({ com: r.com, v: r.v, tipo: r.tipo })); provDesde = c.provDesdeFii || null;
+        if (!provs.length) { provs = null; semProv = 'a base da B3 não trouxe rendimentos deste FII'; }
+      } else if (br) semProv = c.fii || !/11$/.test(tk) ? 'este papel não está nas bases de proventos do app' : 'carregando os rendimentos';
+      else semProv = 'o app ainda não tem o histórico de dividendos dos EUA';
+      const tr = retornoTotal(api, rows, provs, fii ? '' : cl);
       const refM = porData(api, ref);
       const cdi = c1644(api).rf?.cdi || [];
       const cdiEm = (ts) => { let v = null; for (const [t, x] of cdi) { if (t <= ts) v = x; else break; } return v; };
       const fim = tr[tr.length - 1];
       const linhas = fim ? TRA_PER.map(([k, dias]) => {
-        const iniT = k === 'YTD' ? Date.UTC(new Date(fim.t * 1000).getUTCFullYear(), 0, 1) / 1000 : fim.t - dias * DIA;
-        const i0 = tr.findIndex((x) => x.t >= iniT);
-        if (i0 < 0 || i0 >= tr.length - 1 || (k !== 'YTD' && tr[0].t > iniT + 7 * DIA)) return { k, ok: false };
+        // v1648: base = último fechamento antes do início do período (YTD: antes de 1º de janeiro).
+        const { i0 } = indiceBase(tr, k, fim.t, dias);
+        if (i0 < 0 || i0 >= tr.length - 1) return { k, ok: false };
         const a = tr[i0];
-        const preco = (fim.c / a.c - 1) * 100, total = (fim.idx / a.idx - 1) * 100, divs = tr.slice(i0 + 1).reduce((s, x) => s + x.div, 0);
+        const cobre = !!provs && !!provDesde && a.d >= provDesde; // v1648: proventos cobertos desde a base do período
+        const preco = (fim.c / a.c - 1) * 100, total = cobre ? (fim.idx / a.idx - 1) * 100 : null, divs = cobre ? tr.slice(i0 + 1).reduce((s, x) => s + x.div, 0) : null;
         const r0 = refM.get(a.d), r1 = refM.get(fim.d) || ref[ref.length - 1];
         const refRet = r0 && r1 ? (r1.c / r0.c - 1) * 100 : null;
         // CDI acumulado: taxa anual vigente em cada dia útil.
         let fat = 1; for (let i = i0 + 1; i < tr.length; i++) { const tx = cdiEm(tr[i].t); if (tx != null) fat *= (1 + tx / 100) ** (1 / 252); }
-        return { k, ok: true, preco, total, divs, refRet, cdi: cdi.length ? (fat - 1) * 100 : null, a };
+        // v1648: o Ibovespa é índice de retorno total, então só se compara com o "com proventos"; o S&P 500 aqui é só preço, então compara com o preço.
+        const meu = br ? total : preco;
+        return { k, ok: true, preco, total, divs, refRet, cdi: cdi.length ? (fat - 1) * 100 : null, a, contra: refRet == null || meu == null ? null : meu - refRet };
       }) : [];
-      const trs = linhas.map((x) => x.ok ? `<tr><td class="num">${E(x.k)}</td><td class="num ${api.clsChg(x.preco)}">${fmtPct(x.preco, 2)}</td><td class="num ${api.clsChg(x.total)} amb">${fmtPct(x.total, 2)}</td><td class="num flat">${x.divs > 0 ? 'R$ ' + fmtN(x.divs, 2) : '—'}</td><td class="num ${api.clsChg(x.refRet)}">${x.refRet == null ? '—' : fmtPct(x.refRet, 2)}</td>${br ? `<td class="num">${x.cdi == null ? '—' : fmtPct(x.cdi, 2)}</td>` : ''}<td class="num ${api.clsChg(x.refRet == null ? null : x.total - x.refRet)}">${x.refRet == null ? '—' : (x.total - x.refRet > 0 ? '+' : '') + fmtN(x.total - x.refRet, 2) + ' p.p.'}</td></tr>` : `<tr><td class="num">${E(x.k)}</td><td colspan="${br ? 6 : 5}" class="flat">histórico curto</td></tr>`).join('');
+      const trs = linhas.map((x) => x.ok ? `<tr><td class="num">${E(x.k)}</td><td class="num ${api.clsChg(x.preco)}">${fmtPct(x.preco, 2)}</td><td class="num ${api.clsChg(x.total)} amb">${x.total == null ? '—' : fmtPct(x.total, 2)}</td><td class="num flat">${x.divs > 0 ? 'R$ ' + fmtN(x.divs, 2) : '—'}</td><td class="num ${api.clsChg(x.refRet)}">${x.refRet == null ? '—' : fmtPct(x.refRet, 2)}</td>${br ? `<td class="num">${x.cdi == null ? '—' : fmtPct(x.cdi, 2)}</td>` : ''}<td class="num ${api.clsChg(x.contra)}">${x.contra == null ? '—' : (x.contra > 0 ? '+' : '') + fmtN(x.contra, 2) + ' p.p.'}</td></tr>` : `<tr><td class="num">${E(x.k)}</td><td colspan="${br ? 6 : 5}" class="flat">histórico curto</td></tr>`).join('');
       const um = tr.filter((x) => x.t >= (fim?.t || 0) - 365 * DIA);
+      const umCobre = !!provs && !!provDesde && um.length && um[0].d >= provDesde; // v1648: linha "total" só com proventos cobertos
       const graf = um.length > 20 ? api.svgLinhas([
-        { rot: 'total', cor: '#ffb000', pts: um.map((x, i) => [i / (um.length - 1), x.idx / um[0].idx * 100]) },
+        ...(umCobre ? [{ rot: 'total', cor: '#ffb000', pts: um.map((x, i) => [i / (um.length - 1), x.idx / um[0].idx * 100]) }] : []),
         { rot: 'preço', cor: '#94a3b8', pts: um.map((x, i) => [i / (um.length - 1), x.c / um[0].c * 100]) },
         { rot: br ? 'IBOV' : 'SPX', cor: '#38bdf8', pts: um.map((x, i) => { const r = refM.get(x.d), r0 = refM.get(um[0].d); return [i / (um.length - 1), r && r0 ? r.c / r0.c * 100 : NaN]; }) }
       ], { altura: 180, base: 100, rotY: (v) => fmtN(v, 0), rotX: [[0, dCurta(api, um[0].d)], [1, dCurta(api, um[um.length - 1].d)]] }) : '';
@@ -698,7 +816,9 @@
         titulo: `TRA · Retorno total · ${E(tk)}`, badge: fim ? 'até ' + E(dCurta(api, fim.d)) : '',
         barras: menuAtivo(api, 'TRA'),
         corpo: tabela(`<th class="num">Período</th><th class="num">Só preço</th><th class="num">Com proventos</th><th class="num">Proventos por ação</th><th class="num">${br ? 'Ibovespa' : 'S&P 500'}</th>${br ? '<th class="num">CDI</th>' : ''}<th class="num">Contra o índice</th>`, trs, rows.length ? 'Histórico curto.' : 'Carregando as velas…', br ? 7 : 6) + (graf ? `<div class="hs-stats-title" style="margin:12px 0 6px">Base 100 · 1 ano</div>${graf}` : ''),
-        nota: br ? 'Proventos da B3 (dividendos e JCP pelo valor bruto) reinvestidos no fechamento do primeiro pregão depois da data com. O Ibovespa já é um índice de retorno total. CDI do Banco Central (SGS 4389).' : 'Para ações dos EUA o app ainda não tem o histórico de dividendos: a coluna com proventos repete o preço.',
+        // v1648: diz desde quando há proventos e por que a coluna fica em branco.
+        nota: (br ? `${fii ? 'Rendimentos e amortizações do FII (B3)' : 'Proventos da B3 (dividendos e JCP pelo valor bruto)'} reinvestidos no fechamento do primeiro pregão depois da data com. O Ibovespa já é um índice de retorno total, e "Contra o índice" usa o retorno com proventos. CDI do Banco Central (SGS 4389).` : 'O S&P 500 aqui é só preço, e "Contra o índice" compara só preço com só preço.') +
+          (provs && provDesde ? ` A base de proventos começa em ${E(dCurta(api, provDesde))}: período que começa antes fica sem o retorno com proventos (—).` : ` Retorno com proventos em branco: ${E(semProv)}.`),
         lateral: ''
       });
     }
@@ -731,8 +851,10 @@
         corpo: `<div class="hs-stats-title" style="margin-bottom:6px">Remuneração total por órgão no último exercício (FRE)</div>${tabela('<th>Órgão</th><th class="num">Membros</th><th class="num">Total no ano</th><th class="num">Por membro</th><th class="num">Exercício</th>', rem, c1644(api).fc ? 'A CVM não traz a remuneração desta empresa.' : 'Carregando…', 5)}<div class="hs-stats-title" style="margin:12px 0 6px">Quem da administração negociou (12 meses, VLMO)</div>${api.barrasHtml(Object.entries(porG).map(([g, x]) => ({ rot: GRUPOS[g] || g, v: x.c - x.v })), { fmt: (v) => fmtR(api, v) })}`,
         nota: 'CVM: Formulário de Referência (remuneração e acionistas), VLMO (negociação por grupo) e IPE (edital da próxima assembleia). A CVM não publica a lista nominal de conselheiros em dados abertos.',
         lateral: painel(api, 'Controle e assembleia', kpis(api, [
-          ...ctrl.map((c) => ['Controlador', fmtN(c.pct, 2) + '%', E(c.nome)]),
-          a ? ['Próxima assembleia', E(dCurta(api, a.d || a.data || '')), E(a.tipo || a.txt || '')] : ['Próxima assembleia', '—', 'sem edital publicado'],
+          // v1648: % do controlador é sobre o capital total (ON + PN), não só as ON.
+          ...ctrl.map((c) => ['Controlador', fmtN(c.pct, 2) + '%', E(c.nome) + ' · do capital total']),
+          // v1648: assembleia com data passada não é "próxima".
+          (() => { const dA = String(a?.d || a?.data || ''); if (!a) return ['Próxima assembleia', '—', 'sem edital publicado']; const passou = /^\d{4}-\d{2}-\d{2}$/.test(dA) && dA < api.hojeIso(); return [passou ? 'Última assembleia' : 'Próxima assembleia', E(dCurta(api, dA)), E(a.tipo || a.txt || '') + (passou ? ' · já realizada; sem edital novo na base' : '')]; })(),
           fx?.ff ? ['Free float', fmtN(fx.ff.pct, 1) + '%', ''] : null
         ]))
       });
@@ -755,9 +877,13 @@
   }
   function membrosSpx(api) {
     const mv = c1644(api).spx, sec = api.state.cache.secFund?.tickers || {};
-    const at = (mv?.ativos || []).map((a) => ({ t: a.t, nome: a.nome, setor: a.setor, px: a.preco, d1: a.var, cap: api.num(sec[a.t]?.market_cap_usd), abaixoMax: a.abaixoMax, rs: a.rs }));
+    // v1648: empresa com duas classes (GOOG/GOOGL…) conta uma vez só; o peso é entre os membros que têm valor de mercado na SEC.
+    // v1648: sem valor de mercado no screener (AMZN, TSLA…), usa ações em circulação da SEC × preço de fechamento (marcado como estimado).
+    const capDe = (t, px) => { const c = api.num(sec[t]?.market_cap_usd); if (c > 0) return { cap: c, est: false }; const q = api.num(sec[t]?.shares_outstanding), p = api.num(px); const e = q > 0 && p > 0 ? q * p : null; return e > 1e9 && e < 8e12 ? { cap: e, est: true } : { cap: null, est: false }; };
+    const at = semClasseDupla((mv?.ativos || []).map((a) => { const k = capDe(a.t, a.preco); return { t: a.t, nome: a.nome, setor: a.setor, px: a.preco, d1: a.var, cap: k.cap, capEst: k.est, abaixoMax: a.abaixoMax, rs: a.rs }; }), (t) => sec[t]?.cik || null);
     const tot = at.reduce((s, a) => s + (a.cap || 0), 0);
-    return { data: mv?.fechamento, itens: at.map((a) => ({ ...a, part: tot > 0 && a.cap ? a.cap / tot * 100 : null })) };
+    const comCap = at.filter((a) => a.cap > 0).length, duplas = at.filter((a) => a.dupla).length, estimados = at.filter((a) => a.cap > 0 && a.capEst).length;
+    return { data: mv?.fechamento, comCap, duplas, estimados, total: at.length, itens: at.map((a) => ({ ...a, part: tot > 0 && a.cap ? a.cap / tot * 100 : null })) };
   }
   reg({
     fn: 'MEMB', aliases: ['MRR', 'COMPOSICAO', 'CARTEIRA', 'INDEX'], titulo: 'Composição dos índices (Ibovespa, setoriais, ISE e S&P 500) com peso e retorno',
@@ -778,11 +904,12 @@
     render(api) {
       const { state, E, fmtN, fmtPct } = api;
       const ix = state.membIdx || 'IBOV', per = ix === 'SPX' ? 'D' : (state.membPer || 'D'), ord = state.membOrd || 'peso';
-      let itens = [], data = '', redutor = null;
-      if (ix === 'SPX') { const m = membrosSpx(api); itens = m.itens.map((a) => ({ t: a.t, nome: a.nome, setor: a.setor, part: a.part, px: a.px, v: a.d1, extra: a.abaixoMax })); data = m.data; }
+      let itens = [], data = '', redutor = null, spxInfo = null, antiga = false;
+      if (ix === 'SPX') { const m = membrosSpx(api); spxInfo = m; itens = m.itens.map((a) => ({ t: a.t, nome: a.nome, setor: a.setor, part: a.part, px: a.px, v: a.d1, extra: a.abaixoMax })); data = m.data; }
       else {
         const d = state.cache.indicesB3?.indices?.[ix];
         data = d?.data || ''; redutor = api.num(d?.redutor);
+        antiga = !!(d?.antiga || state.cache.indicesB3?.antiga); // v1648: a borda devolveu a última carteira boa (a B3 não respondeu)
         const fb = state.cache.fundBr?.rows || [];
         const nomes = new Map(fb.map((r) => [r.ticker, r]));
         const ret = c1644(api).membRet || {};
@@ -798,11 +925,11 @@
       const media2 = comV.length ? comV.reduce((s, a) => s + a.v * (a.part || 0), 0) / Math.max(1e-9, comV.reduce((s, a) => s + (a.part || 0), 0)) : null;
       const perRot = { D: 'no dia', '1M': 'em 1 mês', '6M': 'em 6 meses', '1A': 'em 1 ano' }[per];
       return tela(api, {
-        titulo: `MEMB · Composição · ${E(IDX_LISTA.find((x) => x[0] === ix)?.[1] || ix)}`, badge: `${itens.length} ações · carteira de ${E(dCurta(api, data))}`,
+        titulo: `MEMB · Composição · ${E(IDX_LISTA.find((x) => x[0] === ix)?.[1] || ix)}`, badge: `${itens.length} ações · carteira de ${E(dCurta(api, data))}${antiga ? ' (anterior: a B3 não respondeu hoje)' : ''}`, // v1648
         barras: `<div class="hs-bar"><span>Índice:</span>${botoes(api, IDX_LISTA, ix, 'data-memb-idx')}</div><div class="hs-bar"><span>Retorno:</span>${ix === 'SPX' ? botoes(api, [['D', 'No dia']], 'D', 'data-memb-per') : botoes(api, [['D', 'No dia'], ['1M', '1 mês'], ['6M', '6 meses'], ['1A', '1 ano']], per, 'data-memb-per')}<span style="margin-left:10px">Ordem:</span>${botoes(api, [['peso', 'Peso'], ['alta', 'Maiores altas'], ['baixa', 'Maiores baixas'], ...(ix === 'SPX' ? [] : [['pts', 'Pontos']])], ord, 'data-memb-ord')}</div>`,
-        corpo: tabela(`<th>Ticker</th><th>Empresa</th><th>Setor</th><th class="num">Peso</th><th class="num">Preço</th><th class="num">Retorno ${E(perRot)}</th><th class="num">${ix === 'SPX' ? 'Abaixo da máx. 52s' : 'Pontos no dia'}</th>`, tr, itens.length ? '' : 'Carregando a carteira do índice…', 7),
-        nota: ix === 'SPX' ? 'Membros do S&P 500 (Yahoo, fechamento) com peso aproximado pelo valor de mercado da SEC; a S&P usa o valor de mercado em circulação, então o peso real difere um pouco.' : 'Carteira teórica oficial da B3 do dia; pontos = quantidade teórica × (preço − fechamento anterior) ÷ redutor. Retornos de 1 mês a 1 ano carregam as velas de cada ação.',
-        lateral: painel(api, 'Concentração e setores', kpis(api, [['5 maiores', fmtN(top(5), 1) + '%', 'do índice'], ['10 maiores', fmtN(top(10), 1) + '%', ''], ['Retorno médio ponderado', media2 == null ? '—' : fmtPct(media2, 2), perRot, api.clsChg(media2)], ['Altas × baixas', `${comV.filter((a) => a.v > 0).length} × ${comV.filter((a) => a.v < 0).length}`, '']]) + `<div class="hs-stats-title" style="margin:10px 0 6px">Peso por setor</div>${api.barrasHtml([...set.entries()].sort((a, b) => b[1] - a[1]).map(([s, v]) => ({ rot: s, v, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 1) + '%' })}`)
+        corpo: tabela(`<th>Ticker</th><th>Empresa</th><th>Setor</th><th class="num">${spxInfo && spxInfo.comCap < spxInfo.total - spxInfo.duplas ? `Peso entre os membros com dados (${spxInfo.comCap} de ${spxInfo.total})` : 'Peso'}</th><th class="num">Preço</th><th class="num">Retorno ${E(perRot)}</th><th class="num">${ix === 'SPX' ? 'Abaixo da máx. 52s' : 'Pontos no dia'}</th>`, tr, itens.length ? '' : 'Carregando a carteira do índice…', 7),
+        nota: ix === 'SPX' ? `Membros do S&P 500 (Yahoo, fechamento) com peso aproximado pelo valor de mercado da SEC; a S&P usa o valor de mercado em circulação, então o peso real difere um pouco.${spxInfo ? ` ${spxInfo.total - spxInfo.comCap - spxInfo.duplas} membros não têm valor de mercado na base da SEC e ficam sem peso; os pesos somam 100% só entre os ${spxInfo.comCap} com dado.${spxInfo.estimados ? ` Em ${spxInfo.estimados} deles o valor de mercado é estimado (ações em circulação na SEC × preço de fechamento).` : ''}` : ''}${spxInfo?.duplas ? ` Empresas com duas classes (como GOOG e GOOGL) contam uma vez: a outra classe fica sem peso.` : ''}` : 'Carteira teórica oficial da B3 do dia; pontos = quantidade teórica × (preço − fechamento anterior) ÷ redutor. Retornos de 1 mês a 1 ano carregam as velas de cada ação.',
+        lateral: painel(api, 'Concentração e setores', kpis(api, [['5 maiores', fmtN(top(5), 1) + '%', ix === 'SPX' ? 'entre os membros com valor de mercado' : 'do índice'], ['10 maiores', fmtN(top(10), 1) + '%', ''], ['Retorno médio ponderado', media2 == null ? '—' : fmtPct(media2, 2), perRot, api.clsChg(media2)], ['Altas × baixas', `${comV.filter((a) => a.v > 0).length} × ${comV.filter((a) => a.v < 0).length}`, '']]) + `<div class="hs-stats-title" style="margin:10px 0 6px">Peso por setor</div>${api.barrasHtml([...set.entries()].sort((a, b) => b[1] - a[1]).map(([s, v]) => ({ rot: s, v, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 1) + '%' })}`)
       });
     }
   });
@@ -846,24 +973,29 @@
       // S&P 500 e setores: Σ valor de mercado ÷ Σ lucro (SEC).
       const sec = state.cache.secFund?.tickers || {};
       const spx = c1644(api).spx?.ativos || [];
-      const somar = (lista) => { let cap = 0, luc = 0, pl = 0, div = 0, n = 0; for (const a of lista) { const s = sec[a.t]; const c = api.num(s?.market_cap_usd), l = api.num(s?.balanco?.lucro_liquido), p = api.num(s?.balanco?.patrimonio_liquido); if (!(c > 0) || l == null) continue; cap += c; luc += l; if (p > 0) pl += p; div += api.num(s?.dividendos_pagos_usd) || 0; n++; } return { pl: luc > 0 ? cap / luc : null, pvp: pl > 0 ? cap / pl : null, dy: cap > 0 ? div / cap * 100 : null, ey: cap > 0 ? luc / cap * 100 : null, n }; };
+      // v1648: empresa com duas classes (GOOG/GOOGL…) entra uma vez só; antes valor de mercado e lucro contavam em dobro.
+      const vistosCik = (lista) => { const v = new Set(); return lista.filter((a) => { const ck = sec[a.t]?.cik; if (!ck) return true; if (v.has(ck)) return false; v.add(ck); return true; }); };
+      const somar = (lista0) => { const lista = vistosCik(lista0); let cap = 0, luc = 0, pl = 0, div = 0, n = 0; for (const a of lista) { const s = sec[a.t]; const c = api.num(s?.market_cap_usd), l = api.num(s?.balanco?.lucro_liquido), p = api.num(s?.balanco?.patrimonio_liquido); if (!(c > 0) || l == null) continue; cap += c; luc += l; if (p > 0) pl += p; div += api.num(s?.dividendos_pagos_usd) || 0; n++; } return { pl: luc > 0 ? cap / luc : null, pvp: pl > 0 ? cap / pl : null, dy: cap > 0 ? div / cap * 100 : null, ey: cap > 0 ? luc / cap * 100 : null, n }; };
       const spxAg = spx.length ? somar(spx) : null;
-      if (spxAg) linhas.push({ ix: 'SPX', nome: 'S&P 500', n: spx.length, ...spxAg, cob: spxAg.n / spx.length * 100 });
+      // v1648: no S&P 500 a cobertura é contagem de empresas (com valor de mercado e lucro na SEC), não parte do peso.
+      if (spxAg) linhas.push({ ix: 'SPX', nome: 'S&P 500', n: spx.length, ...spxAg, cob: spxAg.n / vistosCik(spx).length * 100, cobTipo: 'empresas' });
       const setores = new Map(); for (const a of spx) { if (!setores.has(a.setor)) setores.set(a.setor, []); setores.get(a.setor).push(a); }
       const setLin = [...setores.entries()].map(([s, ls]) => ({ s, ...somar(ls) })).filter((x) => x.pl != null).sort((a, b) => a.pl - b.pl);
-      const tr = linhas.map((x) => `<tr><td class="tk">${E(x.ix)}</td><td class="nm">${E(x.nome)}</td><td class="num amb">${x.pl == null ? '—' : fmtN(x.pl, 1)}</td><td class="num">${x.ey == null ? '—' : fmtN(x.ey, 1) + '%'}</td><td class="num">${x.pvp == null ? '—' : fmtN(x.pvp, 2)}</td><td class="num up">${x.dy == null ? '—' : fmtN(x.dy, 1) + '%'}</td><td class="num flat">${x.cob == null ? '—' : fmtN(x.cob, 0) + '%'}</td><td class="num flat">${x.n}</td></tr>`).join('');
+      const tr = linhas.map((x) => `<tr><td class="tk">${E(x.ix)}</td><td class="nm">${E(x.nome)}</td><td class="num amb">${x.pl == null ? '—' : fmtN(x.pl, 1)}</td><td class="num">${x.ey == null ? '—' : fmtN(x.ey, 1) + '%'}</td><td class="num">${x.pvp == null ? '—' : fmtN(x.pvp, 2)}</td><td class="num up">${x.dy == null ? '—' : fmtN(x.dy, 1) + '%'}</td><td class="num flat">${x.cob == null ? '—' : fmtN(x.cob, 0) + '%' + (x.cobTipo === 'empresas' ? ' das empresas' : ' do peso')}</td><td class="num flat">${x.n}</td></tr>`).join('');
       // Prêmio: lucro sobre preço contra o juro de 10 anos.
       const ib = linhas.find((x) => x.ix === 'IBOV'), sp = linhas.find((x) => x.ix === 'SPX');
       const us10 = (() => { const raw = state.cache.fredEua?.series?.DGS10; const arr = Array.isArray(raw) ? raw : raw?.dados || []; const u = arr[arr.length - 1]; return api.num(Array.isArray(u) ? u[1] : u?.v); })();
-      const ntnb = (() => { const n = c1644(api).ntnb; const v = api.num(n?.referencia?.taxa ?? n?.ref ?? n?.taxa_ref ?? n?.ntnb_ref); return v; })();
-      const selicV = selic(api);
+      // v1648: ntnb-tesouro.json traz titulos[] com taxaCompra; os campos lidos antes (referencia.taxa, ref…) não existem no arquivo.
+      const ntnbRef = ntnbDezAnos(c1644(api).ntnb);
+      const ntnb = ntnbRef ? ntnbRef.taxa : null;
+      const selicV = selic(api), selicR = selicInfo(api).reserva;
       return tela(api, {
         titulo: 'WPE · Preço sobre lucro dos índices', badge: E(dCurta(api, state.cache.indicesB3?.indices?.IBOV?.data || '')),
         corpo: tabela('<th>Índice</th><th>Nome</th><th class="num">P/L</th><th class="num">Lucro ÷ preço</th><th class="num">P/VP</th><th class="num">Dividend yield</th><th class="num">Cobertura</th><th class="num">Ações</th>', tr, 'Carregando carteiras e fundamentos…', 8) +
           (setLin.length ? `<div class="hs-stats-title" style="margin:12px 0 6px">S&P 500 por setor</div>${tabela('<th>Setor</th><th class="num">P/L</th><th class="num">P/VP</th><th class="num">Dividend yield</th><th class="num">Empresas</th>', setLin.map((x) => `<tr><td class="nm">${E(x.s)}</td><td class="num amb">${fmtN(x.pl, 1)}</td><td class="num">${x.pvp == null ? '—' : fmtN(x.pvp, 2)}</td><td class="num up">${x.dy == null ? '—' : fmtN(x.dy, 1) + '%'}</td><td class="num flat">${x.n}</td></tr>`).join(''), '', 5)}` : ''),
-        nota: 'B3: peso oficial da carteira do dia, valor de mercado do TradingView e lucro de 12 meses e patrimônio da CVM; o P/L do índice soma o lucro sobre preço de cada ação pelo peso (prejuízo entra negativo). S&P 500: valor de mercado e lucro do último relatório anual na SEC. Cobertura = parte do peso com dados.',
+        nota: 'B3: peso oficial da carteira do dia, valor de mercado do TradingView e lucro de 12 meses e patrimônio da CVM; o P/L do índice soma o lucro sobre preço de cada ação pelo peso (prejuízo entra negativo). S&P 500: valor de mercado e lucro do último relatório anual na SEC. Cobertura: nos índices da B3, parte do peso da carteira com P/L calculado; no S&P 500, parte das empresas com valor de mercado e lucro na SEC.' + (ntnbRef ? ` NTN-B de referência: vencimento ${E(dCurta(api, ntnbRef.venc))} (o mais perto de 10 anos), taxa de compra do Tesouro Direto em ${E(dCurta(api, ntnbRef.data))}.` : '') + (selicR ? ' Selic sem dado carregado: usando 14,25% de reserva.' : ''), // v1648
         lateral: painel(api, 'Bolsa contra juro', kpis(api, [
-          ib?.ey != null ? ['Ibovespa · lucro ÷ preço', fmtN(ib.ey, 1) + '%', ntnb != null ? `NTN-B ${fmtN(ntnb, 2)}% + inflação · Selic ${fmtN(selicV, 2)}%` : `Selic ${fmtN(selicV, 2)}%`] : null,
+          ib?.ey != null ? ['Ibovespa · lucro ÷ preço', fmtN(ib.ey, 1) + '%', ntnb != null ? `NTN-B ${E(String(ntnbRef.venc).slice(0, 4))} ${fmtN(ntnb, 2)}% + inflação · Selic ${fmtN(selicV, 2)}%${selicR ? ' (reserva)' : ''}` : `Selic ${fmtN(selicV, 2)}%${selicR ? ' (reserva)' : ''}`] : null,
           ib?.ey != null ? ['Ibovespa − Selic', (ib.ey - selicV > 0 ? '+' : '') + fmtN(ib.ey - selicV, 1) + ' p.p.', 'lucro sobre preço menos o juro nominal', api.clsChg(ib.ey - selicV)] : null,
           sp?.ey != null ? ['S&P 500 · lucro ÷ preço', fmtN(sp.ey, 1) + '%', us10 != null ? `Treasury 10 anos ${fmtN(us10, 2)}%` : ''] : null,
           sp?.ey != null && us10 != null ? ['S&P 500 − Treasury 10a', (sp.ey - us10 > 0 ? '+' : '') + fmtN(sp.ey - us10, 1) + ' p.p.', 'prêmio de risco simples', api.clsChg(sp.ey - us10)] : null
@@ -938,10 +1070,10 @@
     const porMes = new Map(); for (const e of todos) porMes.set(e.d.slice(0, 7), (porMes.get(e.d.slice(0, 7)) || 0) + 1);
     const coletado = !!c1644(api).fc && Object.values(c1644(api).fc.empresas || {}).some((e) => (e.ev || []).some((x) => x.tipo === tipo));
     return tela(api, {
-      titulo, badge: `${lista.length} documentos em 12 meses`,
+      titulo, badge: `${lista.length} documentos encontrados`, // v1648: a base guarda só os documentos mais recentes de cada empresa; não é o total de 12 meses
       barras: `<div class="hs-bar"><span>Mostrar:</span>${botoes(api, [['todas', 'Todas as empresas'], ['ativo', 'Só ' + tk]], soAtivo ? 'ativo' : 'todas', 'data-x-ev')}</div>`,
       corpo: tabela('<th class="num">Data</th><th>Ativo</th><th>Categoria</th><th>Documento</th>', tr, !c1644(api).fc ? 'Carregando os documentos da CVM…' : coletado ? 'Nenhum documento com este assunto.' : vazioTxt, 4),
-      nota: explica,
+      nota: explica + ' A base guarda os documentos mais recentes de cada empresa, então a contagem pode ficar abaixo do total publicado na CVM.', // v1648
       lateral: porMes.size ? painel(api, 'Documentos por mês', api.barrasHtml([...porMes.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([m, n]) => ({ rot: dCurta(api, m), v: n, barra: 'neu', cls: 'amb' })), { fmt: (v) => api.fmtN(v, 0) })) : ''
     });
   }
@@ -968,14 +1100,16 @@
       const of = Array.isArray(fc?.ofertas) ? fc.ofertas : null;
       const porC = tickersPorCnpj(api);
       const tr = (of || []).slice(0, 150).map((o) => { const tk = porC.get(o.cnpj)?.[0]; return `<tr><td class="num flat">${E(dCurta(api, o.d))}</td><td class="tk">${tk ? `<button type="button" class="link-tk" data-x-fn="CACS" data-x-tk="${E(tk)}">${E(tk)}</button>` : '—'}</td><td class="nm">${E(o.emissor || '')}</td><td class="${o.ipo ? 'amb' : ''}">${E(o.ipo ? 'IPO' : (o.tipo || 'Follow-on'))}</td><td class="flat">${E(o.ativo || '')}</td><td class="num amb">${fmtR(api, o.valor)}</td><td class="flat">${E(o.situacao || o.rito || '')}</td></tr>`; }).join('');
-      const tot = (of || []).reduce((s, o) => s + (o.valor || 0), 0);
+      // v1648: o total soma só ofertas encerradas; caducadas, iniciadas e com registro recém-concedido ficam fora (o valor é o máximo registrado, não o captado).
+      const fechadas = (of || []).filter(ofertaConcluida);
+      const tot = fechadas.reduce((s, o) => s + (o.valor || 0), 0);
       const ipos = (of || []).filter((o) => o.ipo).length;
-      const porAno = new Map(); for (const o of of || []) { const a = String(o.d || '').slice(0, 4); const x = porAno.get(a) || 0; porAno.set(a, x + (o.valor || 0)); }
+      const porAno = new Map(); for (const o of fechadas) { const a = String(o.d || '').slice(0, 4); const x = porAno.get(a) || 0; porAno.set(a, x + (o.valor || 0)); }
       return tela(api, {
         titulo: 'ECDR · IPOs e ofertas de ações', badge: of ? `${of.length} ofertas · ${ipos} IPOs` : '',
         corpo: tabela('<th class="num">Registro</th><th>Ativo</th><th>Emissor</th><th>Tipo</th><th>Papel</th><th class="num">Valor</th><th>Rito / situação</th>', tr, !fc ? 'Carregando as ofertas da CVM…' : of ? 'Nenhuma oferta de ações nos últimos 3 anos.' : 'A coleta das ofertas de ações entra na próxima rodada das fichas (terça e sexta de manhã).', 7),
         nota: 'CVM Ofertas Públicas de Distribuição: ações, units e recibos registrados nos últimos 3 anos e os que ainda vão começar. IPO = oferta inicial marcada na CVM.',
-        lateral: of?.length ? painel(api, 'Volume por ano', kpis(api, [['Total em 3 anos', fmtR(api, tot), `${of.length} ofertas`]]) + api.barrasHtml([...porAno.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([a, v]) => ({ rot: a, v, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtR(api, v) })) : ''
+        lateral: of?.length ? painel(api, 'Volume das ofertas encerradas por ano', kpis(api, [['Ofertas encerradas em 3 anos', fmtR(api, tot), `${fechadas.length} de ${of.length} ofertas · valor registrado na CVM`]]) + api.barrasHtml([...porAno.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([a, v]) => ({ rot: a, v, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtR(api, v) })) : ''
       });
     }
   });

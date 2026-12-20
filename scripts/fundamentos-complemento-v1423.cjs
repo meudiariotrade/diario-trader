@@ -22,6 +22,10 @@ const COLUNAS_BR = ['name', 'description', 'sector', 'market_cap_basic', 'return
 const COLUNAS_EXTRA = ['ebitda', 'net_debt'];
 // v1424: margem operacional e receita 12 meses (EBIT = margem × receita), também em consulta própria.
 const COLUNAS_OPERACIONAL = ['operating_margin', 'total_revenue'];
+// v1648: total_revenue / operating_margin do TradingView são do último ano fiscal, não 12 meses. Pede as colunas TTM
+// (as mesmas do Screener v897 e do metricas-eua) e cai para as do ano fiscal, com receita_base = 'ano fiscal'.
+// Se o scanner recusar as colunas TTM (HTTP 400), volta para COLUNAS_OPERACIONAL sem perder a coleta.
+const COLUNAS_OPERACIONAL_TTM = [...COLUNAS_OPERACIONAL, 'total_revenue_ttm', 'operating_margin_ttm'];
 const LOTE = 40;
 const COBERTURA_MINIMA = 0.9; // fração de lotes que precisa responder para gravar o arquivo
 
@@ -97,10 +101,20 @@ function montarRegistro(ticker, item, hojeIso) {
 
 function aplicarOperacional(reg, item) {
   const v = Array.isArray(item?.d) ? item.d : [];
-  const margem = finito(v[0]);
-  const receita = finito(v[1]);
-  if (margem != null) reg.margem_operacional = margem;
-  if (receita != null) reg.receita_ttm = receita;
+  const margemFy = finito(v[0]);
+  const receitaFy = finito(v[1]);
+  const receitaTtm = finito(v[2]); // v1648: só existe quando a consulta pediu COLUNAS_OPERACIONAL_TTM
+  const margemTtm = finito(v[3]);
+  // v1648: receita e margem do mesmo período (EBIT = margem × receita); TTM quando há as duas, senão ano fiscal.
+  if (receitaTtm != null && margemTtm != null) {
+    reg.margem_operacional = margemTtm; reg.receita_ttm = receitaTtm; reg.receita_base = 'ttm';
+  } else if (receitaTtm != null) {
+    reg.receita_ttm = receitaTtm; reg.receita_base = 'ttm';
+    if (margemFy != null) { reg.margem_operacional = margemFy; reg.margem_operacional_base = 'ano fiscal'; }
+  } else {
+    if (margemFy != null) reg.margem_operacional = margemFy;
+    if (receitaFy != null) { reg.receita_ttm = receitaFy; reg.receita_base = 'ano fiscal'; }
+  }
   return reg;
 }
 
@@ -123,6 +137,7 @@ async function coletar(tickers, consultar = consultarLote, agora = new Date(), c
   let bloqueado = false;
   let extrasAtivos = true;
   let operacionalAtivo = true;
+  let operacionalTtm = true; // v1648
   const lista = [...tickers, ...[...classes.keys()].filter((t) => !tickers.includes(t))];
   for (let i = 0; i < lista.length; i += LOTE) {
     const parte = lista.slice(i, i + LOTE);
@@ -149,7 +164,13 @@ async function coletar(tickers, consultar = consultarLote, agora = new Date(), c
       const operacional = new Map();
       if (operacionalAtivo) {
         try {
-          const dx = await consultar(parte, 2, COLUNAS_OPERACIONAL);
+          let dx;
+          try { dx = await consultar(parte, 2, operacionalTtm ? COLUNAS_OPERACIONAL_TTM : COLUNAS_OPERACIONAL); } catch (e) {
+            if (!(e?.colunas && operacionalTtm)) throw e;
+            operacionalTtm = false; // v1648: scanner recusou as colunas TTM → ano fiscal
+            erros.push('operacional TTM: ' + String(e?.message || e).slice(0, 80));
+            dx = await consultar(parte, 2, COLUNAS_OPERACIONAL);
+          }
           for (const item of dx) operacional.set(String(item?.s || '').split(':').pop().trim().toUpperCase(), item);
         } catch (e) {
           if (e?.bloqueio) throw e;
@@ -206,4 +227,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error('COMPLEMENTO NÃO GRAVADO: ' + String(e?.message || e)); process.exitCode = 1; });
-module.exports = { listarTickers, listarClassesDeUnits, coletar, montarRegistro, montarArquivo, aplicarExtras, aplicarOperacional, COLUNAS_BR, COLUNAS_EXTRA, COLUNAS_OPERACIONAL };
+module.exports = { listarTickers, listarClassesDeUnits, coletar, montarRegistro, montarArquivo, aplicarExtras, aplicarOperacional, COLUNAS_BR, COLUNAS_EXTRA, COLUNAS_OPERACIONAL, COLUNAS_OPERACIONAL_TTM };

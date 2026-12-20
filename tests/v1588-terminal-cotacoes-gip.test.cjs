@@ -25,5 +25,5 @@ test('v1588: ensureCotacoes e loadCandles usam cache no-store e TTL para evitar 
 
 test('v1588: badge de CMDS usa horário das cotações ao vivo em vez do timestamp estático de madrugada', () => {
   assert.match(TERM_SRC, /const cmdLive = state\.cache\.cotacoes\?\.cmd \|\| \[\];/);
-  assert.match(TERM_SRC, /'Ao Vivo · ' \+ fmtDt\(Math\.floor\(maxTs \/ 1000\), true\)/);
+  assert.match(TERM_SRC, /rotCmd \+ ' · ' \+ fmtDt\(Math\.floor\(maxTs \/ 1000\), true\)/); // v1648: B3/CME via TradingView = atrasado 15 min ou fechado
 });
