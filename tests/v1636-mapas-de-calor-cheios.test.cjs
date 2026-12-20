@@ -27,8 +27,9 @@ test('v1636: IMAP vira treemap que cobre a área inteira', () => {
 
 test('v1636: Mercado > Mapa de calor sem buracos no PC e sem códigos antigos', () => {
   const mc = ler('src/market/mapa-calor-v1599.js');
-  assert.ok(mc.includes('function arrumarGrade()'), 'grade em alvenaria no PC');
-  assert.ok(mc.includes('.mc1599-grid.mc1636-mas{grid-auto-rows:2px'), 'linhas finas para encaixar os blocos');
+  assert.ok(mc.includes('function arrumarGrade()'), 'grade conferida no PC');
+  // v1647: a alvenaria (linhas de 2px) virou colunas equilibradas, sem buracos e sem pulo de rolagem.
+  assert.ok(mc.includes('function gradeColunas('), 'colunas equilibradas no PC');
   for (const tk of ['EMBR3', 'ELET3', 'ELET6', 'CPLE6', 'BRFS3', 'JBSS3']) assert.ok(mc.includes(`'${tk}'`), `${tk} fica fora de Outros ativos`);
   assert.ok(mc.includes('const comCotacao'), 'Outros ativos só mostra quem tem cotação');
 });

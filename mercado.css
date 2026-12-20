@@ -203,3 +203,23 @@ html:root body #app#app .mtv-tv.is-min .mtv-tela,html:root body #app#app .mtv-tv
 
 
 
+
+/* v1647 — Notícias como painel: Mesa + Wire numa lista só, sem submenu no PC e sem vazios.
+ * As três colunas têm a mesma altura (a da tela) e cada uma rola por dentro. */
+html:root body #app#app .mtv-efonte{display:inline-flex!important;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mut,#94A3B8);min-width:0;max-width:100%}
+html:root body #app#app .mtv-efonte>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:root body #app#app .mtv-efonte small{font-weight:500;color:var(--mut,#94A3B8)}
+html:root body #app#app .mtv-dord{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
+html:root body #app#app .mtv-dord button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:transparent;color:#94A3B8;font:600 12px system-ui;cursor:pointer}
+html:root body #app#app .mtv-dord button.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
+html:root body #app#app .mtv-dord .sm{margin-left:4px;font-variant-numeric:tabular-nums}
+html:root body #app#app .mtv-dmais{display:block;width:100%;min-height:40px;margin:6px 0 2px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:var(--lg-l2,rgba(255,255,255,.035));color:#E2E8F0;font:600 13px system-ui;cursor:pointer}
+@media (min-width:1024px){
+  html:root body #app#app #mtv-hub .mtv-modos{display:none!important}
+  html:root body #app#app .mtv-desk-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)!important;align-items:stretch!important;height:clamp(620px,calc(100vh - 170px),1240px)}
+  html:root body #app#app .mtv-desk-grid>.mtv-dcard-feed{display:flex!important;flex-direction:column!important;min-height:0;height:100%;overflow:hidden}
+  html:root body #app#app .mtv-desk-grid .mtv-dfeed-list{flex:1 1 auto;min-height:0;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none}
+  html:root body #app#app .mtv-desk-grid>.mtv-dcol{min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+  html:root body #app#app .mtv-desk-grid>.mtv-dcol>.mtv-dcard:last-child{flex:1 0 auto}
+  html:root body #app#app .mtv-desk-grid .mtv-dcard-hd{flex-wrap:wrap}
+}

@@ -2656,6 +2656,21 @@
     }
   }
 
+
+  /* v1647: só a aba aberta do Conselho fica marcada. Com esta tela aberta, a aba que estava
+   * marcada (ex.: Duelo) perde a marca e a recebe de volta quando esta tela fecha. */
+  function marcaUnicaConselho1647(bar, propria, ativo) {
+    const sobrepostas = '[data-dhc-abrir],[data-inv-abrir]';
+    for (const p of bar.querySelectorAll('.an-c-pill')) {
+      if (p === propria || p.matches(sobrepostas)) continue;
+      if (ativo) {
+        if (p.classList.contains('on')) { p.classList.remove('on'); p.setAttribute('data-on-guardado', '1'); }
+      } else if (p.hasAttribute('data-on-guardado') && !bar.querySelector('[data-dhc-abrir].on,[data-inv-abrir].on')) {
+        p.classList.add('on'); p.removeAttribute('data-on-guardado');
+      }
+    }
+  }
+
   function montarHealthCenter() {
     const d = w.document;
     if (!d) return;
@@ -2675,6 +2690,7 @@
         bar.appendChild(btn);
       }
       btn.className = 'an-c-pill' + (ui.ativo ? ' on' : '');
+      marcaUnicaConselho1647(bar, btn, !!ui.ativo);
     }
 
     const main = root.querySelector('.an-main');

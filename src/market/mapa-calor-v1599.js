@@ -345,6 +345,8 @@
     lastFetch: 0,
     busy: false,
     cssInjetado: false,
+    largura: 0, // v1647: largura medida da grade no PC
+    porLinhaUsado: 0,
   };
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -710,7 +712,8 @@
 @media(min-width:640px){.mc1599-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media(min-width:1024px){.mc1599-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
 @media(min-width:1400px){.mc1599-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
-@media(min-width:1024px){.mc1599-grid.mc1636-mas{grid-auto-rows:2px;grid-auto-flow:row dense;row-gap:0;align-items:start}.mc1599-grid.mc1636-mas>.mc1599-sec{margin-bottom:10px;align-self:start}.mc1599-grid>.mc1599-sec.mc1636-largo{grid-column:span 2}}
+/* v1647: no PC os blocos vão em colunas equilibradas (cada coluna empilha os seus), sem buracos. */
+@media(min-width:1024px){.mc1599-grid.mc1647-cols{grid-template-columns:repeat(var(--mc-cols,4),minmax(0,1fr));align-items:start}.mc1647-col{display:flex;flex-direction:column;gap:10px;min-width:0}}
 .mc1599-sec{background:rgba(15,20,30,.55);border:1px solid rgba(148,163,184,.14);border-radius:10px;padding:6px}
 .mc1599-shd{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.5px;color:#94a3b8;padding:0 2px 5px;text-transform:uppercase}
 #mc1599-root .mc1599-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important;box-sizing:border-box!important}
@@ -745,6 +748,59 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     doc.head.appendChild(el);
   }
 
+  /* v1647: grade do PC em colunas equilibradas.
+   * Cada bloco vai para a coluna mais baixa até ali (na ordem B3 → EUA → Cripto), e um bloco
+   * muito maior que a média (ex.: EUA · Outros ativos) é dividido em partes, para nenhuma coluna
+   * sobrar vazia. As alturas saem da contagem de linhas de blocos, sem medir a tela. */
+  const TILE_MIN = 92, TILE_GAP = 6;
+  function colunasPC() {
+    const w = root.innerWidth || 0;
+    if (w < 1024) return 0;
+    return w >= 1400 ? 4 : 3;
+  }
+  function larguraGrade() {
+    if (st.largura > 0) return st.largura;
+    const app = doc.querySelector('#app:not(.v503-fantasma)') || doc.getElementById('app');
+    const w = app?.getBoundingClientRect?.().width || ((root.innerWidth || 1440) - 280);
+    return Math.max(600, w - 24);
+  }
+  function porLinha(cols) {
+    const colW = (larguraGrade() - (cols - 1) * 10) / cols;
+    const interno = colW - 14; // padding 6 + borda 1 de cada lado
+    return Math.max(2, Math.floor((interno + TILE_GAP) / (TILE_MIN + TILE_GAP)));
+  }
+  function gradeColunas(secs, cols, secHtml) {
+    const pl = porLinha(cols);
+    st.porLinhaUsado = pl;
+    const peso = n => 0.45 + Math.ceil(n / pl); // cabeçalho ≈ meia linha de blocos
+    const total = secs.reduce((a, s) => a + peso(s.ativos.length), 0);
+    const alvo = total / cols;
+    // Bloco maior que ~50% da altura média de uma coluna vira partes do mesmo tamanho.
+    const maxLinhas = Math.max(3, Math.floor(alvo * 0.5));
+    const pedacos = [];
+    for (const sec of secs) {
+      const linhas = Math.ceil(sec.ativos.length / pl);
+      if (linhas <= maxLinhas || cols < 2) { pedacos.push(sec); continue; }
+      const n = Math.ceil(linhas / maxLinhas);
+      const porParte = Math.ceil(sec.ativos.length / n / pl) * pl;
+      for (let i = 0; i < n; i++) {
+        const ativos = sec.ativos.slice(i * porParte, (i + 1) * porParte);
+        if (ativos.length) pedacos.push({ ...sec, ativos, parte: [i + 1, n] });
+      }
+    }
+    // Maiores primeiro, cada um na coluna mais baixa; depois cada coluna volta à ordem original dos setores.
+    const colunas = Array.from({ length: cols }, () => ({ h: 0, itens: [] }));
+    pedacos.forEach((p, i) => { p.ordem = i; });
+    for (const p of pedacos.slice().sort((a, b) => peso(b.ativos.length) - peso(a.ativos.length) || a.ordem - b.ordem)) {
+      const c = colunas.reduce((m, x) => (x.h < m.h - 0.01 ? x : m), colunas[0]);
+      c.itens.push(p);
+      c.h += peso(p.ativos.length);
+    }
+    for (const c of colunas) c.itens.sort((a, b) => a.ordem - b.ordem);
+    colunas.sort((a, b) => (a.itens[0]?.ordem ?? 1e9) - (b.itens[0]?.ordem ?? 1e9));
+    return `<div class="mc1599-grid mc1647-cols" style="--mc-cols:${cols}" data-mc-pl="${pl}">${colunas.map(c => `<div class="mc1647-col">${c.itens.map(secHtml).join('')}</div>`).join('')}</div>`;
+  }
+
   function renderHtml() {
     injetarCSS();
     const secs = setoresVisiveis();
@@ -764,10 +820,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
       ['CRYPTO', 'Cripto 24h'],
     ].map(([id, rot]) => `<button type="button" class="mc1599-pill${st.filtro === id ? ' on' : ''}" data-mc-flt="${id}">${rot}</button>`).join('');
 
-    const corpo = st.modoTV
-      ? `<div class="mc1599-tv" id="mc1599-tv-slot"></div>`
-      : (secs.length
-        ? `<div class="mc1599-grid">${secs.map(sec => {
+    const secHtml = sec => {
             const medSec = (() => {
               let s = 0, c = 0;
               for (const a of sec.ativos) {
@@ -777,8 +830,9 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
               return c ? s / c : null;
             })();
             const sCls = medSec > 0 ? 'color:#4ade80' : medSec < 0 ? 'color:#f87171' : '';
-            return `<section class="mc1599-sec${sec.ativos.length >= 20 ? ' mc1636-largo' : ''}" data-mc-sec="${sec.id}">
-              <div class="mc1599-shd"><span>${esc(sec.label)} (${sec.ativos.length})</span><span style="${sCls}">${fmtChg(medSec)}</span></div>
+            const nRot = sec.parte ? `${sec.ativos.length} · parte ${sec.parte[0]}/${sec.parte[1]}` : sec.ativos.length;
+            return `<section class="mc1599-sec" data-mc-sec="${sec.id}${sec.parte ? '-' + sec.parte[0] : ''}">
+              <div class="mc1599-shd"><span>${esc(sec.label)} (${nRot})</span><span style="${sCls}">${fmtChg(medSec)}</span></div>
               <div class="mc1599-tiles" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;box-sizing:border-box">${sec.ativos.map((a, idx) => {
                 const q = st.quotes.get(a.tk);
                 const cor = corTile(q?.chg, sec.market);
@@ -792,7 +846,13 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
                 </div>`;
               }).join('')}</div>
             </section>`;
-          }).join('')}</div>
+    };
+    const pcCols = colunasPC();
+    const grade = pcCols ? gradeColunas(secs, pcCols, secHtml) : `<div class="mc1599-grid">${secs.map(secHtml).join('')}</div>`;
+    const corpo = st.modoTV
+      ? `<div class="mc1599-tv" id="mc1599-tv-slot"></div>`
+      : (secs.length
+        ? `${grade}
           <div class="mc1599-leg"><span>−3%</span><div class="mc1599-scale"></div><span>+3%</span></div>
           <div class="sm mut" style="text-align:center;font-size:11px;padding:4px 0 8px">Exibindo ${visCount} de ${totCount} ativos · Toque em qualquer bloco para abrir a Ficha · Profit, Binance, Finnhub e Worker.</div>`
         : `<div class="sm mut" style="padding:18px 8px;text-align:center">Nenhum ativo encontrado para "${esc(st.busca)}".</div>`);
@@ -819,18 +879,18 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     </div>`;
   }
 
-  // v1636: no PC cada bloco ocupa só a altura dele, e o seguinte sobe para o espaço livre.
+  // v1647: a grade do PC já sai montada em colunas; aqui só confere a largura real.
+  // Se a conta de blocos por linha mudar com a largura medida, monta de novo uma vez.
   function arrumarGrade() {
     const grid = doc.querySelector('#mc1599-root .mc1599-grid');
     if (!grid) return;
-    const pc = (root.innerWidth || 0) >= 1024;
-    grid.classList.toggle('mc1636-mas', pc);
-    for (const sec of grid.querySelectorAll('.mc1599-sec')) {
-      sec.style.gridRowEnd = '';
-      if (!pc) continue;
-      const h = sec.getBoundingClientRect().height;
-      if (h > 0) sec.style.gridRowEnd = 'span ' + Math.ceil((h + 10) / 2);
-    }
+    const w = grid.getBoundingClientRect().width;
+    if (!(w > 0)) return;
+    const mudouLargura = Math.abs((st.largura || 0) - w) > 8;
+    st.largura = w;
+    const cols = colunasPC();
+    if (!cols || !mudouLargura) return;
+    if (porLinha(cols) !== st.porLinhaUsado || !grid.classList.contains('mc1647-cols')) atualizarDOM(true);
   }
   let arrumarPend = 0;
   const agendarGrade = () => {
@@ -838,7 +898,7 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     arrumarPend = 1;
     (root.requestAnimationFrame || setTimeout)(() => { arrumarPend = 0; arrumarGrade(); });
   };
-  if (root.addEventListener) root.addEventListener('resize', agendarGrade);
+  if (root.addEventListener) root.addEventListener('resize', () => { st.largura = 0; agendarGrade(); });
 
   function atualizarDOM(preservarFocoBusca) {
     const el = doc.getElementById('mc1599-root');
@@ -847,10 +907,13 @@ nav[aria-label*="Mercado"] > button, .mkt-tabs > button, div:has(> [data-mtab="m
     if (preservarFocoBusca && doc.activeElement?.matches?.('[data-mc-busca]')) {
       selStart = doc.activeElement.selectionStart;
     }
+    // v1647: a troca do mapa não pode mudar a rolagem (antes a tela voltava sozinha para o topo).
+    const rolagem = root.scrollY || 0;
     const tmp = doc.createElement('div');
     tmp.innerHTML = renderHtml();
     const novo = tmp.firstElementChild;
     if (novo) el.replaceWith(novo);
+    if (Math.abs((root.scrollY || 0) - rolagem) > 1) root.scrollTo?.(root.scrollX || 0, rolagem);
     if (selStart !== null) {
       const inp = doc.querySelector('#mc1599-root [data-mc-busca]');
       if (inp) { inp.focus(); try { inp.setSelectionRange(selStart, selStart); } catch {} }
