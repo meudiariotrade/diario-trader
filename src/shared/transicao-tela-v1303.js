@@ -371,7 +371,9 @@ function marcarEsqueleto(el) {
     el = pai;
   }
   if (!/^(P|DIV|LI|SECTION)$/.test(el.tagName) || el.id === 'app') return;
-  if (el.closest('.mov1650-pilha, header, summary, button, nav, [role="tablist"], #dt393-global-head, #v4-bnav, .sk1650')) return;
+  if (el.closest('.mov1650-pilha, header, summary, button, nav, [role="tablist"], #dt393-global-head, #v4-bnav') || el.querySelector('.sk1650')) return;
+  const acima = el.parentElement ? el.parentElement.closest('.sk1650') : null; // o esqueleto fica no bloco mais justo
+  if (acima) { if ((acima.textContent || '').trim() !== (el.textContent || '').trim()) return; acima.classList.remove('sk1650'); acima.removeAttribute('aria-busy'); }
   el.classList.add('sk1650');
   el.setAttribute('aria-busy', 'true');
 }
