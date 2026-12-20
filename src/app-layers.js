@@ -35005,23 +35005,33 @@ try {
       if (!fold || !split) return;
       const main = split.querySelector(":scope>.ui-main"),
         aside = split.querySelector(":scope>.ui-aside");
-      if (!fold.dataset.v1647) {
+      if (!main || !aside) return;
+      if (!fold.dataset.v1647 && typeof ResizeObserver === "function") {
+        /* Conteúdo que chega depois (cotações, cartões) muda as alturas: refaz a conta no próximo quadro. */
         fold.dataset.v1647 = "1";
-        fold.addEventListener("toggle", () => arrumaPrep1647(l));
+        let pend = 0;
+        const ro = new ResizeObserver(() => {
+          if (!fold.isConnected) return ro.disconnect();
+          pend || (pend = requestAnimationFrame(() => { pend = 0; arrumaPrep1647(l); }));
+        });
+        ro.observe(main); ro.observe(aside); ro.observe(fold);
       }
-      if (split.nextElementSibling !== fold) split.after(fold);
-      fold.classList.remove("dt1647-na-coluna");
-      if (!main || !aside || innerWidth < 1024) return;
-      const hm = main.offsetHeight,
-        ha = aside.offsetHeight,
-        hf = fold.offsetHeight + 12;
-      const opcoes = [[Math.abs(hm - ha), null], [Math.abs(hm - (ha + hf)), aside], [Math.abs(hm + hf - ha), main]];
-      opcoes.sort((a, b) => a[0] - b[0]);
-      const alvo = opcoes[0][1];
-      if (alvo) {
-        alvo.appendChild(fold);
-        fold.classList.add("dt1647-na-coluna");
+      const local = fold.parentElement === aside ? aside : fold.parentElement === main ? main : null;
+      let alvo = null;
+      if (innerWidth >= 1024) {
+        const hf = fold.offsetHeight + 12,
+          hm = main.offsetHeight - (local === main ? hf : 0),
+          ha = aside.offsetHeight - (local === aside ? hf : 0);
+        const opcoes = [[Math.abs(hm - ha), null], [Math.abs(hm - (ha + hf)), aside], [Math.abs(hm + hf - ha), main]];
+        /* Só troca de lugar quando ganha mais de 40px, para não ficar pulando. */
+        const atual = opcoes.find((o) => o[1] === local);
+        opcoes.sort((a, b) => a[0] - b[0]);
+        alvo = atual && atual[0] - opcoes[0][0] <= 40 ? local : opcoes[0][1];
       }
+      if (alvo === local) return;
+      if (alvo) alvo.appendChild(fold);
+      else split.after(fold);
+      fold.classList.toggle("dt1647-na-coluna", !!alvo);
     }
     window.DiarioSessaoVisual=Object.freeze({
       manual:()=>v810Manual?({pre:"pre",pregao:"during",pos:"post"}[v810Manual.phase]):null,
