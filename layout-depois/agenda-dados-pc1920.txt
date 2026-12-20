@@ -1,0 +1,490 @@
+div#liq-sys-banner [272,166 1608x60]
+  div [272,166 1608x60] «Reverse Repo do Fed secou para US$ 0.5 bi» "  "
+    div [1725,176 142x40] "  "
+      button.btn.s [1725,176 92x40] "Ver gráfico"
+section#dt393-workspace.dt393-workspace [272,236 1608x9037]
+  div.dt393-native.dt395-native-mercado.m404-internal [272,236 1608x9037]
+    div.m403-section-header [272,236 1608x66]
+      nav.m403-primary-tabs [272,236 1608x54]
+        button [277,241 238x44] "Mapa de Calor"
+        button [518,241 200x44] "Cotações"
+        button [721,241 192x44] "Notícias"
+        button.on [917,241 189x44] "Agenda"
+        button [1109,241 173x44] "Pulso"
+        button [1285,241 230x44] "Long & Short"
+        button [1518,241 173x44] "Fluxo"
+        button [1694,241 181x44] "Tempo"
+    div#mtv-agbar.mtv-agbar [272,326 1608x62]
+      div.mtv-modos [272,332 1608x50]
+        button [277,337 114x40] "Econômica"
+        button.on [397,337 121x40] "Saiu o dado"
+        button [524,337 124x40] "Balanços B3"
+        button [654,337 150x40] "Vencimentos B3"
+    div#mtv-ag-extra [272,412 1608x8861]
+      section.ds1316.card [272,412 1608x8861] «Saiu o dado» "     "
+        div.top [297,437 1558x21]
+          b.ds-t [297,437 1496x20] "Saiu o dado"
+        p.mut.ds-sub [297,476 570x38] "Indicadores de alta importância (EUA, Brasil, Zona"
+        p.ds-placar [297,524 593x100] "acertou direções ( ) desde 14/12/2026 ·"
+        div.ds-filtros [297,642 1558x44] "    "
+          select [297,648 124x36] "  "
+          select [429,648 150x36] "     "
+          select [587,648 156x36] "    "
+          input [751,646 1104x40]
+        div.ds-lista [297,712 1558x8536]
+          article.ds-item [297,712 774x792] «GfK Confiança do consumidor · Jan. 202718/12, 04:00» "       "
+            header.ds-hd [310,725 748x24]
+              span.mut [522,725 69x21] "· Jan. 2027"
+            div.ds-nums [310,754 748x63] «-31,2» "   "
+              div [310,754 245x63]
+              div [561,754 245x63]
+              div [813,754 245x63]
+            p.ds-l [310,823 570x21] "· Surpresa ( desvio abaixo; 60 divulgações)"
+            p.ds-l [310,850 570x39] "(24 vezes no mesmo sentido): DXY: subiu 10/24, med"
+            div.ds-ia [310,895 748x348] "    "
+              p [310,928 593x59] "GfK Confiança do consumidor foi divulgado em -31,2"
+              p [310,991 593x98] "O recuo no índice de confiança corrobora a leitura"
+              p [310,1093 593x78] "A leitura reforça a fragilidade do setor consumido"
+              div.ds-voto [310,1203 748x40] "  "
+            p.ds-l [310,1249 570x39] "Mudança efetiva de −1,10 frente ao anterior (-30,1"
+            p.ds-l [310,1294 570x21] "Dados: · Interpretação:"
+            p.ds-l [310,1321 570x39] "A revisão do dado anterior (Anterior revisado de -"
+            details.ds-audit [310,1372 748x52] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,1379 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,1421 730x1340] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,1442 748x48] " "
+              button.ds-entenda [310,1448 157x42] "Entenda o dado"
+          article.ds-item [1081,712 774x792] «Vendas no varejo mensal · Nov. 202618/12, 04:00» "       "
+            header.ds-hd [1094,725 748x22]
+              span.mut [1272,725 71x21] "· Nov. 2026"
+            div.ds-nums [1094,753 748x61] «0,30%» "   "
+              div [1094,753 245x61]
+              div [1345,753 245x61]
+              div [1597,753 245x61]
+            p.ds-l [1094,844 570x38] "(18 vezes no mesmo sentido): DXY: subiu 8/18, medi"
+            div.ds-ia [1094,888 748x346] "    "
+              p [1094,920 593x59] "Vendas no varejo mensal foi divulgado em 0,30% (No"
+              p [1094,983 593x98] "A leitura acima do esperado sugere que a demanda i"
+              p [1094,1084 593x78] "O dado surpreendeu positivamente o consenso, mas a"
+              div.ds-voto [1094,1194 748x40] "  "
+            p.ds-l [1094,1240 570x38] "Mudança efetiva de −0,30 p.p. frente ao anterior ("
+            p.ds-l [1094,1308 570x56] "A revisão do dado anterior (Anterior revisado de 0"
+            details.ds-audit [1094,1376 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,1383 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,1425 730x1328] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,1444 748x46] " "
+              button.ds-entenda [1094,1450 157x40] "Entenda o dado"
+          article.ds-item [297,1513 774x880] «Interest Rate · Dec. 18, 202617/12, 23:30» "       "
+            header.ds-hd [310,1526 748x30]
+              span.mut [406,1526 95x21] "· Dec. 18, 2026"
+            div.ds-nums [310,1562 748x50] «1,50%» "   "
+              div [310,1562 245x50]
+              div [561,1562 245x50]
+              div [813,1562 245x50]
+            p.ds-l [310,1618 570x27] "· Surpresa ( desvio · em linha; 32 divulgações)"
+            p.ds-l [310,1650 570x27] "(antes × depois): DXY · Treasury 10 anos · Ouro"
+            div.ds-ia [310,1683 748x401] "      "
+              p.ds-ia-h [310,1692 593x20] "Schwartz"
+              p [310,1716 593x40] "Interest Rate foi divulgado em 1,50% (Dec. 18, 202"
+              p [310,1760 593x59] "A elevação de 1,5 % reforça o ciclo de aperto mone"
+              p [310,1824 593x59] "Ativos observados: DXY +0,01%; Treasury 10 anos +0"
+              p [310,1887 593x59] "A decisão do BOJ está em linha com o consenso, mas"
+              p [310,1951 593x60] "A premissa mais frágil é que a reação do mercado r"
+              p.mut [310,2014 593x21] "Direção para o dia: Dólar ↑ sobe · confere às 19h"
+              div.ds-voto [310,2043 748x41] "  "
+            p.ds-l [310,2090 570x64] "Surpresa zero frente ao consenso, mas houve mudanç"
+            p.ds-l [310,2160 570x45] " ·  · Alta ( /100)"
+              b [310,2162 568x33] "Confiança na reação:"
+            p.ds-l [310,2211 570x27] "Dados: · Interpretação: · Reação:"
+            details.ds-audit [310,2250 748x58] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,2257 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,2299 730x1357] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,2326 748x54] " "
+              button.ds-entenda [310,2332 157x48] "Entenda o dado"
+          article.ds-item [1081,1513 774x880] «Inflação ao consumidor (CPI) ex All Food and Energy anual · Nov. 202617/12, 20:3» "       "
+            header.ds-hd [1094,1526 748x22]
+              span.mut [1495,1526 71x21] "· Nov. 2026"
+            div.ds-nums [1094,1554 748x42] «2,18%» "   "
+              div [1094,1554 245x42]
+              div [1345,1554 245x42]
+              div [1597,1554 245x42]
+            p.ds-l [1094,1602 570x38] "·"
+              i [1094,1604 562x33] "Sem consenso publicado. Comparação realizada somen"
+            div.ds-ia [1094,1670 748x448] "     "
+              p [1094,1703 593x59] "Inflação ao consumidor (CPI) ex All Food and Energ"
+              p [1094,1765 593x98] "A manutenção da taxa anual em 2,18% sugere estabil"
+              p [1094,1867 593x98] "Ativos observados: Ouro +0,13%; Nasdaq 100 0,00%. "
+              p [1094,1968 593x78] "Não há evidências suficientes para determinar uma "
+              div.ds-voto [1094,2078 748x40] "  "
+            p.ds-l [1094,2148 570x38] " ·  · Baixa ( /100)"
+              b [1094,2150 568x33] "Confiança na reação:"
+            p.ds-l [1094,2217 570x38] "Ausência de consenso publicado impede medir o grau"
+            details.ds-audit [1094,2266 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,2273 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,2315 730x1700] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,2334 748x46] " "
+              button.ds-entenda [1094,2340 157x40] "Entenda o dado"
+          article.ds-item [297,2403 774x975] «Inflação ao consumidor (CPI) ex All Food and Energy mensal · Nov. 202617/12, 20:» "       "
+            header.ds-hd [310,2416 748x26]
+              span.mut [722,2416 71x21] "· Nov. 2026"
+            div.ds-nums [310,2448 748x45] «0,00%» "   "
+              div [310,2448 245x45]
+              div [561,2448 245x45]
+              div [813,2448 245x45]
+            p.ds-l [310,2499 570x41] "·"
+              i [310,2501 532x33] "Sem consenso publicado. Comparação realizada somen"
+            p.ds-l [310,2546 570x22] "(antes × depois): Ouro · Nasdaq 100"
+            div.ds-ia [310,2574 748x451] "     "
+              p.ds-ia-h [310,2583 593x20] "Schwartz"
+              p [310,2607 593x59] "Inflação ao consumidor (CPI) ex All Food and Energ"
+              p [310,2670 593x98] "A redução de 0,68 p.p. sugere que a política monet"
+              p [310,2772 593x98] "Ativos observados: Ouro +0,13%; Nasdaq 100 0,00%. "
+              p [310,2874 593x79] "O dado confirma uma desaceleração inflacionária, m"
+              p.mut [310,2957 593x20] "Direção para o dia: Ouro ↑ sobe · ↓ errou · Ouro d"
+              div.ds-voto [310,2985 748x41] "  "
+            p.ds-l [310,3031 570x60] "Mudança efetiva de −0,68 p.p. frente ao anterior ("
+            p.ds-l [310,3097 570x60] " ·  · Baixa ( /100)"
+              b [310,3099 568x33] "Confiança na reação:"
+            p.ds-l [310,3163 570x22] "Dados: · Interpretação: · Reação:"
+            p.ds-l [310,3191 570x41] "Ausência de consenso publicado impede medir o grau"
+            details.ds-audit [310,3244 748x54] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,3251 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,3293 730x1717] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,3316 748x50] " "
+              button.ds-entenda [310,3322 157x44] "Entenda o dado"
+          article.ds-item [1081,2403 774x975] «Inflação ao consumidor (CPI) Index · Nov. 202617/12, 20:30» "       "
+            header.ds-hd [1094,2416 748x22]
+              span.mut [1338,2416 71x21] "· Nov. 2026"
+            div.ds-nums [1094,2444 748x42] «103,6» "   "
+              div [1094,2444 245x42]
+              div [1345,2444 245x42]
+              div [1597,2444 245x42]
+            p.ds-l [1094,2492 570x38] "·"
+              i [1094,2494 532x33] "Sem consenso publicado. Comparação realizada somen"
+            div.ds-ia [1094,2560 748x549] "      "
+              p [1094,2592 593x59] "Inflação ao consumidor (CPI) Index foi divulgado e"
+              p [1094,2655 593x137] "A alta no nível do índice aponta para pressões inf"
+              p [1094,2795 593x98] "Ativos observados: Ouro +0,13%; Nasdaq 100 0,00%. "
+              p [1094,2897 593x78] "A evidência disponível é insuficiente para validar"
+              p [1094,2979 593x59] "A premissa mais frágil reside em isolar o impacto "
+              div.ds-voto [1094,3069 748x40] "  "
+            p.ds-l [1094,3115 570x56] "Mudança efetiva de +0,50 frente ao anterior (103,1"
+            p.ds-l [1094,3177 570x38] " ·  · Baixa ( /100)"
+              b [1094,3179 568x33] "Confiança na reação:"
+            details.ds-audit [1094,3251 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,3258 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,3300 730x1813] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,3319 748x46] " "
+              button.ds-entenda [1094,3325 157x40] "Entenda o dado"
+          article.ds-item [297,3388 774x916] «Núcleo da inflação (CPI) anual · Nov. 202617/12, 20:30» "       "
+            header.ds-hd [310,3401 748x22]
+              span.mut [520,3401 71x21] "· Nov. 2026"
+            div.ds-nums [310,3429 748x42] «2,60%» "   "
+              div [310,3429 245x42]
+              div [561,3429 245x42]
+              div [813,3429 245x42]
+            div.ds-ia [310,3527 748x409] "     "
+              p [310,3559 593x39] "Núcleo da inflação (CPI) anual foi divulgado em 2,"
+              p [310,3602 593x98] "A aceleração na margem para 2,60% mantém a pressão"
+              p [310,3704 593x98] "Ativos observados: Ouro +0,13%; Nasdaq 100 0,00%. "
+              p [310,3805 593x59] "A leitura de inflação confirma o movimento de alta"
+              div.ds-voto [310,3895 748x40] "  "
+            p.ds-l [310,3941 570x56] "Surpresa zero frente ao consenso, mas houve mudanç"
+            p.ds-l [310,4003 570x38] " ·  · Baixa ( /100)"
+              b [310,4005 568x33] "Confiança na reação:"
+            p.ds-l [310,4072 570x94] "Divulgação simultânea com Inflação ao consumidor ("
+            details.ds-audit [310,4177 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,4184 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,4226 730x1575] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,4245 748x46] " "
+              button.ds-entenda [310,4251 157x40] "Entenda o dado"
+          article.ds-item [1081,3388 774x916] «Inflação ao consumidor (CPI) Index ex Fresh Food · Nov. 202617/12, 20:30» "      "
+            header.ds-hd [1094,3401 748x36]
+              span.mut [1436,3401 71x21] "· Nov. 2026"
+            div.ds-nums [1094,3443 748x55] «103,7» "   "
+              div [1094,3443 245x55]
+              div [1345,3443 245x55]
+              div [1597,3443 245x55]
+            p.ds-l [1094,3505 570x51] "·"
+              i [1094,3507 532x33] "Sem consenso publicado. Comparação realizada somen"
+            div.ds-ia [1094,3562 748x461] "     "
+              p.ds-ia-h [1094,3571 593x21] "Schwartz"
+              p [1094,3596 593x60] "Inflação ao consumidor (CPI) Index ex Fresh Food f"
+              p [1094,3661 593x138] "A alta no nível do índice é compatível com pressõe"
+              p [1094,3803 593x80] "Ainda não existem evidências suficientes para dete"
+              p [1094,3887 593x60] "A premissa mais frágil desta leitura reside em iso"
+              p.mut [1094,3952 593x21] "Direção para o dia: USD/JPY ↑ sobe · confere às 19"
+              div.ds-voto [1094,3981 748x42] "  "
+            p.ds-l [1094,4029 570x70] "Mudança efetiva de +0,80 frente ao anterior (102,9"
+            p.ds-l [1094,4105 570x33] "Dados: · Interpretação:"
+            details.ds-audit [1094,4150 748x64] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,4157 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,4199 730x1575] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,4232 748x60] " "
+              button.ds-entenda [1094,4238 157x54] "Entenda o dado"
+          article.ds-item [297,4314 774x767] «Inflação ao consumidor (CPI) Index ex All Food and Energy · Nov. 202617/12, 20:3» "      "
+            header.ds-hd [310,4327 748x22]
+              span.mut [711,4327 71x21] "· Nov. 2026"
+            div.ds-nums [310,4355 748x42] «103,2» "   "
+              div [310,4355 245x42]
+              div [561,4355 245x42]
+              div [813,4355 245x42]
+            p.ds-l [310,4403 570x38] "·"
+              i [310,4405 532x33] "Sem consenso publicado. Comparação realizada somen"
+            div.ds-ia [310,4446 748x409] "     "
+              p [310,4479 593x59] "Inflação ao consumidor (CPI) Index ex All Food and"
+              p [310,4541 593x137] "A alta no nível do índice aponta para pressões inf"
+              p [310,4682 593x59] "Ainda não existem evidências suficientes para esta"
+              p [310,4744 593x39] "A premissa mais frágil desta leitura reside em iso"
+              div.ds-voto [310,4815 748x40] "  "
+            p.ds-l [310,4861 570x56] "Mudança efetiva de +0,20 frente ao anterior (103 →"
+            details.ds-audit [310,4954 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,4961 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,5003 730x1491] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,5022 748x46] " "
+              button.ds-entenda [310,5028 157x40] "Entenda o dado"
+          article.ds-item [1081,4314 774x767] «Inflação ao consumidor (CPI) anual · Nov. 202617/12, 20:30» "      "
+            header.ds-hd [1094,4327 748x26]
+              span.mut [1338,4327 71x21] "· Nov. 2026"
+            div.ds-nums [1094,4360 748x46] «2,50%» "   "
+              div [1094,4360 245x46]
+              div [1345,4360 245x46]
+              div [1597,4360 245x46]
+            p.ds-l [1094,4411 570x42] "·"
+              i [1094,4413 532x33] "Sem consenso publicado. Comparação realizada somen"
+            div.ds-ia [1094,4459 748x331] "    "
+              p.ds-ia-h [1094,4468 593x20] "Schwartz"
+              p [1094,4492 593x59] "Inflação ao consumidor (CPI) anual foi divulgado e"
+              p [1094,4556 593x98] "O avanço na margem do índice de preços reforça a p"
+              p [1094,4658 593x59] "A leitura sugere aceleração inflacionária na marge"
+              p.mut [1094,4721 593x20] "Direção para o dia: USD/JPY ↑ sobe · confere às 19"
+              div.ds-voto [1094,4749 748x41] "  "
+            p.ds-l [1094,4796 570x61] "Mudança efetiva de +0,20 p.p. frente ao anterior ("
+            p.ds-l [1094,4863 570x23] "Dados: · Interpretação:"
+            p.ds-l [1094,4892 570x42] "Ausência de consenso publicado impede medir o grau"
+            details.ds-audit [1094,4945 748x54] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,4952 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,4994 730x1463] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,5018 748x50] " "
+              button.ds-entenda [1094,5024 157x44] "Entenda o dado"
+          article.ds-item [297,5091 774x999] «Licenças de construção prévia · Nov. 202617/12, 10:30» "       "
+            header.ds-hd [310,5104 748x35]
+              span.mut [524,5104 71x21] "· Nov. 2026"
+            div.ds-nums [310,5145 748x74] «1,2M» "   "
+              div [310,5145 245x74]
+              div [561,5145 245x74]
+              div [813,5145 245x74]
+            p.ds-l [310,5224 570x32] "· Surpresa ( desvio abaixo; 19 divulgações)"
+            p.ds-l [310,5262 570x50] "(antes × depois): Dólar (USDBRL) · DXY · Treasury "
+            div.ds-ia [310,5318 748x382] "     "
+              p.ds-ia-h [310,5327 593x21] "Schwartz"
+              p [310,5352 593x60] "Licenças de construção prévia foi divulgado em 1,1"
+              p [310,5417 593x60] "A redução de 0,1 mil licenças indica menor demanda"
+              p [310,5481 593x80] "Ativos observados: Dólar (USDBRL) +0,13%; DXY +0,0"
+              p [310,5565 593x60] "O dado confirma uma retração na atividade de const"
+              p.mut [310,5629 593x21] "Direção para o dia: DXY ↑ sobe · ↓ errou · DXY des"
+              div.ds-voto [310,5659 748x42] "  "
+            p.ds-l [310,5706 570x50] "Mudança efetiva de −0,1M frente ao anterior (1,3M "
+            p.ds-l [310,5763 570x69] " ·  · Moderada ( /100)"
+            p.ds-l [310,5838 570x32] "Dados: · Interpretação: · Reação:"
+            p.ds-l [310,5875 570x50] "A revisão do dado anterior (Anterior revisado de 1"
+            details.ds-audit [310,5937 748x63] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,5944 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,5986 730x1448] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,6018 748x59] " "
+              button.ds-entenda [310,6024 157x53] "Entenda o dado"
+          article.ds-item [1081,5091 774x999] «Construção de casas iniciadas · Nov. 202617/12, 10:30» "        "
+            header.ds-hd [1094,5104 748x22]
+              span.mut [1308,5104 71x21] "· Nov. 2026"
+            div.ds-nums [1094,5132 748x61] «1,2M» "   "
+              div [1094,5132 245x61]
+              div [1345,5132 245x61]
+              div [1597,5132 245x61]
+            p.ds-l [1094,5224 570x38] "(antes × depois): Dólar (USDBRL) · DXY · Treasury "
+            p.ds-l [1094,5267 570x38] "(4 vezes no mesmo sentido): Dólar (USDBRL): subiu "
+            div.ds-ia [1094,5311 748x448] "     "
+              p [1094,5343 593x59] "Construção de casas iniciadas foi divulgado em 1,1"
+              p [1094,5406 593x98] "O recuo na atividade de construção, somado à revis"
+              p [1094,5507 593x98] "Ativos observados: Dólar (USDBRL) +0,13%; DXY +0,0"
+              p [1094,5609 593x78] "O dado confirma uma fragilidade na margem para o s"
+              div.ds-voto [1094,5718 748x40] "  "
+            p.ds-l [1094,5764 570x38] "Mudança efetiva de −0,09M frente ao anterior (1,28"
+            p.ds-l [1094,5808 570x75] " ·  · Moderada ( /100)"
+              b [1094,5810 548x33] "Confiança na reação:"
+            p.ds-l [1094,5913 570x38] "A revisão do dado anterior (Anterior revisado de 1"
+            details.ds-audit [1094,5963 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,5970 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,6012 730x1578] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,6031 748x46] " "
+              button.ds-entenda [1094,6037 157x40] "Entenda o dado"
+          article.ds-item [297,6100 774x830] «ECB Decisão de juros · Dec. 202617/12, 10:15» "      "
+            header.ds-hd [310,6113 748x22]
+              span.mut [466,6113 72x21] "· Dec. 2026"
+            div.ds-nums [310,6141 748x42] «2,90%» "   "
+              div [310,6141 245x42]
+              div [561,6141 245x42]
+              div [813,6141 245x42]
+            div.ds-ia [310,6213 748x428] "     "
+              p [310,6246 593x39] "ECB Decisão de juros foi divulgado em 2,90% (Dec. "
+              p [310,6289 593x137] "A ausência de surpresa estatística frente à projeç"
+              p [310,6429 593x78] "A decisão confirmou plenamente as expectativas de "
+              p [310,6511 593x59] "A premissa mais frágil desta leitura reside na con"
+              div.ds-voto [310,6601 748x40] "  "
+            p.ds-l [310,6647 570x56] "Surpresa zero frente ao consenso, mas houve mudanç"
+            p.ds-l [310,6709 570x56] "ECB Decisão de juros é o evento principal; Deposit"
+            details.ds-audit [310,6802 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,6809 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,6851 730x1271] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,6870 748x46] " "
+              button.ds-entenda [310,6876 157x40] "Entenda o dado"
+          article.ds-item [1081,6100 774x830] «BoE MPC Vote Cut · Dec. 202617/12, 09:00» "      "
+            header.ds-hd [1094,6113 748x28]
+              span.mut [1228,6113 72x21] "· Dec. 2026"
+            div.ds-nums [1094,6146 748x47] «0» "   "
+              div [1094,6146 245x47]
+              div [1345,6146 245x47]
+              div [1597,6146 245x47]
+            p.ds-l [1094,6200 570x24] "· Surpresa ( desvio · em linha; 38 divulgações)"
+            div.ds-ia [1094,6230 748x371] "    "
+              p.ds-ia-h [1094,6239 593x20] "Schwartz"
+              p [1094,6264 593x40] "BoE MPC Vote Cut foi divulgado em 0 (Dec. 2026). C"
+              p [1094,6308 593x137] "A manutenção na distribuição de votos reflete um c"
+              p [1094,6449 593x79] "Ainda não existem evidências de mercado suficiente"
+              p.mut [1094,6532 593x20] "Direção para o dia: GBP/USD ↓ cai · confere às 19h"
+              div.ds-voto [1094,6560 748x41] "  "
+            p.ds-l [1094,6607 570x24] "Sem alteração frente ao período anterior (0)."
+            p.ds-l [1094,6638 570x62] "BoE MPC Vote Cut é o evento principal; BoE MPC Vot"
+            p.ds-l [1094,6706 570x24] "Dados: · Interpretação:"
+            p.ds-l [1094,6736 570x43] "Divulgação simultânea com Interest Rate contamina "
+            details.ds-audit [1094,6791 748x56] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,6798 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,6840 730x1254] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,6865 748x52] " "
+              button.ds-entenda [1094,6871 157x46] "Entenda o dado"
+          article.ds-item [297,6939 774x671] «Interest Rate · Dec. 202617/12, 09:00» "      "
+            header.ds-hd [310,6952 748x22]
+              span.mut [406,6952 72x21] "· Dec. 2026"
+            div.ds-nums [310,6980 748x42] «4,00%» "   "
+              div [310,6980 245x42]
+              div [561,6980 245x42]
+              div [813,6980 245x42]
+            div.ds-ia [310,7053 748x370] "     "
+              p [310,7085 593x39] "Interest Rate foi divulgado em 4,00% (Dec. 2026). "
+              p [310,7128 593x98] "A decisão de manter os juros em 4,00% frente a uma"
+              p [310,7230 593x78] "A evidência disponível confirma a manutenção da ta"
+              p [310,7312 593x39] "A premissa mais frágil reside em isolar a surpresa"
+              div.ds-voto [310,7382 748x40] "  "
+            details.ds-audit [310,7484 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,7491 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,7533 730x1220] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,7552 748x46] " "
+              button.ds-entenda [310,7558 157x40] "Entenda o dado"
+          article.ds-item [1081,6939 774x671] «Ifo: clima de negócios · Dec. 202617/12, 06:00» "      "
+            header.ds-hd [1094,6952 748x29]
+              span.mut [1251,6952 72x21] "· Dec. 2026"
+            div.ds-nums [1094,6987 748x49] «90,7» "   "
+              div [1094,6987 245x49]
+              div [1345,6987 245x49]
+              div [1597,6987 245x49]
+            p.ds-l [1094,7042 570x26] "· Surpresa ( desvio · em linha; 59 divulgações)"
+            div.ds-ia [1094,7074 748x251] "   "
+              p.ds-ia-h [1094,7083 593x21] "Schwartz"
+              p [1094,7108 593x40] "Ifo: clima de negócios foi divulgado em 90,7 (Dec."
+              p [1094,7152 593x79] "Avanço efetivo de +0,10 frente ao dado anterior. I"
+              p [1094,7235 593x40] "Mudança efetiva de +0,10 frente ao período anterio"
+              div.ds-voto [1094,7284 748x41] "  "
+            p.ds-l [1094,7331 570x44] "Surpresa zero frente ao consenso, mas houve mudanç"
+            p.ds-l [1094,7382 570x26] "Dados: · Interpretação:"
+            p.ds-l [1094,7413 570x44] "O indicador é um nível de índice absoluto, não tax"
+            details.ds-audit [1094,7470 748x57] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,7477 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,7519 730x1136] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,7545 748x53] " "
+              button.ds-entenda [1094,7551 157x47] "Entenda o dado"
+          article.ds-item [297,7621 774x883] «Vendas no varejo mensal · Nov. 202616/12, 10:30» "      "
+            header.ds-hd [310,7634 748x37]
+              span.mut [488,7634 71x21] "· Nov. 2026"
+            div.ds-nums [310,7677 748x76] «0,00%» "   "
+              div [310,7677 245x76]
+              div [561,7677 245x76]
+              div [813,7677 245x76]
+            p.ds-l [310,7759 570x34] "· Surpresa ( desvio · em linha; 17 divulgações)"
+            div.ds-ia [310,7798 748x361] "    "
+              p.ds-ia-h [310,7807 593x22] "Schwartz"
+              p [310,7833 593x61] "Vendas no varejo mensal foi divulgado em 0,00% (No"
+              p [310,7898 593x100] "A leitura sugere arrefecimento pontual na atividad"
+              p [310,8002 593x81] "Ainda não existem evidências suficientes para dete"
+              p.mut [310,8087 593x22] "Direção para o dia: DXY ↓ cai · ↓ errou · DXY desd"
+              div.ds-voto [310,8117 748x43] "  "
+            p.ds-l [310,8165 570x52] "Surpresa zero frente ao consenso, mas houve mudanç"
+            p.ds-l [310,8224 570x34] "Dados: · Interpretação:"
+            p.ds-l [310,8264 570x71] "A revisão do dado anterior (Anterior revisado de -"
+            details.ds-audit [310,8347 748x65] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,8354 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,8396 730x1261] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,8430 748x61] " "
+              button.ds-entenda [310,8436 157x55] "Entenda o dado"
+          article.ds-item [1081,7621 774x883] «Inflação ao consumidor (CPI) mensal · Nov. 202616/12, 04:00» "        "
+            header.ds-hd [1094,7634 748x22]
+              span.mut [1349,7634 71x21] "· Nov. 2026"
+            div.ds-nums [1094,7662 748x42] «-0,30%» "   "
+              div [1094,7662 245x42]
+              div [1345,7662 245x42]
+              div [1597,7662 245x42]
+            p.ds-l [1094,7759 570x38] "(20 vezes no mesmo sentido): DXY: subiu 11/20, med"
+            div.ds-ia [1094,7803 748x370] "     "
+              p [1094,7835 593x59] "Inflação ao consumidor (CPI) mensal foi divulgado "
+              p [1094,7898 593x59] "A leitura sugere um alívio temporário nas pressões"
+              p [1094,7960 593x78] "Ativos observados: DXY 0,00%; Treasury 10 anos +0,"
+              p [1094,8042 593x59] "Ainda não existem evidências suficientes para decl"
+              div.ds-voto [1094,8132 748x40] "  "
+            p.ds-l [1094,8178 570x56] "Mudança efetiva de −0,80 p.p. frente ao anterior ("
+            p.ds-l [1094,8240 570x38] " ·  · Baixa ( /100)"
+              b [1094,8242 568x33] "Confiança na reação:"
+            p.ds-l [1094,8309 570x56] "Divulgação simultânea com Núcleo da inflação (CPI)"
+            details.ds-audit [1094,8377 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,8384 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,8426 730x1424] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,8445 748x46] " "
+              button.ds-entenda [1094,8451 157x40] "Entenda o dado"
+          article.ds-item [297,8514 774x734] «Núcleo da inflação (CPI) anual · Nov. 202616/12, 04:00» "       "
+            header.ds-hd [310,8527 748x24]
+              span.mut [520,8527 71x21] "· Nov. 2026"
+            div.ds-nums [310,8557 748x44] «2,80%» "   "
+              div [310,8557 245x44]
+              div [561,8557 245x44]
+              div [813,8557 245x44]
+            p.ds-l [310,8606 570x21] "· Surpresa ( desvio abaixo; 59 divulgações)"
+            p.ds-l [310,8633 570x39] "(16 vezes no mesmo sentido): DXY: subiu 10/16, med"
+            div.ds-ia [310,8678 748x309] "    "
+              p [310,8711 593x39] "Núcleo da inflação (CPI) anual foi divulgado em 2,"
+              p [310,8755 593x98] "A leitura sugere manutenção da pressão inflacionár"
+              p [310,8856 593x59] "Ainda não existem evidências suficientes para dete"
+              div.ds-voto [310,8947 748x40] "  "
+            p.ds-l [310,8993 570x21] "Sem alteração frente ao período anterior (2,80%)."
+            p.ds-l [310,9020 570x21] "Dados: · Interpretação:"
+            p.ds-l [310,9047 570x58] "Divulgação simultânea com Núcleo da inflação (CPI)"
+            details.ds-audit [310,9117 748x52] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [319,9124 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [319,9166 730x1220] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [310,9187 748x48] " "
+              button.ds-entenda [310,9193 157x42] "Entenda o dado"
+          article.ds-item [1081,8514 774x734] «Inflação ao consumidor (CPI) anual · Nov. 202616/12, 04:00» "       "
+            header.ds-hd [1094,8527 748x22]
+              span.mut [1338,8527 71x21] "· Nov. 2026"
+            div.ds-nums [1094,8555 748x42] «3,60%» "   "
+              div [1094,8555 245x42]
+              div [1345,8555 245x42]
+              div [1597,8555 245x42]
+            p.ds-l [1094,8627 570x38] "(18 vezes no mesmo sentido): DXY: subiu 8/18, medi"
+            div.ds-ia [1094,8671 748x327] "    "
+              p [1094,8703 593x59] "Inflação ao consumidor (CPI) anual foi divulgado e"
+              p [1094,8766 593x98] "A leitura de 3,60% demonstra estabilidade na marge"
+              p [1094,8867 593x59] "Ainda não existem evidências suficientes para dete"
+              div.ds-voto [1094,8957 748x40] "  "
+            p.ds-l [1094,9053 570x56] "Divulgação simultânea com Núcleo da inflação (CPI)"
+            details.ds-audit [1094,9121 748x50] «Auditoria Schwartz 2.0 (fontes, análise e Munger)»
+              summary [1103,9128 730x36] "Auditoria Schwartz 2.0 (fontes, análise e Munger)"
+              div [1103,9170 730x1220] «Schwartz — Análise Macroeconômica»
+            div.ds-acoes [1094,9189 748x46] " "
+              button.ds-entenda [1094,9195 157x40] "Entenda o dado"
