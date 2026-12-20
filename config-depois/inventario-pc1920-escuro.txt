@@ -1,0 +1,65 @@
+# 1ª entrada (DiarioRotas.navigate(mais))
+{"tab":"mais","titulo":"Configurações","apps":1,"fantasmas":0,"dt414NoVivo":true,"dt414EmFantasma":false,"cfgAbas":true,"cfgAba":"conta","scrollY":0,"overflowX":0}
+div#cfg1657.cfg1657 [y=166 h=260] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# 2ª entrada (DiarioRotas.navigate(mais))
+{"tab":"mais","titulo":"Configurações","apps":1,"fantasmas":0,"dt414NoVivo":true,"dt414EmFantasma":false,"cfgAbas":true,"cfgAba":"conta","scrollY":0,"overflowX":0}
+div#cfg1657.cfg1657 [y=166 h=260] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# aba conta
+div#cfg1657.cfg1657 [y=166 h=260] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# aba alertas
+div#cfg1657.cfg1657 [y=166 h=569] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# aba preferencias
+div#cfg1657.cfg1657 [y=166 h=1041] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# aba seguranca
+div#cfg1657.cfg1657 [y=166 h=456] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# aba sistema
+div#cfg1657.cfg1657 [y=166 h=260] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
+
+# aba gestao
+div#cfg1657.cfg1657 [y=166 h=559] «Configurações»
+section#dt414-settings [y=0 h=0 OCULTO] «Configurações»
+div.platform-area [y=0 h=0 OCULTO] «DIÁRIO DE TRADER / Configurações e dadosBuscar»
+h1 [y=0 h=0 OCULTO] «Preferências»
+p.mut [y=0 h=0 OCULTO] «Personalize a aparência do seu espaço.»
+section.mt1341-mais-link [y=0 h=0 OCULTO] «Máquina do Tempo»
