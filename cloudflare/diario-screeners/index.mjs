@@ -89,9 +89,11 @@ function wav(pcm,rate=24000){const b=new Uint8Array(44+pcm.length),v=new DataVie
  t(0,'RIFF');v.setUint32(4,36+pcm.length,true);t(8,'WAVE');t(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,pcm.length,true);b.set(pcm,44);return b}
 async function geminiTTS(env,texto,voz,estilo='aula'){
- const instr=estilo==='radio'
-  ?'Você é comentarista titular da Rádio do Pregão, analista de economia e mercado financeiro em português brasileiro. Narre exatamente este texto em fluxo contínuo, natural, claro e seguro, como uma conversa profissional ao vivo: use apenas respirações curtas na pontuação, SEM pausas longas ou silêncios prolongados entre frases ou assuntos, e com pronúncia brasileira impecável. Não invente nem acrescente palavras. Texto: '+texto
-  :'Narre exatamente este texto em português brasileiro natural, como um professor experiente e acolhedor de análise técnica. Tom claro, conversacional, pausas naturais. Não invente nem acrescente palavras. Texto: '+texto;
+ // v1649: a instrução vai separada do texto falado; antes ia junto ("...Texto: ") e a voz nova lia tudo em voz alta.
+ const instrucao=estilo==='radio'
+  ?'Locução ao vivo de comentarista de economia e mercado financeiro, em português do Brasil, com pronúncia brasileira impecável. Fluxo contínuo, natural, claro e seguro, como uma conversa profissional; só respirações curtas na pontuação, sem pausas longas nem silêncios entre frases ou assuntos. Fale exatamente o texto recebido, sem acrescentar, tirar ou ler estas orientações.'
+  :'Locução de professor experiente e acolhedor de análise técnica, em português do Brasil natural. Tom claro e conversacional, pausas naturais. Fale exatamente o texto recebido, sem acrescentar, tirar ou ler estas orientações.';
+ const instr={instrucao,texto};
  // v1504: modelo antigo desligado pelo Google; tenta os modelos de voz atuais (ver tts-gemini-v1504.mjs).
  const res=await sintetizarGeminiV1504(env,instr,voz);
  if(res.wav){
@@ -157,7 +159,7 @@ const screenersWorker={
    const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon',estilo=url.searchParams.get('s')==='radio'?'radio':'aula';
    if([...url.searchParams.keys()].some(k=>!['t','v','s'].includes(k))||texto.length<2||texto.length>2500||!VOZES.has(voz))
     return json({error:'Texto ou voz inválidos'},400);
-   const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1412-radio':'v861'));
+   const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1649-radio':'v1649-aula'));
    const hit=await cache.match(key);if(hit)return hit;
    if(!env.GEMINI_API_KEY)return json({error:'Voz por IA ainda não configurada na Cloudflare (GEMINI_API_KEY)'},503);
    const sess=await sessaoComLimiteV1485(env,request,'VOZ_LIMIT');

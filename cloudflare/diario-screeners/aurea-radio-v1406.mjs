@@ -26,6 +26,14 @@ const PROGRAMAS={
   nome:'Plantão de Notícias',
   foco:'Estilo plantão extraordinário e objetivo: se houver análise elegível do Schwartz em "analisesSchwartz", abra com ela identificando indicador e horário, explicando resultado versus expectativa, reação dos mercados, classificação (Confirmação, Divergência, Conflito Macro ou Reação Incompleta), o que o dado pode significar e o que ainda precisa de confirmação; complemente com manchetes prioritárias (100% em português), gatilhos de teses e alertas disparados.'
  },
+ fimdesemana:{
+  nome:'Edição de Fim de Semana',
+  foco:'Hoje é fim de semana e a B3 não tem pregão. Faça um panorama de preparação: o que marcou o último pregão (sempre no passado, com a data), os mercados que seguem negociando agora (cripto e, se estiverem abertos, os futuros americanos), as notícias relevantes do fim de semana e a agenda da próxima sessão e da semana.'
+ },
+ feriado:{
+  nome:'Edição de Feriado',
+  foco:'Hoje é feriado e a B3 não tem pregão. Faça um panorama: o que marcou o último pregão (sempre no passado, com a data), os mercados que seguem negociando agora no exterior, em cripto e nos futuros americanos se estiverem abertos, as notícias relevantes e a agenda da próxima sessão.'
+ },
  fechamento:{
   nome:'Fechamento do Mercado',
   foco:'Faça o balanço consolidado e aprofundado do pregão: aproveite as análises do Schwartz produzidas ao longo do dia (selecionando os indicadores mais relevantes, surpresas positivas e negativas, reações observadas, divergências entre ativos e o que foi confirmado versus o que permaneceu inconclusivo), traga níveis e variações de encerramento em Brasil, exterior, commodities e cripto e o que entra no radar da próxima sessão.'
@@ -66,6 +74,10 @@ function limparSchwartzItem(x){
  };
 }
 
+/** v1649: 'fimdesemana' ou 'feriado' quando a B3 não tem pregão hoje (calendário central); senão null. */
+export function diaSemPregaoV1649(agoraMs){
+ try{const m=globalThis.DiarioSessoes?.context(agoraMs)?.mode;return m==='cripto_macro'?'fimdesemana':m==='b3_fechada'?'feriado':null;}catch{return null}
+}
 export function radioResultadoValidoV1425(r){
  return !!r&&typeof r==='object'&&typeof r.roteiro==='string'&&r.roteiro.trim().length>=40&&(r.manchete==null||typeof r.manchete==='string');
 }
@@ -130,7 +142,12 @@ export async function radioAureaV1406(request,env){
  if(kv)await kv.put(key,String(used+1),{expirationTtl:86400});
 
  const edicao=plain(b.edicao,40)||'manha';
- const programaKey=Object.prototype.hasOwnProperty.call(PROGRAMAS,b.programa)?b.programa:(edicao==='fechamento'?'fechamento':edicao==='meiodia'?'boletim':'abertura');
+ let programaKey=Object.prototype.hasOwnProperty.call(PROGRAMAS,b.programa)?b.programa:(edicao==='fimdesemana'?'fimdesemana':edicao==='fechamento'?'fechamento':edicao==='meiodia'?'boletim':'abertura');
+ // v1649: pelo calendário central, dia sem pregão na B3 nunca vira Abertura, Boletim ou Fechamento do Pregão
+ // (vale também para app antigo que ainda manda "abertura" num domingo). Plantão continua permitido.
+ const semPregao=diaSemPregaoV1649(Date.now());
+ if(semPregao&&programaKey!=='plantao')programaKey=semPregao;
+ else if(!semPregao&&(programaKey==='fimdesemana'||programaKey==='feriado'))programaKey=edicao==='fechamento'?'fechamento':edicao==='meiodia'?'boletim':'abertura';
  const programa=PROGRAMAS[programaKey];
  const formato=b.formato==='programa'?'programa':'boletim';
  const estilo=b.estilo==='energetica'?'energetica':b.estilo==='analitica'?'analitica':'bloomberg';
@@ -210,12 +227,17 @@ export async function radioAureaV1406(request,env){
    +'Não elimine informações essenciais para encurtar artificialmente. '
   :'';
 
+ const proximoPregao=/^\d{4}-\d{2}-\d{2}$/.test(String(b.proximoPregao||''))?String(b.proximoPregao):'';
+ const regraSemPregao=semPregao&&programaKey!=='plantao'
+  ?'DIA SEM PREGÃO (OBRIGATÓRIO): hoje é '+(semPregao==='feriado'?'feriado':'fim de semana')+' e a B3 não abre. NUNCA chame a edição de abertura do pregão, NUNCA diga que o pregão abriu, está em andamento ou vai abrir hoje, e não fale em "hoje na B3". Ibovespa, dólar, juros e ações brasileiras são do último pregão, sempre no passado. '
+   +(proximoPregao?'A próxima sessão da B3 é em '+proximoPregao.slice(8,10)+'/'+proximoPregao.slice(5,7)+' (diga a data por extenso). ':'')
+  :'';
  const regraBomDia=dados.bomDiaEditorial?.tesePrincipal
   ?'INTEGRAÇÃO EDITORIAL BOM DIA MERCADO (v1413): Use "bomDiaEditorial" como espinha dorsal compartilhada com o relatório escrito (tese principal, risco central e pontos de conclusão), transformando a análise em apresentação falada natural e contínua — NUNCA leia tópicos de forma mecânica nem cite pontuações de notícias. '
   :'';
 
  const sistemaMotor=
-  perfil+' '+regraTamanho+' '+regraSchwartz+regraBomDia+
+  perfil+' '+regraTamanho+' '+regraSemPregao+regraSchwartz+regraBomDia+
   'IDIOMA 100% PORTUGUÊS DO BRASIL (OBRIGATÓRIO — ZERO INGLÊS): '+
   'NUNCA leia, copie ou mantenha qualquer frase, manchete ou título de agenda em inglês. Se alguma manchete em "noticias" ou item da agenda vier em inglês (como "Interest Rate", "Fed holds...", notícias da Reuters/CNBC), TRADUZA integralmente para português brasileiro natural de jornalismo financeiro. Mantenha apenas nomes próprios inevitáveis (como Nasdaq, Dow Jones, S&P quinhentos, Bitcoin, Ethereum, Solana, Federal Reserve). '+
   'PRECISÃO TEMPORAL NA AGENDA (OBRIGATÓRIO): '+
@@ -224,7 +246,7 @@ export async function radioAureaV1406(request,env){
   '2) Itens em "agendaProximos" AINDA VÃO SAIR — anuncie no futuro, destacando com prioridade máxima decisões de bancos centrais (especialmente Decisão do Copom / Taxa Selic às dezoito e meia e decisão de juros do Federal Reserve / FOMC), inflação e emprego. '+
   'ARQUITETURA EDITORIAL DE COMENTARISTA DE MERCADO (6 BLOCOS COM TRANSIÇÕES NATURAIS): '+
   'Organize a apresentação em fluxo contínuo (sem parecer lista corrida nem tópicos engessados): '+
-  '1) Abertura: apresente o momento do dia, o cenário geral e o que merece maior atenção. '+
+  '1) Introdução: apresente o momento do dia, o cenário geral e o que merece maior atenção. '+
   '2) Panorama internacional e futuros americanos: comece pelo estado dos mercados em "estadoDosMercados". Os futuros (S&P, Nasdaq e Dow futuros) são instrumentos diferentes dos índices à vista; narre o movimento de agora só com itens marcados como "agora". Itens marcados como FECHAMENTO ANTERIOR vão no passado ("o Nasdaq à vista fechou ontem em recuo de..."), nunca como movimento atual e nunca misturados à variação dos futuros. Use "periodosDiferentes" para explicar quando os números não são do mesmo período. Conecte juros, dólar, commodities e cripto sem atribuir causalidade sem evidência. '+
   '3) Destaques macroeconômicos e decisões de juros: dê posição de destaque a decisões de bancos centrais (Fed, Copom/Selic, BCE) e inflação/emprego, separando fato, surpresa e mudança econômica efetiva (nunca confunda surpresa zero com ausência de mudança), e incluindo o contraponto crítico do Munger quando houver. '+
   '4) Brasil: câmbio, Ibovespa, juros e acontecimentos locais relevantes. '+
