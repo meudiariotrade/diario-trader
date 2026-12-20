@@ -143,12 +143,32 @@ export function inglesV1448(fonte) {
   if (fonte.formato === 'gnews') return /[?&]hl=en/.test(fonte.url);
   return fonte.grupo !== 'brasil' && !['livecoins', 'portaldobitcoin'].includes(fonte.id);
 }
-function extrairImgRss(b) {
-  const m = /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl=["'](https:\/\/[^"'\s<>]+)["'][^>]*>/i.exec(b);
-  if (!m) return '';
-  const u = m[1];
-  if (!/\.(?:jpe?g|png|webp)(?:\?|$)|image|img|photo|cdn|static/i.test(u)) return '';
-  return u.slice(0, 360);
+/* v1656: foto da própria matéria. 1º media:content/thumbnail/enclosure; depois a 1ª <img> do texto do feed
+   (InfoMoney, Money Times e outros WordPress põem a foto só dentro de description/content:encoded, às vezes escapada).
+   Ignora pixel de rastreio, emoji, avatar e logo. */
+const IMG_LIXO_V1656 = /feedburner|gravatar|s\.w\.org|\/emoji|pixel|tracking|doubleclick|\/ads?\/|profile_images|\/avatars?\/|logo|1x1|spacer|blank\.gif/i;
+const desescapa = (s) => String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+export function urlImagemV1656(u) {
+  const x = desescapa(String(u || '').trim());
+  if (!/^https:\/\/[^\s"'<>]+$/.test(x) || x.length > 400 || IMG_LIXO_V1656.test(x)) return '';
+  return x;
+}
+export function extrairImgRss(b) {
+  const bloco = String(b || '');
+  const m = /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl=["'](https:\/\/[^"'\s<>]+)["'][^>]*>/i.exec(bloco);
+  if (m) {
+    const tipo = /\btype=["']([^"']+)["']/i.exec(m[0])?.[1] || '';
+    const u = urlImagemV1656(m[1]);
+    if (u && (/^image\//i.test(tipo) || /\.(?:jpe?g|png|webp)(?:\?|$)|image|img|photo|cdn|static|media/i.test(u)) && !/^(?:audio|video)\//i.test(tipo)) return u;
+  }
+  const html = desescapa(bloco.replace(/<!\[CDATA\[|\]\]>/g, ''));
+  for (const tag of (html.match(/<img\b[^>]*>/gi) || []).slice(0, 4)) {
+    if (/\b(?:width|height)=["']?1["'\s>]/i.test(tag)) continue;
+    const src = /\bsrc=["'](https:\/\/[^"'\s<>]+)["']/i.exec(tag)?.[1];
+    const u = urlImagemV1656(src);
+    if (u) return u;
+  }
+  return '';
 }
 function item(fonte, t, l, d, tm, extra, img) {
   const x = { t, l, fonte: extra || fonte.nome, d: new Date(d).toISOString(), tema: tm, fid: fonte.id };
@@ -179,7 +199,7 @@ export function lerAtomV1448(xml, fonte, agora = Date.now()) {
     const l = linkSeguro(/<link\b[^>]*href=["']([^"']+)["']/i.exec(b)?.[1] || '', fonte.host);
     const d = Date.parse(tag(b, 'updated') || tag(b, 'published'));
     if (!valido(t, l, d, agora)) continue;
-    out.push(item(fonte, t, l, d, fonte.temaFixo || temaV1448(t) || (fonte.id === 'sec' ? 'acoes' : 'mercado'), fonte.id === 'sec' ? 'SEC' : ''));
+    out.push(item(fonte, t, l, d, fonte.temaFixo || temaV1448(t) || (fonte.id === 'sec' ? 'acoes' : 'mercado'), fonte.id === 'sec' ? 'SEC' : '', extrairImgRss(b)));
   }
   return out;
 }
@@ -194,7 +214,7 @@ export function lerXV1448(xml, fonte, agora = Date.now()) {
     if (t.length < 15 || !Number.isFinite(d) || d > agora + 300000 || d < agora - DIA) continue;
     if (/\b(giveaway|subscribe|sign up|link in bio|promo|discount|webinar|sexual|assault|rape|migrant|murder|stabbing|celebrity|nfl|nba|soccer|football)\b/i.test(t)) continue;
     const tm = temaV1448(t); if (!tm) continue;
-    out.push(item(fonte, t, l.slice(0, 300), d, tm));
+    out.push(item(fonte, t, l.slice(0, 300), d, tm, '', extrairImgRss(b)));
     if (out.length >= 12) break;
   }
   return out;

@@ -364,19 +364,28 @@
     if (h < 24) return `há ${h}h`;
     return hora(x);
   }
-  function thumbEditorialV1599(it) {
+  /* v1656: foto da notícia. 1º a imagem da própria matéria (feed ou og:image, vinda da Cloudflare).
+     Sem ela, uma foto do mesmo tema e do mesmo país (B3 só para Brasil, Wall Street só para mercado dos EUA).
+     Sem tema claro, nenhuma foto: nunca uma imagem aleatória ou de outro país. */
+  const FOTO_TEMA_V1656 = [
+    [/\b(petroleo|brent|wti|opep|opec|petrobras|petr[34]|prio3|brav3|recv3|diesel|gasolina|pre[- ]sal|refinaria|crude|oil)\b/, 'assets/setores/petroleo-offshore.jpg'],
+    [/\b(minerio|vale3|mineradora|mineracao|siderurg\w*|ggbr4|goau4|csna3|usim5|cmin3|iron ore|cobre|copper|ouro|gold)\b/, 'assets/setores/mineracao.jpg'],
+    [/\b(eletrobras|elet[36]|axia\w*|sabesp|sbsp3|eqtl3|equatorial|cpfl|cpfe3|cemig|cmig4|copel|cple[36]|engie|egie3|taee11|aneel|hidreletrica|energia eletrica|setor eletrico|saneamento)\b/, 'assets/setores/energia.jpg'],
+    [/\b(nvidia|nvda|apple|aapl|microsoft|msft|google|googl|alphabet|meta platforms|openai|tsmc|chips?|semicondutor\w*|ia|inteligencia artificial|big techs?|data ?centers?|software|bitcoin|btc|ethereum|eth|cripto\w*|crypto|stablecoins?|blockchain|solana)\b/, 'assets/setores/tecnologia.jpg'],
+    [/\b(varejo|varejista\w*|magalu|mglu3|renner|lren3|assai|asai3|ambev|abev3|americanas|casas bahia|bhia3|walmart|costco|black friday)\b/, 'assets/setores/varejo.jpg'],
+    [/\b(wall street|nyse|nasdaq|s&p ?500|sp500|dow jones|fed|fomc|powell|warsh|treasur\w*|payroll|earnings|sec)\b/, 'assets/editorial/mundo.jpg'],
+    [/\b(itau|itub[34]|bradesco|bbdc[34]|banco do brasil|bbas3|btg|bpac11|santander|sanb11|nubank|bancos?|bancari\w*|febraban)\b/, 'assets/setores/bancos.jpg'],
+    [/\b(ibovespa|ibov|b3|bolsa brasileira|copom|selic|banco central|galipolo|ipca|igp-?m|di futuro|tesouro direto)\b/, 'assets/editorial/diario.jpg'],
+    [/\b(fato relevante|cvm|balanco|dividendos?|jcp|recompra|resultado trimestral|lucro liquido)\b/, 'assets/editorial/empresas.jpg'],
+  ];
+  function fotoNoticiaV1656(it) {
     const rawImg = String(it?.img || '').trim();
-    if (/^https:\/\//.test(rawImg)) return rawImg;
-    const txt = sem((it?.ia?.titulo_pt || '') + ' ' + (it?.titulo || '') + ' ' + (it?.ativos || []).join(' '));
-    if (/\b(petroleo|brent|wti|opep|opec|petrobras|petr4|petr3|prio3|energia|diesel|gas)\b/.test(txt)) return 'assets/setores/petroleo-offshore.jpg';
-    if (/\b(banco|itau|itub4|bbas3|bbdc4|btg|bpac11|santander|selic|copom|juros|fed|fomc|bc|banco central|jpm|bac|gs)\b/.test(txt)) return 'assets/setores/bancos.jpg';
-    if (/\b(minerio|vale|vale3|siderurg|ggbr4|csna3|aco|ouro|gold|cobre|metais)\b/.test(txt)) return 'assets/setores/mineracao.jpg';
-    if (/\b(nvidia|nvda|apple|aapl|microsoft|msft|google|googl|meta|nasdaq|tech|ia|inteligencia artificial|semicondutor|chip|cripto|bitcoin|btc|eth|sol)\b/.test(txt)) return 'assets/setores/tecnologia.jpg';
-    if (/\b(eletrobras|elet3|sabesp|sbsp3|eqtl3|energia|eletric|saneamento|cpfl|cmig4)\b/.test(txt)) return 'assets/setores/energia.jpg';
-    if (/\b(varejo|magalu|mglu3|renner|lren3|assai|asai3|ambev|abev3|consumo|walmart|amazon|amzn|costco)\b/.test(txt)) return 'assets/setores/varejo.jpg';
-    if (/\b(cvm|fato relevante|balanco|dividendo|jcp|recompra|sec|earnings|lucro|resultado)\b/.test(txt)) return 'assets/editorial/empresas.jpg';
-    return 'assets/editorial/mundo.jpg';
+    if (/^https:\/\/[^\s"'<>]+$/.test(rawImg) && rawImg.length <= 500) return rawImg;
+    const txt = ' ' + sem((it?.ia?.titulo_pt || '') + ' ' + (it?.titulo || it?.t || '') + ' ' + (it?.ativos || []).join(' ')).replace(/[^a-z0-9&\- ]+/g, ' ') + ' ';
+    for (const [re, src] of FOTO_TEMA_V1656) if (re.test(txt)) return src;
+    return '';
   }
+  function thumbEditorialV1599(it) { return fotoNoticiaV1656(it); }
   function badgeLeituraV1599(it) {
     const txt = sem((it?.ia?.titulo_pt || '') + ' ' + (it?.titulo || ''));
     if (it.nota >= 75 || /\b(guerra|tarifa|fed|copom|cpi|ipca|payroll|surpresa|dispara|despenca|urgente|breaking)\b/.test(txt)) {
@@ -455,7 +464,7 @@
         ${comAcoes ? `<button type="button" class="mtv-eia" data-mtv-aurea="${esc(it.id)}" aria-label="Analisar com Áurea">✦ IA</button>` : ''}
       </div>
     </div>
-    <img class="mtv-ethumb" src="${esc(thumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">
+    ${thumb ? `<img class="mtv-ethumb" src="${esc(thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
   </div>
 </div>
 ${aberto ? `<div class="mtv-ecorpo">
@@ -1560,5 +1569,5 @@ ${alertasHtml}
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
   const irAgendaModo = m => { if (['econ', 'balancos', 'venc'].includes(m)) { st.agModo = m; pinta(); } };
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, ntModo: st.ntModo, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, CANAIS });
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, ntModo: st.ntModo, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, fotoNoticia: fotoNoticiaV1656, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
