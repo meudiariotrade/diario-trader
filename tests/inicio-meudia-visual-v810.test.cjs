@@ -40,16 +40,14 @@ test('v810 E2E: duas telas, três fases, override/auto, CLS, overflow e captura 
   }
   await page.clock.setFixedTime(new Date('2026-11-19T13:40:00Z'));
   await page.evaluate(()=>{tab='dia';render();});
-  const phasePanel=page.locator('#app .v810-day .dt975-rot-step');
-  await expect(phasePanel).toHaveCount(1);
-  await expect(phasePanel.locator('[data-v4phase]')).toHaveCount(3);
-  await phasePanel.locator('[data-v4phase="pos"]').click();
+  // v1647: a barra 1-2-3 saiu; as abas Antes/Durante/Depois do Diário completo (logo abaixo do Preparo) trocam a etapa.
+  await expect(page.locator('#app .v810-day .dt975-rot-step')).toHaveCount(0);
+  const abas=page.locator('#app .v810-day #dt393-workspace .v4-tools-head');
+  await expect(abas).toHaveCount(1);
+  await abas.locator('[data-v4tool="pos"][data-v4route="dia"]').click();
   await expect(page.locator('#app .v810-day')).toHaveAttribute('data-v810-phase','pos');
-  await expect(phasePanel.locator('[data-v4phase="pos"]')).toHaveAttribute('aria-pressed','true');
-  await phasePanel.locator('[data-v4auto]').click();
+  await page.locator('#app .v810-day #dt393-workspace .v4-tools-head [data-v4tool="dur"][data-v4route="dia"]').click();
   await expect(page.locator('#app .v810-day')).toHaveAttribute('data-v810-phase','pregao');
-  await expect(phasePanel.locator('[data-v4phase="pregao"]')).toHaveAttribute('aria-pressed','true');
-  await expect(phasePanel.locator('[data-v4auto]')).toHaveCount(0);
   await page.evaluate(()=>{
     window.__v810qa={mutations:0,removed:0,cls:0,shifts:[]};
     const target=document.querySelector('#app .v810-day');
