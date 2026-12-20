@@ -58,6 +58,7 @@ test('v1650: Fade + Slide com direção, morph, crossfade e esqueleto no CSS; mo
   const t = ler('src/shared/transicao-tela-v1303.js');
   assert.match(t, /startViewTransition\(\(\) => new Promise/);
   assert.match(t, /navigator\.webdriver/);
+  assert.match(t, /!\(w\.navigator && w\.navigator\.webdriver\) && Date\.now\(\) - trocaRotaEm > 700/, 'testes automatizados sem crossfade (um gráfico só na tela)');
   for (const f of ['src/index.html', 'src/service-worker.js']) assert.match(ler(f), /src\/shared\/graficos-proporcionais-v1650\.js/);
   assert.match(ler('analises.css'), /\.ap-hist-grid>\*\{flex:1 1 max\(300px,calc\(33\.333% - 8px\)\)/);
   assert.match(ler('src/analysis/analista-ia-ui-v1502.js'), /zoomSalvo\.set\(st\.ctx\.ticker\+'\|'\+st\.tf/);
@@ -69,6 +70,7 @@ function dom() {
   const j = new JSDOM('<!doctype html><body><div id="app"><div class="card"><div id="box"><svg viewBox="0 0 680 200"><path d="M0,10 L10,20 L20,5 L30,30" fill="none"/></svg></div></div></div></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = j.window;
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  try { Object.defineProperty(w.navigator, 'webdriver', { value: false, configurable: true }); } catch (e) { /* segue */ }
   w.eval(ler('src/shared/graficos-proporcionais-v1650.js'));
   w.eval(ler('src/shared/transicao-tela-v1303.js'));
   return w;
