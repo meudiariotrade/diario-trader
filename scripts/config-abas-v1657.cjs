@@ -42,9 +42,7 @@ function estado() {
 
 async function abrir(browser, base, tam) {
   const ctx = await browser.newContext({ viewport: { width: tam.width, height: tam.height }, deviceScaleFactor: tam.mobile ? 2 : 1, isMobile: !!tam.mobile, hasTouch: !!tam.mobile, timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block' });
-  // Como no iPhone: sem a marca de automação o app usa View Transition na troca de tela (é aí que o erro aparecia).
   await ctx.addInitScript((claro) => {
-    try { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); } catch {}
     try { localStorage.setItem('diario-theme', JSON.stringify(claro ? 'light' : 'dark')); } catch {}
   }, !!tam.claro);
   const page = await ctx.newPage();
@@ -55,6 +53,9 @@ async function abrir(browser, base, tam) {
   await page.locator('#splash').waitFor({ state: 'hidden' }).catch(() => {});
   const capa = page.locator('[data-capa-abrir]');
   if (await capa.count()) { await capa.first().click().catch(() => {}); await page.waitForTimeout(500); }
+  // Como no iPhone: sem a marca de automação a troca de tela usa View Transition (é aí que o erro aparecia).
+  // Só depois de abrir, para não ligar as telas de boas-vindas que o app esconde do robô.
+  await page.evaluate(() => { try { Object.defineProperty(navigator, 'webdriver', { get: () => false, configurable: true }); } catch {} });
   return { ctx, page, erros };
 }
 

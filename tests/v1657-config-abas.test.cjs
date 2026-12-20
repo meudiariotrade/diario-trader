@@ -117,14 +117,15 @@ test('v1657 (navegador): Mais › Configurações abre na tela principal mesmo c
   await withApp(async (browser, base) => {
     for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
       const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block' });
-      // Igual ao iPhone: sem a marca de automação o app troca de tela com View Transition (desenho adiado).
-      await ctx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); } catch {} });
       const p = await ctx.newPage();
       const erros = [];
       p.on('pageerror', (e) => erros.push(e.message));
       await p.route('https://**', (r) => r.abort());
       await p.goto(base + '/?demo=1&capa=0');
       await p.locator('#splash').waitFor({ state: 'hidden' });
+      // Igual ao iPhone: sem a marca de automação a troca de tela usa View Transition (desenho adiado).
+      await p.evaluate(() => { try { Object.defineProperty(navigator, 'webdriver', { get: () => false, configurable: true }); } catch {} });
+      assert.equal(await p.evaluate(() => navigator.webdriver), false);
       const app = p.locator('#app:not(.v503-fantasma)');
       await p.evaluate(() => DiarioRotas.navigate('home'));
       await p.waitForTimeout(600);
