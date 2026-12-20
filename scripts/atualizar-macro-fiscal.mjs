@@ -53,8 +53,43 @@ export function normalizarSerieBcb(arr, opts = {}) {
   return out;
 }
 
+// v1648: Selic meta (SGS 432) é diária e já vem preenchida até a véspera do próximo Copom. "ultimos/30" trazia só
+// linhas futuras (data errada e "anterior" = linha do dia anterior, sempre igual). Agora: ~400 dias até hoje,
+// só linhas ≤ hoje, e "anterior" = valor antes da última MUDANÇA da meta.
+export function selicMetaDeSerie(arr, opts = {}) {
+  const hojeIso = opts.hojeIso || new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const lista = normalizarSerieBcb(arr, { lista: true, filtrarFuturo: false });
+  if (!lista) return null;
+  const pts = lista.map((x) => ({ ...x, iso: parseBrDateIso(x.data) })).filter((x) => x.iso && x.iso <= hojeIso);
+  if (!pts.length) return null;
+  const ult = pts[pts.length - 1];
+  let i = pts.length - 1;
+  while (i > 0 && pts[i - 1].valor === ult.valor) i--;
+  const out = { valor: ult.valor, anterior: i > 0 ? pts[i - 1].valor : null, data: ult.data };
+  if (i > 0) out.mudou_em = pts[i].data; // primeiro dia da meta atual
+  const futuro = (Array.isArray(opts.futuro) ? opts.futuro : []).map((x) => parseBrDateIso(x?.data) && { data: String(x.data), iso: parseBrDateIso(x.data) }).filter((x) => x && x.iso > hojeIso).sort((a, b) => a.iso.localeCompare(b.iso));
+  if (futuro.length) out.vigente_ate = futuro[futuro.length - 1].data;
+  return out;
+}
+
+const isoParaBr = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+async function bcbSelicMeta() {
+  const hojeIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const ini = new Date(Date.parse(hojeIso + 'T12:00:00Z') - 400 * 86400000).toISOString().slice(0, 10);
+  const pega = (u) => fetch(u, { headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1.0' }, signal: AbortSignal.timeout(15000) })
+    .then((r) => { if (!r.ok) throw new Error(`BCB 432 HTTP ${r.status}`); return r.json(); });
+  const base = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados';
+  const [hist, fut] = await Promise.all([
+    pega(`${base}?formato=json&dataInicial=${encodeURIComponent(isoParaBr(ini))}&dataFinal=${encodeURIComponent(isoParaBr(hojeIso))}`),
+    pega(`${base}/ultimos/1?formato=json`).catch(() => []), // só para vigente_ate (véspera do próximo Copom)
+  ]);
+  return selicMetaDeSerie(hist, { hojeIso, futuro: fut });
+}
+
 async function bcbUlt(serie, n = 2, opts = {}) {
-  const fetchN = (serie === 432 && n <= 2) ? 30 : n;
+  if (serie === 432 && n <= 2) return bcbSelicMeta(); // v1648
+  const fetchN = n;
   const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${fetchN}?formato=json`;
   const r = await fetch(url, {
     headers: { Accept: 'application/json', 'User-Agent': 'DiarioTrader/1.0' },
@@ -88,6 +123,12 @@ async function bcbYoY(serie) {
   const val = +(((cur.valor / cur12.valor) - 1) * 100).toFixed(2);
   const ant = prev && prev12 && prev12.valor > 0 ? +(((prev.valor / prev12.valor) - 1) * 100).toFixed(2) : null;
   return { valor: val, anterior: ant, data: cur.data };
+}
+
+/** v1648: mês (AAAA-MM) do último ponto de cdi_mensal quando ele ainda não fechou; senão null. */
+export function cdiMesParcial(cdiMensal, mesHojeIso) {
+  const ult = Array.isArray(cdiMensal) && cdiMensal.length ? cdiMensal[cdiMensal.length - 1] : null;
+  return ult && String(ult[0]) >= String(mesHojeIso) ? String(ult[0]) : null;
 }
 
 async function yahooUlt(sym) {
@@ -392,6 +433,10 @@ async function main() {
         .filter(Boolean)
         .sort((a, b) => a[0].localeCompare(b[0]))
     : (pb.cdi_mensal || []);
+  // v1648: o mês corrente da SGS 4391 é parcial (CDI acumulado até hoje). O ponto fica (é o acumulado até agora),
+  // mas cdi_mensal_parcial diz qual mês é, para quem acumula 12 meses fechados pular esse ponto.
+  const mesHojeBr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
+  const cdiMensalParcial = cdiMesParcial(cdiMensal, mesHojeBr);
 
   const selicF = selic || pb.selic_meta || null;
   const ipca12F = ipca12 || pb.ipca_12m || null;
@@ -427,6 +472,7 @@ async function main() {
       divida_liquida_pib: divLiq || pb.divida_liquida_pib || null,
       reservas_usd_bi: reservas ? { valor: +(reservas.valor / 1000).toFixed(1), data: reservas.data } : (pb.reservas_usd_bi || null),
       cdi_mensal: cdiMensal,
+      cdi_mensal_parcial: cdiMensalParcial, // v1648: 'AAAA-MM' do mês ainda aberto (ou null)
     },
     mundo: {
       us_10y: tnx || prev.mundo?.us_10y || null,

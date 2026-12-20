@@ -1,8 +1,37 @@
 /* v836 — Candles públicos do Yahoo na Cloudflare (porte do modo "gráfico" e da "janela do trade" de
  * supabase/functions/candles). O Replay continua no Supabase porque acumula dias no banco. */
+/* v1648: cripto além de BTC/ETH/SOL/XRP caía no ticker cru do Yahoo, que é AÇÃO americana
+   (LTC = LTC Properties, LINK = Interlink, SUI = Sun Communities, ATOM = Atomera...). Ids do Yahoo para cripto: */
+export const CRIPTO_YAHOO = { BNB: 'BNB-USD', ADA: 'ADA-USD', AVAX: 'AVAX-USD', LINK: 'LINK-USD', DOGE: 'DOGE-USD', DOT: 'DOT-USD',
+  TON: 'TON11419-USD', SUI: 'SUI20947-USD', NEAR: 'NEAR-USD', LTC: 'LTC-USD', ARB: 'ARB11841-USD', OP: 'OP-USD', TRX: 'TRX-USD',
+  MATIC: 'POL28321-USD', POL: 'POL28321-USD', SHIB: 'SHIB-USD', UNI: 'UNI7083-USD', ATOM: 'ATOM-USD' };
+/* v1648: commodities agrícolas e índices pelo nome usado no Terminal. FEF/DCE (minério em Singapura/Dalian) não têm
+   gráfico gratuito no Yahoo: devolve null (o Terminal mostra "sem gráfico") em vez de uma ação homônima. */
+const AGRO_IDX = {
+  SOJA: ['ZS=F', 'Soja em Chicago (CBOT), futuro contínuo em US¢/bushel.'], MILHO: ['ZC=F', 'Milho em Chicago (CBOT), futuro contínuo em US¢/bushel.'],
+  TRIGO: ['ZW=F', 'Trigo em Chicago (CBOT), futuro contínuo em US¢/bushel.'], CAFE: ['KC=F', 'Café arábica em Nova York (ICE), futuro contínuo em US¢/libra-peso.'],
+  CAF: ['KC=F', 'Café arábica em Nova York (ICE), futuro contínuo em US¢/libra-peso.'], 'CAFÉ': ['KC=F', 'Café arábica em Nova York (ICE), futuro contínuo em US¢/libra-peso.'],
+  ACUCAR: ['SB=F', 'Açúcar nº 11 em Nova York (ICE), futuro contínuo em US¢/libra-peso.'], 'AÇUCAR': ['SB=F', 'Açúcar nº 11 em Nova York (ICE), futuro contínuo em US¢/libra-peso.'], 'AÇÚCAR': ['SB=F', 'Açúcar nº 11 em Nova York (ICE), futuro contínuo em US¢/libra-peso.'],
+  ACAR: ['SB=F', 'Açúcar nº 11 em Nova York (ICE), futuro contínuo em US¢/libra-peso.'],
+  BOI: ['LE=F', 'Referência: boi vivo em Chicago (CME Live Cattle, US¢/libra-peso). Não é o boi gordo da B3.'],
+};
+const INDICES_V1648 = { N225: '^N225', NI225: '^N225', NIKKEI: '^N225', UKX: '^FTSE', FTSE: '^FTSE', FTSE100: '^FTSE', DAX: '^GDAXI' };
+const SEM_GRAFICO_V1648 = /^(FEF|DCE)[FGHJKMNQUVXZ]?\d{0,4}!?$/;
+/* Prefixo de bolsa de ações americana mantém o ticker como ação (ex.: NYSE:SUI = Sun Communities). */
+const PREFIXO_ACAO_EUA = /^(NYSE|NASDAQ|AMEX|ARCA|NYSEARCA|BATS|CBOE|OTC)$/;
 export function mapa(ativo, sub = '') {
-  const s = String(ativo || '').toUpperCase().replace(/\s/g, '').replace(/^.*:/, '');
+  const bruto = String(ativo || '').toUpperCase().replace(/\s/g, '');
+  const s = bruto.replace(/^.*:/, '');
   if (!s) return null;
+  const prefixo = bruto.includes(':') ? bruto.slice(0, bruto.lastIndexOf(':')) : '';
+  // v1648: cripto, agro, índices e sem-gráfico antes das regras genéricas.
+  if (SEM_GRAFICO_V1648.test(s)) return null;
+  if (INDICES_V1648[s]) return { y: INDICES_V1648[s], proxy: false, mult: 1, nota: '' };
+  if (AGRO_IDX[s]) return { y: AGRO_IDX[s][0], proxy: true, mult: 1, nota: AGRO_IDX[s][1] };
+  if (!PREFIXO_ACAO_EUA.test(prefixo)) {
+    const c = /^([A-Z]{2,5}?)(-?(USDT|USDC|USD))?$/.exec(s);
+    if (c && CRIPTO_YAHOO[c[1]]) return { y: CRIPTO_YAHOO[c[1]], proxy: false, mult: 1, nota: 'Cripto em dólar (Yahoo, 24 h).' };
+  }
   const ok = (y, nota = '') => ({ y, proxy: false, mult: 1, nota });
   const px = (y, nota, mult = 1) => ({ y, proxy: true, mult, nota });
   const indices = { VIX: '^VIX', IBOV: '^BVSP', IBOVESPA: '^BVSP', SPX: '^GSPC', SP500: '^GSPC', NDX: '^NDX', NASDAQ: '^IXIC', DOW: '^DJI', DJI: '^DJI', DXY: 'DX-Y.NYB', USDBRL: 'BRL=X', PRATA: 'SI=F', COBRE: 'HG=F', NG: 'NG=F' };

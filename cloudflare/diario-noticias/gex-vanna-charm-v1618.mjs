@@ -18,9 +18,13 @@ const H_TV = {
 const CBOE_OPT_BASE = 'https://cdn.cboe.com/api/global/delayed_quotes/options';
 
 export const ATIVOS_GEX = {
-  SPX: { tv: 'SP:SPX', opts: ['SP:SPX', 'CBOE:SPX'], cboe: '_SPX', cboeRoots: ['SPX', 'SPXW'], yahoo: '^GSPC', nome: 'S&P 500 (SPX)', mult: 100, esDiv: 50, faixaPct: 0.035 },
-  SPY: { tv: 'AMEX:SPY', opts: ['AMEX:SPY'], cboe: 'SPY', cboeRoots: ['SPY'], yahoo: 'SPY', nome: 'SPDR S&P 500 (SPY)', mult: 100, esDiv: 500, faixaPct: 0.04 },
-  QQQ: { tv: 'NASDAQ:QQQ', opts: ['NASDAQ:QQQ'], cboe: 'QQQ', cboeRoots: ['QQQ'], yahoo: 'QQQ', nome: 'Invesco Nasdaq 100 (QQQ)', mult: 100, esDiv: 400, faixaPct: 0.045 },
+  // esDiv = notional de 1 contrato futuro em unidades do spot (contratos/h = US$/h ÷ (esDiv × spot)); futuro = qual contrato.
+  // ES = US$ 50 × SPX → 50 × SPX ou ≈ 500 × SPY.
+  SPX: { tv: 'SP:SPX', opts: ['SP:SPX', 'CBOE:SPX'], cboe: '_SPX', cboeRoots: ['SPX', 'SPXW'], yahoo: '^GSPC', nome: 'S&P 500 (SPX)', mult: 100, esDiv: 50, futuro: 'ES', faixaPct: 0.035 },
+  SPY: { tv: 'AMEX:SPY', opts: ['AMEX:SPY'], cboe: 'SPY', cboeRoots: ['SPY'], yahoo: 'SPY', nome: 'SPDR S&P 500 (SPY)', mult: 100, esDiv: 500, futuro: 'ES', faixaPct: 0.04 },
+  // v1648: QQQ era "ES" com divisor 400 (nenhum dos dois serve). O hedge natural é o NQ = US$ 20 × NDX, e NDX ≈ 41 × QQQ
+  // (razão NDX/QQQ entre ~41,0 e ~41,3 em 2024–2025) → 1 NQ ≈ 20 × 41 = 820 × QQQ. Aproximado (a razão anda devagar).
+  QQQ: { tv: 'NASDAQ:QQQ', opts: ['NASDAQ:QQQ'], cboe: 'QQQ', cboeRoots: ['QQQ'], yahoo: 'QQQ', nome: 'Invesco Nasdaq 100 (QQQ)', mult: 100, esDiv: 820, futuro: 'NQ', faixaPct: 0.045 },
   EWZ: { tv: 'AMEX:EWZ', opts: ['AMEX:EWZ'], cboe: 'EWZ', cboeRoots: ['EWZ'], yahoo: 'EWZ', nome: 'iShares Brasil (EWZ)', mult: 100, esDiv: 0, faixaPct: 0.12 },
 };
 
@@ -124,6 +128,24 @@ export function classificarStrike(k, spot, gex, vanna, charm) {
 }
 
 /**
+ * v1648: Gamma Flip = strike onde o GEX acumulado (strikes em ordem crescente) troca de sinal. Com vários cruzamentos,
+ * fica o mais perto do spot (antes ficava o último da lista, às vezes longe do preço).
+ */
+export function gammaFlipMaisPerto(strikes, spot) {
+  let melhor = null;
+  let cum = 0;
+  for (let i = 0; i < strikes.length; i++) {
+    const prev = cum;
+    cum += strikes[i].gex;
+    if (i > 0 && prev !== 0 && Math.sign(prev) !== Math.sign(cum)) {
+      const k = strikes[i].k;
+      if (melhor === null || Math.abs(k - spot) < Math.abs(melhor - spot)) melhor = k;
+    }
+  }
+  return melhor;
+}
+
+/**
  * Processa a cadeia de contratos e calcula GEX, Vanna e Charm por strike,
  * Call Wall (+Γ1), Put Wall (-Γ1), Gamma Flip, fluxo do relógio e leitura automática.
  */
@@ -131,6 +153,7 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
   const agora = opcoes.agora || Date.now();
   const mult = opcoes.mult || 100;
   const esDiv = opcoes.esDiv || 0;
+  const futuro = opcoes.futuro || 'ES'; // v1648
   const faixaPct = opcoes.faixaPct || 0.045;
   const r = opcoes.r ?? 0.045;
   const ativo = opcoes.ativo || 'SPX';
@@ -235,16 +258,8 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
   const callWall = strikes.filter((s) => s.k >= spot && s.gex > 0).sort((a, b) => b.gex - a.gex)[0] || gPos1;
   const putWall = strikes.filter((s) => s.k <= spot && s.gex < 0).sort((a, b) => a.gex - b.gex)[0] || gNeg1;
 
-  // Gamma Flip: ponto onde o GEX acumulado cruza zero perto do spot
-  let gammaFlip = null;
-  let cum = 0;
-  for (let i = 0; i < strikes.length; i++) {
-    const prev = cum;
-    cum += strikes[i].gex;
-    if (i > 0 && prev !== 0 && Math.sign(prev) !== Math.sign(cum)) {
-      gammaFlip = strikes[i].k;
-    }
-  }
+  // Gamma Flip: ponto onde o GEX acumulado cruza zero perto do spot (v1648: o cruzamento mais perto do spot)
+  const gammaFlip = gammaFlipMaisPerto(strikes, spot);
 
   // v1636: sem nenhum contrato com peso não existe regime; antes caía em LONG Γ com $0.
   const semDados = contratosUsados === 0;
@@ -252,7 +267,9 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
   // Charm negativo (lóbulo à esquerda) => dealers COMPRAM futuros conforme o tempo passa
   const clockDir = netCharm < 0 ? 'BUY' : netCharm > 0 ? 'SELL' : 'NEUTRAL';
   const clockUsdHora = Math.round(Math.abs(netCharm) / 6.5);
-  const clockEsHora = esDiv > 0 && spot > 0 ? Math.round(clockUsdHora / (esDiv * spot)) : null;
+  const clockFutHora = esDiv > 0 && spot > 0 ? Math.round(clockUsdHora / (esDiv * spot)) : null;
+  // v1648: es_hora só quando o contrato é mesmo o ES (o app mostra "ES/h"); QQQ vai em fut_hora com futuro = 'NQ'.
+  const clockEsHora = futuro === 'ES' ? clockFutHora : null;
 
   const fmtB = (v) => {
     const abs = Math.abs(v);
@@ -279,7 +296,7 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
   }
   if (clockDir !== 'NEUTRAL') {
     const dirTxt = clockDir === 'BUY' ? 'comprador (sustenta/puxa para cima)' : 'vendedor (pressiona nos repiques)';
-    const esTxt = clockEsHora ? ` (~${clockEsHora.toLocaleString('pt-BR')} contratos ES/h)` : '';
+    const esTxt = clockFutHora ? ` (~${clockFutHora.toLocaleString('pt-BR')} contratos ${futuro}/h)` : '';
     partes.push(`Fluxo do relógio (Charm) ${dirTxt}${esTxt}.`);
   }
 
@@ -296,6 +313,8 @@ export function calcularGexVannaCharm(contratos, spot, opcoes = {}) {
       direcao: clockDir,
       usd_hora: clockUsdHora,
       es_hora: clockEsHora,
+      fut_hora: clockFutHora, // v1648
+      futuro: esDiv > 0 ? futuro : null, // v1648
     },
     niveis: {
       call_wall: callWall,
@@ -341,7 +360,8 @@ export function gerarOpiniaoReal(calc) {
   const isLong = regime === 'LONG Γ';
   const clockBuy = clock?.direcao === 'BUY';
   const clockSell = clock?.direcao === 'SELL';
-  const esTxt = clock?.es_hora ? ` (~${clock.es_hora.toLocaleString('pt-BR')} contratos ES/h)` : '';
+  const futHora = clock?.fut_hora ?? clock?.es_hora; // v1648
+  const esTxt = futHora ? ` (~${futHora.toLocaleString('pt-BR')} contratos ${clock?.futuro || 'ES'}/h)` : '';
 
   // 1. Manchete direta (veredito)
   let manchete = '';
@@ -695,7 +715,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
   }
   const dteValido = ['0dte', '0-1', '1-5', 'all'].includes(dte) ? dte : '0-1';
   const cache = globalThis.caches?.default;
-  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1636`);
+  const ck = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&v=1648`);
   if (cache) {
     const hit = await cache.match(ck);
     if (hit) return responderJson(await hit.json(), req, env, 200, 'public, max-age=60');
@@ -744,6 +764,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
       ativo,
       mult: cfg.mult,
       esDiv: cfg.esDiv,
+      futuro: cfg.futuro,
       faixaPct: cfg.faixaPct,
     });
 
@@ -763,7 +784,7 @@ export async function rotaGexVannaCharmV1618(req, env, responderJson, fetcher = 
     };
 
     // v1636: último resultado bom fica guardado no cache do Worker por 5 dias.
-    const ckUltimo = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&ultimo=1636`);
+    const ckUltimo = new Request(`${url.origin}/v1/gex-flow?ativo=${ativo}&dte=${dteValido}&ultimo=1648`);
     if (cache && calc.strikes.length) {
       await cache.put(ck, new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },

@@ -70,7 +70,8 @@ test('VLMO: só compra e venda a mercado, por mês e por grupo; saldo e remunera
   const m = new Map(); BR.vlmo(txt, m);
   const out = BR.vlmoSaida(m.get('60872504000123'));
   assert.equal(out[0].m, '2026-10');
-  assert.equal(out[0].c, 33000);
+  assert.equal(out[0].c, 30000); // v1648: recompra da tesouraria sai das compras de insiders
+  assert.equal(out[0].r, 3000);
   assert.equal(out[0].v, 15500);
   assert.equal(out[0].g.cia.c, 3000, 'tesouraria = recompra executada');
   assert.equal(out[0].g.cons.v, 15500);

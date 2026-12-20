@@ -176,6 +176,8 @@ export function montarMacroGlobal(src, agora = new Date()) {
     if (jurosPts?.length) {
       const atual = recente(jurosPts[jurosPts.length - 1][0], agora, 4);
       o.juros = indicador(jurosPts, p.euro ? 'BIS (BCE)' : 'BIS', { serie: jurosPts.slice(-25), ...(atual ? {} : { antigo: true }) });
+      // v1648: o BIS publica o juro do Fed como PONTO MÉDIO da faixa-alvo (ex.: 3,875 = 3,75–4,00), em série mensal.
+      if (p.iso2 === 'US') Object.assign(o.juros, { tipo: 'ponto médio', faixa_pp: 0.25, periodicidade: 'mensal', nota: 'Fed: ponto médio da faixa-alvo (BIS WS_CBPOL, mensal); per = mês de referência' });
       // série parada há mais de 4 meses (ex.: país que deixou de reportar) não entra no ciclo nem no juro real
       if (atual) o.ciclo = cicloJuros(jurosPts.slice(-25));
     }

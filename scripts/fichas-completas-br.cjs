@@ -145,43 +145,54 @@ function vlmo(texto, saida) {
     if (C.ativo && r[C.ativo] && !/acao|acoes|unit|deposit/.test(norm(r[C.ativo]))) continue;
     if (C.emp && r[C.emp] && !/^companhia/.test(norm(r[C.emp]))) continue; // só ações da própria companhia (não da controladora nem de controladas)
     const op = norm([r[C.op], r[C.mov], r[C.desc]].filter(Boolean).join(' '));
-    const lado = /compra|aquisicao|recompra/.test(op) && !/venda|alienacao/.test(norm(r[C.op] || '')) ? 'c' : /venda|alienacao/.test(op) ? 'v' : null; if (!lado) continue;
+    let lado = /compra|aquisicao|recompra/.test(op) && !/venda|alienacao/.test(norm(r[C.op] || '')) ? 'c' : /venda|alienacao/.test(op) ? 'v' : null; if (!lado) continue;
     if (/subscri|bonifica|desdobr|grupament|doacao|heranca|plano|outorga|remunera|exercicio de opc|emprestimo|aluguel|transferencia/.test(op)) continue; // só negócio a mercado
     let x = numero(r[C.vol]);
     if (!(x > 0)) { const q = numero(r[C.qtd]), p = numero(r[C.preco]); x = q > 0 && p > 0 ? q * p : null; }
     if (!(x > 0)) continue;
     const mes = String(r[C.ref]).slice(0, 7); if (!/^\d{4}-\d{2}$/.test(mes)) continue;
     const g = grupoCargo(C.cargo ? r[C.cargo] : '');
-    const m = saida.get(c) || new Map(); const e = m.get(mes) || { c: 0, v: 0, g: {} };
-    e[lado] += x; (e.g[g] = e.g[g] || { c: 0, v: 0 })[lado] += x;
+    const m = saida.get(c) || new Map(); const e = m.get(mes) || { c: 0, v: 0, r: 0, g: {} };
+    (e.g[g] = e.g[g] || { c: 0, v: 0 })[lado] += x;
+    // v1648: compra da própria companhia (tesouraria / programa de recompra) é recompra, não compra de insider:
+    // vai para o campo r do mês (o grupo cia continua com c, como antes).
+    if (lado === 'c' && (g === 'cia' || /recompra|tesouraria/.test(op))) lado = 'r';
+    e[lado] = (e[lado] || 0) + x;
     m.set(mes, e); saida.set(c, m);
   }
 }
 function vlmoSaida(m) {
   return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([mes, e]) => limpa({
-    m: mes, c: r0(e.c), v: r0(e.v),
+    m: mes, c: r0(e.c), v: r0(e.v), r: r0(e.r) || undefined, // v1648: r = recompra da própria companhia (fora de c)
     g: Object.fromEntries(Object.entries(e.g).map(([k, x]) => [k, limpa({ c: r0(x.c) || undefined, v: r0(x.v) || undefined })]).filter(([, x]) => Object.keys(x).length)),
   }));
 }
 
 /* ---------- IPE: eventos societários ---------- */
 const EVENTOS = [
-  ['Recompra', /recompra|aquisicao de (suas )?(proprias )?acoes|negociacao com (acoes|valores mobiliarios) de (sua )?propria emissao|acoes em tesouraria/],
+  // v1648: "aquisição de ações" sozinho pegava "aquisição de ações de emissão da <outra empresa>" e OPA; recompra agora
+  // exige recompra / próprias ações / ações de (sua) própria emissão / tesouraria.
+  ['Recompra', /recompra|aquisicao de (suas )?proprias acoes|aquisicao de acoes (de emissao )?(da |de )?(sua )?propria (companhia|emissao)|aquisicao de acoes de (sua )?propria emissao|negociacao com (acoes|valores mobiliarios) de (sua )?propria emissao|acoes em tesouraria/],
   ['Cancelamento de ações', /cancelamento de acoes/],
   // v1644: notas de crédito e fusões e aquisições (telas CRPR e MA do Terminal).
   ['Rating', /\brating\b|classificacao de risco|agencia de classificacao|moody|fitch|standard ?(&|and) ?poor/],
-  ['Fusões e aquisições', /\bfusao\b|incorporacao (de|da|do)|aquisicao (de|da|do) (participacao|controle|empresa|companhia|sociedade|ativos?|totalidade|acoes de emissao d)|alienacao (de|da|do)|venda (de|da|do) (participacao|controle|ativos?|subsidiaria|empresa)|combinacao de negocios|\bcisao\b|joint.?venture|oferta publica (de|para) aquisicao|desinvestimento/],
+  ['Fusões e aquisições', /\bfusao\b|incorporacao (de|da|do)|aquisicao (de|da|do) (participacao|controle|empresa|companhia|sociedade|ativos?|totalidade|acoes de emissao d)|alienacao (de|da|do)|venda (de|da|do) (participacao|controle|ativos?|subsidiaria|empresa)|combinacao de negocios|\bcisao\b|joint.?venture|oferta publica( voluntaria)?( parcial)? (de|para) aquisicao|desinvestimento/], // v1648: OPA voluntária/parcial também
   ['Desdobramento', /desdobr/],
   ['Grupamento', /grupament|agrupament|inplit/],
   ['Bonificação', /bonifica/],
   ['Subscrição', /subscri|aumento de capital/],
   ['Proventos', /juros sobre (o )?capital|dividend|proventos/],
 ];
+// v1648: Art. 12 da ICVM 358/02 (RCVM 44/21) = acionista cruzando faixas de 5%; editais de imóveis e leilões não são M&A.
+const NAO_MA = /participacao acionaria relevante|art\.? ?12\b|358\/0?2|44\/21|negociacao relevante|imovel|imoveis|leilao|debentur/;
 function tipoEvento(txt) {
   const t = norm(txt);
   for (const [k, re] of EVENTOS) {
     if (!re.test(t)) continue;
     if (k === 'Recompra' && /letras? financeir|debentur|bonds?|notes|titulos de divida|cedulas?|nota comercial/.test(t)) continue; // recompra de dívida, não de ações
+    // v1648: cancelamento de ações em tesouraria sem programa de recompra é cancelamento.
+    if (k === 'Recompra' && /cancelamento (da totalidade )?(de|das) acoes/.test(t) && !/recompra|aquisicao de/.test(t)) continue;
+    if (k === 'Fusões e aquisições' && NAO_MA.test(t) && !/oferta publica( voluntaria)?( parcial)? (de|para) aquisicao/.test(t)) continue; // OPA continua M&A
     return k;
   }
   return null;
@@ -199,13 +210,22 @@ function eventosIpe(texto, desde, saida) {
     const tipo = tipoEvento(txt); if (!tipo) continue;
     const link = String(r[C.link] || '').trim();
     const ls = saida.get(c) || [];
-    ls.push(limpa({ d, tipo, txt: String(r[C.ass] || r[C.esp] || r[C.tipo] || '').replace(/\s+/g, ' ').trim().slice(0, 160), cat: String(r[C.cat] || '').slice(0, 40), link: /^https:\/\/www\.rad\.cvm\.gov\.br\//.test(link) ? link : undefined }));
+    const titulo = String(r[C.ass] || r[C.esp] || r[C.tipo] || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    ls.push(limpa({ d, tipo, txt: titulo, cat: String(r[C.cat] || '').slice(0, 40), nivel: tipo === 'Rating' ? nivelRating(titulo) : undefined, link: /^https:\/\/www\.rad\.cvm\.gov\.br\//.test(link) ? link : undefined }));
     saida.set(c, ls);
   }
 }
+// v1648: nota de uma emissão (debênture, CRA, CRI, nota comercial) × nota da companhia (emissor).
+const nivelRating = (txt) => (/debentur|\bcra\b|\bcri\b|emissao|nota comercial/.test(norm(txt)) ? 'emissão' : 'emissor');
+const MAX_EV_TIPO = 20;
 function eventosSaida(ls) {
-  const vistos = new Set();
-  return ls.sort((a, b) => b.d.localeCompare(a.d)).filter((e) => { const k = e.tipo + e.d + e.txt; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 20);
+  const vistos = new Set(), porTipo = {};
+  // v1648: limite de 20 por tipo (antes eram 20 no total, e avisos de proventos tiravam rating e M&A da janela de 12 meses).
+  return ls.sort((a, b) => b.d.localeCompare(a.d)).filter((e) => {
+    const k = e.tipo + e.d + e.txt; if (vistos.has(k)) return false; vistos.add(k);
+    porTipo[e.tipo] = (porTipo[e.tipo] || 0) + 1;
+    return porTipo[e.tipo] <= MAX_EV_TIPO;
+  });
 }
 
 /* ---------- CVM Ofertas: debêntures ---------- */
@@ -250,6 +270,8 @@ function ofertasAcoes(zip, saida, hoje) {
       const t = norm(r[C.tipo]);
       if (!/\bacoes\b|\bacao\b|\bunits?\b|certificado de deposito de acoes|recibo/.test(t) || /debentur|fundo|cotas?\b|cri\b|cra\b|nota comercial/.test(t)) continue;
       const d = L.dataIso(r[C.data]); if (!d || d < tresAnos) continue;
+      // v1648: fora crowdfunding (ICVM 588 / RCVM 88), ofertas dispensadas de registro e fundos (FIA não é companhia listada).
+      if (/\b5?88\b/.test(norm(r[C.rito])) || /dispensad/.test(norm(r[C.oferta])) || /\bfundo\b/.test(norm(r[C.emissor]))) continue;
       const ini = norm(r[C.ini]);
       saida.push(limpa({
         d, cnpj: cnpj(r[C.cnpj]) || undefined, emissor: String(r[C.emissor] || '').replace(/\s+/g, ' ').trim().slice(0, 70),
@@ -428,4 +450,4 @@ async function main() {
   if (AMOSTRA) for (const t of ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'TAEE11', 'BBSE3']) { const c = tickers[t]; console.log(t, JSON.stringify(out[c] || null).slice(0, 1800)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, segmentoB3, debentures, ofertasAcoes, ofertasSaida };
+module.exports = { nivelRating, NAO_MA, versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, segmentoB3, debentures, ofertasAcoes, ofertasSaida };

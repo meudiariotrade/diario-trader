@@ -182,8 +182,15 @@ function rendimentos12m(f, hoje = new Date()) {
   let soma = 0, n = 0;
   for (const r of f.rend) {
     const d = r.com || r.pag || ''; if (d < lim || d > h) continue;
+    if (/amortiza/i.test(r.tipo || '')) continue; // v1648: amortização devolve capital, não é rendimento (não entra no DY)
     let fator = 1;
-    for (const s of f.spl || []) if (s.f > 0 && s.com && s.com > (r.com || '')) fator *= /grupa/i.test(s.tipo) ? s.f : 1 / s.f;
+    // v1648: na B3 o fator do DESDOBRAMENTO/BONIFICAÇÃO é % de aumento (1:10 → 900) e o do GRUPAMENTO é razão (100:1 → 0,01).
+    // Incorporação e resgate não mudam o número de cotas do fundo que distribuiu; não entram no ajuste.
+    for (const s of f.spl || []) {
+      if (!(s.f > 0) || !s.com || s.com <= (r.com || '')) continue;
+      if (/desdob|bonif/i.test(s.tipo)) fator /= 1 + s.f / 100;
+      else if (/grupa/i.test(s.tipo)) fator /= s.f;
+    }
     soma += r.v * fator; n++;
   }
   return n ? soma : null;
