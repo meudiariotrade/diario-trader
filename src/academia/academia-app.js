@@ -320,11 +320,17 @@ html.fa-aberta,html.fa-aberta body{overflow:hidden!important}
         if (t.dataset.faSecao) { secao = t.dataset.faSecao; pinta(); return; }
         if (t.dataset.faAcad != null) { secao = 'disc'; filtro = t.dataset.faAcad; pinta(); return; }
         if (t.dataset.faFiltro != null) { filtro = t.dataset.faFiltro; pinta(); return; }
-        if (t.dataset.faIr) ctx.irPara(); // o roteador de Estudos (data-dt397-view) recebe o mesmo clique no documento
+      };
+      // "Abrir"/"Continuar": o roteador de Estudos (data-dt397-view) ouve o documento na captura e para a propagação,
+      // então a Academia marca a saída antes dele, na captura da janela, e deixa o clique seguir até o roteador.
+      const ir = (ev) => {
+        const t = ev.target.closest && ev.target.closest('[data-fa-ir]');
+        if (t && raiz.contains(t)) ctx.irPara();
       };
       raiz.addEventListener('click', clique);
+      w.addEventListener('click', ir, true);
       pinta();
-      return () => { raiz.removeEventListener('click', clique); raiz.innerHTML = ''; };
+      return () => { raiz.removeEventListener('click', clique); w.removeEventListener('click', ir, true); raiz.innerHTML = ''; };
     },
   };
   if (!A.validarTela(TELA)) return;
