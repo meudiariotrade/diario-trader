@@ -1942,7 +1942,7 @@ try {
           "investimentos patrimônio proventos relatório",
         ],
         ["analises", "Research", "chart", "research análises técnica fundamentalista balanço valuation pesquisa CNPI conselho"],
-        ["estudos", "Estudos", "graduation", "livros inglês cnpi vídeos aulas"],
+        ["estudos", "Financial Academy", "graduation", "estudos academia livros inglês cnpi vídeos aulas"],
         [
           "mais",
           "Configurações",
@@ -2132,7 +2132,7 @@ try {
           futuros: "EUA e Forex",
           mercado: "Mercado",
           term: "Terminal",
-          estudos: "Estudos",
+          estudos: "Financial Academy",
           stats: "Desempenho",
           carteiras: "Carteira",
           painel: "Metas e risco",
@@ -2218,7 +2218,7 @@ try {
         ["chart", "Mercado", "Ações, índices e moedas", "mercado"],
         ["monitor", "Terminal", "Gráficos e inteligência", "term"],
         ["book", "Diário", "Performance e aprendizado", "stats"],
-        ["graduation", "Estudos", "Aulas e materiais", "estudos"],
+        ["graduation", "Financial Academy", "Aulas e materiais", "estudos"],
         ["check", "Checklist", "Rotina e disciplina", "dia"],
       ]
         .map(
@@ -2771,9 +2771,11 @@ try {
           </div>
         </div>
       </section>`;
+      /* v1660: a aba Estudos é a Financial Academy; o painel da Academia abre a tela inicial (Hoje). */
+      const painel1660 = tenta598(() => window.DiarioAcademiaTela?.painelHtml?.() || "", "");
       const hoje596 =
         w === "est"
-          ? `${trilhas1323}
+          ? `${painel1660}${trilhas1323}
       <div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
         <button type="button" class="dt1119-eq-btn on" data-dt397-view="estd"><b>Estúdio</b><small>Slides e Mapa Mental</small></button>
         <button type="button" class="dt1119-eq-btn" data-dt397-view="econ"><b>Economia</b><small>Trilha do zero</small></button>
@@ -6276,7 +6278,7 @@ try {
         stats: "Diário",
         regras: "Checklist",
         carteiras: "Carteira",
-        estudos: "Estudos",
+        estudos: "Financial Academy",
         mais: "Configurações",
         conta: "Conta e sincronização",
         status: "Status do sistema",

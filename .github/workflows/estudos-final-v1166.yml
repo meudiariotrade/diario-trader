@@ -14,6 +14,9 @@ on:
       - 'supabase/functions/aulas/**'
       - 'tests/v1658-*'
       - 'tests/v1659-*'
+      - 'tests/v1660-*'
+      - 'src/navigation/organizacao-v573.js'
+      - 'src/contracts/dominios.js'
       - 'src/index.html'
       - 'src/service-worker.js'
       - 'tests/helpers/estudos-fonte-v1658.cjs'
@@ -46,7 +49,7 @@ jobs:
       # aulas-recuperacao.test.cjs fica no job quality (npm test), onde passa: rodado como primeiro teste de navegador
       # num runner frio ele falha também com o código do main (sonda de 21/12/2026), por corrida de carregamento.
       - name: Telas de Estudos no navegador (Hoje, Biblioteca, Aulas, Mentor, Laboratório, Financial Academy)
-        run: node --test --test-concurrency=1 tests/estudos-interface.test.cjs tests/estudos-mercado-v546.test.cjs tests/tecnica-aulas-browser.test.cjs tests/economia-lab.test.cjs tests/economia-universidade.test.cjs tests/v1659-financial-academy.test.cjs
+        run: node --test --test-concurrency=1 tests/estudos-interface.test.cjs tests/estudos-mercado-v546.test.cjs tests/tecnica-aulas-browser.test.cjs tests/economia-lab.test.cjs tests/economia-universidade.test.cjs tests/v1660-financial-academy-aba.test.cjs
       - run: node --test tests/estudos-auditoria-v1177.test.cjs tests/professor-aurea-v1176.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
       - name: Capturas de tela (Financial Academy e Estudos)
         if: always()

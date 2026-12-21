@@ -3126,7 +3126,7 @@ try {
         [
           "Conhecimento",
           [
-            ["r", "estudos", "Estudos", "grad"],
+            ["r", "estudos", "Financial Academy", "grad"],
             ["h", "ingles", "Inglês do dia", "grad"],
             ["g", "carreira", "Plano de transição", "arrow"],
           ],
@@ -3191,7 +3191,7 @@ try {
         ],
         [["r", "term", "Terminal", "monitor"], []],
         [
-          ["r", "estudos", "Estudos", "grad"],
+          ["r", "estudos", "Financial Academy", "grad"],
           [["x", "ar", "Alta Renda e Investimentos"]],
         ],
         [
@@ -9158,7 +9158,7 @@ try {
       ["Desempenho", "Estatísticas, curva de capital e revisão", "stats"],
       ["Importar do Profit", "Subir relatório CSV de operações", "import"],
       ["Imposto de Renda", "Apuração mensal, custos e DARF", "imposto"],
-      ["Estudos", "Cérebro de Livros e padrões de candles", "estudos"],
+      ["Financial Academy", "Cérebro de Livros e padrões de candles", "estudos"],
       ["Conta & Backup", "Sincronização e exportação de dados", "conta"],
       ["Configurações", "Aparência, alertas e preferências", "mais"],
       ["Status do Sistema", "Fontes e diagnóstico", "status"],

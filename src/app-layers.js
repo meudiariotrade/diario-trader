@@ -1304,7 +1304,7 @@ try {
           },
           {
             id: "estudos",
-            name: "Estudos",
+            name: "Financial Academy",
             icon: "book",
             description: "Biblioteca, cursos e simulados",
             items: [["estudos", "Central de estudos"]],
@@ -15720,7 +15720,7 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
         for (const [i, B, Y, z] of [
           ["term", "Terminal", "Seu radar de mercado", "chart"],
           ["carteiras", "Carteiras", "Posições e patrimônio", "wallet"],
-          ["estudos", "Estudos", "Seu espaço de evolução", "book"],
+          ["estudos", "Financial Academy", "Seu espaço de evolução", "book"],
         ]) {
           const M = r("button", "studio-shortcut");
           ((M.type = "button"), (M.dataset.navroute = i));
@@ -24093,7 +24093,7 @@ try {
           "investimentos patrimônio proventos relatório",
         ],
         ["analises", "Research", "chart", "research análises técnica fundamentalista balanço valuation pesquisa CNPI conselho"],
-        ["estudos", "Estudos", "graduation", "livros inglês cnpi vídeos aulas"],
+        ["estudos", "Financial Academy", "graduation", "estudos academia livros inglês cnpi vídeos aulas"],
         [
           "mais",
           "Configurações",
@@ -24283,7 +24283,7 @@ try {
           futuros: "EUA e Forex",
           mercado: "Mercado",
           term: "Terminal",
-          estudos: "Estudos",
+          estudos: "Financial Academy",
           stats: "Desempenho",
           carteiras: "Carteira",
           painel: "Metas e risco",
@@ -24369,7 +24369,7 @@ try {
         ["chart", "Mercado", "Ações, índices e moedas", "mercado"],
         ["monitor", "Terminal", "Gráficos e inteligência", "term"],
         ["book", "Diário", "Performance e aprendizado", "stats"],
-        ["graduation", "Estudos", "Aulas e materiais", "estudos"],
+        ["graduation", "Financial Academy", "Aulas e materiais", "estudos"],
         ["check", "Checklist", "Rotina e disciplina", "dia"],
       ]
         .map(
@@ -24922,9 +24922,11 @@ try {
           </div>
         </div>
       </section>`;
+      /* v1660: a aba Estudos é a Financial Academy; o painel da Academia abre a tela inicial (Hoje). */
+      const painel1660 = tenta598(() => window.DiarioAcademiaTela?.painelHtml?.() || "", "");
       const hoje596 =
         w === "est"
-          ? `${trilhas1323}
+          ? `${painel1660}${trilhas1323}
       <div class="dt1119-est-quick" role="group" aria-label="Acesso direto de Estudos">
         <button type="button" class="dt1119-eq-btn on" data-dt397-view="estd"><b>Estúdio</b><small>Slides e Mapa Mental</small></button>
         <button type="button" class="dt1119-eq-btn" data-dt397-view="econ"><b>Economia</b><small>Trilha do zero</small></button>
@@ -28427,7 +28429,7 @@ try {
         stats: "Diário",
         regras: "Checklist",
         carteiras: "Carteira",
-        estudos: "Estudos",
+        estudos: "Financial Academy",
         mais: "Configurações",
         conta: "Conta e sincronização",
         status: "Status do sistema",
@@ -34663,7 +34665,7 @@ try {
         [
           "Conhecimento",
           [
-            ["r", "estudos", "Estudos", "grad"],
+            ["r", "estudos", "Financial Academy", "grad"],
             ["h", "ingles", "Inglês do dia", "grad"],
             ["g", "carreira", "Plano de transição", "arrow"],
           ],
@@ -34728,7 +34730,7 @@ try {
         ],
         [["r", "term", "Terminal", "monitor"], []],
         [
-          ["r", "estudos", "Estudos", "grad"],
+          ["r", "estudos", "Financial Academy", "grad"],
           [["x", "ar", "Alta Renda e Investimentos"]],
         ],
         [
@@ -40695,7 +40697,7 @@ try {
       ["Desempenho", "Estatísticas, curva de capital e revisão", "stats"],
       ["Importar do Profit", "Subir relatório CSV de operações", "import"],
       ["Imposto de Renda", "Apuração mensal, custos e DARF", "imposto"],
-      ["Estudos", "Cérebro de Livros e padrões de candles", "estudos"],
+      ["Financial Academy", "Cérebro de Livros e padrões de candles", "estudos"],
       ["Conta & Backup", "Sincronização e exportação de dados", "conta"],
       ["Configurações", "Aparência, alertas e preferências", "mais"],
       ["Status do Sistema", "Fontes e diagnóstico", "status"],

@@ -1249,7 +1249,7 @@ try {
           },
           {
             id: "estudos",
-            name: "Estudos",
+            name: "Financial Academy",
             icon: "book",
             description: "Biblioteca, cursos e simulados",
             items: [["estudos", "Central de estudos"]],
@@ -15665,7 +15665,7 @@ html.au-aberto,html.au-aberto body{overflow:hidden}
         for (const [i, B, Y, z] of [
           ["term", "Terminal", "Seu radar de mercado", "chart"],
           ["carteiras", "Carteiras", "Posições e patrimônio", "wallet"],
-          ["estudos", "Estudos", "Seu espaço de evolução", "book"],
+          ["estudos", "Financial Academy", "Seu espaço de evolução", "book"],
         ]) {
           const M = r("button", "studio-shortcut");
           ((M.type = "button"), (M.dataset.navroute = i));
