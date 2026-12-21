@@ -2352,6 +2352,8 @@ try {
         ["desemp", "Treino", "chart"],
         /* v628: Replay de mercado (pregão passado candle a candle) virou sub-aba de Estudos. */
         ["rpy", "Replay", "replay"],
+        /* Knowledge Brain Fase C: Cérebro IA (Knowledge Central) como sub-aba oficial da Financial Academy. */
+        ["brain", "Cérebro IA", "spark"],
       ],
       GRUPOS596 = {
         est: ["est", "foco", "reg", "ciclo", "edital", "conq"],
@@ -2359,6 +2361,7 @@ try {
         liv: ["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ", "estd"],
         desemp: ["desemp", "sim", "treino", "ing"],
         rpy: ["rpy"],
+        brain: ["brain"],
       },
       SUB596 = {
         est: [["est", "← Hoje"], ["foco", "Modo foco"], ["reg", "Registrar estudo"], ["ciclo", "Ciclo"]],
