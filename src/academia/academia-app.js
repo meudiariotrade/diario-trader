@@ -346,8 +346,8 @@ ${P} .dt397-filtros{grid-column:1/-1!important;display:flex!important;flex-direc
 ${P} .dt397-filtros>.dt397-chip{width:auto!important;flex:0 0 auto!important;min-height:40px!important;padding:0 16px!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important}
 ${P} .dt397-filtros>.dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
 /* CNPI-T: botões de simulado e treino com o texto inteiro (duas linhas quando precisa). */
-${P} button[data-cnm]{display:block!important;height:auto!important;min-height:44px!important;white-space:normal!important;line-height:1.25!important;padding:8px 10px!important;text-align:center!important}
-${P} button[data-cnm] small{display:block!important;font-weight:600!important;opacity:.85}
+${P} button.btn:is([data-cnm=sim],[data-cnm=rap],[data-cnm=rev],[data-cnm=erros]){display:block!important;height:auto!important;min-height:44px!important;white-space:normal!important;line-height:1.25!important;padding:8px 10px!important;text-align:center!important}
+${P} button.btn[data-cnm=sim] small{display:block!important;font-weight:600!important;opacity:.85}
 /* Laboratório de Economia: as 14 ferramentas em etiquetas que quebram linha, sem espremer o texto. */
 ${P} .eco-nav{display:flex!important;flex-wrap:wrap!important;gap:6px!important;overflow:visible!important;grid-template-columns:none!important}
 ${P} .eco-nav>button{flex:0 0 auto!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:40px!important;padding:0 12px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;word-break:normal!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;font-size:13px!important}
