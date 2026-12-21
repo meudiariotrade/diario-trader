@@ -119,7 +119,7 @@ html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .v508-ont
   html body #app#app :is(.btn,.btn.s,.dt975-btn-gold,.dt975-btn-glass,.dt975-evitei button,.mtv-chip,.mtv-rchip):not([role=tab]):not(.cqr *){min-height:40px}
   html body #app#app summary{min-height:40px}
   /* Título do topo inteiro ("Financial Academy", "Imposto de renda"). */
-  #dt393-global-head .dt393-title{font-size:clamp(14px,4vw,17px)!important;letter-spacing:-.02em;text-overflow:ellipsis}
+  #dt393-global-head .dt393-title:not([data-ficha-title]){font-size:clamp(14px,4vw,17px)!important;letter-spacing:-.02em;text-overflow:ellipsis}
 }
 /* v1681: Financial Academy no mesmo grafite do app (as superfícies eram azul-marinho). O destaque âmbar dela fica. */
 html.gf1674 body :is(.fa-acad,.dt-est-interno,.dt397-studies){
@@ -142,3 +142,6 @@ html.gf1674 body #wf-demo-banner,html.gf1674 body #wf-demo-banner a{color:var(--
 html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.mtv-phero,.mtv-phome,.mtv-radar,.mtv-rchip){background:var(--gf-l2)!important;border-color:var(--gf-bd)!important;box-shadow:none!important}
 html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.a691-profit,.v811-ok em){color:var(--gf-ganho)!important}
 html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.v512-neg,.mtv-vivo){color:var(--gf-perda)!important}
+/* v1681: com uma ficha aberta o topo mostra só o ativo ("ResearchAAP" era o nome da aba colado no ticker). */
+html:root body #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.dt393-title[data-ficha-title]{font-size:0!important}
+html:root body #dt393-global-head .dt393-topbar .dt393-title[data-ficha-title]::after{color:var(--gf-tx,#e8e6e1)!important;-webkit-text-fill-color:currentColor}
