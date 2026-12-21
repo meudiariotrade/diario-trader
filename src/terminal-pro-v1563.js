@@ -915,14 +915,27 @@
     } catch {}
   }
 
+  let lastProfitClosedPoll = 0;
+  function b3AbertaTerm1681() {
+    const s = root.DiarioSessoes?.session?.('B3', Date.now());
+    if (s?.verified) return !['fechado', 'post'].includes(s.state);
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+      if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
+      const m = Number(p.hour) * 60 + Number(p.minute);
+      return m >= 540 && m <= 1110;
+    } catch { return true; }
+  }
   async function pollLiveFeeds() {
     if (typeof doc !== 'undefined' && doc?.hidden) return;
     if (livePollInFlight) return;
     livePollInFlight = true;
     try {
+      const deveProfit = b3AbertaTerm1681() || Date.now() - lastProfitClosedPoll >= 900000;
+      if (deveProfit && !b3AbertaTerm1681()) lastProfitClosedPoll = Date.now();
       const [cot, edgeOk, localOk] = await Promise.all([
         ensureCotacoes(true),
-        pollProfitEdge(),
+        deveProfit ? pollProfitEdge() : Promise.resolve(false),
         fetch('http://127.0.0.1:8766/health', { signal: AbortSignal.timeout(800) }).then((r) => r.ok).catch(() => false)
       ]);
       if (cot) state.cache.liveSources.cloudflare = true;
