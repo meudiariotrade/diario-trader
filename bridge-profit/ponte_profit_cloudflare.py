@@ -34,7 +34,7 @@ except ImportError:
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
 # v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
-PONTE_VERSAO = 1651
+PONTE_VERSAO = 1673
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -117,11 +117,19 @@ def _proximos_vencimentos_b3(agora: datetime, qtd: int = 2) -> list[tuple[int, s
             ano += 1
     return out
 
+def _vertices_di_v1673(agora: datetime | None = None) -> list[str]:
+    """v1673: vértices de janeiro do DI1 calculados pela data (antes fixos em F26, que já venceu)."""
+    ano = (agora or datetime.now()).year
+    return [f"DI1F{(ano + i) % 100:02d}" for i in range(1, 10)]
+
+
 ATIVOS_PADRAO = [
-    # Futuros, Curva DI1 & Commodities B3
-    "WINFUT", "WDOFUT", "INDG26", "DOLG26", "BITFUT", "WSPFUT",
+    # v1673: índices da B3 em tempo real pelo Profit (antes o app usava o TradingView, com 15 min de atraso)
+    "IBOV", "IBXX", "SMLL", "IFIX", "IDIV",
+    # Futuros, Curva DI1 & Commodities B3 (contratos genéricos: o Profit acompanha a rolagem sozinho)
+    "WINFUT", "WDOFUT", "INDFUT", "DOLFUT", "BITFUT", "WSPFUT",
     "CCMFUT", "BGIFUT", "ICFFUT", "SJCFUT",
-    "DI1F26", "DI1F27", "DI1F28", "DI1F29", "DI1F30", "DI1F31", "DI1F33",
+    *_vertices_di_v1673(),
     # Blue chips B3
     "PETR4", "VALE3", "ITUB4", "BBDC4", "BBAS3", "WEGE3", "ABEV3", "RENT3",
     "SUZB3", "PRIO3", "B3SA3", "ELET3", "RADL3", "EQTL3", "SBSP3", "CPLE6",

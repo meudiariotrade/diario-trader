@@ -56,12 +56,12 @@ test('v918: EWZ opções do Worker publicado não usa redirecionamento incompat�
  assert.match(src,/redirect:"manual"/);
 });
 
-test('v1022 cache de cotações é 30s no pregão e 5min com bolsa fechada, não altera cripto',async()=>{
+test('v1022/v1673 cache de cotações é 10s no pregão e 5min com bolsa fechada, não altera cripto',async()=>{
  const {ttlCotacoesV1022}=await mod;
- assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-24T15:00:00Z')),30);
+ assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-24T15:00:00Z')),10);
  assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-22T15:00:00Z')),300);
  assert.equal(ttlCotacoesV1022('us',Date.parse('2026-11-22T15:00:00Z')),300);
- assert.equal(ttlCotacoesV1022('cri',Date.parse('2026-11-22T15:00:00Z')),30);
+ assert.equal(ttlCotacoesV1022('cri',Date.parse('2026-11-22T15:00:00Z')),10);
 });
 
 /* v1501: os testes da v1406 apontavam para o index.mjs antigo (removido, nunca foi o Worker publicado).
@@ -114,7 +114,7 @@ test('v1406: Google News e IBGE entram na coleta',async()=>{
 
 test('v1022 bundle de produção aplica a mesma política de TTL e rejeita categoria inválida',async()=>{
  const {default:worker,ttlCotacoesV1022}=await import('../cloudflare/diario-noticias/producao-snapshot-v894.mjs');
- assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-24T15:00:00Z')),30);
+ assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-24T15:00:00Z')),10);
  assert.equal(ttlCotacoesV1022('br',Date.parse('2026-11-22T15:00:00Z')),300);
  const r=await worker.fetch(new Request('https://worker.test/v1/macro?modo=cotacoes&aba=privado'),{ALLOWED_ORIGIN:'https://meudiariotrade.github.io'});
  assert.equal(r.status,400);assert.equal(r.headers.get('cache-control'),'no-store');

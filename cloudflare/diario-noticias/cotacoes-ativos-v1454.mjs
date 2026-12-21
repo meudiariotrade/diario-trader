@@ -6,7 +6,7 @@
  * Dado público, cache de borda curto (15 s com bolsa aberta, 120 s fechada). Sem Supabase, sem chave.
  * Cada item leva preço, variação do dia, fechamento anterior, horário do negócio e fonte.
  */
-export const VERSAO_COTACOES_ATIVOS = 1475;
+export const VERSAO_COTACOES_ATIVOS = 1673; // v1673: horário real do preço atrasado do TradingView
 const FINNHUB_MAX = 25;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
 const COLS = ['close', 'change', 'change_abs', 'update_time', 'update_mode', 'description', 'currency'];
@@ -45,9 +45,14 @@ export function linhaTv(row, agora = Date.now()) {
   const calc = ant ? (px / ant - 1) * 100 : null;
   const chg = fin(get('change'));
   const ts = fin(get('update_time'));
-  const at = ts && ts * 1000 <= agora + 60000 ? new Date(ts * 1000).toISOString() : null;
+  // v1673: em "delayed_streaming_900" o update_time é a hora da leitura e o preço é de 15 min antes.
+  // O horário passa a ser o do preço, para o Profit ao vivo não perder a comparação de "mais novo".
+  const modo = String(get('update_mode') || '');
+  const md = /delayed[^0-9]*(\d+)/i.exec(modo), atrasoSeg = md ? +md[1] : /^delayed/i.test(modo) ? 900 : 0;
+  const at = ts && ts * 1000 <= agora + 60000 ? new Date(ts * 1000 - atrasoSeg * 1000).toISOString() : null;
   return {
     px,
+    atrasoSeg,
     d1: calc !== null ? +calc.toFixed(4) : chg,
     ant: ant !== null ? +ant.toFixed(6) : null,
     at,

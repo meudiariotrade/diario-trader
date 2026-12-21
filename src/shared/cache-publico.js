@@ -174,6 +174,8 @@
    else if(q.fh){fonte='Finnhub';basis='fechamento anterior';}
    else if(!q.fonte&&!q.source){fonte='Profit';instrument=q.tk||instrument;basis='fechamento/ajuste anterior';}
   }
+  // v1673: com o Profit (ou Binance/Finnhub) por cima, o atraso declarado pelo TradingView da linha não vale mais.
+  const sobre=!!(overlay&&q===overlay);
   if(k==='TIO=F'&&instrument!=='SGX:FEF2!'){
    const at=date(q.horarioPreco||q.priceAt||q.dadoEm),p=num(q.fechamentoAnterior);
    if(!['SGX:FEF2!','TIO=F'].includes(row?.s)||!/^SGX:FEF[FGHJKMNQUVXZ]\d{4}$/.test(instrument)||!at||Date.now()-Date.parse(at)>96*3600000||p===null||p<=0||d===null||Math.abs((num(q.px)/p-1)*100-d)>0.08)return null;
@@ -184,7 +186,7 @@
   if(prev>0&&d!==null&&basis!=='24h'&&Math.abs((num(q.px)/prev-1)*100-d)>0.08)d=null;
   const at=date(q.horarioPreco||q.priceAt||q.dadoEm||q.em||q.ts);
   if(q.live===true&&(!at||Date.now()-Date.parse(at)>180000))return overlay&&q===overlay?normal(k,row):null;
-  return Object.freeze({...row,...q,s:spec(k)[1]||row?.s||k,simboloFonte:instrument,px:num(q.px),d1:d,chg:d,fonte,source:fonte,baseVariacao:basis,fechamentoAnterior:prev,horarioPreco:at,priceAt:at,dadoEm:at,fechado:q.fechado===true,live:q.live===true&&!!at,quoteStatus:k==='TIO=F'&&instrument!=='SGX:FEF2!'?'referencia_mensal':q.quoteStatus||(!at?'horario_nao_confirmado':null)});
+  return Object.freeze({...row,...q,s:spec(k)[1]||row?.s||k,simboloFonte:instrument,px:num(q.px),d1:d,chg:d,fonte,source:fonte,baseVariacao:basis,fechamentoAnterior:prev,horarioPreco:at,priceAt:at,dadoEm:at,fechado:q.fechado===true,live:q.live===true&&!!at,atrasoSeg:sobre?0:(num(q.atrasoSeg)||0),modoAtualizacao:sobre?(fonte==='Profit'?'profit':'streaming'):(q.modoAtualizacao||null),quoteStatus:k==='TIO=F'&&instrument!=='SGX:FEF2!'?'referencia_mensal':q.quoteStatus||(!at?'horario_nao_confirmado':null)});
  }
  // Mesma seleção de preço de cqLinha/cqPx em Futuros; a identidade do
  // negócio deve ser do mini, nunca inferida do rótulo de outro contrato.

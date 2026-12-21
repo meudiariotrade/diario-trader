@@ -320,9 +320,9 @@ test('v1501 (5): a ponte informa a versão, o canal guarda e devolve, e o app av
 
   const PV = require('../src/shared/ponte-versao-v1501.js');
   assert.equal(PV.status(null).desatualizada, false, 'canal antigo (sem o campo): nada a dizer');
-  assert.equal(PV.status({ versao: 1651 }).desatualizada, false);
-  assert.equal(PV.status({ versao: 1472 }).texto, 'Ponte Profit desatualizada — versão 1472, atual 1651. No PC, rode ATUALIZAR_PONTE.bat.');
-  assert.match(PV.status({ versao: null }).texto, /^Ponte Profit desatualizada — versão antiga \(sem número\), atual 1651/);
+  assert.equal(PV.status({ versao: 1673 }).desatualizada, false);
+  assert.equal(PV.status({ versao: 1472 }).texto, 'Ponte Profit desatualizada — versão 1472, atual 1673. No PC, rode ATUALIZAR_PONTE.bat.');
+  assert.match(PV.status({ versao: null }).texto, /^Ponte Profit desatualizada — versão antiga \(sem número\), atual 1673/);
   // a ponte e o app falam a mesma versão; a ponte manda o campo nos dois envios de cotação
   const py = ler('bridge-profit/ponte_profit_cloudflare.py');
   assert.equal(Number(/^PONTE_VERSAO = (\d+)$/m.exec(py)[1]), PV.PONTE_ATUAL);
@@ -348,8 +348,8 @@ test('v1501 (5): aviso aparece em Mercado › Cotações sem bloquear e some qua
   PV.registrar({ versao: 1472 });
   assert.equal(filhos.length, 1);
   assert.equal(filhos[0].attrs.role, 'status');
-  assert.match(filhos[0].textContent, /versão 1472, atual 1651/);
+  assert.match(filhos[0].textContent, /versão 1472, atual 1673/);
   PV.pintar(); assert.equal(filhos.length, 1, 'não repete a cada render');
-  PV.registrar({ versao: 1651 });
+  PV.registrar({ versao: 1673 });
   assert.equal(filhos.length, 0);
 });
