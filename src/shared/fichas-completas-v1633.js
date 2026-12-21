@@ -135,7 +135,7 @@
       const soma = ult12.reduce((s, p) => s + p.v, 0), dy = preco > 0 ? (soma / preco) * 100 : null;
       const jcp = ult12.filter((p) => p.tipo === 'JCP').reduce((s, p) => s + p.v, 0);
       const futuros = ps.filter((p) => (p.pag || '') > h || (p.com || '') >= h);
-      const lin = ps.slice(0, 16).map((p) => [E(p.tipo) + ((p.pag || '') > h ? ' <span class="ap-tag st-ativa">A pagar</span>' : (p.pag || '') === h ? ' <span class="ap-tag st-ok">Pago hoje</span>' : ''), // v1674: no dia do pagamento já é pago data(p.com), p.pag ? data(p.pag) : 'a definir', 'R$ ' + nf(p.v, 4), E(p.ref || '')]);
+      const lin = ps.slice(0, 16).map((p) => [E(p.tipo) + ((p.pag || '') > h ? ' <span class="ap-tag st-ativa">A pagar</span>' : (p.pag || '') === h ? ' <span class="ap-tag st-ok">Pago hoje</span>' : '') /* v1674: no dia do pagamento já é pago */, data(p.com), p.pag ? data(p.pag) : 'a definir', 'R$ ' + nf(p.v, 4), E(p.ref || '')]);
       blocos.push(card('Proventos · ' + E(tk),
         // v1652: "DY" = o mesmo número do Research/Terminal; a soma dos proventos da B3 ÷ preço fica com o nome do que é.
         kv([['Soma em 12 meses (por ação)', brl(soma, 4)], ...(dyUnico1652(tk, preco) != null ? [['DY (o mesmo do Research)', pct(dyUnico1652(tk, preco), 2)]] : []), ['Proventos 12 meses ÷ preço', dy != null ? pct(dy, 2) : '—'], ['Parte em JCP (12 meses)', soma > 0 ? pct((jcp / soma) * 100, 0) : '—'], ['Anunciados a pagar', String(futuros.length)]]) +
