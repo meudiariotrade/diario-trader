@@ -1,0 +1,69 @@
+/* v1674 — Identidade "Grafite neutro" (pedido do dono do app, referência: telas da Porto Capital).
+ * Escuro: fundo grafite, cartões chapados um tom acima, borda de 1 px, texto branco e cinza.
+ * Claro: fundo off-white, cartões quase brancos, ação principal em preto.
+ * Âmbar sai da interface: ação principal vira pílula branca (escuro) ou preta (claro).
+ * Verde/vermelho continuam só nas variações, e os detalhes vivos (piscar do tique, AO VIVO,
+ * barras de risco) ficam como estão. Carrega por último e usa !important para vencer as camadas antigas. */
+
+/* ---------- Tokens: escuro (padrão) ---------- */
+:root:not(#gf_a),:root[data-theme]:not(#gf_a){
+  --gf-bg:#1d1e22;--gf-l1:#26272c;--gf-l2:#2e2f35;--gf-l3:#36373d;
+  --gf-bd:#34353b;--gf-bd2:#2c2d32;--gf-tx:#f3f3f1;--gf-tx2:#c9cacd;--gf-mut:#8e9096;
+  --gf-ac:#f3f2ee;--gf-ac-ink:#17181b;--gf-sel:rgba(255,255,255,.10);
+  --gf-mono:ui-monospace,"JetBrains Mono","SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --bg:var(--gf-bg)!important;--card:var(--gf-l1)!important;--tx:var(--gf-tx)!important;--mut:var(--gf-mut)!important;
+  --bd:var(--gf-bd)!important;--ac:var(--gf-ac)!important;
+  --lg-amb-1:transparent;--lg-amb-2:transparent;--lg-amb-3:transparent;
+  --lg-l1:var(--gf-l1);--lg-l1-solid:var(--gf-l1);--lg-l2:var(--gf-l2);--lg-l2-hover:var(--gf-l3);
+  --lg-chrome:var(--gf-bg);--lg-stroke:var(--gf-bd);--lg-stroke-hi:var(--gf-bd);--lg-stroke-2:var(--gf-bd2);
+  --lg-blur:none;--lg-blur-chrome:none;--lg-depth:none;
+  --lg-amber:var(--gf-ac);--lg-amber-hi:var(--gf-ac);--lg-amber-ink:var(--gf-ac-ink);
+  --dt393-gold:var(--gf-tx);--dt393-bright:var(--gf-ac);--dt393-black:var(--gf-bg);
+  --edit-mint:var(--gf-tx2);
+}
+/* ---------- Tokens: claro ---------- */
+html[data-v427-tema=claro]:root:not(#gf_a){
+  --gf-bg:#efeeea;--gf-l1:#f8f7f4;--gf-l2:#f1f0ec;--gf-l3:#e9e8e3;
+  --gf-bd:#e2e0da;--gf-bd2:#eae8e3;--gf-tx:#141518;--gf-tx2:#3a3b40;--gf-mut:#7b7c82;
+  --gf-ac:#18191c;--gf-ac-ink:#f8f7f4;--gf-sel:rgba(0,0,0,.06);
+}
+
+/* ---------- Superfícies ---------- */
+html:not(#gf_a):not(#gf_b) body{background:var(--gf-bg)!important;color:var(--gf-tx)}
+html:not(#gf_a):not(#gf_b) body::before,html:not(#gf_a):not(#gf_b) body::after{background:none!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.card,.v4-card,.ui-card,.hero,.hero2,.tile,.dt393-card,.ap-card,.fc-card,.market-monitor,.pane,.dt962-pulso){
+  background:var(--gf-l1)!important;border-color:var(--gf-bd)!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.card .card,.ui-kpi,.dt393-stat,.dt393-tile,.dt962-pill,.kpi-card){
+  background:var(--gf-l2)!important;border-color:var(--gf-bd2)!important;box-shadow:none!important}
+/* Barras do app: chapadas, sem vidro */
+html:not(#gf_a):not(#gf_b) body :is(#hdr,#dt393-global-head,.v4-hdr,#bnav,#side,.sidebar,.dt-side,#tape,.tape,.dt393-ticker){
+  background:var(--gf-bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border-color:var(--gf-bd)!important}
+
+/* ---------- Texto ---------- */
+html:not(#gf_a):not(#gf_b) body #app :is(h1,h2,h3,.dt393-cardhead h2){color:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.mut,.sm.mut,small.mut,.v4-sub,.ap-mut){color:var(--gf-mut)!important}
+html:not(#gf_a):not(#gf_b) body .dt393-title{color:var(--gf-tx)!important;border-left-color:var(--gf-bd)!important}
+
+/* ---------- Ação principal e seleção: branco (escuro) / preto (claro) no lugar do âmbar ---------- */
+html:not(#gf_a):not(#gf_b) body #app :is(.btn:not(.s):not(.sec):not(.ghost),.dt393-phase>button.active,.dt393-progress span,button.primary,.ap-btn-p){
+  background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;border-color:var(--gf-ac)!important;box-shadow:none!important;background-image:none!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.seg button.on,.chips2 button.on,.cqtabs>button.on,[role=tab][aria-selected=true],.ap-subs button.on,.pbtn.on,.on[data-cqa],:is(nav,[role=tablist],.m403-primary-tabs)>button.on){
+  background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;border-color:var(--gf-ac)!important;box-shadow:none!important;background-image:none!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.seg button.on,.chips2 button.on,.cqtabs>button.on,[role=tab][aria-selected=true],.ap-subs button.on,.pbtn.on)::after{display:none!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.seg,.chips2,.cqtabs,[role=tablist]){background:var(--gf-l2)!important;border-color:var(--gf-bd2)!important}
+html:not(#gf_a):not(#gf_b) body #bnav button.on,html:not(#gf_a):not(#gf_b) body #bnav button[aria-current]{color:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body #bnav button.on::after,html:not(#gf_a):not(#gf_b) body #bnav button[aria-current]::after{background:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body :is(.side a.on,.sidebar .on,.dt-side .on,#side .on){background:var(--gf-sel)!important;color:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.dt393-cardhead h2>svg,.dt393-tile svg:first-child,.dt393-stat-icon,.dt393-shortcuts svg,.dt393-quicklist button svg:first-child,.dt393-panorama h3 svg){color:var(--gf-tx2)!important}
+html:not(#gf_a):not(#gf_b) body #app :is(.dt393-action,.dt393-mini-ai,.dt393-table td button){color:var(--gf-tx)!important;border-color:var(--gf-bd)!important}
+html:not(#gf_a):not(#gf_b) body #app :is(input,select,textarea){background:var(--gf-l2)!important;border-color:var(--gf-bd)!important;color:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body #app :focus-visible{outline-color:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body .dt393-brand-mark i{background:var(--gf-tx)!important}
+html:not(#gf_a):not(#gf_b) body #app .dt393-checkitem input{accent-color:var(--gf-ac)}
+
+/* ---------- Números: fonte mono como na referência (cotações, KPIs, fita) ---------- */
+html:not(#gf_a):not(#gf_b) body :is(.dt393-tick strong,.cqp>b,.ui-kpi b,.dt393-kpis strong,.kpi-val.num,.dt962-val){
+  font-family:var(--gf-mono)!important;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* Verde/vermelho das variações, AO VIVO e o piscar dos tiques ficam com as cores de sempre. */
