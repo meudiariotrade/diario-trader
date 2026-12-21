@@ -67,6 +67,8 @@
    out.push({obra:titulo,trecho:words.join(' ').slice(0,320)});
    seen.add(h.obra_id);if(out.length===2)break;
   }
+  // v1663: cada consulta real dos agentes entra na Atividade da Knowledge Central (só neste aparelho).
+  try{w.DiarioKnowledgeCentralUI?.registrarAtividade?.({agente:id,pergunta:q,documentos:out.map(x=>x.obra),conceitos:[],resultado:out.length?'ok':'lacuna'})}catch{}
   return out;
  }
  function blocoConselho(trechos){

@@ -3359,6 +3359,13 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
           hist1053(p)+secH1053(p)+(temAmostra?'<small>'+(p.amostra==="mercado"?'Setor com poucas empresas na base: mediana de até 20 emissores do mesmo mercado e modelo de avaliação.':'Mediana de até 12 emissores do mesmo setor e mercado (dados com até 7 dias de diferença).')+'</small>':'')+N("Lacunas da base",p.lacunas)+'</section>';
         }).join("");
       }
+      // v1663: mostra quais trechos da biblioteca entraram na resposta (obra e trecho), quando o uso dos livros estava ligado.
+      function conhecimentoAureaV1663(E){
+        const t=E&&E.conhecimento_v1663;if(!Array.isArray(t))return "";
+        try{if(!document.getElementById("kb-used-css-v1663")){const st=document.createElement("style");st.id="kb-used-css-v1663";st.textContent='.wf-chat-message details.kb-used{margin:10px 0 0;border:1px solid var(--bd);border-radius:12px;padding:0 12px;background:var(--card2)}.wf-chat-message details.kb-used>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:13px;color:var(--tx)}.wf-chat-message details.kb-used ul{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:8px}.wf-chat-message details.kb-used li{border-top:1px solid var(--bd);padding-top:8px;font-size:13px;line-height:1.45}.wf-chat-message details.kb-used li p{margin:4px 0 0;color:var(--mut)}.wf-chat-message details.kb-used small{display:block;margin:0 0 10px;color:var(--mut)}';document.head.append(st);}}catch{}
+        if(!t.length)return '<details class="kb-used" data-kb-used="0"><summary>Ver conhecimento utilizado (nenhum trecho)</summary><small>Os livros estavam ligados, mas nenhum trecho da sua biblioteca combinou com esta pergunta.</small></details>';
+        return '<details class="kb-used" data-kb-used="'+t.length+'"><summary>Ver conhecimento utilizado ('+t.length+(t.length===1?' trecho':' trechos')+')</summary><ul>'+t.map(x=>'<li><b>'+s(x.obra)+'</b><p>“'+s(x.trecho)+'”</p></li>').join("")+'</ul><small>Trechos da sua biblioteca neste aparelho, usados só como referência conceitual.</small></details>';
+      }
       function debateAureaV1013(E){
         const d=E.debate;if(!d)return "";
         if(d.status!=="concluido")return '<section class="wf-chat-parecer"><b>Debate parcial</b><p>'+s(d.motivo||"Segunda rodada indisponível.")+'</p></section>';
@@ -3444,7 +3451,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         "Glossário",
         E.glossario?.map((u) => `${u.termo}: ${u.significado}`),
       )}
-      ${opcoesAureaV1017(E)}${rendaFixaAureaV1016(E)}${commoditiesAureaV1015(E)}${fundamentosAureaV1014(E)}${debateAureaV1013(E)}${N("Lacunas da análise",E.lacunas)}<small>${s(new Date(M.em).toLocaleString("pt-BR"))}</small></article>`;
+      ${opcoesAureaV1017(E)}${rendaFixaAureaV1016(E)}${commoditiesAureaV1015(E)}${fundamentosAureaV1014(E)}${debateAureaV1013(E)}${conhecimentoAureaV1663(E)}${N("Lacunas da análise",E.lacunas)}<small>${s(new Date(M.em).toLocaleString("pt-BR"))}</small></article>`;
       }
       function i() {
         if (!O) return;

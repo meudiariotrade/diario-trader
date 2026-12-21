@@ -5161,6 +5161,8 @@ async function ecoPergunta(e, opt) {
       resposta.web_v1435={total:web1435.total,consultado_em:web1435.consultado_em,fontes:web1435.fontes};
       resposta.explicacao=[...(Array.isArray(resposta.explicacao)?resposta.explicacao:resposta.explicacao?[resposta.explicacao]:[]),lw];
     }
+    // v1663: "Ver conhecimento utilizado" — trechos da biblioteca que entraram nesta resposta (só na conversa aberta).
+    if(opt.livros===true&&resposta&&typeof resposta==="object")resposta.conhecimento_v1663=(livros||[]).slice(0,6).map(t=>({obra:String(t?.obra||"").slice(0,90),trecho:String(t?.trecho||"").slice(0,320)})).filter(t=>t.obra);
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:rota.id,
       modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",
       motivo:rota.motivo,tickers:rota.tickers,privado:!!opt.dadosPrivados,livros:livros.length>0,...(opt.imagem?{imagens:(Array.isArray(opt.imagem)?opt.imagem:[opt.imagem]).map(x=>x.url)}:{})});

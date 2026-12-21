@@ -97,10 +97,11 @@
         if(!mesmaConta())throw Error('Entre na conta ou reabra a análise após mudar de conta.');
         if(ac.signal.aborted)return;
         if(!jwt) throw Error('Entre na conta para acessar a análise.');
-        let promptFinal=promptEnviar;
+        let promptFinal=promptEnviar,refsUsados1663=null;
         if(livrosAtivos){
           const id=edicao==='ativo'?(/ATIVO TÉCNICO|parecer técnico|setup técnico/i.test(prompt)?'livermore':'graham'):edicao==='carteira'?'markowitz':edicao;
           let refs=[];try{refs=await w.DiarioCerebroIA?.contextoConselho?.(id,String(prompt||''),true,ac.signal)||[]}catch{}
+          refsUsados1663=refs;
           if(ac.signal.aborted||!mesmaConta()||!dialog.isConnected)return;
           const bloco=w.DiarioCerebroIA?.blocoConselho?.(refs)||'';
           if(bloco)promptFinal=promptEnviar.slice(0,5800-bloco.length)+bloco;
@@ -125,6 +126,13 @@
         if(!res.ok||!data.ok||!data.text) throw Error(data.error||'A IA não respondeu.');
         ultimaResposta = data.text;
         output.innerHTML=formatarTextoEditorial(data.text);
+        // v1663: "Ver conhecimento utilizado" — os trechos dos livros que entraram nesta análise.
+        if(Array.isArray(refsUsados1663)){
+          const esc1663=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+          const det=w.document.createElement('details');det.className='kb-used';det.dataset.kbUsed=String(refsUsados1663.length);det.style.cssText='margin:12px 0 0;border:1px solid var(--bd);border-radius:12px;padding:0 12px';
+          det.innerHTML='<summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700">Ver conhecimento utilizado ('+(refsUsados1663.length?refsUsados1663.length+(refsUsados1663.length===1?' trecho':' trechos'):'nenhum trecho')+')</summary>'+(refsUsados1663.length?'<ul style="margin:0 0 10px;padding:0;list-style:none">'+refsUsados1663.map(x=>'<li style="border-top:1px solid var(--bd);padding:8px 0 0"><b>'+esc1663(x.obra)+'</b><p style="margin:4px 0 0;color:var(--mut)">“'+esc1663(x.trecho)+'”</p></li>').join('')+'</ul>':'<p style="margin:0 0 10px;color:var(--mut)">Nenhum trecho da sua biblioteca combinou com esta análise.</p>');
+          output.append(det);
+        }
         followBar.hidden = false; followBar.style.display='flex';
       } catch(error) {
         if(ac!==controller||!dialog.isConnected)return;
