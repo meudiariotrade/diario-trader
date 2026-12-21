@@ -23,21 +23,12 @@ const SAMPLE_BOOK = [
 
 const SAMPLE_PAGES = [0, SAMPLE_BOOK.indexOf('Capítulo 2')];
 
-test('Fase B (1): categorias unificadas incluem Opcoes e Economia no engine, edge function e migration SQL', () => {
+test('Fase B (1): categorias locais unificadas incluem Opcoes e Economia no engine (sem alterar Supabase)', () => {
   assert.ok(KB.CATEGORIAS.includes('Opcoes'));
   assert.ok(KB.CATEGORIAS.includes('Economia'));
   assert.equal(KB.normalizeCategory('Opcoes'), 'Opcoes');
   assert.equal(KB.normalizeCategory('Economia'), 'Economia');
   assert.equal(KB.normalizeCategory('Categoria_Inexistente'), 'Analise_Tecnica');
-
-  const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/conhecimento-ia/index.ts'), 'utf8');
-  assert.match(edge, /'Opcoes'/);
-  assert.match(edge, /'Economia'/);
-
-  const sql = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261221010000_conhecimento_categorias_opcoes_economia.sql'), 'utf8');
-  assert.match(sql, /'Opcoes'/);
-  assert.match(sql, /'Economia'/);
-  assert.match(sql, /Rollback seguro/i);
 });
 
 test('Fase B (2): pipeline processDocument percorre todos os estágios reais até disponivel com duração', () => {
