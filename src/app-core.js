@@ -42888,7 +42888,15 @@ async function olPrecos(e) {
     } catch {}
   }
 }
-if ((setInterval(() => { if (!document.hidden) olPrecos(!1); }, 15e3), typeof vLive == "function")) {
+let olClosedTs1681 = 0;
+if ((setInterval(() => {
+  if (document.hidden) return;
+  const s = window.DiarioSessoes;
+  const fechada = s?.session ? (['fechado', 'post'].includes(s.session('B3', Date.now())?.state) && ['fechado', 'post'].includes(s.session('NYSE', Date.now())?.state)) : false;
+  if (fechada && Date.now() - olClosedTs1681 < 900000) return;
+  if (fechada) olClosedTs1681 = Date.now();
+  olPrecos(!1);
+}, 15e3), typeof vLive == "function")) {
   const e = vLive;
   vLive = function () {
     return (
@@ -72767,9 +72775,9 @@ function cqIntervaloV1022(aba,agora=Date.now()){
   const bolsa=aba==="br"?"B3":aba==="us"||aba==="adr"?"NYSE":null;
   if(bolsa){
     const s=sess.session(bolsa,agora);
-    if(s.verified&&["fechado","post"].includes(s.state))return 300000;
+    if(s.verified&&["fechado","post"].includes(s.state))return 900000;
   }
-  return 10000; // v1673: 10 s com mercado aberto (a Cloudflare guarda 10 s); antes 30 s
+  return 10000; // v1673: 10 s com mercado aberto (e 24h para futuros, moedas, cripto e índices)
 }
 const cqControllersV1022=new Map(),cqPedidosV1030=new Map();
 /* Etapa 1 (v1054): na rolagem, o contínuo do TradingView (WDO1!, WIN1!…) mede a
@@ -72900,10 +72908,13 @@ function cqCicloV1022(){
 document.addEventListener("visibilitychange",cqCicloV1022);
 document.addEventListener("diario:tela",()=>requestAnimationFrame(cqCicloV1022));
 // v1606: mantém índices (idx) e Humor Global atualizando em segundo plano mesmo fora de Mercado
-let cqIdxVivoV1606 = null;
+let cqIdxVivoV1606 = null, cqIdxVivoTsV1681 = 0;
 function cqPulsoIdxV1606() {
   if (typeof document !== "undefined" && document.hidden) return;
   if (window.DIARIO_DEMO) return;
+  const naMercado = typeof tab !== "undefined" && tab === "mercado";
+  if (!naMercado && Date.now() - cqIdxVivoTsV1681 < 60000) return;
+  cqIdxVivoTsV1681 = Date.now();
   try {
     Promise.resolve(cqCarrega("idx", false)).then(() => {
       try { window.dispatchEvent(new CustomEvent("diario:pulso-vivo", { detail: { fonte: "idx", em: Date.now() } })); } catch {}
@@ -72919,7 +72930,7 @@ function cqPulsoIdxV1606() {
 }
 if (!cqIdxVivoV1606 && typeof setInterval === "function") {
   setTimeout(cqPulsoIdxV1606, 1500);
-  cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 10000); // v1673: 10 s (respeita o intervalo de cqCarrega)
+  cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 10000);
 }
 
 const AG_MEXE =

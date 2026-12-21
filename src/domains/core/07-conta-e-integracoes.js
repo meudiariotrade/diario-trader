@@ -2007,7 +2007,15 @@ async function olPrecos(e) {
     } catch {}
   }
 }
-if ((setInterval(() => { if (!document.hidden) olPrecos(!1); }, 15e3), typeof vLive == "function")) {
+let olClosedTs1681 = 0;
+if ((setInterval(() => {
+  if (document.hidden) return;
+  const s = window.DiarioSessoes;
+  const fechada = s?.session ? (['fechado', 'post'].includes(s.session('B3', Date.now())?.state) && ['fechado', 'post'].includes(s.session('NYSE', Date.now())?.state)) : false;
+  if (fechada && Date.now() - olClosedTs1681 < 900000) return;
+  if (fechada) olClosedTs1681 = Date.now();
+  olPrecos(!1);
+}, 15e3), typeof vLive == "function")) {
   const e = vLive;
   vLive = function () {
     return (
