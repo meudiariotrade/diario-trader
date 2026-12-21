@@ -64,9 +64,9 @@ test('celular e PC: a aula abre como capítulo legível, sem rolagem lateral, no
       await expect(p.locator(raiz + ' .cap1667')).toBeVisible();
       await expect(p.locator(raiz + ' .cap1667 .cap-formula').first()).toBeVisible();
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral ' + nome);
-      const fora = await p.locator(raiz + ' .cap1667 p, ' + raiz + ' .cap1667 li, ' + raiz + ' .cap1667 td').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+      const fora = await p.locator(raiz + ' .cap1667 p, ' + raiz + ' .cap1667 li, ' + raiz + ' .cap1667 .cap-tr>span').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
       assert.equal(fora, 0, 'texto dentro das caixas ' + nome);
-      const tabelas = await p.locator(raiz + ' .cap1667 .cap-tab').evaluateAll((els) => els.filter((t) => t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1 || [...t.querySelectorAll('td,th')].some((c) => getComputedStyle(c).textOverflow === 'ellipsis' || getComputedStyle(c).whiteSpace === 'nowrap')).length);
+      const tabelas = await p.locator(raiz + ' .cap1667 .cap-tab').evaluateAll((els) => els.filter((t) => t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1 || [...t.querySelectorAll('.cap-tr>span')].some((c) => c.scrollWidth > c.clientWidth + 1 || getComputedStyle(c).whiteSpace === 'nowrap')).length);
       assert.equal(tabelas, 0, 'tabelas inteiras, sem texto cortado ' + nome);
       assert.equal(await p.locator(raiz + ' .pa-exercicio').count(), 0, 'sem o exercício antigo repetido ' + nome);
       // Capa legível: título com contraste contra o fundo (claro e escuro).

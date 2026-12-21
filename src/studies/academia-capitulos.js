@@ -221,14 +221,15 @@
    +'.cap1667 p,.cap1667 li{margin:0 0 10px;line-height:1.7;color:var(--de-text,var(--tx));overflow-wrap:anywhere}.cap1667 ul,.cap1667 ol{margin:0;padding-left:20px}'
    +'.cap1667 .cap-meta{display:flex;flex-wrap:wrap;gap:8px}.cap1667 .cap-meta span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--de-line,var(--bd));color:var(--de-text,var(--tx))}'
    +'.cap1667 .cap-formula{margin:8px 0 12px;padding:12px 14px;border-radius:10px;border:1px solid var(--de-line,var(--bd));font-family:ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere;color:var(--de-title,var(--tx))}'
-   +'.cap1667 .cap-tab{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;margin:6px 0 4px}.cap1667 .cap-tab th,.cap1667 .cap-tab td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--de-line,var(--bd));color:var(--de-text,var(--tx));overflow-wrap:anywhere;word-break:break-word;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;vertical-align:top}.cap1667 .cap-tab th{font-size:12px;font-weight:600;color:var(--de-title,var(--tx))}'
+   +'.cap1667 .cap-tab{display:grid;gap:0;margin:6px 0 4px;font-size:14px;min-width:0}.cap1667 .cap-tr{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px;padding:8px 0;border-bottom:1px solid var(--de-line,var(--bd));min-width:0}'
+   +'.cap1667 .cap-tr>span{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;color:var(--de-text,var(--tx));line-height:1.45}.cap1667 .cap-tr.cap-th>span{font-size:12px;font-weight:600;color:var(--de-title,var(--tx))}'
    +'.cap1667 details{border-top:1px solid var(--de-line,var(--bd));padding:10px 0}.cap1667 details:first-of-type{border-top:0}.cap1667 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;line-height:1.5;color:var(--de-title,var(--tx))}.cap1667 details p{margin-top:6px}'
    +'.cap1667 .cap-res{font-weight:600}';
   (w.document.head||w.document.documentElement).appendChild(s);
  }
  function html(id){
   const c=get(id);if(!c)return '';css();
-  const sec=c.secoes.map(s=>'<section><h3>'+esc(s.t)+'</h3>'+s.p.map(x=>'<p>'+esc(x)+'</p>').join('')+(s.formula?'<div class="cap-formula">'+esc(s.formula)+'</div>':'')+(s.tabela?'<table class="cap-tab"><thead><tr>'+s.tabela.cab.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+s.tabela.linhas.map(l=>'<tr>'+l.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'')+'</section>').join('');
+  const sec=c.secoes.map(s=>'<section><h3>'+esc(s.t)+'</h3>'+s.p.map(x=>'<p>'+esc(x)+'</p>').join('')+(s.formula?'<div class="cap-formula">'+esc(s.formula)+'</div>':'')+(s.tabela?'<div class="cap-tab" role="table" style="--cols:'+s.tabela.cab.length+'"><div class="cap-tr cap-th" role="row">'+s.tabela.cab.map(h=>'<span role="columnheader">'+esc(h)+'</span>').join('')+'</div>'+s.tabela.linhas.map(l=>'<div class="cap-tr" role="row">'+l.map(v=>'<span role="cell">'+esc(v)+'</span>').join('')+'</div>').join('')+'</div>':'')+'</section>').join('');
   return '<div class="cap1667" data-capitulo="'+esc(id)+'">'
    +'<div class="cap-box"><div class="cap-meta"><span>Carga horária: '+esc(c.horas)+'</span><span>'+c.secoes.length+' seções</span><span>'+c.resolvidos.length+' exemplos resolvidos</span><span>'+c.exercicios.length+' exercícios</span></div>'
    +'<h4>Objetivos da aula</h4><ul>'+c.objetivos.map(o=>'<li>'+esc(o)+'</li>').join('')+'</ul><h4>Pré-requisitos</h4><p>'+esc(c.prereq)+'</p></div>'
