@@ -32,7 +32,7 @@
       const el = todos[i];
       if (el.closest(PULA)) continue;
       const cs = w.getComputedStyle(el);
-      const c = analisa(cs.color);
+      const c = analisa(cs.color) || analisa(cs.webkitTextFillColor);
       if (c) { el.setAttribute('data-gf-c', ''); n++; }
       const bg = analisa(cs.backgroundColor) || analisa(cs.backgroundImage);
       if (bg) { el.setAttribute('data-gf-bg', bg.a >= 0.6 ? 'cheio' : 'veu'); n++; }
