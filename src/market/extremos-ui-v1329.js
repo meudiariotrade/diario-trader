@@ -1073,10 +1073,71 @@
     </svg>`;
   }
 
+  function precoVivoQualquerFonte(it) {
+    if (!it) return null;
+    const raw = String(it.ticker || it.id || it.simbolo || '').toUpperCase().replace(/\.SA$/, '');
+    const aliasMap = {
+      FEF2: ['TIO=F', 'SGX:FEF2!', 'FEF2!', 'FEF'],
+      'FEF2!': ['TIO=F', 'SGX:FEF2!', 'FEF2!', 'FEF'],
+      'SGX:FEF2!': ['TIO=F', 'SGX:FEF2!', 'FEF2!', 'FEF'],
+      DXY: ['DX-Y.NYB', 'TVC:DXY', 'DXY'],
+      USDBRL: ['BRL=X', 'USD/BRL', 'USDBRL'],
+      IBOV: ['^BVSP', 'IBOV', 'BVSP', 'IBOVESPA'],
+      SPX: ['^GSPC', 'SPX'],
+      NDX: ['^NDX', '^IXIC', 'NDX'],
+      WTI: ['CL=F', 'WTI'],
+      BRENT: ['BZ=F', 'BRENT'],
+      OURO: ['GC=F', 'GOLD', 'OURO'],
+      GOLD: ['GC=F', 'GOLD', 'OURO'],
+      BTC: ['BTC-USD', 'BTCUSDT', 'BTC'],
+      ETH: ['ETH-USD', 'ETHUSDT', 'ETH'],
+    };
+    const chaves = aliasMap[raw] || [raw];
+    for (const k of chaves) {
+      // 1) Profit
+      try {
+        const pf = ST.profit?.[k] || w.TRM?.profitDe?.(k);
+        if (pf && Number(pf.px || pf.ult) > 0) return { px: Number(pf.px || pf.ult), fonte: 'Profit' };
+      } catch {}
+      // 2) Binance
+      try {
+        const b = w.bncQ?.(k.replace(/-USD$|USDT$/, ''));
+        if (b && Number(b.px) > 0) return { px: Number(b.px), fonte: 'Binance' };
+      } catch {}
+      // 3) Finnhub
+      try {
+        const fh = w.useFinnhubTicker?.get?.(k);
+        if (fh && Number(fh.px) > 0) return { px: Number(fh.px), fonte: 'Finnhub' };
+      } catch {}
+      // 4) iTick
+      try {
+        const itk = w.DiarioItickVivo?.get?.(k);
+        if (itk && Number(itk.px) > 0) return { px: Number(itk.px), fonte: itk.fonte || 'iTick' };
+      } catch {}
+      // 5) DiarioMarketData (TradingView / Cloudflare / cache unificado)
+      try {
+        const md = w.DiarioMarketData?.get?.(k);
+        if (md && Number(md.px) > 0) return { px: Number(md.px), fonte: md.fonte || 'TradingView' };
+      } catch {}
+      // 6) tapeVivo
+      try {
+        const tv = w.tapeVivo?.(k);
+        if (tv && Number(tv.px) > 0) return { px: Number(tv.px), fonte: tv.fonte || 'Ao vivo' };
+      } catch {}
+    }
+    return null;
+  }
+
   function marcosListaAtiva(M) {
     if (!M) return [];
-    if (ST.marcosAjuste === 'nominal' && Array.isArray(M.itens_nominal) && M.itens_nominal.length) return M.itens_nominal;
-    return Array.isArray(M.itens) ? M.itens : [];
+    const base = ST.marcosAjuste === 'nominal' && Array.isArray(M.itens_nominal) && M.itens_nominal.length
+      ? M.itens_nominal
+      : (Array.isArray(M.itens) ? M.itens : []);
+    return base.map((it) => {
+      const vivo = precoVivoQualquerFonte(it);
+      if (vivo && vivo.px > 0) return { ...it, preco: vivo.px, _vivoFonte: vivo.fonte };
+      return it;
+    });
   }
 
   function gerarCardMarcosPng(M) {
