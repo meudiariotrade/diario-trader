@@ -1896,6 +1896,9 @@
     const hy = it.hy_oas || null;
     const y102 = it.us_10y2y || null;
     const fxBr = it.br_fluxo_cambial || null;
+    const extras = ST.bcDados?.macro_extras || {};
+    const sloos = extras.sloos || null;
+    const jgb = extras.jgb10y || null;
 
     const aDxy = anomPorRe(D, /dxy|d[oó]lar.*index|usdx/i);
     const aVix = anomPorRe(D, /\bvix\b/i);
@@ -1915,6 +1918,8 @@
     const stRepo = !temNum(repo?.valor) ? 'nd' : repo.valor > 15 ? 'aperto' : repo.valor > 5 ? 'normal' : 'folgado';
     const stSofr = !temNum(sofr?.valor) ? 'nd' : sofr.valor >= 5 ? 'aperto' : sofr.valor >= 1 ? 'normal' : 'folgado';
     const stHy = !temNum(hy?.valor) ? 'nd' : hy.valor >= 4.5 ? 'aperto' : hy.valor >= 3.5 ? 'normal' : 'folgado';
+    const stSloos = !temNum(sloos?.valor) ? 'nd' : sloos.valor >= 20 ? 'aperto' : sloos.valor > 0 ? 'normal' : 'folgado';
+    const stJgb = !temNum(jgb?.valor) ? 'nd' : jgb.valor >= 1.5 ? 'aperto' : jgb.valor >= 1.0 ? 'normal' : 'folgado';
     const st102 = !temNum(y102?.valor) ? 'nd' : y102.valor < 0 ? 'aperto' : y102.valor < 0.25 ? 'normal' : 'folgado';
     const stDxy = !aDxy ? 'nd' : (aDxy.ret4s || 0) >= 2.5 ? 'aperto' : (aDxy.ret4s || 0) >= 0.5 ? 'normal' : 'folgado';
     const stVix = !temNum(vVix.px) ? 'nd' : vVix.px >= 25 ? 'aperto' : vVix.px >= 18 ? 'normal' : 'folgado';
@@ -1938,14 +1943,14 @@
       },
       {
         num: 2, title: 'Financiamento', short: 'Funding',
-        status: piorStatus([stSofr, st102]),
-        desc: 'Custo do dinheiro no overnight (SOFR − IORB) e inclinação da curva americana (10Y − 2Y).',
+        status: piorStatus([stSofr, st102, stJgb]),
+        desc: 'Custo do dinheiro no overnight (SOFR − IORB), curva americana (10Y − 2Y) e JGB 10Y (carry do iene).',
         conselho: 'Schwartz',
         source: 'FRED · Cotação ao vivo',
         metrics: [
           { name: 'SOFR − IORB', val: temNum(sofr?.valor) ? `${sofr.valor > 0 ? '+' : ''}${nBr(sofr.valor, 0)} bps` : '—', sub: sofr?.anterior != null ? `Ant.: ${nBr(sofr.anterior, 0)} bps (${sofr.data || ''})` : (sofr?.data || ''), st: stSofr },
           { name: 'Curva EUA (10Y − 2Y)', val: temNum(y102?.valor) ? `${y102.valor > 0 ? '+' : ''}${nBr(y102.valor, 2)} p.p.` : '—', sub: y102?.data ? `Data: ${y102.data}` : '', st: st102 },
-          { name: 'US10Y / USD/JPY', val: temNum(vUs10.px) ? `${nBr(vUs10.px, 2)}%` : (temNum(vJpy.px) ? `${nBr(vJpy.px, 2)}` : '—'), sub: vUs10.fonte || vJpy.fonte || 'Opcional carry iene', st: 'nd' },
+          { name: 'JGB 10Y (Japão)', val: temNum(jgb?.valor) ? `${nBr(jgb.valor, 2)}%` : (temNum(vUs10.px) ? `${nBr(vUs10.px, 2)}% (US10Y)` : '—'), sub: jgb?.data ? `FRED · ${jgb.data}` : (vUs10.fonte || 'Atualiza via Action'), st: stJgb },
         ],
       },
       {
@@ -1962,13 +1967,13 @@
       },
       {
         num: 4, title: 'Crédito', short: 'Crédito',
-        status: stHy,
-        desc: 'Spreads de alto risco (HY OAS). Historicamente o crédito se move antes do preço das ações.',
+        status: piorStatus([stHy, stSloos]),
+        desc: 'Spreads de alto risco (HY OAS) e pesquisa SLOOS de critérios bancários. Historicamente o crédito se move antes das ações.',
         conselho: 'Dalio & Munger',
-        source: 'FRED (BAMLH0A0HYM2)',
+        source: 'FRED (BAMLH0A0HYM2 · DRTSCILM)',
         metrics: [
           { name: 'High Yield OAS', val: temNum(hy?.valor) ? `${nBr(hy.valor, 2)}%` : '—', sub: hy?.anterior != null ? `Ant.: ${nBr(hy.anterior, 2)}% (${hy.data || ''})` : (hy?.data || ''), st: stHy },
-          { name: 'SLOOS (DRTSCILM)', val: '—', sub: 'Critérios bancários (opcional)', st: 'nd' },
+          { name: 'SLOOS (DRTSCILM)', val: temNum(sloos?.valor) ? `${sloos.valor > 0 ? '+' : ''}${nBr(sloos.valor, 1)}%` : '—', sub: sloos?.data ? `FRED · ${sloos.data}` : 'Atualiza via Action', st: stSloos },
         ],
       },
       {
@@ -2027,6 +2032,9 @@
   function renderCadeiaMacro(D) {
     if (!ST.cmDados && !ST.cmLoad && !ST.cmErro) {
       setTimeout(() => carregarCadeiaMacro(false), 0);
+    }
+    if (!ST.bcDados && !ST.bcLoad) {
+      setTimeout(() => carregarBcScorecard(false), 0);
     }
     const cm = calcCadeiaMacro(D);
     const rs = CM_ST[cm.regSt] || CM_ST.normal;
