@@ -7820,6 +7820,18 @@ try {
         }
       } catch {}
       const pick = (keys, label) => {
+        // v1674: mesma cotação da lista e do Início (Profit ao vivo → Yahoo em tempo real → TradingView).
+        const md = w.DiarioMarketData;
+        if (md && !w.DIARIO_DEMO) {
+          for (const k of keys) {
+            try {
+              if (!md.has(k)) continue;
+              const v = md.get(k);
+              const pct = v && v.d1 != null && v.d1 !== "" ? Number(v.d1) : null;
+              if (pct != null && Number.isFinite(pct)) return { label, pct };
+            } catch {}
+          }
+        }
         for (const k of keys) {
           const it = q[k];
           if (it && (it.p != null || it.c != null || it.pct != null)) {
@@ -8024,7 +8036,11 @@ try {
       syncing = true;
       try {
         const sub = subAtiva();
-        if (sub === "cq" || sub === "cot") mountCotacoes(app);
+        if (sub === "cq" || sub === "cot") {
+          mountCotacoes(app);
+          /* v1674: a barra de cotações (2 s) repinta só os números do Pulso, sem render da tela. */
+          w.__dt962Pulso = () => { const a = d.getElementById("app"); if (a && active() && d.getElementById("dt962-pulso")) mountCotacoes(a); };
+        }
         else if (sub === "nt") mountNoticias(app);
         else if (sub === "ag") mountAgenda(app);
         else if (sub === "lab" || sub === "sazus") mountAnalises(app);

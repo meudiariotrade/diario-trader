@@ -138,8 +138,9 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     });
     const painel = p.locator('#app:not(.v503-fantasma) .fa-acad');
     await expect(painel).toBeVisible();
-    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-kpi'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'cartões brancos no modo claro' }).toBe('rgb(255, 255, 255)');
-    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-primario'); return el ? getComputedStyle(el).backgroundImage : ''; }), { message: 'botão principal âmbar no modo claro' }).toContain('gradient');
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-kpi'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'cartões claros no modo claro (v1674: off-white do grafite)' }).toMatch(/^rgb\((255, 255, 255|248, 247, 244)\)$/);
+    // v1674: identidade grafite — ação principal chapada em preto no claro (antes âmbar em degradê).
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-primario'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'botão principal preto no modo claro' }).toBe('rgb(24, 25, 28)');
     await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) nav.dt397-category .dt397-chip:not(.on)'); return el ? getComputedStyle(el).color : ''; }), { message: 'seções com texto escuro no modo claro' }).not.toBe('rgb(241, 245, 249)');
     await expect.poll(() => semRolagemLateral(p), { message: 'sem rolagem lateral em ' + width }).toBe(true);
     const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
@@ -149,7 +150,7 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     // Inglês no mesmo visual (só cores e cartões; a trilha e as lições são as de sempre).
     await p.evaluate(() => { ESV = 'ing'; render(); scrollTo(0, 0); });
     await expect(p.locator('#app:not(.v503-fantasma) .duometa')).toBeVisible();
-    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .duometa'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'meta do Inglês em cartão branco no modo claro' }).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .duometa'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'meta do Inglês em cartão claro no modo claro' }).toMatch(/^rgb\((255, 255, 255|248, 247, 244|241, 240, 236)\)$/);
     await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: 'Inglês sem rolagem lateral em ' + width }).toBe(true);
     await p.waitForTimeout(300);
     await captura(p, nome + '-ingles');
