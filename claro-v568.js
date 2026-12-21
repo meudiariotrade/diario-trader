@@ -72,7 +72,7 @@
     if (typeof root.render0 !== 'function' || root.render0.__cl568) return;
     var prev = root.render0;
     var f = function () { var r = prev.apply(this, arguments); try { if (claro()) agenda(); } catch (e) { /* segue */ } return r; };
-    f.__cl568 = 1; root.render0 = f;
+    Object.assign(f, prev); f.__cl568 = 1; root.render0 = f; // v1681
   }
   gancho();
   var _gInt = setInterval(function () { gancho(); if (root.render0 && root.render0.__cl568) clearInterval(_gInt); }, 1000);

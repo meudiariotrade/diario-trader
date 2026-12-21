@@ -2123,7 +2123,7 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
           } catch {}
           return (O(), e);
         };
-      ((a.__v508 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v508 = 1)), (l.render0 = a));
     }
     (i.addEventListener(
       "change",
@@ -3255,7 +3255,7 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
           } catch {}
           return (Z(), t);
         };
-      ((a.__v512 = 1), (m.render0 = a));
+      ((Object.assign(a, e), (a.__v512 = 1)), (m.render0 = a));
     }
     let ye = 0;
     const Te = setInterval(() => {
@@ -3653,7 +3653,7 @@ try {
           const n = t.apply(this, arguments);
           return (w(), n);
         };
-      ((e.__v514 = 1), (d.render0 = e));
+      ((Object.assign(e, t), (e.__v514 = 1)), (d.render0 = e));
     }
     let k = 0;
     const z = setInterval(() => {

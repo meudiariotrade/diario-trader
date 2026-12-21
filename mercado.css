@@ -106,25 +106,25 @@ html:root body #app#app .mtv-busca{font-size:16px!important;min-height:40px!impo
 html:root body #app#app .mtv-agbar{display:block!important;margin:0 0 10px!important}
 /* v1254: Cards editoriais Liquid Glass 3D unificados com o visual do Wire */
 html:root body #app#app .mtv-ecard{margin:10px 0!important;padding:14px!important;border-radius:14px!important;background:rgba(255,255,255,.035)!important;border:1px solid rgba(148,163,184,.18)!important;box-shadow:none!important}
-html:root body #app#app .mtv-ecard.is-cart{border-color:rgba(251,191,36,.45)!important}
+html:root body #app#app .mtv-ecard.is-cart{border-color:var(--gf-amb-bd,rgba(251,191,36,.45))!important}
 html:root body #app#app .mtv-ecard.is-lida .mtv-ecard-tit{opacity:.65}
 html:root body #app#app .mtv-ecard-tap{cursor:pointer;display:flex;flex-direction:column;gap:8px}
 html:root body #app#app .mtv-ecard-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 html:root body #app#app .mtv-etag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font:700 10.5px system-ui;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 html:root body #app#app .mtv-etag.bl{background:rgba(56,189,248,.16);color:#7DD3FC;border:1px solid rgba(56,189,248,.35)}
-html:root body #app#app .mtv-etag.am{background:rgba(251,191,36,.16);color:#FBBF24;border:1px solid rgba(251,191,36,.38)}
+html:root body #app#app .mtv-etag.am{background:var(--gf-amb-veu,rgba(251,191,36,.16));color:var(--gf-amb-tx,#FBBF24);border:1px solid var(--gf-amb-bd,rgba(251,191,36,.38))}
 html:root body #app#app .mtv-etag.r{background:rgba(248,113,113,.16);color:#FCA5A5;border:1px solid rgba(248,113,113,.38)}
 html:root body #app#app .mtv-ecard-tit{margin:0!important;font:700 15.5px/1.38 system-ui!important;color:#F8FAFC!important;overflow-wrap:anywhere}
 html:root body #app#app .mtv-ecard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
 html:root body #app#app .mtv-ecard-meta{font:500 12px system-ui;color:#94A3B8;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
-html:root body #app#app .mtv-eia{flex:0 0 auto;min-height:32px!important;height:32px!important;padding:0 12px!important;border-radius:999px!important;border:1px solid rgba(251,191,36,.48)!important;background:rgba(251,191,36,.12)!important;color:#FBBF24!important;font:700 12px system-ui!important;white-space:nowrap}
+html:root body #app#app .mtv-eia{flex:0 0 auto;min-height:32px!important;height:32px!important;padding:0 12px!important;border-radius:999px!important;border:1px solid var(--gf-amb-bd,rgba(251,191,36,.48))!important;background:var(--gf-amb-veu,rgba(251,191,36,.12))!important;color:var(--gf-amb-tx,#FBBF24)!important;font:700 12px system-ui!important;white-space:nowrap}
 html:root body #app#app .mtv-ecorpo{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16);font-size:14px;line-height:1.5;color:#CBD5E1}
 html:root body #app#app .mtv-ecorpo p{margin:6px 0}
 html:root body #app#app .mtv-pulso{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 8px!important}
-html:root body #app#app .mtv-s10-btn{margin-left:auto!important;min-height:26px!important;height:26px!important;padding:0 9px!important;border-radius:999px!important;border:1px solid rgba(251,191,36,.42)!important;background:rgba(251,191,36,.10)!important;color:#FBBF24!important;font:700 11px system-ui!important;white-space:nowrap}
-html:root body #app#app .mtv-s10-btn.on{background:rgba(251,191,36,.24)!important;color:#FFF!important}
-html:root body #app#app .mtv-sintese{margin:6px 0 8px!important;padding:10px 12px!important;border-radius:12px!important;background:rgba(251,191,36,.06)!important;border:1px solid rgba(251,191,36,.32)!important;display:grid;gap:5px;font:500 12.5px/1.42 system-ui;color:#E2E8F0}
-html:root body #app#app .mtv-sintese b{color:#FBBF24}
+html:root body #app#app .mtv-s10-btn{margin-left:auto!important;min-height:26px!important;height:26px!important;padding:0 9px!important;border-radius:999px!important;border:1px solid var(--gf-amb-bd,rgba(251,191,36,.42))!important;background:var(--gf-amb-veu,rgba(251,191,36,.10))!important;color:var(--gf-amb-tx,#FBBF24)!important;font:700 11px system-ui!important;white-space:nowrap}
+html:root body #app#app .mtv-s10-btn.on{background:var(--gf-amb-veu,rgba(251,191,36,.24))!important;color:#FFF!important}
+html:root body #app#app .mtv-sintese{margin:6px 0 8px!important;padding:10px 12px!important;border-radius:12px!important;background:var(--gf-amb-veu,rgba(251,191,36,.06))!important;border:1px solid var(--gf-amb-bd,rgba(251,191,36,.32))!important;display:grid;gap:5px;font:500 12.5px/1.42 system-ui;color:#E2E8F0}
+html:root body #app#app .mtv-sintese b{color:var(--gf-amb-tx,#FBBF24)}
 /* v1257: Placar de Surpresas e Vencimentos B3 2026–2027 na Agenda (CLAUDE.md §1, §2, §7) */
 html:root body #app#app .mtv-ag-surp{margin:0 0 10px!important;padding:12px!important;border-radius:14px!important;background:rgba(255,255,255,.035)!important;border:1px solid rgba(148,163,184,.18)!important}
 html:root body #app#app .mtv-ag-surp-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
@@ -140,7 +140,7 @@ html:root body #app#app .mtv-vkpi span{font:600 11px system-ui;color:#94A3B8;tex
 html:root body #app#app .mtv-vkpi b{font:700 18px system-ui;color:#FFFFFF}
 html:root body #app#app .mtv-vkpi em{font:600 11.5px system-ui;font-style:normal}
 html:root body #app#app .mtv-vano{margin-top:12px;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-html:root body #app#app .mtv-vano h4{margin:0 0 6px;font:700 13px system-ui;color:#FBBF24;letter-spacing:.03em}
+html:root body #app#app .mtv-vano h4{margin:0 0 6px;font:700 13px system-ui;color:var(--gf-amb-tx,#FBBF24);letter-spacing:.03em}
 html:root body #app#app .mtv-vtab{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse;font:500 13px system-ui;font-variant-numeric:tabular-nums}
 html:root body #app#app .mtv-vtab th,html:root body #app#app .mtv-vtab td{padding:7px 4px!important;border-bottom:1px solid rgba(148,163,184,.14);border-right:0!important;text-align:right;white-space:nowrap}
 html:root body #app#app .mtv-vtab th:first-child,html:root body #app#app .mtv-vtab td:first-child{width:16%;text-align:left;color:#E2E8F0;font-weight:600;padding-left:0!important}
@@ -149,7 +149,7 @@ html:root body #app#app .mtv-vtab th:nth-child(3),html:root body #app#app .mtv-v
 html:root body #app#app .mtv-vtab th:nth-child(4),html:root body #app#app .mtv-vtab td:nth-child(4){width:22%;padding-right:0!important}
 html:root body #app#app .mtv-vtab th{font-size:10.5px;color:#64748B;text-transform:uppercase;letter-spacing:.02em}
 html:root body #app#app .mtv-vtab tr.is-pas{opacity:.42}
-html:root body #app#app .mtv-win{display:inline-block;padding:1px 4px;border-radius:5px;background:rgba(251,191,36,.16);color:#FBBF24;font:700 9.5px system-ui;font-style:normal;margin-left:2px}
+html:root body #app#app .mtv-win{display:inline-block;padding:1px 4px;border-radius:5px;background:var(--gf-amb-veu,rgba(251,191,36,.16));color:var(--gf-amb-tx,#FBBF24);font:700 9.5px system-ui;font-style:normal;margin-left:2px}
 html:root body.mtv-ag-sub #app#app #dt970-ag-week,html:root body.mtv-ag-sub #app#app #dt970-ag-bar,html:root body.mtv-ag-sub #app#app #dt970-ag-next,html:root body.mtv-ag-sub #app#app #dt962-ag-cd{display:none!important}
 /* v1260: Pulso do Mercado — Veredito, Alertas de Medo & Ganância e links entre abas (Mobile + Desktop) */
 html:root body #app#app .mtv-phero{margin:0 0 12px!important;padding:14px!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(30,41,59,.78),rgba(15,23,42,.88))!important;border:1px solid rgba(148,163,184,.22)!important;box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06)!important;display:grid;gap:10px}
@@ -160,7 +160,7 @@ html:root body #app#app .mtv-phero-hd b{font:700 14.5px system-ui;color:#F8FAFC}
 html:root body #app#app .mtv-pbdg{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font:700 11px system-ui;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
 html:root body #app#app .mtv-pbdg.g{background:rgba(16,185,129,.16);color:#34D399;border:1px solid rgba(16,185,129,.38)}
 html:root body #app#app .mtv-pbdg.r{background:rgba(244,63,94,.16);color:#FB7185;border:1px solid rgba(244,63,94,.38)}
-html:root body #app#app .mtv-pbdg.am{background:rgba(251,191,36,.16);color:#FBBF24;border:1px solid rgba(251,191,36,.38)}
+html:root body #app#app .mtv-pbdg.am{background:var(--gf-amb-veu,rgba(251,191,36,.16));color:var(--gf-amb-tx,#FBBF24);border:1px solid var(--gf-amb-bd,rgba(251,191,36,.38))}
 html:root body #app#app .mtv-phero-txt{margin:0;font:500 13px/1.45 system-ui;color:#CBD5E1}
 html:root body #app#app .mtv-phero-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:0 0 auto}
 html:root body #app#app .mtv-pbtn{min-height:34px!important;height:34px!important;padding:0 11px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.26)!important;background:rgba(255,255,255,.04)!important;color:#CBD5E1!important;font:600 12px system-ui!important;white-space:nowrap;cursor:pointer}
@@ -174,13 +174,13 @@ html:root body #app#app .mtv-plink{min-height:28px!important;height:28px!importa
 html:root body #app#app .mtv-phome{margin:0 0 10px!important;padding:10px 13px!important;border-radius:14px!important;background:linear-gradient(135deg,rgba(30,41,59,.72),rgba(15,23,42,.84))!important;border:1px solid rgba(148,163,184,.2)!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:8px 12px!important;width:100%!important;text-align:left!important;cursor:pointer;font-variant-numeric:tabular-nums}
 html:root body #app#app .mtv-phome.is-ext{border-color:rgba(244,63,94,.42)!important;background:linear-gradient(135deg,rgba(136,19,55,.26),rgba(15,23,42,.88))!important}
 html:root body #app#app .mtv-phome-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font:600 12.5px system-ui;color:#E2E8F0}
-html:root body #app#app .mtv-phome-r{font:600 12px system-ui;color:#FBBF24;white-space:nowrap;margin-left:auto}
+html:root body #app#app .mtv-phome-r{font:600 12px system-ui;color:var(--gf-amb-tx,#FBBF24);white-space:nowrap;margin-left:auto}
 html:root body #app#app .mtv-pchip{min-height:26px!important;height:26px!important;padding:0 9px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.28)!important;background:rgba(255,255,255,.05)!important;color:#E2E8F0!important;font:600 11px system-ui!important;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
 html:root body #app#app .mtv-pchip.r{border-color:rgba(244,63,94,.46)!important;background:rgba(244,63,94,.14)!important;color:#FB7185!important}
-html:root body #app#app .mtv-pchip.am{border-color:rgba(251,191,36,.46)!important;background:rgba(251,191,36,.14)!important;color:#FBBF24!important}
+html:root body #app#app .mtv-pchip.am{border-color:var(--gf-amb-bd,rgba(251,191,36,.46))!important;background:var(--gf-amb-veu,rgba(251,191,36,.14))!important;color:var(--gf-amb-tx,#FBBF24)!important}
 html:root body #app#app .mtv-pxbar{margin:0 0 10px!important;padding:9px 12px!important;border-radius:12px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;font:600 12.5px/1.35 system-ui;font-variant-numeric:tabular-nums}
 html:root body #app#app .mtv-pxbar.r{background:rgba(244,63,94,.14)!important;border:1px solid rgba(244,63,94,.4)!important;color:#FECDD3!important}
-html:root body #app#app .mtv-pxbar.am{background:rgba(251,191,36,.14)!important;border:1px solid rgba(251,191,36,.4)!important;color:#FDE68A!important}
+html:root body #app#app .mtv-pxbar.am{background:var(--gf-amb-veu,rgba(251,191,36,.14))!important;border:1px solid var(--gf-amb-bd,rgba(251,191,36,.4))!important;color:var(--gf-amb-tx,#FDE68A)!important}
 html:root body #app#app .mtv-pxbar-go{background:none!important;border:0!important;padding:0!important;color:inherit!important;font:inherit!important;text-align:left!important;cursor:pointer;flex:1 1 auto;min-width:0}
 html:root body #app#app .mtv-pxbar-x{min-width:28px!important;min-height:28px!important;border-radius:999px!important;border:0!important;background:rgba(255,255,255,.08)!important;color:inherit!important;font:700 12px system-ui!important;cursor:pointer;flex:0 0 auto}
 @media (min-width:900px){
@@ -194,7 +194,7 @@ html:root body #app#app .mtv-radar.is-ext{border-color:rgba(244,63,94,.42)!impor
 html:root body #app#app .mtv-rchip{display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;padding:3px 10px!important;border-radius:999px!important;border:1px solid rgba(148,163,184,.22)!important;background:rgba(255,255,255,.04)!important;color:#E2E8F0!important;font:600 12px system-ui!important;white-space:nowrap;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 html:root body #app#app .mtv-rchip.g{border-color:rgba(16,185,129,.4)!important;background:rgba(16,185,129,.12)!important;color:#34D399!important}
 html:root body #app#app .mtv-rchip.r{border-color:rgba(244,63,94,.45)!important;background:rgba(244,63,94,.14)!important;color:#FB7185!important}
-html:root body #app#app .mtv-rchip.am{border-color:rgba(251,191,36,.42)!important;background:rgba(251,191,36,.12)!important;color:#FBBF24!important}
+html:root body #app#app .mtv-rchip.am{border-color:var(--gf-amb-bd,rgba(251,191,36,.42))!important;background:var(--gf-amb-veu,rgba(251,191,36,.12))!important;color:var(--gf-amb-tx,#FBBF24)!important}
 html:root body #app#app .mtv-topo-r{display:flex;align-items:center;gap:8px;margin-left:auto}
 html:root body #app#app .mtv-tv.is-min{padding-bottom:10px!important}
 html:root body #app#app .mtv-tv.is-min .mtv-tela,html:root body #app#app .mtv-tv.is-min .mtv-faixa,html:root body #app#app .mtv-tv.is-min .mtv-noar{display:none!important}
@@ -211,7 +211,7 @@ html:root body #app#app .mtv-efonte>span{overflow:hidden;text-overflow:ellipsis;
 html:root body #app#app .mtv-efonte small{font-weight:500;color:var(--mut,#94A3B8)}
 html:root body #app#app .mtv-dord{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
 html:root body #app#app .mtv-dord button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:transparent;color:#94A3B8;font:600 12px system-ui;cursor:pointer}
-html:root body #app#app .mtv-dord button.on{color:#FBBF24;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
+html:root body #app#app .mtv-dord button.on{color:var(--gf-amb-tx,#FBBF24);border-color:var(--gf-amb-bd,rgba(251,191,36,.5));background:var(--gf-amb-veu,rgba(251,191,36,.12))}
 html:root body #app#app .mtv-dord .sm{margin-left:4px;font-variant-numeric:tabular-nums}
 html:root body #app#app .mtv-dmais{display:block;width:100%;min-height:40px;margin:6px 0 2px;border-radius:10px;border:1px solid var(--lg-stroke-2,rgba(255,255,255,.12));background:var(--lg-l2,rgba(255,255,255,.035));color:#E2E8F0;font:600 13px system-ui;cursor:pointer}
 @media (min-width:1024px){

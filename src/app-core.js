@@ -90149,6 +90149,19 @@ function duoPares(e) {
     errou: {},
   };
 }
+/* v1681: as cargas da Carteira (metas, velas, relatórios, radar, consenso) chegam separadas.
+   Uma só repintura para todas, e nunca enquanto a pessoa digita. */
+var __pfRepTimer = 0;
+function pfRepinta() {
+  if (__pfRepTimer || typeof tab === "undefined" || tab !== "carteiras") return;
+  __pfRepTimer = setTimeout(function () {
+    __pfRepTimer = 0;
+    if (tab !== "carteiras") return;
+    const a = document.activeElement;
+    if (a && a.closest && a.closest("#app") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return pfRepinta();
+    render();
+  }, 450);
+}
 function duoInicia(e, t) {
   if (!EN.ok) {
     enCarrega();
@@ -107403,7 +107416,7 @@ Validação do app: atenção a ` +
               }));
           }
         } catch {}
-      ((t.meta = 0), ie && (save(), tab === "carteiras" && render()));
+      ((t.meta = 0), ie && (save(), pfRepinta()));
     }
     const Me = (K) =>
       K.cl === "cripto"
@@ -107756,7 +107769,7 @@ Validação do app: atenção a ` +
           );
         ((t.vBusy = 0),
           Q.some((re) => e.tec.velas(de(re), "1d")) &&
-            ((t.radar = 0), tab === "carteiras" && render()));
+            ((t.radar = 0), pfRepinta()));
       }
     }
     function Je(K, pe) {
@@ -107956,6 +107969,8 @@ Validação do app: atenção a ` +
       (t.rel || []).find((K) => K.tipo === "consolidado") || null;
     async function rt(K) {
       if (!(t.relBusy || (t.rel && !K))) {
+        const assina = () => (t.relErr || "") + "|" + (t.rel || []).map((r) => r.id + ":" + r.gerado).join(),
+          antes = assina();
         if (((t.relBusy = 1), !t.rel))
           try {
             const pe = await idb("kv", "get", "pfrel");
@@ -107978,7 +107993,7 @@ Validação do app: atenção a ` +
               : em(pe)),
             (t.rel = t.rel || []));
         }
-        ((t.relBusy = 0), tab === "carteiras" && render());
+        ((t.relBusy = 0), assina() !== antes && pfRepinta());
       }
     }
     function dt(K) {
@@ -108411,7 +108426,7 @@ Validação do app: atenção a ` +
         (t.radar = Date.now()),
         (t.radarBusy = 0),
         save(),
-        tab === "carteiras" && render());
+        z.some(($e) => !xe.has($e.id)) && pfRepinta());
     }
     (Object.assign(window, {
       pfQAtualiza: Ie,
@@ -108763,7 +108778,7 @@ Validação do app: atenção a ` +
                 !tinhaCvm ? Promise.resolve(window.DiarioAnalisesPlus.carregarCvmReleases?.(false)) : null,
               ]).then(() => {
                 const chegou = (!tinhaCons && !!(window.DiarioConsensoBtc?.consenso || window.DiarioConsensoBtc?.btc)) || (!tinhaCvm && !!window.DiarioCvmReleases?.itens);
-                try { if (chegou && typeof tab !== "undefined" && tab === "carteiras") render(); } catch {}
+                try { if (chegou) pfRepinta(); } catch {}
               });
             }
           }
@@ -109140,7 +109155,7 @@ Validação do app: atenção a ` +
       e.cfgLido ||
         ((e.cfgLido = 1),
         pfCfgLe().then(() => {
-          tab === "carteiras" && render();
+          pfRepinta();
         }));
       let q = `<div class="pfg pfg3">${Se(
         "Relatório automático",

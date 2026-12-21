@@ -3071,13 +3071,15 @@ try {
          acendem mais "Início"/"Research" por engano; acendem "Mais", que abre o menu. */
       /* v1458: o Histórico de Trades usa a tela "dia" por baixo; o menu continua em Trades. */
       const e = et() === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : Vt[et()] || "";
-      t.innerHTML = me
+      const nav1681 = me
         .map(
           ([a, r, n]) =>
             `<button type="button" data-dt393-route="${a}" class="${e === a ? "on" : ""}" ${e === a ? 'aria-current="page"' : ""}>${p(n, 24)}<span>${r}</span></button>`,
         )
         .join("") +
         `<button type="button" data-dt393-action="menu" class="${e ? "" : "on"}" ${e ? "" : 'aria-current="page"'} aria-label="Mais telas">${p("list", 24)}<span>Mais</span></button>`;
+      /* v1681: a barra só é refeita quando muda (antes piscava a cada redesenho). */
+      if (t.__h1681 !== nav1681 || !t.firstElementChild) { t.innerHTML = nav1681; t.__h1681 = nav1681; }
     }
     function Ht() {
       (v.body.classList.remove("v4-own-ticker"),
@@ -3419,6 +3421,8 @@ try {
         u > 0 && o.remove();
       });
       let l = e.querySelector(".v4-panel");
+      /* v1681: mesmo conteúdo já na tela → não desmonta e remonta (era o pisca do Início e da Rotina). */
+      if (l && l.__h1681 === n && l.__r1681 === t && l.querySelector(".v4-page")) return;
       if (l && (t === "home" ? !!l.querySelector(".v810-home") : t === "dia" ? !!l.querySelector(".v810-day") : false)) {
         l.querySelectorAll(".v810-more").forEach((node,i) => {
           const key=String(i);
@@ -3441,6 +3445,8 @@ try {
       (s && !l.contains(s) && s.remove(),
         (l.className = "v4-panel"),
         (l.innerHTML = n),
+        (l.__h1681 = n),
+        (l.__r1681 = t),
         (t === "home" || t === "dia") && l.querySelectorAll(".v810-more").forEach((node,i) => {node.open=v810Details[t].has(String(i));}),
         v.getElementById("v419-mais")?.remove(),
         e.querySelector("#dt393-workspace")?.classList.remove("v419-recolhido"),
@@ -3536,7 +3542,9 @@ try {
           }
           return a;
         };
-      return ((e.__v420 = 1), (window.render0 = e), !0);
+      /* v1681: a nova camada herda as marcas (__vNNN) das que ela embrulha. Antes cada módulo só olhava a camada
+         mais externa e se instalava de novo a cada 700 ms: um toque chegava a rodar mais de 130 camadas. */
+      return ((Object.assign(e, t), (e.__v420 = 1)), (window.render0 = e), !0);
     }
     (v.addEventListener(
       "click",
@@ -4457,7 +4465,7 @@ doc.addEventListener('pointerleave',e=>{const c=doc.querySelector('#v421-gp .gp-
 /* ---------- montagem ---------- */
 function hook(){
   if(typeof root.render0!=='function'||root.render0.__v421)return false;
-  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};f.__v421=1;root.render0=f;return true;
+  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};Object.assign(f,prev);f.__v421=1;root.render0=f;return true;
 }
 hook();
 // o painel do Terminal é montado de forma assíncrona; confere só enquanto a aba Terminal estiver aberta
@@ -4807,7 +4815,7 @@ try {
           } catch {}
           return e;
         };
-      return ((a.__v423 = 1), (l.render0 = a), !0);
+      return ((Object.assign(a, t), (a.__v423 = 1)), (l.render0 = a), !0);
     }
     (u(), k());
     let $ = 0;
@@ -5074,7 +5082,7 @@ try {
           } catch {}
           return n;
         };
-      return ((t.__v427 = 1), (i.render0 = t), !0);
+      return ((Object.assign(t, e), (t.__v427 = 1)), (i.render0 = t), !0);
     }
     function w() {
       (T(), D());
@@ -5493,7 +5501,7 @@ try {
           }
           return a;
         };
-      return ((e.__v428 = 1), (i.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v428 = 1)), (i.render0 = e), !0);
     }
     C();
     let L = 0;
@@ -6278,7 +6286,7 @@ try {
           } catch {}
           return n;
         };
-      return ((e.__v429 = 1), (A.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v429 = 1)), (A.render0 = e), !0);
     }
     tt();
     let et = 0;
@@ -6556,7 +6564,7 @@ try {
           } catch {}
           return n;
         };
-      ((t.__v430 = 1), (l.render0 = t));
+      ((Object.assign(t, e), (t.__v430 = 1)), (l.render0 = t));
     }
     let j = 0;
     const P = setInterval(() => {
@@ -6831,7 +6839,7 @@ try {
           const r = t.apply(this, arguments);
           return (u(), r);
         };
-      ((e.__v430t = 1), (c.render0 = e));
+      ((Object.assign(e, t), (e.__v430t = 1)), (c.render0 = e));
     }
     let p = 0;
     const T = setInterval(() => {
@@ -7970,7 +7978,7 @@ try {
           } catch {}
           return e;
         };
-      ((a.__v434 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v434 = 1)), (l.render0 = a));
     }
     function g(t) {
       try {
@@ -8090,7 +8098,7 @@ try {
           const e = o.apply(this, arguments);
           return (p(), e);
         };
-      ((r.__v504 = 1), (n.render0 = r));
+      ((Object.assign(r, o), (r.__v504 = 1)), (n.render0 = r));
     }
     let s = 0;
     const u = setInterval(() => {
@@ -8763,7 +8771,7 @@ html body #app .card.g2:has(> textarea.v505-rt):not(#v505a):not(#v505b){grid-tem
           const t = e.apply(this, arguments);
           return (V(), t);
         };
-      ((o.__v505 = 1), (f.render0 = o));
+      ((Object.assign(o, e), (o.__v505 = 1)), (f.render0 = o));
     }
     let W = 0;
     const re = setInterval(() => {

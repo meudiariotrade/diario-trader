@@ -131,6 +131,8 @@
     if(tab==='home')root.__dt1469RadarVivo?.();
     // v1472: Mercado › Pulso, quem move os pontos dos índices segue o Profit aberto (sem rede).
     if(tab==='mercado')root.DiarioIndicesB3?.vivo?.();
+    // v1674: Pulso do Pregão (Risk-On, IBOV, Dólar, S&P, VIX) em Mercado › Cotações segue a mesma cotação viva.
+    if(tab==='mercado'){try{root.__dt962Pulso?.();}catch{}}
     if(!painel&&tab!=='mercado')return;
     if(root.DIARIO_DEMO||typeof navigator!=='undefined'&&navigator.onLine===false)return;
     if(Date.now()-ultimaBordaV1027<10000)return; // v1673: 10 s

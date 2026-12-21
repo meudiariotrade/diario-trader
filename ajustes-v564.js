@@ -240,7 +240,7 @@
     if (typeof root.render0 !== 'function' || root.render0.__v568) return;
     var prev = root.render0;
     var f = function () { var r = prev.apply(this, arguments); try { pintaResultado(); } catch (e) { /* sem tela */ } return r; };
-    f.__v568 = 1; root.render0 = f;
+    Object.assign(f, prev); f.__v568 = 1; root.render0 = f; // v1681: herda as marcas (cada camada se instala uma vez)
   }
   gancho(); setInterval(gancho, 2000);
   root.DiarioAjustes564 = { poll: poll, abreCapital: abreCapital };

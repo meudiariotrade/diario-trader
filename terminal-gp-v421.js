@@ -754,7 +754,7 @@ doc.addEventListener('pointerleave',e=>{const c=doc.querySelector('#v421-gp .gp-
 /* ---------- montagem ---------- */
 function hook(){
   if(typeof root.render0!=='function'||root.render0.__v421)return false;
-  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};f.__v421=1;root.render0=f;return true;
+  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};Object.assign(f,prev);f.__v421=1;root.render0=f;return true;
 }
 hook();
 // o painel do Terminal é montado de forma assíncrona; confere só enquanto a aba Terminal estiver aberta

@@ -29584,7 +29584,7 @@ try {
           } catch {}
           return n;
         };
-      return ((e.__v419 = 1), (window.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v419 = 1)), (window.render0 = e), !0);
     }
     let q = null;
     function W() {
@@ -29978,6 +29978,18 @@ try {
         }
       } catch {}
       const pick = (keys, label) => {
+        // v1674: mesma cotação da lista e do Início (Profit ao vivo → Yahoo em tempo real → TradingView).
+        const md = w.DiarioMarketData;
+        if (md && !w.DIARIO_DEMO) {
+          for (const k of keys) {
+            try {
+              if (!md.has(k)) continue;
+              const v = md.get(k);
+              const pct = v && v.d1 != null && v.d1 !== "" ? Number(v.d1) : null;
+              if (pct != null && Number.isFinite(pct)) return { label, pct };
+            } catch {}
+          }
+        }
         for (const k of keys) {
           const it = q[k];
           if (it && (it.p != null || it.c != null || it.pct != null)) {
@@ -30182,7 +30194,11 @@ try {
       syncing = true;
       try {
         const sub = subAtiva();
-        if (sub === "cq" || sub === "cot") mountCotacoes(app);
+        if (sub === "cq" || sub === "cot") {
+          mountCotacoes(app);
+          /* v1674: a barra de cotações (2 s) repinta só os números do Pulso, sem render da tela. */
+          w.__dt962Pulso = () => { const a = d.getElementById("app"); if (a && active() && d.getElementById("dt962-pulso")) mountCotacoes(a); };
+        }
         else if (sub === "nt") mountNoticias(app);
         else if (sub === "ag") mountAgenda(app);
         else if (sub === "lab" || sub === "sazus") mountAnalises(app);
@@ -30231,7 +30247,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const svgIco = (p) => `<svg class="dt966-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
     const CAM_ICO = svgIco('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>');
@@ -30476,7 +30492,7 @@ try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -31196,7 +31212,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -31403,7 +31419,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -34773,13 +34789,15 @@ try {
          acendem mais "Início"/"Research" por engano; acendem "Mais", que abre o menu. */
       /* v1458: o Histórico de Trades usa a tela "dia" por baixo; o menu continua em Trades. */
       const e = et() === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : Vt[et()] || "";
-      t.innerHTML = me
+      const nav1681 = me
         .map(
           ([a, r, n]) =>
             `<button type="button" data-dt393-route="${a}" class="${e === a ? "on" : ""}" ${e === a ? 'aria-current="page"' : ""}>${p(n, 24)}<span>${r}</span></button>`,
         )
         .join("") +
         `<button type="button" data-dt393-action="menu" class="${e ? "" : "on"}" ${e ? "" : 'aria-current="page"'} aria-label="Mais telas">${p("list", 24)}<span>Mais</span></button>`;
+      /* v1681: a barra só é refeita quando muda (antes piscava a cada redesenho). */
+      if (t.__h1681 !== nav1681 || !t.firstElementChild) { t.innerHTML = nav1681; t.__h1681 = nav1681; }
     }
     function Ht() {
       (v.body.classList.remove("v4-own-ticker"),
@@ -35121,6 +35139,8 @@ try {
         u > 0 && o.remove();
       });
       let l = e.querySelector(".v4-panel");
+      /* v1681: mesmo conteúdo já na tela → não desmonta e remonta (era o pisca do Início e da Rotina). */
+      if (l && l.__h1681 === n && l.__r1681 === t && l.querySelector(".v4-page")) return;
       if (l && (t === "home" ? !!l.querySelector(".v810-home") : t === "dia" ? !!l.querySelector(".v810-day") : false)) {
         l.querySelectorAll(".v810-more").forEach((node,i) => {
           const key=String(i);
@@ -35143,6 +35163,8 @@ try {
       (s && !l.contains(s) && s.remove(),
         (l.className = "v4-panel"),
         (l.innerHTML = n),
+        (l.__h1681 = n),
+        (l.__r1681 = t),
         (t === "home" || t === "dia") && l.querySelectorAll(".v810-more").forEach((node,i) => {node.open=v810Details[t].has(String(i));}),
         v.getElementById("v419-mais")?.remove(),
         e.querySelector("#dt393-workspace")?.classList.remove("v419-recolhido"),
@@ -35238,7 +35260,9 @@ try {
           }
           return a;
         };
-      return ((e.__v420 = 1), (window.render0 = e), !0);
+      /* v1681: a nova camada herda as marcas (__vNNN) das que ela embrulha. Antes cada módulo só olhava a camada
+         mais externa e se instalava de novo a cada 700 ms: um toque chegava a rodar mais de 130 camadas. */
+      return ((Object.assign(e, t), (e.__v420 = 1)), (window.render0 = e), !0);
     }
     (v.addEventListener(
       "click",
@@ -36159,7 +36183,7 @@ doc.addEventListener('pointerleave',e=>{const c=doc.querySelector('#v421-gp .gp-
 /* ---------- montagem ---------- */
 function hook(){
   if(typeof root.render0!=='function'||root.render0.__v421)return false;
-  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};f.__v421=1;root.render0=f;return true;
+  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};Object.assign(f,prev);f.__v421=1;root.render0=f;return true;
 }
 hook();
 // o painel do Terminal é montado de forma assíncrona; confere só enquanto a aba Terminal estiver aberta
@@ -36509,7 +36533,7 @@ try {
           } catch {}
           return e;
         };
-      return ((a.__v423 = 1), (l.render0 = a), !0);
+      return ((Object.assign(a, t), (a.__v423 = 1)), (l.render0 = a), !0);
     }
     (u(), k());
     let $ = 0;
@@ -36776,7 +36800,7 @@ try {
           } catch {}
           return n;
         };
-      return ((t.__v427 = 1), (i.render0 = t), !0);
+      return ((Object.assign(t, e), (t.__v427 = 1)), (i.render0 = t), !0);
     }
     function w() {
       (T(), D());
@@ -37195,7 +37219,7 @@ try {
           }
           return a;
         };
-      return ((e.__v428 = 1), (i.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v428 = 1)), (i.render0 = e), !0);
     }
     C();
     let L = 0;
@@ -37980,7 +38004,7 @@ try {
           } catch {}
           return n;
         };
-      return ((e.__v429 = 1), (A.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v429 = 1)), (A.render0 = e), !0);
     }
     tt();
     let et = 0;
@@ -38258,7 +38282,7 @@ try {
           } catch {}
           return n;
         };
-      ((t.__v430 = 1), (l.render0 = t));
+      ((Object.assign(t, e), (t.__v430 = 1)), (l.render0 = t));
     }
     let j = 0;
     const P = setInterval(() => {
@@ -38533,7 +38557,7 @@ try {
           const r = t.apply(this, arguments);
           return (u(), r);
         };
-      ((e.__v430t = 1), (c.render0 = e));
+      ((Object.assign(e, t), (e.__v430t = 1)), (c.render0 = e));
     }
     let p = 0;
     const T = setInterval(() => {
@@ -39672,7 +39696,7 @@ try {
           } catch {}
           return e;
         };
-      ((a.__v434 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v434 = 1)), (l.render0 = a));
     }
     function g(t) {
       try {
@@ -39792,7 +39816,7 @@ try {
           const e = o.apply(this, arguments);
           return (p(), e);
         };
-      ((r.__v504 = 1), (n.render0 = r));
+      ((Object.assign(r, o), (r.__v504 = 1)), (n.render0 = r));
     }
     let s = 0;
     const u = setInterval(() => {
@@ -40465,7 +40489,7 @@ html body #app .card.g2:has(> textarea.v505-rt):not(#v505a):not(#v505b){grid-tem
           const t = e.apply(this, arguments);
           return (V(), t);
         };
-      ((o.__v505 = 1), (f.render0 = o));
+      ((Object.assign(o, e), (o.__v505 = 1)), (f.render0 = o));
     }
     let W = 0;
     const re = setInterval(() => {
@@ -43165,7 +43189,7 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
           } catch {}
           return (O(), e);
         };
-      ((a.__v508 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v508 = 1)), (l.render0 = a));
     }
     (i.addEventListener(
       "change",
@@ -44297,7 +44321,7 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
           } catch {}
           return (Z(), t);
         };
-      ((a.__v512 = 1), (m.render0 = a));
+      ((Object.assign(a, e), (a.__v512 = 1)), (m.render0 = a));
     }
     let ye = 0;
     const Te = setInterval(() => {
@@ -44695,7 +44719,7 @@ try {
           const n = t.apply(this, arguments);
           return (w(), n);
         };
-      ((e.__v514 = 1), (d.render0 = e));
+      ((Object.assign(e, t), (e.__v514 = 1)), (d.render0 = e));
     }
     let k = 0;
     const z = setInterval(() => {
