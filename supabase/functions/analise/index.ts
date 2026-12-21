@@ -5135,7 +5135,8 @@ Deno.serve(async (req) => {
     }
 
     // ----- Giro do mercado: pré-abertura, meio do pregão e fechamento (um texto por janela, igual para todos) -----
-    if (doCron && !['giro', 'jornal', 'plantao', 'carteira_auto'].includes(b.modo)) return out({ erro: 'Não autorizado' }, 401);
+    // v1664: o agendador pede o Jornal por partes (jornal_parte e jornal_junta), como o app.
+    if (doCron && !['giro', 'jornal', 'jornal_parte', 'jornal_junta', 'plantao', 'carteira_auto'].includes(b.modo)) return out({ erro: 'Não autorizado' }, 401);
     // ----- coach: resumo do dia e relatório da semana (dados vêm do app) -----
     if (b.modo === 'coach') {
       const per = b.periodo === 'semana' ? 'semana' : b.periodo === 'mes' ? 'mes' : 'dia', dados = b.dados && typeof b.dados === 'object' ? b.dados : null;
