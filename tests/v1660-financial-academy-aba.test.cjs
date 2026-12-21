@@ -68,6 +68,14 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await expect(p.locator('#app:not(.v503-fantasma) .v596-hoje')).toBeVisible();
   // Disciplinas abrem dentro de cada academia; planejadas não têm botão.
   await abrirAcademia(painel, 'fin');
+  console.log('DIAG fin', JSON.stringify(await p.evaluate(() => {
+    const ps = [...document.querySelectorAll('.fa-acad')].map((x) => x.closest('#app') ? (x.closest('#app').className || 'app') : 'fora');
+    const d = document.querySelector('#app:not(.v503-fantasma) .fa-acad details[data-fa-acad="fin"]');
+    const b = d && d.querySelector('[aria-label="Abrir: Certificação CNPI-T"]');
+    const cad = [];
+    for (let n = b; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility !== 'visible' || n.getAttribute('aria-hidden') === 'true' || n.inert) cad.push(n.tagName + '.' + n.className + ' ' + cs.display + ' ' + cs.visibility); }
+    return { ps, open: d && d.open, btn: !!b, rect: b && b.getBoundingClientRect().toJSON(), cad, n: d && d.querySelectorAll('button').length };
+  })));
   await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Valuation' }).locator('button')).toHaveCount(0);
   await expect(painel.getByRole('button', { name: 'Abrir: Certificação CNPI-T', exact: true })).toBeVisible();
   for (const [width, height] of [[1440, 900], [390, 844], [320, 800]]) {
