@@ -73,9 +73,11 @@ test('v1080: app normaliza o material, descarta questões inválidas e não publ
  assert.doesNotMatch(src,/setInterval|rest\/v1\//,'sem polling e sem tabelas novas');
 });
 
-test('v1080: navegação ganha só a sub-aba Estúdio e o pacote inclui o módulo',()=>{
+test('v1080: o Estúdio abre pela Biblioteca (Criar material) e o pacote inclui o módulo',()=>{
  const nav=fs.readFileSync('src/domains/layers/02-carteira-e-terminal.js','utf8');
- assert.match(nav,/\["estd", "Estúdio"\]/);
+ // v1664: o Estúdio sai da barra e vira o botão "Criar material" da Biblioteca (mesma vista "estd").
+ assert.match(nav,/liv: \["liv", "cnpi", "fac", "pl", "resumos", "estd"\]/);
+ assert.match(nav,/data-dt397-view="estd">Criar material/);
  assert.ok(JSON.stringify(JSON.parse(fs.readFileSync('release.config.json','utf8'))).includes('src/studies/central-pratica.js'));
 });
 

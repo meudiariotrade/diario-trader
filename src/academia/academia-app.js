@@ -155,6 +155,10 @@
     }
     return out;
   }
+  // v1664: nomes vindos de registros antigos podem trazer um id interno (ex.: "Mentor PDF · fa7e96e8-..."); mostra só o nome.
+  function limparNome(n) {
+    return String(n || '').replace(/[·\-–:]?\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{4,}\S*/gi, '').replace(/\s{2,}/g, ' ').replace(/[\s·\-–:]+$/, '').trim();
+  }
   function resumo() {
     const e = estado(), h = hoje();
     const comEstudo = new Set();
@@ -171,7 +175,7 @@
     const ultFoco = e.foco.filter((f) => f && f.d && f.d <= h && +f.min > 0).sort((a, b) => String(a.d).localeCompare(String(b.d))).pop() || null;
     let continuar = null;
     if (ultEn && (!ultFoco || ultEn >= ultFoco.d)) continuar = { nome: 'Inglês', vista: 'ing', dia: ultEn };
-    else if (ultFoco) continuar = { nome: String(ultFoco.n || 'Estudos'), vista: 'est', dia: ultFoco.d };
+    else if (ultFoco) continuar = { nome: limparNome(ultFoco.n) || 'Estudos', vista: 'est', dia: ultFoco.d };
     return {
       hoje: h,
       sequencia: seq,
@@ -360,6 +364,54 @@ ${P} .dt1119-eq-btn{background:var(--fa-card)!important;border:1px solid var(--f
 ${P} .dt1119-eq-btn.on,${P} .dt1119-eq-btn:hover{border-color:var(--fa-accbd)!important;background:var(--fa-accbg)!important}
 ${P} .dt1323-tr-k,${P} .dt975-kicker,${P} .eco-head small,${P} .ca-head small{color:var(--fa-acc)!important;letter-spacing:.08em!important;font-weight:700!important}
 ${P} .dt1323-tr-btn.on,${P} .dt975-btn-gold{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;border-radius:10px!important;font-weight:700!important}
+/* v1664: tudo só no layout novo. Blocos antigos que repetiam o que o painel e o menu já mostram ficam fora da tela
+   (o código e os dados continuam lá; nada é apagado). */
+${P}[data-vista=est] :is(.dt1323-trilhas,.dt1119-est-quick,.dt982-est-hero,.v596-continuar,.dt397-suggestions){display:none!important}
+${P}[data-vista=est] #dt393-workspace .kv{display:none!important}
+${P}[data-vista=est] .e2fc{display:none!important}
+${P}[data-vista=est] :is(.dt1323-est-hub,.estchips,button.btn[data-estv=reg][style*="width:100%"]){display:none!important}
+/* Hoje: dois botões discretos no topo (Modo foco e Registrar estudo). */
+.fa-acad .fa-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fa-acad .fa-acoes svg{width:16px;height:16px;flex:none}
+#app .fa-acad .fa-acoes>button{min-height:44px!important;padding:0 14px!important;border-radius:12px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx)!important;font:700 14px/1 system-ui,sans-serif!important;display:inline-flex!important;align-items:center!important;gap:6px!important}
+/* Biblioteca: botão discreto Criar material ao lado dos filtros. */
+${P} .fa-criar{margin-left:auto;min-height:40px!important;padding:0 14px!important;border-radius:999px!important;background:transparent!important;border:1px dashed var(--fa-acc)!important;color:var(--fa-acctx)!important;font:700 13px/1 system-ui,sans-serif!important}
+/* Aulas: Economia do Zero como curso. */
+${P} .fa-curso{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:16px;border-radius:16px;background:var(--fa-card);border:1px solid var(--fa-bd);box-shadow:var(--fa-sombra)}
+${P} .fa-curso>div{flex:1 1 200px;min-width:0}
+${P} .fa-curso small{display:block;color:var(--fa-acc);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+${P} .fa-curso b{display:block;font-size:17px;color:var(--fa-tx);margin:2px 0 4px}
+${P} .fa-curso p{margin:0;color:var(--fa-mut);font-size:13px;line-height:1.45}
+${P} .fa-curso-btn{min-height:44px!important;padding:0 18px!important;border-radius:12px!important;border:0!important;background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;font:700 14px/1 system-ui,sans-serif!important}
+${P} [data-brain-open]{display:none!important}
+${P}:not([data-vista=liv]) .e2atalho{display:none!important}
+${P}:not([data-vista=est])>.dt982-tour-foot{display:none!important}
+${P}>.dt982-tour-foot{height:auto!important;max-height:none!important;overflow:visible!important}
+${P}:is([data-vista=estd],[data-vista=eco],[data-vista=treino]) .dt397-native-mount>header>h2{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
+/* Cabeçalho de cada tela: botão para voltar ao Hoje sempre visível. */
+${P} .dt397-native-mount>header.fa-cab{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;flex-wrap:wrap!important;margin:0 0 14px!important}
+${P} .dt397-native-mount>header.fa-cab>h2{margin:0!important;min-width:0;overflow-wrap:anywhere}
+${P} .fa-voltar{order:-1;flex:none;min-height:44px!important;height:44px!important;box-sizing:border-box!important;line-height:1!important;transform:none!important;zoom:1!important;padding:0 14px!important;border-radius:12px!important;background:var(--fa-card2)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx)!important;font:700 14px/1 system-ui,sans-serif!important;cursor:pointer}
+${P}:is([data-vista=estd],[data-vista=eco],[data-vista=treino]) .fa-voltar{order:0}
+/* Busca única do Hoje no visual novo. */
+${P} .dt1323-est-hub{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+${P} .dt1323-uni-search{width:100%!important;min-height:48px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:14px!important;color:var(--fa-tx)!important;padding:0 16px!important;font-size:15px!important}
+${P} .dt1323-uni-search::placeholder{color:var(--fa-mut)!important}
+/* Nada de texto saindo das caixas: quebra de linha em botões e títulos longos. */
+${P} :is(.de-secoes,.kc-row,.e2row,.dt982-est-acts){flex-wrap:wrap!important;overflow:visible!important}
+${P} .kc-btn{white-space:normal!important;max-width:100%!important;text-align:center}
+${P} button.btn[data-cnm=fracos]{display:block!important;height:auto!important;min-height:44px!important;white-space:normal!important;line-height:1.3!important;padding:10px 12px!important;text-align:center!important}
+${P} .dt397-native-mount :is(h1,h2,h3,b,strong,summary,p,small,span,label){overflow-wrap:anywhere}
+/* Celular: as 6 seções numa linha só, e o conteúdo com margem interna. */
+@media (max-width:1099px){
+ ${P}>.dt401-category-shell nav.dt397-category{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important;overflow:visible!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip{min-width:0!important;width:100%!important;min-height:52px!important;padding:6px 2px!important;flex-direction:column!important;justify-content:center!important;gap:3px!important;font:700 11px/1.1 system-ui,sans-serif!important;letter-spacing:-.01em!important;white-space:normal!important;text-align:center!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip>span{display:block;max-width:100%;overflow-wrap:normal;word-break:normal}
+ ${P} .dt397-native-mount{padding:14px 12px!important}
+}
+@media (max-width:480px){
+ body:has(#app .dt397-studies.dt-est-interno) .dt393-title{font-size:clamp(15px,4.6vw,20px)!important;white-space:nowrap!important}
+}
 /* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
 @media (min-width:1100px){
  ${P}{display:grid!important;grid-template-columns:228px minmax(0,1fr)!important;column-gap:22px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
@@ -443,11 +495,12 @@ ${P} .dt1323-tr-btn.on,${P} .dt975-btn-gold{background:linear-gradient(180deg,#F
       const ds = A.listarDisciplinas(a.id), at = ds.filter((d) => d.status === 'ativa').length, pa = ds.filter((d) => d.status === 'parcial').length;
       const pct = ds.length ? Math.round((at / ds.length) * 100) : 0;
       const itens = ds.map((d) => `<li class="fa-disc"><div><strong>${esc(d.nome)}</strong><span class="fa-tag ${esc(d.status)}">${esc(STATUS_TXT[d.status] || d.status)}</span></div>${btnDisciplina(d)}</li>`).join('');
+      if (!ds.length) return `<article class="fa-acad-item"><span class="fa-capa" data-cv="${esc(a.id)}">${ico(a.id)}</span><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><p class="fa-mut">Em breve.</p></article>`;
       return `<article class="fa-acad-item"><span class="fa-capa" data-cv="${esc(a.id)}">${ico(a.id)}</span><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><div class="fa-prog"><span aria-hidden="true"><i style="width:${pct}%"></i></span><small>${num(at)} de ${num(ds.length)} prontas</small></div>${pa ? `<p class="fa-mut">${num(pa)} em construção</p>` : ''}<details data-fa-acad="${esc(a.id)}"${abertos.has(a.id) ? ' open' : ''}><summary>Ver disciplinas</summary><ul class="fa-lista">${itens}</ul></details></article>`;
     }).join('');
     const kpi = (i, v, t) => `<div class="fa-kpi"><span class="fa-ico">${ico(i)}</span><div><b>${v}</b><span>${t}</span></div></div>`;
     return `<section class="fa-acad" aria-label="Painel da Financial Academy">
-<section class="fa-card fa-hero fa-larga" aria-labelledby="fa-h-resumo"><div><small>${esc(saudacao())}</small><h2 id="fa-h-resumo">Seu estudo na Financial Academy</h2><p class="fa-mut">${num(r.minSemana)} minutos nos últimos 7 dias, em ${num(diasSemana)} ${diasSemana === 1 ? 'dia' : 'dias'}.</p><span class="fa-pilula">${ico('chama')}${num(r.sequencia)} ${r.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>${anel(diasSemana, 7)}</section>
+<section class="fa-card fa-hero fa-larga" aria-labelledby="fa-h-resumo"><div><small>${esc(saudacao())}</small><h2 id="fa-h-resumo">Seu estudo na Financial Academy</h2><p class="fa-mut">${num(r.minSemana)} minutos nos últimos 7 dias, em ${num(diasSemana)} ${diasSemana === 1 ? 'dia' : 'dias'}.</p><span class="fa-pilula">${ico('chama')}${num(r.sequencia)} ${r.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</span><div class="fa-acoes"><button type="button" data-dt397-view="foco">${ico('relogio')}Modo foco</button><button type="button" data-estv="reg">+ Registrar estudo</button></div></div>${anel(diasSemana, 7)}</section>
 <div class="fa-kpis fa-larga">
 ${kpi('chama', num(r.sequencia), r.sequencia === 1 ? 'dia seguido de estudo' : 'dias seguidos de estudo')}
 ${kpi('relogio', num(r.minSemana), 'minutos nos últimos 7 dias')}
@@ -464,7 +517,7 @@ ${kpi('livro', `${num(r.ativas)} de ${num(r.total)}`, 'disciplinas já com conte
   const TELA = { titulo: 'Financial Academy', montar(raiz) { raiz.innerHTML = painelHtml(); return () => { raiz.innerHTML = ''; }; } };
   if (!A.validarTela(TELA)) return;
 
-  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1662 });
+  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1666 });
   estilos(); // o visual da aba vale em todas as telas de Estudos, não só no painel
   // O pacote carrega depois das camadas: se a aba já está aberta, refaz a tela uma vez para o painel aparecer.
   try { if (doc && typeof tab !== 'undefined' && tab === 'estudos' && typeof render === 'function') w.requestAnimationFrame(() => render()); } catch {}

@@ -25,11 +25,14 @@ test('Estudos: meta única, sessões vinculadas, navegação, biblioteca e contr
   await page.locator('[data-dt393-action="menu"]').first().click().then(()=>page.locator('#dt394-drawer [data-dt393-route="estudos"]').first().click());
   // v596/v628/v1661: 6 sub-abas (Hoje, Aulas, Biblioteca, Treino & Progresso, Replay, Cérebro IA), sem menu "+ Mais"; abre em Hoje.
   assert.equal(await app.locator('.dt397-category [data-dt397-view]').count(), 6);
-  assert.equal(await app.locator('.dt397-category [data-dt397-view="rpy"]').count(), 1);
+  // v1664: seções Hoje, Aulas, Biblioteca, Prática, Inglês e Cérebro IA (Replay entrou em Prática).
+  assert.equal(await app.locator('.dt397-category [data-dt397-view="ing"]').count(), 1);
+  assert.equal(await app.locator('.dt397-category [data-dt397-view="treino"]').count(), 1);
   assert.equal(await app.locator('.dt397-category [data-dt397-view="brain"]').count(), 1);
   await page.locator('.v503-fantasma').waitFor({ state: 'detached' });
   assert.equal(await app.locator('[data-dt401-more-toggle]').count(), 0);
-  const foco = app.locator('.dt982-est-hero [data-dt397-view="foco"]');
+  // v1664: o Modo foco fica no atalho de cima (o cartão antigo "Continuar estudo" saiu do Hoje, que já tem o painel novo).
+  const foco = app.locator('.fa-acoes [data-dt397-view="foco"]').first();
   await expect(foco).toBeVisible();
   await foco.click();
   await expect(app.locator('.dt397-studies')).toHaveAttribute('data-vista', 'foco');
@@ -40,7 +43,7 @@ test('Estudos: meta única, sessões vinculadas, navegação, biblioteca e contr
   await app.locator('[data-v514="meta"]').click();
   await expect(app.locator('#v514-meta summary')).toContainText('15 / 300');
   assert.equal(await app.locator('[data-est-meta-legado]').count(), 0);
-  assert.ok((await app.innerText()).includes('meta 5h'));
+  assert.ok((await app.locator('#dt393-workspace').textContent()).includes('meta 5h'));
 
   await app.locator('[data-estv="reg"]').first().click();
   await app.locator('#estmat').selectOption('ing');
@@ -65,7 +68,7 @@ test('Estudos: meta única, sessões vinculadas, navegação, biblioteca e contr
   assert.ok(await app.locator('.est-book-add input[type="file"]').count());
 
   await app.locator('.dt397-category [data-dt397-view="est"]').click();
-  await app.locator('.v596-sub [data-dt397-view="foco"]').click();
+  await app.locator('.fa-acoes [data-dt397-view="foco"]').click();
   assert.ok((await app.innerText()).includes('de 300 min'));
   assert.equal(await app.locator('.dt397-hero').isVisible(), false);
   await app.locator('.dt397-category [data-dt397-view="aul"]').click();
@@ -77,7 +80,7 @@ test('Estudos: meta única, sessões vinculadas, navegação, biblioteca e contr
     assert.ok(layout.scroll <= layout.width, 'Transbordamento em ' + width);
     for (const item of layout.filters) { assert.ok(item.content <= item.width + 1); assert.equal(item.wrap, 'nowrap'); }
   }
-  await app.locator('.dt397-category [data-dt397-view="desemp"]').click();
+  await app.locator('.dt397-category [data-dt397-view="treino"]').click();
   await app.locator('.v596-sub [data-dt397-view="sim"]').click();
   await app.locator('[data-e2tema]').click();
   await app.locator('[data-e2op]').first().waitFor();
