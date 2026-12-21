@@ -10,8 +10,11 @@ test('v713: sync remota usa 10 minutos e volta ao foco', () => {
 });
 test('v713: resumos só consultam quando Estudos estiver visível', () => {
   const s = read('src/domains/core/04-analises-e-estudos.js');
-  assert.match(s, /navigator\.onLine && rsTela\(\)\) rsLoad\(!0\)/);
-  assert.match(s, /\}, 45e3\)/);
+  // v1658: a consulta de 45 em 45 s saiu (CLAUDE.md proíbe polling); os resumos pendentes só são
+  // conferidos quando Estudos está visível, online e o usuário volta à tela (foco, rede ou visibilidade).
+  assert.match(s, /if \(document\.hidden \|\| !navigator\.onLine \|\| !rsTela\(\)\) return;/);
+  assert.match(s, /window\.addEventListener\("focus", rsAoVoltar\)/);
+  assert.doesNotMatch(s, /\}, 45e3\)/);
 });
 test('v713: Insiders reaparece logo abaixo de Movimentos', () => {
   const s = read('src/domains/layers/04-design-e-navegacao.js');
