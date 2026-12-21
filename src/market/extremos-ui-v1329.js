@@ -729,29 +729,52 @@
       .sort((a, b) => String(b?.dataReuniao || '').localeCompare(String(a?.dataReuniao || '')));
   }
 
+  function pontuarTextoBc(prevTxt, realTxt) {
+    const a = normBcTxt(prevTxt);
+    const b = normBcTxt(realTxt);
+    if (!a || !b) return 'pend';
+    const stop = new Set(['para', 'com', 'que', 'uma', 'mais', 'menos', 'como', 'sobre', 'entre', 'apos', 'após', 'ante', 'pelo', 'pela', 'sendo', 'esta', 'está', 'esse', 'essa', 'isso']);
+    const tokens = [...new Set(a.replace(/[^a-z0-9áéíóúâêôãõç\s-]/gi, ' ').split(/\s+/).filter((t) => t.length >= 4 && !stop.has(t)))];
+    if (!tokens.length) return a === b ? 'right' : 'partly';
+    const ratio = tokens.filter((t) => b.includes(t)).length / tokens.length;
+    return ratio >= 0.6 ? 'right' : ratio >= 0.25 ? 'partly' : 'wrong';
+  }
+
+  const BC_NOMES = {
+    COPOM: 'Copom (BCB)',
+    FOMC: 'FOMC (Fed)',
+    BOJ: 'BoJ (Japão)',
+    BCE: 'BCE (Europa)',
+    BOE: 'BoE (Reino Unido)',
+  };
+
   function renderBcScorecard() {
     if (!ST.bcDados && !ST.bcLoad) setTimeout(() => carregarBcScorecard(false), 0);
-    const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
-    const nomeBc = bc === 'FOMC' ? 'FOMC (Fed)' : 'Copom (BCB)';
+    const bc = BC_NOMES[ST.bcTab] ? ST.bcTab : 'COPOM';
+    const nomeBc = BC_NOMES[bc];
     const lista = bcListaBanco(bc);
     const rec = lista[0] || null;
+    const taxaRef = ST.bcDados?.taxas_ref?.[bc] || null;
 
     let resumoHtml = '';
     let tabelaHtml = '';
     if (rec) {
       const sc = rec.real ? pontuarBcPorCodigo(rec.prev, rec.real) : null;
+      const argSc = rec.argScore || (rec.real ? pontuarTextoBc(rec.prev?.argumentos, rec.real?.argumentos) : 'pend');
+      const gatSc = rec.gatScore || (rec.real ? pontuarTextoBc(rec.prev?.gatilhos, rec.real?.gatilhos || rec.real?.argumentos) : 'pend');
+      const tomSc = rec.tomScore || (rec.real ? pontuarTextoBc(rec.prev?.tom, rec.real?.tom) : 'pend');
       const linhas = [
-        ['Decisão', rec.prev?.decisao || '—', rec.real?.decisao || 'Aguardando divulgação', sc ? sc.decisaoScore : 'pend', true],
-        ['Placar de votos', rec.prev?.placar || '—', rec.real?.placar || 'Aguardando ata/comunicado', sc ? sc.placarScore : 'pend', true],
+        ['Decisão', rec.prev?.decisao || '—', rec.real?.decisao || 'Aguardando divulgação', sc ? sc.decisaoScore : 'pend', 'por código'],
+        ['Placar de votos', rec.prev?.placar || '—', rec.real?.placar || 'Aguardando ata/comunicado', sc ? sc.placarScore : 'pend', 'por código'],
       ];
       if (rec.prev?.argumentos || rec.real?.argumentos) {
-        linhas.push(['Argumentos centrais', rec.prev?.argumentos || '—', rec.real?.argumentos || 'Aguardando', rec.argScore || 'pend', false]);
+        linhas.push(['Argumentos centrais', rec.prev?.argumentos || '—', rec.real?.argumentos || 'Aguardando', argSc, 'texto']);
       }
       if (rec.prev?.gatilhos || rec.real?.gatilhos) {
-        linhas.push(['Gatilhos de mudança', rec.prev?.gatilhos || '—', rec.real?.gatilhos || 'Aguardando', rec.gatScore || 'pend', false]);
+        linhas.push(['Gatilhos de mudança', rec.prev?.gatilhos || '—', rec.real?.gatilhos || 'Aguardando', gatSc, 'texto']);
       }
       if (rec.prev?.tom || rec.real?.tom) {
-        linhas.push(['Tom / Guidance', rec.prev?.tom || '—', rec.real?.tom || 'Aguardando', rec.tomScore || 'pend', false]);
+        linhas.push(['Tom / Guidance', rec.prev?.tom || '—', rec.real?.tom || 'Aguardando', tomSc, 'texto']);
       }
       const cont = { right: 0, partly: 0, wrong: 0 };
       linhas.forEach((l) => { if (cont[l[3]] != null) cont[l[3]] += 1; });
@@ -762,10 +785,10 @@
       </div>`;
       tabelaHtml = `<div class="v4-tablewrap"><table class="ext1329-tbl">
         <thead><tr><th>Ponto</th><th>O que dissemos antes</th><th>O que aconteceu</th><th>Placar</th></tr></thead>
-        <tbody>${linhas.map(([p, dito, real, k, cod]) => {
+        <tbody>${linhas.map(([p, dito, real, k, tipo]) => {
           const m = BC_SCORE_META[k] || BC_SCORE_META.pend;
           return `<tr>
-            <td><b>${esc(p)}</b>${cod ? '<small class="mut" style="display:block;font-size:10px">por código</small>' : ''}</td>
+            <td><b>${esc(p)}</b><small class="mut" style="display:block;font-size:10px">${esc(tipo)}</small></td>
             <td class="sm">${esc(dito)}</td>
             <td class="sm mut">${esc(real)}</td>
             <td><span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${m.cor};background:${m.bg};border:1px solid ${m.bd}">${m.lbl}</span></td>
@@ -809,18 +832,23 @@
         </div>
       </div>` : '';
 
+    const tabsBc = [
+      ['COPOM', 'Copom'],
+      ['FOMC', 'FOMC'],
+      ['BOJ', 'BoJ'],
+      ['BCE', 'BCE'],
+      ['BOE', 'BoE'],
+    ].map(([id, lbl]) => `<button type="button" class="btn s ${bc === id ? 'on' : ''}" data-bc-tab="${id}">${lbl}</button>`).join('');
+
     return `
       <section class="v4-card" style="padding:16px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px">
           <div>
-            <small class="ext1329-kick">PRESTAÇÃO DE CONTAS · BANCOS CENTRAIS</small>
+            <small class="ext1329-kick">PRESTAÇÃO DE CONTAS · 5 BANCOS CENTRAIS</small>
             <h3 style="margin:2px 0 3px;font-size:15.5px">Placar dos Bancos Centrais · ${esc(nomeBc)}</h3>
-            <small class="mut">Decisão e placar são pontuados por código. Só conta como válido quando travado antes da decisão.</small>
+            <small class="mut">Decisão e placar são pontuados por código; argumentos, gatilhos e tom por palavras-chave oficiais.${taxaRef ? ` · Taxa ref.: <b>${esc(taxaRef.taxa)}</b> (${esc(taxaRef.data || '')})` : ''}</small>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <button type="button" class="btn s ${bc === 'COPOM' ? 'on' : ''}" data-bc-tab="COPOM">Copom (BCB)</button>
-            <button type="button" class="btn s ${bc === 'FOMC' ? 'on' : ''}" data-bc-tab="FOMC">FOMC (Fed)</button>
-          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">${tabsBc}</div>
         </div>
         ${resumoHtml}
         ${tabelaHtml}
@@ -2592,10 +2620,10 @@
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
-    if (el.dataset.bcTab) { ST.bcTab = el.dataset.bcTab === 'FOMC' ? 'FOMC' : 'COPOM'; ST.bcForm = ''; repinta(); return; }
+    if (el.dataset.bcTab) { ST.bcTab = BC_NOMES[el.dataset.bcTab] ? el.dataset.bcTab : 'COPOM'; ST.bcForm = ''; repinta(); return; }
     if ('bcForm' in el.dataset) { ST.bcForm = el.dataset.bcForm || ''; repinta(); return; }
     if (el.dataset.bcPreSave) {
-      const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+      const bc = BC_NOMES[ST.bcTab] ? ST.bcTab : 'COPOM';
       const dataReuniao = d.getElementById('bc-pre-data')?.value || new Date().toISOString().slice(0, 10);
       const decisao = (d.getElementById('bc-pre-dec')?.value || '').trim();
       const placar = (d.getElementById('bc-pre-plc')?.value || '').trim();
@@ -2617,7 +2645,7 @@
       return;
     }
     if (el.dataset.bcPosSave) {
-      const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+      const bc = BC_NOMES[ST.bcTab] ? ST.bcTab : 'COPOM';
       const decisao = (d.getElementById('bc-pos-dec')?.value || '').trim();
       const placar = (d.getElementById('bc-pos-plc')?.value || '').trim();
       const divulgadoEm = (d.getElementById('bc-pos-dt')?.value || '').trim() || new Date().toISOString();
@@ -2639,7 +2667,7 @@
       ST.bcForm = ''; repinta(); w.toast?.('Registro local removido.'); return;
     }
     if (el.dataset.bcPng || el.dataset.bcTg) {
-      const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+      const bc = BC_NOMES[ST.bcTab] ? ST.bcTab : 'COPOM';
       const rec = bcListaBanco(bc)[0];
       if (!rec) { w.toast?.('Nenhum registro para gerar card.'); return; }
       const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.bcTg ? 'Enviando…' : 'Gerando…';

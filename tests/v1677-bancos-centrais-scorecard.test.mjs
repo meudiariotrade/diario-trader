@@ -8,7 +8,7 @@ const json = JSON.parse(fs.readFileSync('dados-publicos/bancos-centrais-scorecar
 test('v1677: bancos-centrais-scorecard.json cobre COPOM e FOMC sem fabricar previsões', () => {
   assert.equal(json.schema, 1);
   const ids = json.bancos.map((b) => b.id);
-  assert.deepEqual(ids, ['COPOM', 'FOMC']);
+  assert.ok(ids.includes('COPOM') && ids.includes('FOMC'));
   assert.ok(Array.isArray(json.reunioes));
 });
 

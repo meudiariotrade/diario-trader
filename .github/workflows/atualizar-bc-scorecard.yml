@@ -1,0 +1,32 @@
+name: Placar dos Bancos Centrais (v1678)
+
+on:
+  schedule:
+    - cron: '15 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Atualizar taxas oficiais e pontuar reuniões (COPOM, FOMC, BoJ, BCE, BoE)
+        run: node scripts/atualizar-bc-scorecard.mjs
+      - name: Publicar dados-publicos/bancos-centrais-scorecard.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados-publicos/bancos-centrais-scorecard.json
+          if git diff --cached --quiet; then
+            echo "Sem alterações em bancos-centrais-scorecard.json"
+            exit 0
+          fi
+          git commit -m "dados: atualiza Placar dos Bancos Centrais (COPOM/FOMC/BoJ/BCE/BoE)"
+          git pull --rebase origin main
+          git push origin main
