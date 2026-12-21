@@ -295,35 +295,74 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     `;
   }
 
+  const GRAPH_UI = { zoom: 1, panX: 0, panY: 0, query: '', tipo: 'todos', pos: new Map() };
+
   function renderGraph(st) {
     const { nodes, edges } = st.graph;
     if (!nodes.length) {
-      return '<section class="kc-card"><p class="kc-empty">O Knowledge Graph ainda está vazio. Processe pelo menos um documento para visualizar conexões reais entre obras, autores, conceitos e disciplinas.</p></section>';
+      return '<section class="kc-card"><p class="kc-empty">O Knowledge Graph ainda está vazio. Clique em <b>Processar acervo local</b> para indexar os 6 livros da Biblioteca e os cursos completos, ou importe um PDF.</p><div class="kc-row" style="margin-top:10px"><button type="button" class="kc-btn gold" data-kc-reprocess-all="1">Indexar livros e cursos agora</button></div></section>';
     }
-    const maxNodes = nodes.slice(0, 28);
-    const pos = new Map();
-    const cx = 320, cy = 190;
-    maxNodes.forEach((n, i) => {
-      const ang = (i / maxNodes.length) * Math.PI * 2 - Math.PI / 2;
-      const rad = n.tipo === 'obra' ? 75 : n.tipo === 'disciplina' ? 120 : 155;
-      pos.set(n.id, { x: cx + Math.cos(ang) * rad * 1.4, y: cy + Math.sin(ang) * rad });
+    const q = String(GRAPH_UI.query || '').trim().toLowerCase();
+    const filtrados = nodes.filter((n) => {
+      if (GRAPH_UI.tipo !== 'todos' && n.tipo !== GRAPH_UI.tipo) return false;
+      if (q && !String(n.label || '').toLowerCase().includes(q)) return false;
+      return true;
     });
-    const colOf = (t) => t === 'obra' ? 'var(--kc-gold)' : t === 'autor' ? 'var(--kc-sky)' : t === 'disciplina' ? 'var(--kc-ok)' : 'var(--kc-tx)';
+    const maxNodes = (filtrados.length ? filtrados : nodes).slice(0, 42);
+    const cx = 360, cy = 210;
+    const byType = { obra: [], disciplina: [], autor: [], conceito: [] };
+    maxNodes.forEach((n) => (byType[n.tipo] || byType.conceito).push(n));
+    const placeRing = (arr, rx, ry, offset = 0) => {
+      arr.forEach((n, i) => {
+        if (GRAPH_UI.pos.has(n.id)) return;
+        const ang = (i / Math.max(1, arr.length)) * Math.PI * 2 - Math.PI / 2 + offset;
+        GRAPH_UI.pos.set(n.id, { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry });
+      });
+    };
+    placeRing(byType.obra, 85, 65, 0);
+    placeRing(byType.disciplina, 165, 115, 0.3);
+    placeRing(byType.autor, 235, 155, 0.6);
+    placeRing(byType.conceito, 285, 175, 0.15);
+    const idsVis = new Set(maxNodes.map((n) => n.id));
+    const edgesVis = edges.filter((e) => idsVis.has(e.from) && idsVis.has(e.to));
+    const colOf = (t) => t === 'obra' ? '#f59e0b' : t === 'autor' ? '#38bdf8' : t === 'disciplina' ? '#34d399' : '#c084fc';
     const sel = maxNodes.find((n) => n.id === STATE.selectedNodeId) || maxNodes[0];
     const rels = edges.filter((e) => e.from === sel.id || e.to === sel.id);
+    const relIds = new Set([sel.id, ...rels.map((r) => (r.from === sel.id ? r.to : r.from))]);
+    const vb = `${(-GRAPH_UI.panX / GRAPH_UI.zoom).toFixed(1)} ${(-GRAPH_UI.panY / GRAPH_UI.zoom).toFixed(1)} ${(720 / GRAPH_UI.zoom).toFixed(1)} ${(420 / GRAPH_UI.zoom).toFixed(1)}`;
+    const tipos = [['todos', 'Todos'], ['obra', 'Obras'], ['disciplina', 'Disciplinas'], ['autor', 'Autores'], ['conceito', 'Conceitos']];
     return `
-      <div class="kc-grid2">
-        <section class="kc-card">
-          <svg viewBox="0 0 640 380" class="kc-graph" role="img" aria-label="Mapa de Conhecimento">
-            ${edges.filter((e) => pos.has(e.from) && pos.has(e.to)).map((e) => {
-              const a = pos.get(e.from), b = pos.get(e.to);
-              return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="var(--kc-bd)" stroke-width="1.2"/>`;
+      <div class="kc-grid2" style="align-items:start">
+        <section class="kc-card" style="padding:12px;background:#0b1220;border-color:rgba(148,163,184,.25);color:#e2e8f0">
+          <div class="kc-row" style="justify-content:space-between;gap:8px;margin-bottom:8px">
+            <input id="kc-graph-q" type="search" value="${esc(GRAPH_UI.query)}" placeholder="Buscar nó no grafo…" style="flex:1;min-width:140px;padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.3);background:#0f172a;color:#f8fafc;font-size:12px">
+            <div class="kc-row" style="gap:4px">
+              <button type="button" class="kc-btn" data-kc-gzoom="out" aria-label="Diminuir zoom" style="padding:5px 10px;background:#1e293b;color:#f8fafc;border-color:rgba(148,163,184,.3)">−</button>
+              <button type="button" class="kc-btn" data-kc-gzoom="reset" style="padding:5px 8px;background:#1e293b;color:#f8fafc;border-color:rgba(148,163,184,.3)">${Math.round(GRAPH_UI.zoom * 100)}%</button>
+              <button type="button" class="kc-btn" data-kc-gzoom="in" aria-label="Aumentar zoom" style="padding:5px 10px;background:#1e293b;color:#f8fafc;border-color:rgba(148,163,184,.3)">+</button>
+            </div>
+          </div>
+          <div class="kc-row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            ${tipos.map(([id, lb]) => `<button type="button" class="kc-pill ${GRAPH_UI.tipo === id ? 'gold' : ''}" data-kc-gtipo="${id}" style="cursor:pointer;border:1px solid rgba(148,163,184,.28);background:${GRAPH_UI.tipo === id ? 'rgba(245,158,11,.2)' : '#111827'};color:${GRAPH_UI.tipo === id ? '#fbbf24' : '#cbd5e1'}">${lb}</button>`).join('')}
+            <span style="margin-left:auto;font-size:11px;color:#94a3b8">${maxNodes.length} nós · ${edgesVis.length} ligações · arraste nós ou o fundo</span>
+          </div>
+          <svg id="kc-graph-svg" data-kc-graph="1" viewBox="${vb}" class="kc-graph" role="img" aria-label="Mapa de Conhecimento interativo" style="width:100%;height:380px;border-radius:10px;background:radial-gradient(circle at 1px 1px,rgba(148,163,184,.18) 1px,transparent 0) 0 0/22px 22px #070d18;touch-action:none;cursor:grab;user-select:none">
+            <g id="kc-graph-edges">
+            ${edgesVis.map((e) => {
+              const a = GRAPH_UI.pos.get(e.from), b = GRAPH_UI.pos.get(e.to);
+              const hi = e.from === sel.id || e.to === sel.id;
+              return `<line data-from="${esc(e.from)}" data-to="${esc(e.to)}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${hi ? '#f59e0b' : '#334155'}" stroke-opacity="${hi ? '0.9' : '0.45'}" stroke-width="${hi ? '2' : '1.1'}"/>`;
             }).join('')}
+            </g>
+            <g id="kc-graph-nodes">
             ${maxNodes.map((n) => {
-              const p = pos.get(n.id);
+              const p = GRAPH_UI.pos.get(n.id);
               const isSel = sel && sel.id === n.id;
-              return `<g data-kc-node="${esc(n.id)}" style="cursor:pointer"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isSel ? 11 : 7}" fill="${colOf(n.tipo)}" fill-opacity="${isSel ? 0.95 : 0.72}"/><text x="${p.x.toFixed(1)}" y="${(p.y + 18).toFixed(1)}" text-anchor="middle">${esc(String(n.label).slice(0, 18))}</text></g>`;
+              const ativo = relIds.has(n.id);
+              const r = isSel ? 13 : n.tipo === 'obra' ? 10 : n.tipo === 'disciplina' ? 9 : 7;
+              return `<g data-kc-node="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" style="cursor:grab;opacity:${ativo ? 1 : 0.35}"><circle r="${r + 4}" fill="${colOf(n.tipo)}" fill-opacity="${isSel ? 0.25 : 0}"/><circle r="${r}" fill="${colOf(n.tipo)}" stroke="${isSel ? '#fef08a' : '#0f172a'}" stroke-width="${isSel ? 2.2 : 1.2}"/><text y="${r + 13}" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="${isSel ? '700' : '500'}">${esc(String(n.label).slice(0, 20))}</text></g>`;
             }).join('')}
+            </g>
           </svg>
         </section>
         <section class="kc-card">
@@ -331,7 +370,7 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
           <h3 style="margin:8px 0 6px;font-size:16px">${esc(sel.label)}</h3>
           <div style="font-size:12px;color:var(--kc-mut);margin-bottom:10px">${rels.length} conexão(ões) reais</div>
           <ul style="margin:0;padding:0;list-style:none;font-size:12px;display:flex;flex-direction:column;gap:6px">
-            ${rels.slice(0, 12).map((r) => `<li style="border-bottom:1px solid var(--kc-bd);padding-bottom:4px"><b>${esc(r.relacao)}</b> → ${esc(r.from === sel.id ? r.to : r.from)} <span class="kc-pill">${esc(r.origem)}</span></li>`).join('')}
+            ${rels.slice(0, 14).map((r) => `<li style="border-bottom:1px solid var(--kc-bd);padding-bottom:4px"><b>${esc(r.relacao)}</b> → ${esc(r.from === sel.id ? r.to : r.from)} <span class="kc-pill">${esc(r.origem)}</span></li>`).join('')}
           </ul>
         </section>
       </div>
@@ -504,23 +543,99 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     return processed;
   }
 
+  function catParaLivro(titulo) {
+    const t = String(titulo || '').toLowerCase();
+    if (/opç|hull|deriv/.test(t)) return 'Opcoes';
+    if (/renda fixa|juro|título|tesouro/.test(t)) return 'Renda_Fixa';
+    if (/cnpi|técnic|gráfic|média|fibo/.test(t)) return 'Analise_Tecnica';
+    if (/macro|econom/.test(t)) return 'Economia';
+    if (/planej|cfp|carteira/.test(t)) return 'Gestao_Risco';
+    return 'Analise_Fundamentalista';
+  }
+
+  function indexarAcervoLocal() {
+    let n = 0;
+    const bib = Array.isArray(w.BIB) ? w.BIB : [];
+    for (const lv of bib) {
+      if (!lv || !lv.t) continue;
+      const caps = Array.isArray(lv.caps) ? lv.caps : [];
+      const txt = caps.map((c) => {
+        const pts = Array.isArray(c.p) ? c.p.join(' ') : '';
+        return [c.t || '', c.r || c.resumo || '', pts].filter(Boolean).join('\n');
+      }).join('\n\n').trim();
+      const corpo = txt.length >= 120 ? txt : (lv.t + '\n' + (lv.sub || '') + '\n' + (lv.desc || '')).repeat(4);
+      const processed = processarObraLocal({
+        id: 'bib-' + String(lv.id || lv.t).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40),
+        titulo: lv.t,
+        autor: lv.a || lv.autor || '',
+        categoria: catParaLivro(lv.t),
+        tipo: 'livro',
+        texto: corpo,
+      });
+      if (processed) n++;
+    }
+    const M = w.DiarioAcademiaMercado, C = w.DiarioAcademiaCapitulos;
+    if (M && C && typeof C.get === 'function') {
+      const catTrilha = { risco: 'Gestao_Risco', opcoes: 'Opcoes', fundamentos: 'Analise_Fundamentalista', valuation: 'Analise_Fundamentalista', wyckoff: 'Analise_Tecnica', price_action: 'Analise_Tecnica' };
+      for (const tr of M.trilhas || []) {
+        if (!catTrilha[tr.id]) continue;
+        const partes = (tr.aulas || []).map((a) => {
+          const cap = C.get(a.id);
+          if (!cap) return '';
+          const secs = (cap.secoes || []).map((s) => s.t + '\n' + (s.p || []).join(' ')).join('\n');
+          return a.titulo + '\n' + secs;
+        }).filter(Boolean);
+        if (!partes.length) continue;
+        const processed = processarObraLocal({
+          id: 'curso-' + tr.id,
+          titulo: 'Curso: ' + tr.titulo,
+          autor: 'Diário de Trader',
+          categoria: catTrilha[tr.id],
+          tipo: 'artigo',
+          texto: partes.join('\n\n'),
+        });
+        if (processed) n++;
+      }
+    }
+    return n;
+  }
+
   async function reprocessarTudo() {
     if (STATE.busy) return;
     STATE.busy = true;
-    STATE.statusMsg = 'Processando documentos locais…';
+    STATE.statusMsg = 'Indexando livros da Biblioteca e cursos completos…';
     try {
+      const locais = indexarAcervoLocal();
+      let remotos = 0;
       const api = w.DiarioCerebroIA?.api;
       if (api) {
-        const res = await api({ acao: 'obras_estudio' });
-        STATE.statusMsg = (res?.obras?.length || 0) + ' obra(s) verificada(s).';
+        try {
+          const res = await api({ acao: 'obras_estudio' });
+          remotos = res?.obras?.length || 0;
+        } catch {}
       }
-      for (const doc of [...STATE.docs]) processarObraLocal(doc);
+      for (const doc of [...STATE.docs]) {
+        if (!String(doc.id).startsWith('bib-') && !String(doc.id).startsWith('curso-')) processarObraLocal(doc);
+      }
+      STATE.statusMsg = `${locais} obra(s)/curso(s) locais indexado(s)` + (remotos ? ` · ${remotos} obra(s) do acervo verificada(s).` : '.');
     } catch (e) {
       STATE.statusMsg = 'Falha ao ler acervo: ' + String(e?.message || e);
     } finally {
       STATE.busy = false;
       refresh();
     }
+  }
+
+  let drag = null;
+  function applyGraphViewBox(svg) {
+    if (!svg) return;
+    svg.setAttribute('viewBox', `${(-GRAPH_UI.panX / GRAPH_UI.zoom).toFixed(1)} ${(-GRAPH_UI.panY / GRAPH_UI.zoom).toFixed(1)} ${(720 / GRAPH_UI.zoom).toFixed(1)} ${(420 / GRAPH_UI.zoom).toFixed(1)}`);
+  }
+  function svgPt(svg, ev) {
+    const r = svg.getBoundingClientRect();
+    const vx = -GRAPH_UI.panX / GRAPH_UI.zoom, vy = -GRAPH_UI.panY / GRAPH_UI.zoom;
+    const vw = 720 / GRAPH_UI.zoom, vh = 420 / GRAPH_UI.zoom;
+    return { x: vx + ((ev.clientX - r.left) / Math.max(1, r.width)) * vw, y: vy + ((ev.clientY - r.top) / Math.max(1, r.height)) * vh };
   }
 
   if (d) {
@@ -542,8 +657,24 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
         if (STATE.legacyMode) w.DiarioCerebroIA?.enter?.();
         return;
       }
+      const gZoom = e.target.closest('[data-kc-gzoom]');
+      if (gZoom) {
+        const z = gZoom.dataset.kcGzoom;
+        if (z === 'in') GRAPH_UI.zoom = Math.min(2.6, +(GRAPH_UI.zoom * 1.25).toFixed(2));
+        else if (z === 'out') GRAPH_UI.zoom = Math.max(0.5, +(GRAPH_UI.zoom / 1.25).toFixed(2));
+        else { GRAPH_UI.zoom = 1; GRAPH_UI.panX = 0; GRAPH_UI.panY = 0; GRAPH_UI.pos.clear(); }
+        refresh();
+        return;
+      }
+      const gTipo = e.target.closest('[data-kc-gtipo]');
+      if (gTipo) { GRAPH_UI.tipo = gTipo.dataset.kcGtipo; refresh(); return; }
       const nodeEl = e.target.closest('[data-kc-node]');
-      if (nodeEl) { STATE.selectedNodeId = nodeEl.dataset.kcNode; refresh(); return; }
+      if (nodeEl) {
+        if (drag && drag.moved) return;
+        STATE.selectedNodeId = nodeEl.dataset.kcNode;
+        refresh();
+        return;
+      }
       const recBtn = e.target.closest('[data-kc-rec]');
       if (recBtn) { decidirRecomendacao(recBtn.dataset.kcRecId, recBtn.dataset.kcRec); refresh(); return; }
       if (e.target.closest('[data-kc-search]')) {
@@ -571,6 +702,50 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
         if (doc) { processarObraLocal(doc); refresh(); }
       }
     });
+    d.addEventListener('pointerdown', (e) => {
+      const svg = e.target.closest?.('#kc-graph-svg');
+      if (!svg) return;
+      const nodeEl = e.target.closest?.('[data-kc-node]');
+      if (nodeEl) {
+        const id = nodeEl.dataset.kcNode;
+        const p = GRAPH_UI.pos.get(id) || { x: 360, y: 210 };
+        const pt = svgPt(svg, e);
+        drag = { kind: 'node', id, nodeEl, svg, dx: p.x - pt.x, dy: p.y - pt.y, startX: e.clientX, startY: e.clientY, moved: false };
+      } else {
+        drag = { kind: 'pan', svg, panX0: GRAPH_UI.panX, panY0: GRAPH_UI.panY, startX: e.clientX, startY: e.clientY, moved: false };
+      }
+      try { svg.setPointerCapture(e.pointerId); } catch {}
+    });
+    d.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (dist > 3) drag.moved = true;
+      if (drag.kind === 'node') {
+        const pt = svgPt(drag.svg, e);
+        const np = { x: pt.x + drag.dx, y: pt.y + drag.dy };
+        GRAPH_UI.pos.set(drag.id, np);
+        drag.nodeEl.setAttribute('transform', `translate(${np.x.toFixed(1)},${np.y.toFixed(1)})`);
+        drag.svg.querySelectorAll('#kc-graph-edges line').forEach((ln) => {
+          if (ln.dataset.from === drag.id) { ln.setAttribute('x1', np.x.toFixed(1)); ln.setAttribute('y1', np.y.toFixed(1)); }
+          if (ln.dataset.to === drag.id) { ln.setAttribute('x2', np.x.toFixed(1)); ln.setAttribute('y2', np.y.toFixed(1)); }
+        });
+      } else {
+        const r = drag.svg.getBoundingClientRect();
+        const sx = 720 / Math.max(1, r.width), sy = 420 / Math.max(1, r.height);
+        GRAPH_UI.panX = drag.panX0 + (e.clientX - drag.startX) * sx;
+        GRAPH_UI.panY = drag.panY0 + (e.clientY - drag.startY) * sy;
+        applyGraphViewBox(drag.svg);
+      }
+    });
+    d.addEventListener('pointerup', () => { if (drag) { const d0 = drag; setTimeout(() => { if (drag === d0) drag = null; }, 20); } });
+    d.addEventListener('input', (e) => {
+      if (e.target.id === 'kc-graph-q') {
+        GRAPH_UI.query = e.target.value;
+        refresh();
+        const el = d.getElementById('kc-graph-q');
+        if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
+      }
+    });
     d.addEventListener('change', (e) => {
       if (e.target.id === 'kc-cat-sel') { STATE.category = e.target.value; refresh(); }
       if (e.target.id === 'kc-cfg-storage') { salvarConfig({ armazenamento: e.target.value }); }
@@ -581,11 +756,12 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     VERSAO,
     PANELS,
     view,
-    enter: () => { refresh(); },
+    enter: () => { if (!STATE.docs.length) indexarAcervoLocal(); refresh(); },
     leave: () => { if (STATE.worker) { try { STATE.worker.terminate(); } catch {} STATE.worker = null; } },
     setPanel,
     getState: () => ({ ...STATE }),
     processarObraLocal,
+    indexarAcervoLocal,
     listarRecomendacoes,
     addRecomendacao,
     decidirRecomendacao,

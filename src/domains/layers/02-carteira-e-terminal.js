@@ -2376,6 +2376,153 @@ try {
       const feitos = temas.filter((x) => prog[x.id]).length;
       return `<section class="fa-curso" aria-label="Curso Economia do Zero"><div><small>Curso</small><b>Economia do Zero</b><p>Juros, inflação, câmbio e fundamentos em linguagem direta${temas.length ? ` · ${feitos} de ${temas.length} temas` : ""}.</p></div><button type="button" class="fa-curso-btn" data-dt397-view="econ">Abrir curso</button></section>`;
     }
+    /* v1670: Vitrine de todos os 13 cursos (69 aulas) direto em Aulas, com capas editoriais e progresso real. */
+    function cursosAcademia1670() {
+      const A = tenta598(() => window.DiarioAcademiaMercado, null);
+      if (!A || !Array.isArray(A.trilhas) || !A.trilhas.length) return "";
+      const CAPS = new Set(["risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action"]);
+      const PAL = {
+        tecnica: ["#0f2942", "#1d4ed8", "AT"],
+        price_action: ["#1e1b4b", "#4f46e5", "PA"],
+        wyckoff: ["#132a13", "#2d6a4f", "WK"],
+        mercado: ["#1f2937", "#475569", "MF"],
+        fundamentos: ["#1c1917", "#b45309", "AF"],
+        valuation: ["#2c1810", "#d97706", "VL"],
+        investimentos: ["#0d3b38", "#0f766e", "IN"],
+        intermercados: ["#172554", "#0284c7", "IM"],
+        risco: ["#3b0f1c", "#be123c", "GR"],
+        opcoes: ["#2e1065", "#7c3aed", "OP"],
+        quant: ["#0c2d48", "#0891b2", "QT"],
+        psicologia: ["#3b1d2e", "#9d174d", "PS"],
+        universidade_commodities: ["#2b2110", "#ca8a04", "CM"],
+      };
+      const GRUPOS = [
+        ["Análise Técnica & Leitura de Mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
+        ["Fundamentos, Valuation & Alocação", ["fundamentos", "valuation", "investimentos", "intermercados"]],
+        ["Risco, Opções, Quant & Commodities", ["risco", "opcoes", "quant", "psicologia", "universidade_commodities"]],
+      ];
+      const owner = tenta598(() => (typeof SESS !== "undefined" && SESS?.uid) || "local", "local");
+      const prog = tenta598(() => A.progresso(owner) || {}, {});
+      const porId = new Map(A.trilhas.map((t) => [t.id, t]));
+      const card = (t) => {
+        const [c1, c2, sig] = PAL[t.id] || ["#1e293b", "#475569", "FA"];
+        const total = t.aulas.length;
+        const feitos = t.aulas.filter((a) => prog[a.id]).length;
+        const pct = total ? Math.round((feitos / total) * 100) : 0;
+        const completo = CAPS.has(t.id);
+        return `<button type="button" class="fa-cv-card" data-fa-abrir-trilha="${c(t.id)}" aria-label="${c(t.titulo)} — ${total} aulas">
+          <span class="fa-cv-cover" style="background:linear-gradient(135deg,${c1} 0%,${c2} 100%)">
+            <span class="fa-cv-sig">${c(sig)}</span>
+            ${completo ? '<span class="fa-cv-badge">CAPÍTULOS</span>' : ""}
+            <span class="fa-cv-n">${total} aulas</span>
+          </span>
+          <span class="fa-cv-body">
+            <b>${c(t.titulo)}</b>
+            <small>${feitos} de ${total} concluídas</small>
+            <i class="fa-cv-bar"><em style="width:${pct}%"></em></i>
+          </span>
+        </button>`;
+      };
+      const secs = GRUPOS.map(([nome, ids]) => {
+        const lista = ids.map((id) => porId.get(id)).filter(Boolean);
+        if (!lista.length) return "";
+        return `<div class="fa-cv-grp"><h4>${c(nome)}</h4><div class="fa-cv-grid">${lista.map(card).join("")}</div></div>`;
+      }).join("");
+      return `<section class="fa-cv-wrap" aria-label="Cursos da Financial Academy">
+        <style id="fa-cv1670-css">
+          .fa-cv-wrap{margin:16px 0 20px;display:grid;gap:16px}
+          .fa-cv-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+          .fa-cv-head h3{margin:0;font-size:17px;color:var(--tx)}
+          .fa-cv-head small{font-size:12px;color:var(--mut,#8a94a6)}
+          .fa-cv-grp h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut,#8a94a6)}
+          .fa-cv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+          @media(min-width:760px){.fa-cv-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
+          .fa-cv-card{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:12px;overflow:hidden;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--card,rgba(255,255,255,.04));cursor:pointer;color:inherit;font:inherit;transition:transform .15s ease,border-color .15s ease}
+          .fa-cv-card:hover,.fa-cv-card:focus-visible{transform:translateY(-1px);border-color:rgba(217,119,6,.65);outline:none}
+          .fa-cv-cover{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:86px;padding:10px;color:#fff;overflow:hidden}
+          .fa-cv-cover::after{content:"";position:absolute;right:-18px;bottom:-22px;width:72px;height:72px;border-radius:999px;border:10px solid rgba(255,255,255,.12);pointer-events:none}
+          .fa-cv-sig{font-size:22px;font-weight:800;letter-spacing:.04em;opacity:.92;line-height:1}
+          .fa-cv-badge{position:absolute;top:8px;right:8px;font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(4px)}
+          .fa-cv-n{font-size:11px;opacity:.9}
+          .fa-cv-body{display:grid;gap:4px;padding:10px;min-width:0}
+          .fa-cv-body b{font-size:13px;line-height:1.25;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+          .fa-cv-body small{font-size:11px;color:var(--mut,#8a94a6)}
+          .fa-cv-bar{display:block;height:4px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden;margin-top:2px}
+          .fa-cv-bar em{display:block;height:100%;background:linear-gradient(90deg,#d97706,#f59e0b);border-radius:999px}
+        </style>
+        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 25 capítulos completos</small></div>
+        ${secs}
+      </section>`;
+    }
+    if (!window.__faCv1670Bound) {
+      window.__faCv1670Bound = true;
+      document.addEventListener("click", (ev) => {
+        const btn = ev.target?.closest?.("[data-fa-abrir-trilha]");
+        if (!btn) return;
+        const tid = btn.getAttribute("data-fa-abrir-trilha") || "todos";
+        try {
+          const st = window.CentralPratica?._estado;
+          if (st) { st.material = null; st.secao = "academia"; st.academia = { trilha: tid, aula: null }; }
+          if (typeof ESV !== "undefined") ESV = "estd";
+          if (typeof tab !== "undefined") tab = "estudos";
+          if (typeof render === "function") render();
+          try { window.scrollTo(0, 0); } catch {}
+        } catch {}
+      });
+    }
+    /* v1670: Estante visual com capas editoriais dos 6 livros da Biblioteca (estilo IMG_3315, 100% offline). */
+    function livrosCapas1670() {
+      const bib = tenta598(() => (Array.isArray(window.BIB) ? window.BIB : []), []);
+      if (!bib.length) return "";
+      const PAL_LV = [
+        ["#0f2942", "#2563eb", "OP"],
+        ["#1c1917", "#b45309", "CT"],
+        ["#0d3b38", "#059669", "MC"],
+        ["#2e1065", "#7c3aed", "RF"],
+        ["#3b0f1c", "#be123c", "CF"],
+        ["#172554", "#0891b2", "AR"],
+      ];
+      const lidos = tenta598(() => (typeof S !== "undefined" && S?.ax?.estLidos) || {}, {});
+      const cards = bib.slice(0, 8).map((lv, i) => {
+        const [c1, c2, sig] = PAL_LV[i % PAL_LV.length];
+        const titulo = String(lv?.t || lv?.titulo || "Livro");
+        const autor = String(lv?.a || lv?.autor || "Acervo Diário de Trader");
+        const nCaps = Array.isArray(lv?.caps) ? lv.caps.length : 0;
+        const feitos = nCaps ? lv.caps.filter((cap, ci) => lidos[cap?.id || (i + "-" + ci)]).length : 0;
+        const pct = nCaps ? Math.round((feitos / nCaps) * 100) : 0;
+        return `<article class="fa-bk-card">
+          <div class="fa-bk-cover" style="background:linear-gradient(160deg,${c1} 0%,${c2} 100%)">
+            <span class="fa-bk-spine" aria-hidden="true"></span>
+            <span class="fa-bk-sig">${c(sig)}</span>
+            <b class="fa-bk-ct">${c(titulo.slice(0, 44))}</b>
+            <small class="fa-bk-ca">${c(autor.slice(0, 28))}</small>
+          </div>
+          <div class="fa-bk-meta">
+            <b>${c(titulo)}</b>
+            <small>${nCaps ? `${nCaps} cap. · ${pct}%` : "Acervo"}</small>
+            <i class="fa-cv-bar"><em style="width:${pct}%"></em></i>
+          </div>
+        </article>`;
+      }).join("");
+      return `<section class="fa-bk-wrap" aria-label="Estante com capas dos livros">
+        <style id="fa-bk1670-css">
+          .fa-bk-wrap{margin:4px 0 18px;display:grid;gap:10px}
+          .fa-bk-wrap h3{margin:0;font-size:15px;color:var(--tx)}
+          .fa-bk-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+          .fa-bk-card{flex:0 0 132px;display:grid;gap:6px;scroll-snap-align:start}
+          .fa-bk-cover{position:relative;height:168px;border-radius:10px 12px 12px 10px;padding:12px 10px 12px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.22);overflow:hidden}
+          .fa-bk-spine{position:absolute;left:0;top:0;bottom:0;width:7px;background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(255,255,255,.18),rgba(0,0,0,.15))}
+          .fa-bk-sig{font-size:11px;font-weight:800;letter-spacing:.1em;opacity:.8}
+          .fa-bk-ct{font-size:12px;line-height:1.25;font-weight:700;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+          .fa-bk-ca{font-size:9px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .fa-bk-meta{display:grid;gap:2px}
+          .fa-bk-meta b{font-size:11px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .fa-bk-meta small{font-size:10px;color:var(--mut,#8a94a6)}
+        </style>
+        <div class="fa-cv-head"><h3>Estante</h3><small>${bib.length} livros com capas</small></div>
+        <div class="fa-bk-row">${cards}</div>
+      </section>`;
+    }
     function grupo596(v) {
       return Object.keys(GRUPOS596).find((g) => GRUPOS596[g].includes(v)) || "est";
     }
@@ -2820,7 +2967,7 @@ try {
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
       </div>
       ${sub596()}
-      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? cursoEco1664() : ""}${hoje596}</section>
+      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? cursoEco1664() + cursosAcademia1670() : ""}${w === "liv" ? livrosCapas1670() : ""}${hoje596}</section>
       <details class="v4-card dt982-tour-foot" style="padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--gold,#C9A66B)">🎬 Tour Guiado do App no PC (Vídeo com Áudio)</summary><div style="margin-top:10px"><video controls playsinline preload="metadata" style="width:100%;max-height:460px;border-radius:10px;background:#000" src="assets/tour-pc.mp4"></video><p class="sm mut" style="margin:8px 0 0">Guia completo narrado em português mostrando cada tela, checklist, lançamento de operações, Research, Conselho de IA e Carteira.</p></div></details>
     </div>`;
     }
