@@ -11,7 +11,7 @@
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
   const LS_KEY = 'diario-extremos-cache-v1456';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit', vcDados: null, vcLoad: false, vcErro: '', cmDados: null, cmLoad: false, cmErro: '', cmStep: 1 };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit', vcDados: null, vcLoad: false, vcErro: '', cmDados: null, cmLoad: false, cmErro: '', cmStep: 1, bcTab: 'COPOM', bcDados: null, bcLoad: false, bcForm: '' };
 
   if (d.head && !d.getElementById('ext1557-fix-css')) {
     const st = d.createElement('style');
@@ -651,7 +651,230 @@
       <section class="v4-card">
         ${proxBanner}
         <div class="mt1341-ult-grid">${ultHtml || '<p class="mut sm">Sem dados de choques macro.</p>'}</div>
+      </section>
+      ${renderBcScorecard()}`;
+  }
+
+  /* ---------- v1677: Placar dos Bancos Centrais (Pré-Reunião × Pós-Reunião · Zero Supabase) ---------- */
+  const BC_LS_KEY = 'dt-bc-scorecard-v1677';
+  const BC_JSON_URLS = [
+    'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/bancos-centrais-scorecard.json',
+    './dados-publicos/bancos-centrais-scorecard.json',
+  ];
+  const BC_SCORE_META = {
+    right:  { lbl: 'Certo',   cor: '#10b981', bg: 'rgba(16,185,129,.12)', bd: 'rgba(16,185,129,.42)' },
+    partly: { lbl: 'Parcial', cor: '#f59e0b', bg: 'rgba(245,158,11,.12)', bd: 'rgba(245,158,11,.42)' },
+    wrong:  { lbl: 'Errado',  cor: '#f43f5e', bg: 'rgba(244,63,94,.12)',  bd: 'rgba(244,63,94,.42)' },
+    pend:   { lbl: 'Pendente', cor: '#94a3b8', bg: 'rgba(148,163,184,.10)', bd: 'rgba(148,163,184,.30)' },
+  };
+
+  function normBcTxt(s) {
+    return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function pontuarBcPorCodigo(prev, real) {
+    const tPrev = Date.parse(prev?.travadoEm || '');
+    const tReal = Date.parse(real?.divulgadoEm || '');
+    const valido = Number.isFinite(tPrev) && Number.isFinite(tReal) ? tPrev < tReal : false;
+    const decPrev = normBcTxt(prev?.decisao);
+    const decReal = normBcTxt(real?.decisao);
+    const plcPrev = String(prev?.placar || '').replace(/\s+/g, '');
+    const plcReal = String(real?.placar || '').replace(/\s+/g, '');
+    const decisaoScore = (!decPrev || !decReal) ? 'pend' : (decPrev === decReal ? 'right' : 'wrong');
+    const placarScore = (!plcPrev || !plcReal) ? 'pend' : (plcPrev === plcReal ? 'right' : 'wrong');
+    return { valido, decisaoScore, placarScore };
+  }
+
+  function lerBcLocal() {
+    try {
+      const a = JSON.parse(localStorage.getItem(BC_LS_KEY) || '[]');
+      return Array.isArray(a) ? a : [];
+    } catch { return []; }
+  }
+
+  function salvarBcLocal(arr) {
+    try { localStorage.setItem(BC_LS_KEY, JSON.stringify(arr.slice(0, 40))); } catch {}
+  }
+
+  async function carregarBcScorecard(force = false) {
+    if (ST.bcLoad) return ST.bcDados;
+    if (!force && ST.bcDados) return ST.bcDados;
+    ST.bcLoad = true;
+    try {
+      for (const u of BC_JSON_URLS) {
+        try {
+          const url = force ? u + (u.includes('?') ? '&' : '?') + '_t=' + Date.now() : u;
+          const r = await fetch(url, { cache: force ? 'no-store' : 'default' });
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (Array.isArray(j?.reunioes)) {
+            ST.bcDados = j;
+            return ST.bcDados;
+          }
+        } catch {}
+      }
+      if (!ST.bcDados) ST.bcDados = { schema: 1, reunioes: [] };
+    } finally {
+      ST.bcLoad = false;
+      if (ST.modo === 'cenarios') repinta();
+    }
+    return ST.bcDados;
+  }
+
+  function bcListaBanco(bc) {
+    const pub = Array.isArray(ST.bcDados?.reunioes) ? ST.bcDados.reunioes : [];
+    const loc = lerBcLocal();
+    return [...loc, ...pub]
+      .filter((r) => String(r?.banco || '').toUpperCase() === bc)
+      .sort((a, b) => String(b?.dataReuniao || '').localeCompare(String(a?.dataReuniao || '')));
+  }
+
+  function renderBcScorecard() {
+    if (!ST.bcDados && !ST.bcLoad) setTimeout(() => carregarBcScorecard(false), 0);
+    const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+    const nomeBc = bc === 'FOMC' ? 'FOMC (Fed)' : 'Copom (BCB)';
+    const lista = bcListaBanco(bc);
+    const rec = lista[0] || null;
+
+    let resumoHtml = '';
+    let tabelaHtml = '';
+    if (rec) {
+      const sc = rec.real ? pontuarBcPorCodigo(rec.prev, rec.real) : null;
+      const linhas = [
+        ['Decisão', rec.prev?.decisao || '—', rec.real?.decisao || 'Aguardando divulgação', sc ? sc.decisaoScore : 'pend', true],
+        ['Placar de votos', rec.prev?.placar || '—', rec.real?.placar || 'Aguardando ata/comunicado', sc ? sc.placarScore : 'pend', true],
+      ];
+      if (rec.prev?.argumentos || rec.real?.argumentos) {
+        linhas.push(['Argumentos centrais', rec.prev?.argumentos || '—', rec.real?.argumentos || 'Aguardando', rec.argScore || 'pend', false]);
+      }
+      if (rec.prev?.gatilhos || rec.real?.gatilhos) {
+        linhas.push(['Gatilhos de mudança', rec.prev?.gatilhos || '—', rec.real?.gatilhos || 'Aguardando', rec.gatScore || 'pend', false]);
+      }
+      if (rec.prev?.tom || rec.real?.tom) {
+        linhas.push(['Tom / Guidance', rec.prev?.tom || '—', rec.real?.tom || 'Aguardando', rec.tomScore || 'pend', false]);
+      }
+      const cont = { right: 0, partly: 0, wrong: 0 };
+      linhas.forEach((l) => { if (cont[l[3]] != null) cont[l[3]] += 1; });
+      resumoHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0">
+        <span style="font-size:11.5px;font-weight:700">Reunião ${esc(rec.dataReuniao || '—')}</span>
+        ${sc ? `<span style="font-size:10.5px;padding:2px 7px;border-radius:99px;border:1px solid ${sc.valido ? 'rgba(16,185,129,.4)' : 'rgba(244,63,94,.4)'};color:${sc.valido ? '#10b981' : '#f43f5e'}">${sc.valido ? '✓ Travado antes da decisão' : '⚠ Pós-data (não conta no histórico)'}</span>` : '<span class="mut" style="font-size:11px">Pré-reunião travada — aguardando resultado</span>'}
+        <small class="mut">${cont.right} certo(s) · ${cont.partly} parcial(is) · ${cont.wrong} errado(s)</small>
+      </div>`;
+      tabelaHtml = `<div class="v4-tablewrap"><table class="ext1329-tbl">
+        <thead><tr><th>Ponto</th><th>O que dissemos antes</th><th>O que aconteceu</th><th>Placar</th></tr></thead>
+        <tbody>${linhas.map(([p, dito, real, k, cod]) => {
+          const m = BC_SCORE_META[k] || BC_SCORE_META.pend;
+          return `<tr>
+            <td><b>${esc(p)}</b>${cod ? '<small class="mut" style="display:block;font-size:10px">por código</small>' : ''}</td>
+            <td class="sm">${esc(dito)}</td>
+            <td class="sm mut">${esc(real)}</td>
+            <td><span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${m.cor};background:${m.bg};border:1px solid ${m.bd}">${m.lbl}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>`;
+    } else {
+      tabelaHtml = `<p class="sm mut" style="margin:8px 0 0">Nenhuma previsão travada ainda para <b>${esc(nomeBc)}</b>. Clique em <b>+ Pré-reunião</b> para registrar antes da próxima decisão — nenhuma previsão passada é inventada.</p>`;
+    }
+
+    const formPre = ST.bcForm === 'pre' ? `
+      <div style="margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.25));display:grid;gap:8px">
+        <b style="font-size:12.5px">Travar pré-reunião · ${esc(nomeBc)}</b>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+          <label class="sm">Data da reunião<input id="bc-pre-data" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+          <label class="sm">Decisão esperada<input id="bc-pre-dec" placeholder="ex.: manter, corte 25 bps"></label>
+          <label class="sm">Placar esperado<input id="bc-pre-plc" placeholder="ex.: 7-2 ou 9-0"></label>
+        </div>
+        <label class="sm">Argumentos centrais<input id="bc-pre-arg" placeholder="Resumo curto do porquê"></label>
+        <label class="sm">Gatilhos de mudança<input id="bc-pre-gat" placeholder="ex.: CPI > 3,8% ou IPCA serviços"></label>
+        <label class="sm">Tom esperado do comunicado<input id="bc-pre-tom" placeholder="ex.: neutro, hawkish, dovish"></label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn s" data-bc-pre-save="1">Salvar e travar agora</button>
+          <button type="button" class="btn s" data-bc-form="">Cancelar</button>
+        </div>
+      </div>` : '';
+
+    const formPos = (ST.bcForm === 'pos' && rec) ? `
+      <div style="margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.25));display:grid;gap:8px">
+        <b style="font-size:12.5px">Conferir resultado oficial · ${esc(nomeBc)} (${esc(rec.dataReuniao || '')})</b>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+          <label class="sm">Decisão real<input id="bc-pos-dec" value="${esc(rec.real?.decisao || '')}" placeholder="ex.: manter, corte 25 bps"></label>
+          <label class="sm">Placar real<input id="bc-pos-plc" value="${esc(rec.real?.placar || '')}" placeholder="ex.: 5-4"></label>
+          <label class="sm">Data/hora oficial (UTC)<input id="bc-pos-dt" type="text" value="${esc(rec.real?.divulgadoEm || new Date().toISOString())}"></label>
+        </div>
+        <label class="sm">Resumo do comunicado / argumentos<input id="bc-pos-arg" value="${esc(rec.real?.argumentos || '')}" placeholder="O que o BC enfatizou de fato"></label>
+        <label class="sm">Tom / Guidance real<input id="bc-pos-tom" value="${esc(rec.real?.tom || '')}" placeholder="ex.: manteve porta aberta para alta"></label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn s" data-bc-pos-save="1">Pontuar por código</button>
+          <button type="button" class="btn s" data-bc-form="">Cancelar</button>
+        </div>
+      </div>` : '';
+
+    return `
+      <section class="v4-card" style="padding:16px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div>
+            <small class="ext1329-kick">PRESTAÇÃO DE CONTAS · BANCOS CENTRAIS</small>
+            <h3 style="margin:2px 0 3px;font-size:15.5px">Placar dos Bancos Centrais · ${esc(nomeBc)}</h3>
+            <small class="mut">Decisão e placar são pontuados por código. Só conta como válido quando travado antes da decisão.</small>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button type="button" class="btn s ${bc === 'COPOM' ? 'on' : ''}" data-bc-tab="COPOM">Copom (BCB)</button>
+            <button type="button" class="btn s ${bc === 'FOMC' ? 'on' : ''}" data-bc-tab="FOMC">FOMC (Fed)</button>
+          </div>
+        </div>
+        ${resumoHtml}
+        ${tabelaHtml}
+        ${formPre}
+        ${formPos}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+          <button type="button" class="btn s" data-bc-form="pre">+ Pré-reunião</button>
+          ${rec ? '<button type="button" class="btn s" data-bc-form="pos">Conferir resultado</button>' : ''}
+          ${rec ? `<button type="button" class="btn s" data-bc-png="1">${ICO.baixar}Baixar card</button><button type="button" class="btn s" data-bc-tg="1">${ICO.enviar}Telegram</button>` : ''}
+          ${rec && rec.local ? `<button type="button" class="btn s" data-bc-del="${esc(rec.id)}">Remover</button>` : ''}
+        </div>
       </section>`;
+  }
+
+  function gerarCardBcScorecardPng(bc, rec) {
+    const W = 1080, H = 1350;
+    const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0b1020'); g.addColorStop(1, '#131d33');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    const sc = rec.real ? pontuarBcPorCodigo(rec.prev, rec.real) : null;
+    c.fillStyle = '#c9a66b'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText(`DIÁRIO DE TRADER · ${bc} · PLACAR AUDITÁVEL`, 64, 86);
+    c.fillStyle = '#f8fafc'; c.font = '800 46px system-ui,sans-serif';
+    c.fillText(`${bc === 'FOMC' ? 'FOMC (Fed)' : 'Copom (BCB)'} · ${rec.dataReuniao || ''}`, 64, 150);
+    c.fillStyle = '#94a3b8'; c.font = '600 22px system-ui,sans-serif';
+    c.fillText(sc ? (sc.valido ? '✓ Pré-reunião travada antes da decisão' : '⚠ Registro pós-data') : 'Pré-reunião travada — aguardando decisão', 64, 194);
+
+    const rows = [
+      ['Decisão', rec.prev?.decisao || '—', rec.real?.decisao || 'Aguardando', sc ? sc.decisaoScore : 'pend'],
+      ['Placar', rec.prev?.placar || '—', rec.real?.placar || 'Aguardando', sc ? sc.placarScore : 'pend'],
+      ['Argumentos', rec.prev?.argumentos || '—', rec.real?.argumentos || 'Aguardando', rec.argScore || 'pend'],
+      ['Tom', rec.prev?.tom || '—', rec.real?.tom || 'Aguardando', rec.tomScore || 'pend'],
+    ];
+    let y = 250;
+    rows.forEach(([pt, dito, real, sk]) => {
+      const m = BC_SCORE_META[sk] || BC_SCORE_META.pend;
+      c.fillStyle = 'rgba(22,32,51,.92)'; c.fillRect(64, y, W - 128, 210);
+      c.strokeStyle = m.bd; c.lineWidth = 2; c.strokeRect(64, y, W - 128, 210);
+      c.fillStyle = '#c9a66b'; c.font = '700 22px ui-monospace,monospace';
+      c.fillText(pt.toUpperCase(), 94, y + 42);
+      c.fillStyle = m.cor; c.font = '700 22px ui-monospace,monospace';
+      c.textAlign = 'right'; c.fillText(m.lbl.toUpperCase(), W - 94, y + 42); c.textAlign = 'left';
+      c.fillStyle = '#cbd5e1'; c.font = '600 21px system-ui,sans-serif';
+      c.fillText(`Previsto: ${String(dito).slice(0, 62)}`, 94, y + 102);
+      c.fillStyle = '#f8fafc'; c.font = '600 21px system-ui,sans-serif';
+      c.fillText(`Realizado: ${String(real).slice(0, 62)}`, 94, y + 150);
+      y += 238;
+    });
+    c.fillStyle = '#64748b'; c.font = '500 19px ui-monospace,monospace';
+    c.fillText('Decisão e placar pontuados por código · Zero Supabase', 64, H - 56);
+    return cv.toDataURL('image/png');
   }
 
   /* v1349 — WIN/WDO reais do Profit (ponte → D1 privado, 1 min) no caso mais recente de cada choque.
@@ -2365,10 +2588,83 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry],[data-vc-png],[data-vc-tg],[data-vc-retry],[data-cm-step],[data-cm-refresh],[data-cm-png],[data-cm-tg]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry],[data-vc-png],[data-vc-tg],[data-vc-retry],[data-cm-step],[data-cm-refresh],[data-cm-png],[data-cm-tg],[data-bc-tab],[data-bc-form],[data-bc-pre-save],[data-bc-pos-save],[data-bc-del],[data-bc-png],[data-bc-tg]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
+    if (el.dataset.bcTab) { ST.bcTab = el.dataset.bcTab === 'FOMC' ? 'FOMC' : 'COPOM'; ST.bcForm = ''; repinta(); return; }
+    if ('bcForm' in el.dataset) { ST.bcForm = el.dataset.bcForm || ''; repinta(); return; }
+    if (el.dataset.bcPreSave) {
+      const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+      const dataReuniao = d.getElementById('bc-pre-data')?.value || new Date().toISOString().slice(0, 10);
+      const decisao = (d.getElementById('bc-pre-dec')?.value || '').trim();
+      const placar = (d.getElementById('bc-pre-plc')?.value || '').trim();
+      if (!decisao) { w.toast?.('Informe a decisão esperada (ex.: manter).'); return; }
+      const novo = {
+        id: `${bc.toLowerCase()}-${Date.now()}`, banco: bc, local: true, dataReuniao,
+        prev: {
+          decisao, placar,
+          argumentos: (d.getElementById('bc-pre-arg')?.value || '').trim(),
+          gatilhos: (d.getElementById('bc-pre-gat')?.value || '').trim(),
+          tom: (d.getElementById('bc-pre-tom')?.value || '').trim(),
+          travadoEm: new Date().toISOString(),
+        },
+        real: null,
+      };
+      const arr = lerBcLocal().filter((x) => !(x.banco === bc && x.dataReuniao === dataReuniao));
+      arr.unshift(novo); salvarBcLocal(arr); ST.bcForm = ''; repinta();
+      w.toast?.('Pré-reunião travada com data/hora atual.');
+      return;
+    }
+    if (el.dataset.bcPosSave) {
+      const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+      const decisao = (d.getElementById('bc-pos-dec')?.value || '').trim();
+      const placar = (d.getElementById('bc-pos-plc')?.value || '').trim();
+      const divulgadoEm = (d.getElementById('bc-pos-dt')?.value || '').trim() || new Date().toISOString();
+      const arr = lerBcLocal();
+      const alvo = arr.find((x) => x.banco === bc);
+      if (!alvo) { w.toast?.('Salve primeiro a pré-reunião.'); return; }
+      alvo.real = {
+        decisao, placar, divulgadoEm,
+        argumentos: (d.getElementById('bc-pos-arg')?.value || '').trim(),
+        tom: (d.getElementById('bc-pos-tom')?.value || '').trim(),
+      };
+      salvarBcLocal(arr); ST.bcForm = ''; repinta();
+      const sc = pontuarBcPorCodigo(alvo.prev, alvo.real);
+      w.toast?.(`Pontuado por código: decisão ${BC_SCORE_META[sc.decisaoScore].lbl} · placar ${BC_SCORE_META[sc.placarScore].lbl}.`);
+      return;
+    }
+    if (el.dataset.bcDel) {
+      salvarBcLocal(lerBcLocal().filter((x) => x.id !== el.dataset.bcDel));
+      ST.bcForm = ''; repinta(); w.toast?.('Registro local removido.'); return;
+    }
+    if (el.dataset.bcPng || el.dataset.bcTg) {
+      const bc = ST.bcTab === 'FOMC' ? 'FOMC' : 'COPOM';
+      const rec = bcListaBanco(bc)[0];
+      if (!rec) { w.toast?.('Nenhum registro para gerar card.'); return; }
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.bcTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardBcScorecardPng(bc, rec);
+        const nomeArq = `placar-${bc.toLowerCase()}-${rec.dataReuniao || new Date().toISOString().slice(0, 10)}.png`;
+        if (el.dataset.bcPng) {
+          await baixarOuCompartilharPng(dataUrl, nomeArq, `Placar ${bc}`);
+        } else {
+          const sc = rec.real ? pontuarBcPorCodigo(rec.prev, rec.real) : null;
+          const cap = `🏛 <b>Placar ${bc} · ${esc(rec.dataReuniao || '')}</b>\nPrevisto: ${esc(rec.prev?.decisao || '—')} (${esc(rec.prev?.placar || '—')})${rec.real ? `\nRealizado: ${esc(rec.real.decisao || '—')} (${esc(rec.real.placar || '—')})\nDecisão: <b>${BC_SCORE_META[sc.decisaoScore].lbl}</b> · Placar: <b>${BC_SCORE_META[sc.placarScore].lbl}</b>` : '\n<i>Pré-reunião travada — aguardando decisão.</i>'}`;
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `bc-card-${Date.now()}`, tipo: 'placar_bc', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: nomeArq, caption: cap.slice(0, 980),
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? `Card ${bc} enviado no Telegram!` : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card do placar.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
     if (el.dataset.cmStep != null) { ST.cmStep = Number(el.dataset.cmStep) || 0; repinta(); return; }
     if (el.dataset.cmRefresh) { await carregarCadeiaMacro(true); return; }
     if (el.dataset.cmPng || el.dataset.cmTg) {

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "atualizado_em": "2026-12-21T19:35:00Z",
+  "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
+  "bancos": [
+    {
+      "id": "COPOM",
+      "nome": "Copom · Banco Central do Brasil",
+      "sigla": "BCB",
+      "taxa": "Selic",
+      "membros": 9
+    },
+    {
+      "id": "FOMC",
+      "nome": "FOMC · Federal Reserve (EUA)",
+      "sigla": "Fed",
+      "taxa": "Fed Funds",
+      "membros": 12
+    }
+  ],
+  "reunioes": []
+}
