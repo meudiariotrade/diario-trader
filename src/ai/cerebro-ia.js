@@ -7,9 +7,16 @@
  let ultPaginas=null,ultPartes=null,progress='',progressPct=0,items=[],hits=[],busy=false,controller=null,viewer=false,observer=null;
  const owner=()=>typeof SESS!=='undefined'&&SESS?.uid?String(SESS.uid):'local';
  const key=(id)=>owner()+'|'+id;
+ /* v1660 (Knowledge Brain K1): avisos por evento, sem polling. O registro de origem, versões e consultas fica em
+    knowledge-brain.js; aqui só se anuncia o que aconteceu. Nenhum dado sai do aparelho por causa disto. */
+ function emitir(tipo,detail){try{w.dispatchEvent(new CustomEvent('diario:cerebro-'+tipo,{detail}))}catch{}}
+ const refsDe=(lista)=>(Array.isArray(lista)?lista:[]).slice(0,12).map(x=>({obra_id:String(x?.obra_id||x?.obraId||''),obra:String(x?.titulo_obra||x?.obra||x?.titulo||'').slice(0,160),
+  pagina:Number(x?.pagina)>0?Number(x.pagina):null,capitulo:x?.capitulo?String(x.capitulo).slice(0,120):null,trecho:String(x?.conteudo_chunk||x?.trecho||x?.texto||'').slice(0,220)}));
+ function consulta(agente,acao,pergunta,lista){emitir('consulta',{owner:owner(),agente:String(agente||acao),acao,pergunta:String(pergunta||'').slice(0,240),trechos:refsDe(lista),em:new Date().toISOString()})}
+ const permite=(agente,obraId)=>{try{return w.DiarioKnowledgeBrain?.permite?.(agente,obraId)!==false}catch{return true}};
  function open(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(ST,{keyPath:'key'});r.onerror=()=>no(r.error);r.onsuccess=()=>ok(r.result)})}
  async function tx(mode,fn){const b=await open();try{return await new Promise((ok,no)=>{const tr=b.transaction(ST,mode),r=fn(tr.objectStore(ST));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}finally{b.close()}}
- async function store(v){await tx('readwrite',s=>s.put({...v,key:key(v.id),owner:owner()}));}
+ async function store(v){await tx('readwrite',s=>s.put({...v,key:key(v.id),owner:owner()}));emitir('obra',{acao:'gravada',id:String(v.id),owner:owner()})}
  async function all(){return (await tx('readonly',s=>s.getAll())).filter(x=>x.owner===owner())}
  function refresh(){if(typeof tab==='undefined'||tab!=='estudos'||typeof ESV==='undefined'||ESV!=='brain')return;const root=d.querySelector('[data-brain-root]');if(root)root.outerHTML=view()}
  /* v844: progresso atualiza só o texto e a barra; refazer a tela inteira a cada lote fazia ela piscar e apagava o que estava digitado. */
@@ -17,11 +24,12 @@
  /* v924: arquivos e trechos SEMPRE locais. Consultas de IA somente por comando explícito. */
  function normal(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
  function palavras(t){return [...new Set((normal(t).match(/[a-z0-9]{3,}/g)||[]).filter(x=>!['para','como','uma','com','das','dos','por','que','qual','quais','mais','menos','onde','entre','esse','esta','sobre','aqui','meu','meus','seus','mercado'].includes(x)))].slice(0,24)}
- async function buscarLocal(pergunta,maximo=8,categoria=null,editorial=null){
+ async function buscarLocal(pergunta,maximo=8,categoria=null,editorial=null,agente=null){
   const termos=palavras(pergunta);if(!termos.length)return [];
   const obras=await all(),encontrados=[];
   for(const obra of obras){
    if(categoria&&obra.categoria!==categoria)continue;
+   if(agente&&!permite(agente,obra.id))continue; // v1660: obra fechada para este agente (padrão: todas liberadas)
    // Publicações consultam somente arquivos importados, nunca histórico ou lições pessoais.
    if(editorial&&(obra.tipo!=='Livro_PDF'||(editorial.obra_id&&obra.id!==editorial.obra_id)||(editorial.obra&&!editorial.obra_id&&obra.titulo!==editorial.obra)))continue;
    const fonte=Array.isArray(obra.trechosLocais)&&obra.trechosLocais.length?obra.trechosLocais:chunks(obra.texto||'');
@@ -57,16 +65,17 @@
   if(autorizado!==true||signal?.aborted||!Object.hasOwn(lentesConselho,id))return [];
   const titular=owner(),q=String(pergunta||'').slice(0,240),opcoes=['livermore','conselho','markowitz','munger','dow'].includes(id)&&/\b(trava de (?:alta|baixa)|opcoes (?:sobre|de (?:acoes|compra|venda)|financeiras)|mercado de opcoes|call|put|straddle|strangle|condor|borboleta|spread vertical|gregas|strike|premio|volatilidade implicita|lancamento coberto|put protetora)\b/.test(normal(q)+' '+(/\bopcoes\b/.test(normal(q))&&/\b(ativo|acao|acoes|estrategia|vencimento|[a-z]{4}\d{1,2})\b/.test(normal(q))?'mercado de opcoes':''));
   const tema=opcoes?'opções call put strike prêmio trava vertical volatilidade implícita vencimento exercício risco':lentesConselho[id];
-  const hits=await buscarLocal(tema+' '+q,10,opcoes?'Opcoes':null);
+  const hits=await buscarLocal(tema+' '+q,10,opcoes?'Opcoes':null,null,id);
   if(signal?.aborted||titular!==owner())return [];
-  const out=[],seen=new Set(),termos=palavras(tema);
+  const out=[],seen=new Set(),termos=palavras(tema),usados=[];
   for(const h of hits){
    const texto=String(h.conteudo_chunk||'').trim(),titulo=String(h.titulo_obra||'').trim().slice(0,90);
    if(!titulo||!texto||seen.has(h.obra_id)||!termos.some(t=>normal(texto).includes(t)))continue;
    const words=texto.split(/\s+/).slice(0,55);
-   out.push({obra:titulo,trecho:words.join(' ').slice(0,320)});
+   out.push({obra:titulo,trecho:words.join(' ').slice(0,320)});usados.push({obra_id:h.obra_id,obra:titulo,trecho:words.join(' ')});
    seen.add(h.obra_id);if(out.length===2)break;
   }
+  consulta(id,'conselho',q,usados);
   return out;
  }
  function blocoConselho(trechos){
@@ -96,13 +105,14 @@
  }
  async function api(payload,signal){
   const acao=String(payload?.acao||'');
-  if(acao==='buscar')return {trechos:await buscarLocal(payload.consulta,10)};
+  if(acao==='buscar'){const trechos=await buscarLocal(payload.consulta,10,null,null,payload.agente||null);consulta(payload.agente||'busca','buscar',payload.consulta,trechos);return {trechos}}
   /* v1450: busca associativa (léxico + conceitos), toda no aparelho. Nenhum trecho sai daqui. */
-  if(acao==='buscar_conceitos')return buscarConceitos(payload);
+  if(acao==='buscar_conceitos'){const r=await buscarConceitos(payload);consulta(payload.agente||'conceitos','buscar_conceitos',payload.consulta,r.trechos);return r}
   if(acao==='obras_estudio')return {obras:(await all()).filter(o=>o.tipo==='Livro_PDF').map(o=>({obra_id:o.id,titulo_obra:o.titulo,autor:o.autor,categoria:o.categoria,blocos:o.blocos}))};
   if(acao==='buscar_estudio'){
    const titular=owner();const hits=await buscarLocal(String(payload.consulta||'').slice(0,480),6,null,{obra_id:payload.obra_id||'',obra:payload.obra||''});
    if(owner()!==titular)throw Error('A conta mudou durante a consulta');
+   consulta(payload.agente||'estudio','buscar_estudio',payload.consulta,hits);
    return {trechos:hits.map(x=>({obra:x.titulo_obra,trecho:x.conteudo_chunk.slice(0,900)}))};
   }
   if(acao==='cobertura'){
@@ -133,7 +143,7 @@
   }
   if(acao==='remover'){
    if(!payload.obra_id)throw Error('Obra inválida');
-   await tx('readwrite',s=>s.delete(key(payload.obra_id)));return {ok:true};
+   await tx('readwrite',s=>s.delete(key(payload.obra_id)));emitir('obra',{acao:'removida',id:String(payload.obra_id),owner:owner()});return {ok:true};
   }
   if(acao==='remover_trecho'){
    const found=(await all()).find(o=>o.titulo===payload.titulo_obra&&
@@ -145,7 +155,8 @@
   if(acao!=='gerar')throw Error('Ação da biblioteca não suportada');
   const modo=String(payload.modo||''),tema=String(payload.tema||''),extra=String(payload.extra||'');
   const briefing=modo==='briefing';
-  const trechos=await buscarLocal(briefing?tema:tema+' '+extra,6);
+  const trechos=await buscarLocal(briefing?tema:tema+' '+extra,6,null,null,payload.agente||null);
+  consulta(payload.agente||'estudos:'+modo,'gerar',tema,trechos);
   if(!trechos.length)throw Error('Não há trecho local relacionado. Importe um livro ou tente outro tema.');
   const formatos={
    briefing:'{"resultado":{"resposta":"leitura aplicada aos destaques","citacoes":[{"obra":"obra usada","trecho":"excerto literal"}],"lacuna":"dado ou conceito específico ausente, se houver"}}',
@@ -413,5 +424,15 @@
   status('Extraindo '+f.name+'…',5);ultPaginas=null;const s=ext==='pdf'?await extractPDF(f):await f.text();
   return ingest({titulo:f.name.replace(/\.[^.]+$/,'').slice(0,200),autor,tipo:'Livro_PDF',categoria,texto:s,paginas:ext==='pdf'?ultPaginas:null},null,true);
  }
- w.DiarioCerebroIA={view,enter:sync,licoes,porFonte,textoLicao,api,importar,contextoConselho,blocoConselho,conferirCitacoes,leave(){controller?.abort();controller=null;observer?.disconnect();observer=null;w.DiarioCerebroEstudos?.leave?.()},chunks,manual};
+ /* v1660: leitura das obras para o registro de origem e versões (sem o texto). */
+ async function listarObras(){return (await all()).map(o=>({id:String(o.id),titulo:String(o.titulo||''),autor:String(o.autor||''),tipo:String(o.tipo||''),categoria:String(o.categoria||''),
+  origem:String(o.origem||''),blocos:Number(o.blocos)||0,criado:String(o.criado||''),paginas:Array.isArray(o.paginas)?o.paginas.length:0,excluidos:(o.excluidos||[]).length,
+  tamanho:String(o.texto||'').length||(o.trechosLocais||[]).reduce((n,t)=>n+String(t.texto||'').length,0)}))}
+ async function assinatura(id){
+  const o=(await all()).find(x=>String(x.id)===String(id));if(!o)return null;
+  const base=String(o.texto||'')||(o.trechosLocais||[]).map(t=>t.indice+':'+t.texto).join('\n');
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(base+'|'+(o.excluidos||[]).join('\u0001')));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ w.DiarioCerebroIA={view,enter:sync,listarObras,assinatura,dono:owner,licoes,porFonte,textoLicao,api,importar,contextoConselho,blocoConselho,conferirCitacoes,leave(){controller?.abort();controller=null;observer?.disconnect();observer=null;w.DiarioCerebroEstudos?.leave?.()},chunks,manual};
 })(window,document);
