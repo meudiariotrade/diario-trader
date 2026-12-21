@@ -318,6 +318,27 @@ ${P} .duono.aberto{background:var(--fa-card)!important;color:var(--fa-acctx)!imp
 ${P} .duono.feito{background:var(--fa-accbg)!important;color:var(--fa-acctx)!important;border:2px solid var(--fa-acc)!important}
 ${P} .duono.atual{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;box-shadow:0 4px 0 #B45309!important}
 ${P} .duobal{background:var(--fa-card)!important;color:var(--fa-acctx)!important;border:1px solid var(--fa-acc)!important;border-radius:999px!important;font-weight:800!important;letter-spacing:.02em!important}
+/* Superfícies do app dentro da aba usam a paleta da Financial Academy (cartões, bordas, textos e campos). */
+${P}{--card:var(--fa-card);--card2:var(--fa-card2);--bd:var(--fa-bd);--bd2:var(--fa-bd);--tx:var(--fa-tx);--mut:var(--fa-mut);--field:var(--fa-card2);--fbd:var(--fa-bd)}
+/* Aulas: abas, resumo do espaço de aprendizado, busca e filtros. */
+${P} .tp-aulas-nav{display:grid!important;grid-template-columns:1fr 1fr!important;gap:4px!important;padding:4px!important;background:var(--fa-card2)!important;border:1px solid var(--fa-bd)!important;border-radius:14px!important}
+${P} .tp-aulas-nav>button{min-height:44px!important;border-radius:10px!important;background:transparent!important;border:0!important;color:var(--fa-tx2)!important;font:700 14px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;box-shadow:none!important}
+${P} .tp-aulas-nav>button.on{background:var(--fa-accbg)!important;color:var(--fa-acctx)!important;box-shadow:inset 0 -2px 0 var(--fa-acc)!important}
+${P} .au-dashboard{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;box-shadow:var(--fa-sombra)!important;color:var(--fa-tx)!important}
+${P} .au-dash-label{color:var(--fa-mut)!important;letter-spacing:.06em!important;font-weight:700!important}
+${P} .au-dashboard h2{color:var(--fa-tx)!important;text-transform:none!important;letter-spacing:-.01em!important;font-size:20px!important}
+${P} .au-dash-stats b{color:var(--fa-tx)!important}
+${P} .au-dash-stats span{color:var(--fa-mut)!important}
+${P} .dt975-pbar{background:var(--fa-trk)!important;border-radius:999px!important;overflow:hidden}
+${P} .dt975-pbar>i{background:linear-gradient(90deg,#F59E0B,#FBBF24)!important;border-radius:999px!important}
+${P} .dt976-est-tip{background:var(--fa-accbg)!important;border:1px solid transparent!important;border-radius:12px!important;color:var(--fa-tx)!important}
+${P} .dt976-est-tip b{color:var(--fa-acctx)!important}
+${P} #au-search{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:12px!important;color:var(--fa-tx)!important;box-shadow:var(--fa-sombra)!important}
+${P} #au-search::placeholder{color:var(--fa-mut)!important}
+${P} #au-search:focus-visible{outline:2px solid var(--fa-acc)!important;outline-offset:1px!important}
+${P} .au-study-filters{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+${P} .au-study-filters .btn{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;border-radius:999px!important;box-shadow:none!important;font-weight:700!important}
+${P} .au-study-filters .btn.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
 /* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
 @media (min-width:1100px){
  ${P}{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}

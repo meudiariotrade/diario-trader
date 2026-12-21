@@ -151,6 +151,12 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: 'Inglês sem rolagem lateral em ' + width }).toBe(true);
     await p.waitForTimeout(300);
     await captura(p, nome + '-ingles');
+    // Aulas no mesmo visual.
+    await p.evaluate(() => { ESV = 'aul'; render(); scrollTo(0, 0); });
+    await expect(p.locator('#app:not(.v503-fantasma) .tp-aulas-nav')).toBeVisible();
+    await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: 'Aulas sem rolagem lateral em ' + width }).toBe(true);
+    await p.waitForTimeout(300);
+    await captura(p, nome + '-aulas');
     assert.deepEqual(erros, []);
     await p.close();
   }
