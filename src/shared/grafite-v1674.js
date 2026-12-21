@@ -24,12 +24,15 @@
     return achou;
   }
   const PULA = 'svg,canvas,img,video,iframe,.tv-lightweight-charts,[data-gf-keep]';
+  const vistos = new WeakSet(); // cada elemento é olhado uma vez; render novo só custa os nós novos
   function marca(raiz) {
     if (!raiz) return 0;
     const todos = raiz.querySelectorAll('*');
     let n = 0;
     for (let i = 0; i < todos.length && i < 6000; i++) {
       const el = todos[i];
+      if (vistos.has(el)) continue;
+      vistos.add(el);
       if (el.closest(PULA)) continue;
       const cs = w.getComputedStyle(el);
       const c = analisa(cs.color) || analisa(cs.webkitTextFillColor);
@@ -43,11 +46,14 @@
     }
     return n;
   }
-  function tudo() {
+  function agora() {
     marca(d.getElementById('app'));
     for (const id of ['hdr', 'dt393-global-head', 'bnav', 'side']) marca(d.getElementById(id));
   }
+  // Vários renders no mesmo quadro viram uma varredura só, antes da pintura (sem piscar âmbar).
+  let pedido = 0;
+  function tudo() { if (pedido) return; pedido = (w.requestAnimationFrame || setTimeout)(() => { pedido = 0; agora(); }); }
   for (const alvo of [w, d]) for (const ev of ['diario:render', 'diario:tela']) alvo.addEventListener(ev, tudo);
   d.addEventListener('DOMContentLoaded', tudo);
-  w.DiarioGrafite = Object.freeze({ ligado: true, marca, tudo, ambar, analisa });
+  w.DiarioGrafite = Object.freeze({ ligado: true, marca, tudo, agora, ambar, analisa });
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);
