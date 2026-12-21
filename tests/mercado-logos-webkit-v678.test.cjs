@@ -9,6 +9,8 @@ test("v678: Safari/PWA mantém a mesma IMG nos ticks de preço e desliga lazy/as
   await page.route("https://**",r=>r.abort());
   await page.goto(base+"/?demo=1");
   await page.locator("#splash").waitFor({state:"hidden"});
+  // v1682: o primeiro desenho espera os dados do aparelho; antes dele o teste concorria com a abertura.
+  await page.waitForFunction(()=>window.DIARIO_PRONTO===true);
   const before=await page.evaluate(async()=>{
    tab="mercado";MKT.tab="cq";CQ.aba="fut";CQ.vis="lista";CQ.ord="lista";CQ.search="WIN";
    CQ.d.fut={em:new Date().toISOString(),itens:[
@@ -75,6 +77,8 @@ test("v678: logos oficiais no Mercado usam decoding sync sem onerror que remova 
  await page.route("https://**",r=>r.abort());
  await page.goto(base+"/?demo=1");
  await page.locator("#splash").waitFor({state:"hidden"});
+ // v1682: o primeiro desenho espera os dados do aparelho; antes dele o teste concorria com a abertura.
+ await page.waitForFunction(()=>window.DIARIO_PRONTO===true);
  const checks=await page.evaluate(()=>{
   const html=cqLogoHtml(DiarioLogos.html("PBR",20));
   const temp=document.createElement("template");temp.innerHTML=html;
@@ -95,6 +99,8 @@ test("v678: erro de logo no WebKit oculta textura, mantém IMG e exibe fallback 
  await page.route("https://**",r=>r.abort());
  await page.goto(base+"/?demo=1");
  await page.locator("#splash").waitFor({state:"hidden"});
+ // v1682: o primeiro desenho espera os dados do aparelho; antes dele o teste concorria com a abertura.
+ await page.waitForFunction(()=>window.DIARIO_PRONTO===true);
  await page.evaluate(()=>{
   tab="mercado";MKT.tab="cq";CQ.aba="fut";CQ.vis="lista";CQ.search="WIN";
   CQ.d.fut={em:new Date().toISOString(),itens:[{c:"WIN",s:"BMFBOVESPA:WIN1!",n:"Mini índice",px:173570,d1:.15,dp:0}]};
@@ -134,6 +140,8 @@ test("v678: ADRs iPhone preservam a imagem mesmo com re-render do painel informa
  await page.route("https://**",r=>r.abort());
  await page.goto(base+"/?demo=1");
  await page.locator("#splash").waitFor({state:"hidden"});
+ // v1682: o primeiro desenho espera os dados do aparelho; antes dele o teste concorria com a abertura.
+ await page.waitForFunction(()=>window.DIARIO_PRONTO===true);
  await page.evaluate(()=>{
   const now=Date.now();
   tab="mercado";MKT.tab="cq";CQ.aba="adr";CQ.vis="lista";CQ.search="";CQ.ord="lista";
@@ -175,6 +183,8 @@ test("v679: remodelagem completa do Mercado reutiliza as logos carregadas no iPh
  await page.route("https://**",r=>r.abort());
  await page.goto(base+"/?demo=1");
  await page.locator("#splash").waitFor({state:"hidden"});
+ // v1682: o primeiro desenho espera os dados do aparelho; antes dele o teste concorria com a abertura.
+ await page.waitForFunction(()=>window.DIARIO_PRONTO===true);
  await page.evaluate(()=>{
   tab="mercado";MKT.tab="cq";CQ.aba="fut";CQ.vis="lista";CQ.search="WIN";
   CQ.d.fut={em:new Date().toISOString(),itens:[{c:"WIN",s:"BMFBOVESPA:WIN1!",n:"Mini índice",px:173570,d1:.15,dp:0}]};CQ.ts.fut=Date.now();render();
