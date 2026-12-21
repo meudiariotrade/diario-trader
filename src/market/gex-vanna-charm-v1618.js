@@ -408,7 +408,15 @@
   function renderChartSvg(data) {
     const strikes = Array.isArray(data?.strikes) ? data.strikes : [];
     if (!strikes.length) {
-      return '<div style="padding:36px;text-align:center;color:#94a3b8;font-size:12px">Sem contratos com Open Interest ou volume nessa janela. Tente selecionar <b>Todos (≤45d)</b> ou abrir o <b>Modo Estudo</b>.</div>';
+      const vencs = Array.isArray(data?.vencimentos) && data.vencimentos.length ? data.vencimentos.slice(0, 3).join(', ') : '';
+      return `<div style="padding:28px 18px;text-align:center;color:#94a3b8;font-size:12px;display:grid;gap:10px;justify-items:center">
+        <b style="color:#f8fafc">Sem contratos com Open Interest ou volume nesta janela</b>
+        <span>${vencs ? `O feed atrasado OPRA da TradingView retornou vencimentos (${E(vencs)}), mas sem OI nem volume publicados agora.` : 'Nenhuma cadeia com OI ou volume retornou do provedor OPRA agora.'}</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <button type="button" class="gex18-btn" data-gex-refresh="1">↻ Atualizar agora</button>
+          <button type="button" class="gex18-btn amb" data-gex-estudo="1">🧪 Abrir Exemplo 7.200</button>
+        </div>
+      </div>`;
     }
     const spot = data.spot;
     const sorted = [...strikes].sort((a, b) => Math.abs(a.k - spot) - Math.abs(b.k - spot)).slice(0, 26).sort((a, b) => b.k - a.k);

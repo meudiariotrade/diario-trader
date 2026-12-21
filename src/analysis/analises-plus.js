@@ -1778,11 +1778,36 @@ function normTk1593(v){return String(v||'').trim().toUpperCase().replace(/\//g,'
 function displayTk1593(tk){const k=normTk1593(tk);return FX_MAP_1593[k]?.par||String(tk||'').toUpperCase();}
 function fe1593Slot(tk,cls){return st.sub==='visao'?(w.DiarioFichaExtras1593?.htmlSlot?.(tk,cls)||''):'';}
 function barraAtivoTopo(tk,classeLabel){
- return '<div class="ap-top-bar" role="region" aria-label="Tela principal do ativo">'+
+ return '<style id="ap-ficha-indep-1672">'
+  +'body[data-ficha-ativa="1"] :is(.dt-sb-item,.v4-nav button,.tab-b)[data-t="analises"],'
+  +'body[data-ficha-ativa="1"] :is(.dt-sb-item,.v4-nav button,.tab-b)[data-navroute="analises"]{opacity:.68!important;color:inherit!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important}'
+  +'body[data-ficha-ativa="1"] :is(#hdr h1,.v4-hdr-t,.topbar h1){font-size:0!important}'
+  +'body[data-ficha-ativa="1"] :is(#hdr h1,.v4-hdr-t,.topbar h1)::after{content:attr(data-ficha-title);font-size:18px;font-weight:700;letter-spacing:-.01em}'
+  +'</style>'
+  +'<div class="ap-top-bar" role="region" aria-label="Tela principal do ativo" data-ficha-tk="'+E(displayTk1593(tk))+'">'+
   '<button type="button" class="ap-top-voltar" data-ap-voltar-topo>← Voltar</button>'+
   '<div class="ap-top-mid"><b>'+E(displayTk1593(tk))+'</b>'+(classeLabel?'<span class="ap-top-cls">'+E(classeLabel)+'</span>':'')+'</div>'+
   '<button type="button" class="ap-top-lupa" data-ap-lupa aria-label="Buscar outro ativo" title="Trocar ativo (Busca global)">🔍</button>'+
  '</div>';
+}
+if(!w.__apFichaIndep1672){
+ w.__apFichaIndep1672=true;
+ const syncFichaIndep=()=>{
+  const bar=d.querySelector('#ap-root .ap-top-bar, #app:not(.v503-fantasma) .ap-top-bar');
+  const h1=d.querySelector('#hdr h1, .v4-hdr-t, .topbar h1');
+  if(bar){
+   const tk=bar.getAttribute('data-ficha-tk')||'Ficha do ativo';
+   d.body?.setAttribute('data-ficha-ativa','1');
+   if(h1)h1.setAttribute('data-ficha-title',tk);
+  }else{
+   d.body?.removeAttribute('data-ficha-ativa');
+   if(h1)h1.removeAttribute('data-ficha-title');
+  }
+ };
+ setTimeout(syncFichaIndep,0);
+ if(typeof MutationObserver==='function'&&d.body){
+  new MutationObserver(syncFichaIndep).observe(d.body,{childList:true,subtree:true});
+ }
 }
 function viewFichaCommodity(tk){
  const C=w.DiarioCommoditiesFicha,id=C?.resolverCommodity?.(tk)||tk;
@@ -2336,10 +2361,31 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-ap-q],[
     ...(pares.length?[{ticker:'Mediana pares',preco:null,pl:medC('pl'),pvp:medC('pvp'),ev_ebitda:medC('ev_ebitda'),roe:medC('roe'),dy:medC('dy'),dl_eb:medC('div_liq_ebitda'),med:true}]:[])];
    const ey=r.pl>0?100/r.pl:null,convCaixa=r.fcf_yield!=null&&ey>0?(r.fcf_yield/ey)*100:null,spreadRoic=r.roic!=null?r.roic-wacc:null;
    const qualMsg=convCaixa==null?'Validar FCO no ITR da CVM.':convCaixa>=70?'Lucro bem convertido em caixa livre (baixo risco contábil).':convCaixa>=40?'Conversão moderada — checar Capex/capital de giro.':'ALERTA: FCF muito abaixo do lucro contábil — checar não-recorrentes.';
+   const fmtBiPdf=v=>v==null||!Number.isFinite(+v)?'—':(Math.abs(v)>=1e9?(v/1e9).toFixed(1).replace('.',',')+' bi':(v/1e6).toFixed(0)+' mi');
+   const empTri=w.DiarioFichasCompletas?.empresaBr?.(tk)?.tri||[];
+   const triPdf=Array.isArray(empTri)?empTri.slice(0,8).map(q=>({
+    lbl:String(q.t||'').replace(/^(\d{4})Q(\d)$/,'$2T$1').replace(/^(\d{4})T(\d)$/,'$2T$1'),
+    rec:q.rec!=null?'R$ '+fmtBiPdf(q.rec):'—',
+    ebit:q.ebit!=null?'R$ '+fmtBiPdf(q.ebit):'—',
+    mgEbit:q.rec>0&&q.ebit!=null?((q.ebit/q.rec)*100).toFixed(1).replace('.',',')+'%':'—',
+    luc:q.luc!=null?'R$ '+fmtBiPdf(q.luc):'—',
+    mgLuc:q.rec>0&&q.luc!=null?((q.luc/q.rec)*100).toFixed(1).replace('.',',')+'%':'—',
+    dl:q.div!=null?'R$ '+fmtBiPdf(q.div-(q.cx||0)):'—'
+   })):[];
+   const posAt=(()=>{try{const p=(w.pfCalc?.().pos||[]).find(x=>String(x.tk||'').toUpperCase().replace(/\.SA$/,'')===tk);if(!p)return null;const ret=p.pm>0&&r.preco?((r.preco/p.pm-1)*100):null;return {qtd:p.qtd,pm:p.pm,retPct:ret};}catch{return null}})();
+   const opsPdf=(()=>{try{return (typeof S!=='undefined'&&Array.isArray(S.trades)?S.trades:[]).filter(tr=>String(tr.ativo||'').toUpperCase().replace(/\.SA$/,'')===tk).slice(0,10).map(tr=>{let res='—';try{const c=typeof calc==='function'?calc(tr):null;if(c?.res!=null)res=(c.res>=0?'+':'')+'R$ '+Math.abs(c.res).toFixed(2).replace('.',',');}catch{}return {dt:String(tr.dtx||tr.dt||'').slice(0,10),lado:String(tr.lado||tr.tp||'—').toUpperCase(),qtd:String(tr.qtd||'—'),ent:tr.ent!=null?String(tr.ent).replace('.',','):'—',sai:tr.sai!=null?String(tr.sai).replace('.',','):'—',res,est:String(tr.est||'—')};});}catch{return []}})();
+   const tecDom=d.querySelector('.fe1593-kpis');
+   const tecPdf=tecDom||r.mm20||r.mm50||r.rsi?{
+    estado:r.tendencia||r.estado_tecnico||'Consultar aba Técnico',
+    medias:[r.mm20?'MM20 '+fmt(r.mm20):'',r.mm50?'MM50 '+fmt(r.mm50):'',r.mm200?'MM200 '+fmt(r.mm200):''].filter(Boolean).join(' · ')||'—',
+    osc:[r.rsi!=null?'RSI '+fmt(r.rsi,0):'',r.atr!=null?'ATR '+fmt(r.atr):''].filter(Boolean).join(' · ')||'—',
+    niveis:[r.suporte?'Sup '+fmt(r.suporte):'',r.resistencia?'Res '+fmt(r.resistencia):''].filter(Boolean).join(' / ')||'—'
+   }:null;
    await w.DiarioHistoricoPDF.cobertura({
     ticker:tk,empresa:r.empresa,setor:r.setor,porte:r.porte,preco:r.preco,pl:r.pl,pvp:r.pvp,ev_ebitda:r.ev_ebitda,roe:r.roe,dy:r.dy,dl_eb:r.div_liq_ebitda,
     rating,alvo,alvoFonte,justo:r.justo,metodoJusto:r.valDin?.metodoLabel||null,upside,dcf:base?{base,bear,bull,ws,gs,mat}:null,comps,ey,fcf_yield:r.fcf_yield,convCaixa,spreadRoic,qualMsg,
-    ins:w.DiarioInsidersCache?.porTicker?.[tk]||null,tese:teseAt
+    ins:w.DiarioInsidersCache?.porTicker?.[tk]||null,tese:teseAt,
+    tri:triPdf,tec:tecPdf,pos:posAt,ops:opsPdf
    },ticket);
   }catch(err){ticket?.close?.();console.warn('PDF Cobertura:',err)}
   finally{t.disabled=false;t.textContent=lbl}
