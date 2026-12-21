@@ -134,20 +134,38 @@ async function fechamento(dia: string) {
 // Jornal clássico, em edições agendadas: usa motor original e cache; nunca cada 10 minutos.
 async function jornalAgendado(dia:string){
   if(!SB||!SRK)return {ok:false,motivo:'Serviço não configurado'};
-  const chave=CRON||(await db('rpc/diario_agendamento_chave',{method:'POST',body:'{}'}).catch(()=>'')); 
+  const chave=CRON||(await db('rpc/diario_agendamento_chave',{method:'POST',body:'{}'}).catch(()=>''));
   if(typeof chave!=='string'||!chave)return {ok:false,motivo:'Vault indisponível'};
   const inicio=Date.now();
-  try{
-    const r=await fetch(SB+'/functions/v1/analise',{
-      method:'POST',signal:AbortSignal.timeout(116000),
-      headers:{'Content-Type':'application/json','x-cron-secret':chave,
-        apikey:ANON,Authorization:'Bearer '+ANON},
-      body:JSON.stringify({modo:'jornal',partes:false,force:false})
-    });
+  // v1664: uma chamada por parte, como o app faz. Cada chamada é uma execução própria no Worker
+  // (limite de 50 chamadas externas por execução no plano gratuito); antes tudo ia numa chamada só.
+  const chamar=async(body:any,ms:number)=>{
+    const r=await fetch(SB+'/functions/v1/analise',{method:'POST',signal:AbortSignal.timeout(ms),
+      headers:{'Content-Type':'application/json','x-cron-secret':chave,apikey:ANON,Authorization:'Bearer '+ANON},
+      body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({erro:'Resposta inválida'}));
-    const ok=r.ok&&!j.erro&&!j.antiga&&!!j.manchete;
-    await log('jornal programado',ok,dia+': HTTP '+r.status+'; '+(ok?'edição pronta':String(j.erro||j.motivo||'edição pendente').slice(0,120)),Date.now()-inicio);
-    return {ok,http:r.status,cache:!!j.cache,antiga:!!j.antiga};
+    return {r,j};
+  };
+  const fim=async(ok:boolean,txt:string,http:number,extra:any={})=>{
+    await log('jornal programado',ok,dia+': HTTP '+http+'; '+(ok?'edição pronta':String(txt||'edição pendente').slice(0,120)),Date.now()-inicio);
+    return {ok,http,...extra};
+  };
+  try{
+    const {r,j}=await chamar({modo:'jornal',partes:true,force:false},60000);
+    if(r.ok&&!j.erro&&!j.faltando&&!!j.manchete)return fim(true,'',r.status,{cache:!!j.cache});
+    if(!r.ok||j.erro||!j.faltando)return fim(false,j.erro||j.motivo,r.status);
+    const partes=(Array.isArray(j.partes)&&j.partes.length?j.partes:['A','B1','B2','C','D']).map(String).slice(0,6);
+    const pr:Record<string,any>={},erros:string[]=[];
+    await Promise.all(partes.map(async(n:string)=>{
+      try{
+        const x=await chamar({modo:'jornal_parte',snapshot_id:j.snapshot_id,parte:n,force:!!j.atualizar},125000);
+        if(x.j?.erro)erros.push(n+': '+x.j.erro);else if(x.j?.r)pr[n]=x.j.r;
+      }catch(e){erros.push(n+': '+String(e).slice(0,80));}
+    }));
+    if(!Object.keys(pr).length)return fim(false,erros[0]||'Nenhuma parte da edição ficou pronta.',r.status);
+    const s=await chamar({modo:'jornal_junta',snapshot_id:j.snapshot_id,partes_prontas:pr},60000);
+    const ok=s.r.ok&&!s.j.erro&&!s.j.antiga&&!!s.j.manchete;
+    return fim(ok,s.j.erro||s.j.motivo||erros[0],s.r.status,{antiga:!!s.j.antiga});
   }catch(e){
     await log('jornal programado',false,dia+': '+String(e).slice(0,100),Date.now()-inicio);
     return {ok:false,motivo:'Edição anterior preservada'};

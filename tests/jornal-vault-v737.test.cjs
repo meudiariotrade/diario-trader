@@ -10,5 +10,5 @@ test('Jornal agendado compartilha Vault sem abrir IA a pedido anônimo',()=>{
  assert.match(r,/const chave=CRON\|\|/);
  assert.match(r,/jornal_agendado/);
  assert.match(r,/if\(!util\)return out\(\{r:'fim de semana'\}\)/);
- assert.match(r,/body:JSON.stringify\(\{modo:'jornal',partes:false,force:false\}\)/);
+ assert.match(r,/chamar\(\{modo:'jornal',partes:true,force:false\},60000\)/);
 });

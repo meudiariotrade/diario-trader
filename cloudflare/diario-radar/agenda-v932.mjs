@@ -10,6 +10,9 @@ const iso=ms=>new Date(ms).toISOString();
 const every=(m,n)=>m%n===0;
 const days=d=>d>=1&&d<=5;
 const job=(name,due,fn,body,cleanup)=>({name,due,fn,body,cleanup});
+/* v1664: o Jornal programado escreve as partes em chamadas separadas e leva mais que 27 s. */
+export const TIMEOUT_JORNAL_V1647=290000;
+const timeoutDe=(j)=>j.fn==='rotina-cron'&&j.body?.acao==='jornal_agendado'?TIMEOUT_JORNAL_V1647:HTTP_TIMEOUT;
 /* v943: notícia urgente a cada 5 min na janela de pregão BR (9h–18h BRT,
  * dias úteis), e a cada 15 min fora dela. Cron dos alertas operacionais é preservado. */
 const NEWS_BRT_V943=new Intl.DateTimeFormat('en-US',{
@@ -68,7 +71,7 @@ function headers(env){
 async function invoke(j,ms,env){
  const base=env.SUPABASE_URL;
  const h=headers(env);
- let target='',init={method:'POST',headers:h,redirect:'manual',signal:AbortSignal.timeout(HTTP_TIMEOUT)};
+ let target='',init={method:'POST',headers:h,redirect:'manual',signal:AbortSignal.timeout(timeoutDe(j))};
  if(j.cleanup==='movimentos'){
   const date=new Date(ms-60*86400000).toISOString().slice(0,10);
   target=base+'/rest/v1/movimentos?dia=lt.'+date;init.method='DELETE';
@@ -79,7 +82,7 @@ async function invoke(j,ms,env){
   init.body=JSON.stringify(j.body||{});
   // v1063: roda só na Cloudflare (invocação própria via SELF), sem reserva no Supabase.
   if(rodaLocalV1062(j.fn,env)){
-   const rl=await env.SELF.fetch('https://diario-radar.interno/v1/fn-local/'+j.fn,{method:'POST',headers:h,body:init.body,signal:AbortSignal.timeout(HTTP_TIMEOUT)});
+   const rl=await env.SELF.fetch('https://diario-radar.interno/v1/fn-local/'+j.fn,{method:'POST',headers:h,body:init.body,signal:AbortSignal.timeout(timeoutDe(j))});
    const st=rl.status;
    try{await rl.body?.cancel()}catch{}
    if(!rl.ok)throw Object.assign(Error('HTTP '+st),{status:st});
