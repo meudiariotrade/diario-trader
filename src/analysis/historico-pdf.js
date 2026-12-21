@@ -275,8 +275,13 @@ async function gerarCobertura(d){
  y+=6;
  if(d.ins){
   y=wrap('Insiders CVM 44 ('+d.ins.mes+'): Compras '+bi(d.ins.compras)+' · Vendas '+bi(d.ins.vendas)+' · Saldo líquido '+(d.ins.liquido>0?'+':'')+bi(d.ins.liquido)+(d.ins.cargos?.length?' ('+d.ins.cargos.join(', ')+')':'')+'.',M,y,CW,{size:8.2,color:d.ins.liquido>0?C.ok:d.ins.liquido<0?C.neg:C.tx});
+ }else if(Array.isArray(d.insBr)&&d.insBr.length){
+  d.insBr.slice(0,6).forEach(i=>{
+   ensure(14);
+   y=wrap('CVM 44 ('+i.mes+'): '+(i.cargo||'Administrador')+(i.op?' · '+i.op:'')+(i.val!=null?' · '+bi(i.val):''),M,y,CW,{size:7.8,color:C.tx});
+  });
  }else{
-  y=wrap('Insiders CVM 44: sem movimentação relevante no cache da sessão.',M,y,CW,{size:8,color:C.mut});
+  y=wrap('Insiders CVM 44: sem movimentação relevante registrada na base carregada.',M,y,CW,{size:8,color:C.mut});
  }
  y+=6;
 
@@ -289,9 +294,30 @@ async function gerarCobertura(d){
   if(d.tese.riscos){txt('Riscos / Stop:',M,y,{bold:true,size:8.2,color:C.neg});y=wrap(d.tese.riscos+(d.tese.stop?' (Invalida abaixo de '+brl(Number(d.tese.stop))+')':''),M+66,y,CW-66,{size:8.2});y+=4}
  }
 
- // 5. Resultados Trimestrais Recentes (CVM ITR/DFP)
+ // 5. Indicadores Fundamentalistas Completos
+ if(Array.isArray(d.indicadores)&&d.indicadores.length){
+  sec('5. Indicadores Fundamentalistas Completos');
+  const colW=(CW-14)/2;
+  for(let i=0;i<d.indicadores.length;i+=2){
+   ensure(15);
+   const l=d.indicadores[i],rt=d.indicadores[i+1];
+   rect(M,y-1,colW,13,i%4===0?C.bg:C.white);
+   txt(l[0],M+5,y+2,{size:7.3,color:C.mut,max:colW-78});
+   txt(String(l[1]),M+colW-5,y+2,{bold:true,size:7.5,align:'right',max:110});
+   if(rt){
+    const rx=M+colW+14;
+    rect(rx,y-1,colW,13,i%4===0?C.bg:C.white);
+    txt(rt[0],rx+5,y+2,{size:7.3,color:C.mut,max:colW-78});
+    txt(String(rt[1]),rx+colW-5,y+2,{bold:true,size:7.5,align:'right',max:110});
+   }
+   y+=14;
+  }
+  y+=6;
+ }
+
+ // 6. Resultados Trimestrais Recentes (CVM ITR/DFP)
  if(Array.isArray(d.tri)&&d.tri.length){
-  sec('5. Resultados Trimestrais Recentes (CVM ITR/DFP)');
+  sec('6. Resultados Trimestrais Recentes (CVM ITR/DFP)');
   const cols=[['Trimestre',68],['Receita',76],['EBIT',76],['Mg. EBIT',64],['Lucro',76],['Mg. Líq.',64],['Dív. Líq.',84]];
   let x=M;cols.forEach(([n,wd],i)=>{txt(n,i?x+wd:x,y,{bold:true,size:7.3,color:C.mut,align:i?'right':'left'});x+=wd});
   y+=12;lin(M,y,W-M,y);y+=4;
@@ -305,27 +331,59 @@ async function gerarCobertura(d){
   y+=6;
  }
 
- // 6. Panorama Técnico & Risco
- if(d.tec){
-  sec('6. Panorama Técnico & Risco');
-  const tkRows=[
-   ['Tendência / Estado',d.tec.estado||'—'],
-   ['Média 20 / 50 / 200',d.tec.medias||'—'],
-   ['RSI (14) · ATR (14)',d.tec.osc||'—'],
-   ['Suporte / Resistência',d.tec.niveis||'—'],
-  ];
-  tkRows.forEach(([k,v])=>{
-   ensure(15);
-   txt(k+':',M,y,{bold:true,size:8,color:C.mut});
-   y=wrap(String(v),M+108,y,CW-108,{size:8});
-   y+=2;
-  });
+ // 7. Proventos Recentes (Dividendos / JCP)
+ if(Array.isArray(d.proventos)&&d.proventos.length){
+  sec('7. Proventos Recentes (Dividendos & JCP)');
+  const cols=[['Tipo',110],['Data Com',130],['Pagamento',130],['Valor por ação',CW-370]];
+  let x=M;cols.forEach(([n,wd],i)=>{txt(n,i===3?x+wd:x,y,{bold:true,size:7.3,color:C.mut,align:i===3?'right':'left'});x+=wd});
+  y+=12;lin(M,y,W-M,y);y+=4;
+  for(const p of d.proventos.slice(0,10)){
+   ensure(14);
+   x=M;[p.tipo||'DIV',p.com||'—',p.pag||'—',p.val||'—'].forEach((v,i)=>{
+    txt(v,i===3?x+cols[i][1]:x,y,{bold:i===0||i===3,size:7.4,align:i===3?'right':'left'});x+=cols[i][1];
+   });
+   y+=13;
+  }
   y+=6;
  }
 
- // 7. Sua Posição & Operações no Ativo
+ // 8. Eventos Corporativos & Fatos Relevantes
+ if(Array.isArray(d.eventos)&&d.eventos.length){
+  sec('8. Eventos Corporativos & Fatos Relevantes');
+  for(const e of d.eventos.slice(0,8)){
+   ensure(16);
+   txt(e.dt||'—',M,y,{bold:true,size:7.4,color:C.mut});
+   y=wrap((e.tp?e.tp+': ':'')+(e.ass||''),M+62,y,CW-62,{size:7.6});
+   y+=2;
+  }
+  y+=6;
+ }
+
+ // 9. Panorama Técnico & Risco
+ const tecList=Array.isArray(d.tecItems)&&d.tecItems.length?d.tecItems:null;
+ if(tecList){
+  sec('9. Panorama Técnico & Risco');
+  const colW=(CW-14)/2;
+  for(let i=0;i<tecList.length;i+=2){
+   ensure(15);
+   const l=tecList[i],rt=tecList[i+1];
+   rect(M,y-1,colW,13,i%4===0?C.bg:C.white);
+   txt(String(l[0]),M+5,y+2,{size:7.3,color:C.mut,max:colW-86});
+   txt(String(l[1]),M+colW-5,y+2,{bold:true,size:7.5,align:'right',max:120});
+   if(rt){
+    const rx=M+colW+14;
+    rect(rx,y-1,colW,13,i%4===0?C.bg:C.white);
+    txt(String(rt[0]),rx+5,y+2,{size:7.3,color:C.mut,max:colW-86});
+    txt(String(rt[1]),rx+colW-5,y+2,{bold:true,size:7.5,align:'right',max:120});
+   }
+   y+=14;
+  }
+  y+=6;
+ }
+
+ // 10. Sua Posição & Operações no Ativo
  if(d.pos||(Array.isArray(d.ops)&&d.ops.length)){
-  sec('7. Sua Posição & Operações Registradas');
+  sec('10. Sua Posição & Operações Registradas');
   if(d.pos){
    y=wrap('Posição atual: '+d.pos.qtd+' un. · Preço médio '+brl(d.pos.pm)+' · Resultado aberto '+sin(d.pos.retPct,1)+'.',M,y,CW,{bold:true,size:8.2});
    y+=3;
@@ -347,7 +405,7 @@ async function gerarCobertura(d){
 
  // Nota de transparência / cobertura
  ensure(22);
- y=wrap('Relatório consolidado localmente com todos os blocos disponíveis da ficha do ativo (Valuation, Pares, Qualidade do Lucro, Insiders, Tese, Resultados Trimestrais, Técnico e Operações). Informativo — não constitui recomendação.',M,y,CW,{size:7.1,color:C.mut});
+ y=wrap('Relatório consolidado localmente com todos os blocos disponíveis da ficha do ativo (Valuation, Pares, Qualidade do Lucro, Insiders, Tese, Indicadores Fundamentalistas, Resultados Trimestrais, Proventos, Eventos, Técnico e Operações). Informativo — não constitui recomendação.',M,y,CW,{size:7.1,color:C.mut});
 
  rodape();
  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Cobertura-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
