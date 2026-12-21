@@ -68,7 +68,8 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
     await expect(p.locator('#app:not(.v503-fantasma) ' + sel).first()).toBeHidden();
   // Disciplinas abrem dentro de cada academia; planejadas não têm botão.
   await abrirAcademia(painel, 'fin');
-  await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Valuation' }).locator('button')).toHaveCount(0);
+  await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Valuation' }).locator('button')).toHaveCount(1);
+  await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Livermore' }).locator('button')).toHaveCount(0);
   // O demo às vezes refaz a tela sozinho: reabre a academia se for preciso antes de procurar o botão.
   await expect.poll(async () => { await abrirAcademia(painel, 'fin'); return painel.getByRole('button', { name: 'Abrir: Certificação CNPI-T', exact: true }).isVisible(); }, { message: 'botão Abrir do CNPI-T visível' }).toBe(true);
   for (const [width, height] of [[1440, 900], [390, 844], [320, 800]]) {
