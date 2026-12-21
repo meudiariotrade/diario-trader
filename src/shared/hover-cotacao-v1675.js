@@ -35,7 +35,8 @@
     // Linha das listas (TradingView/Cloudflare) e Profit da ponte completam abertura, máxima e mínima.
     let linha = null;
     for (const g of Object.values(cq.d || {})) { const r = (g?.itens || []).find((x) => x && (x.s === S || x.c === curto)); if (r) { linha = r; break; } }
-    const pf = cq.pf?.[curto] || cq.pf?.[curto === 'BVSP' ? 'IBOV' : curto] || null;
+    const pfK = [q?.tk, String(q?.simboloFonte || '').replace(/^[A-Z_]+:/, ''), curto, { '^BVSP': 'IBOV', BVSP: 'IBOV', 'WIN1!': 'WINFUT', 'WDO1!': 'WDOFUT', WIN: 'WINFUT', WDO: 'WDOFUT' }[curto]].filter(Boolean);
+    const pf = pfK.map((k) => cq.pf?.[k]).find((r) => r && r.px > 0) || null;
     if (!q && linha) q = { px: linha.px, d1: linha.d1, fechamentoAnterior: linha.fechamentoAnterior, horarioPreco: linha.horarioPreco, fonte: linha.fonte, atrasoSeg: linha.atrasoSeg };
     if (!q || !(num(q.px) > 0)) return null;
     const px = num(q.px);
