@@ -413,5 +413,5 @@
   status('Extraindo '+f.name+'…',5);ultPaginas=null;const s=ext==='pdf'?await extractPDF(f):await f.text();
   return ingest({titulo:f.name.replace(/\.[^.]+$/,'').slice(0,200),autor,tipo:'Livro_PDF',categoria,texto:s,paginas:ext==='pdf'?ultPaginas:null},null,true);
  }
- w.DiarioCerebroIA={view,enter:sync,licoes,porFonte,textoLicao,api,importar,contextoConselho,blocoConselho,conferirCitacoes,engine:()=>w.DiarioKnowledgeEngine||null,leave(){controller?.abort();controller=null;observer?.disconnect();observer=null;w.DiarioCerebroEstudos?.leave?.()},chunks,manual};
+ w.DiarioCerebroIA={view,enter:sync,licoes,porFonte,textoLicao,api,importar,contextoConselho,blocoConselho,conferirCitacoes,engine:()=>w.DiarioKnowledgeEngine||null,router:()=>w.DiarioKnowledgeRouter||null,discovery:()=>w.DiarioKnowledgeDiscovery||null,evolution:()=>w.DiarioKnowledgeEvolution||null,leave(){controller?.abort();controller=null;observer?.disconnect();observer=null;w.DiarioCerebroEstudos?.leave?.()},chunks,manual};
 })(window,document);

@@ -341,7 +341,10 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
   function renderGaps(st) {
     return `
       <section class="kc-card">
-        <h3 style="margin:0 0 6px;font-size:15px">Cobertura real por disciplina (volume ≠ profundidade)</h3>
+        <div class="kc-row" style="justify-content:space-between;margin-bottom:6px">
+          <h3 style="margin:0;font-size:15px">Cobertura real por disciplina (volume ≠ profundidade)</h3>
+          <button type="button" class="kc-btn gold" data-kc-discover="1">Descobrir lacunas &amp; recomendar</button>
+        </div>
         <p class="kc-empty" style="margin-bottom:10px">${esc(st.cov.metodologia || '')}</p>
         <div class="kc-table-wrap"><table class="kc-table"><thead><tr><th>Disciplina</th><th>Obras</th><th>Trechos</th><th>Conceitos</th><th>Profundidade</th><th>Status</th></tr></thead><tbody>
           ${st.cov.categorias.map((c) => `<tr><td><b>${esc(c.categoria === 'Opcoes' ? 'Opções' : c.categoria.replace(/_/g, ' '))}</b></td><td class="kc-mono">${c.obras}</td><td class="kc-mono">${c.trechos}</td><td class="kc-mono">${c.conceitosUnicos}</td><td class="kc-mono">${c.profundidadeScore}/100<div class="kc-bar"><i style="width:${c.profundidadeScore}%"></i></div></td><td><span class="kc-pill ${c.status === 'solida' ? 'ok' : c.status === 'sem_cobertura' ? 'err' : 'gold'}">${esc(c.status.replace(/_/g, ' '))}</span></td></tr>`).join('')}
@@ -353,7 +356,10 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
   function renderRecommendations(st) {
     return `
       <section class="kc-card">
-        <h3 style="margin:0 0 8px;font-size:15px">Fila de Recomendações (aprovação explícita)</h3>
+        <div class="kc-row" style="justify-content:space-between;margin-bottom:8px">
+          <h3 style="margin:0;font-size:15px">Fila de Recomendações (aprovação explícita)</h3>
+          <button type="button" class="kc-btn gold" data-kc-discover="1">Atualizar recomendações</button>
+        </div>
         ${st.recs.length ? st.recs.map((r) => `<article style="padding:12px;border:1px solid var(--kc-bd);border-radius:10px;margin-bottom:8px;background:var(--kc-card2)">
           <div class="kc-row" style="justify-content:space-between">
             <div><b>${esc(r.titulo)}</b> <span class="kc-pill gold">${esc(r.prioridade)}</span> <span class="kc-pill">${esc(r.status)}</span></div>
@@ -364,7 +370,7 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
             </div>
           </div>
           ${r.justificativa ? `<p style="margin:6px 0 0;font-size:12px;color:var(--kc-mut)">${esc(r.justificativa)}</p>` : ''}
-        </article>`).join('') : '<p class="kc-empty">Nenhuma recomendação pendente ainda. O motor de descoberta (Fase E) preencherá esta fila com fontes legítimas e auditáveis.</p>'}
+        </article>`).join('') : '<p class="kc-empty">Nenhuma recomendação pendente ainda. Clique em <b>Atualizar recomendações</b> para analisar lacunas reais.</p>'}
       </section>
     `;
   }
@@ -531,6 +537,16 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
         return;
       }
       if (e.target.closest('[data-kc-reprocess-all]')) { void reprocessarTudo(); return; }
+      if (e.target.closest('[data-kc-discover]')) {
+        const D = w.DiarioKnowledgeDiscovery;
+        if (D?.descobrirESugerir) {
+          const res = D.descobrirESugerir(STATE.docs, listarAtividade(), apiRef);
+          STATE.statusMsg = (res.criadas?.length || 0) + ' nova(s) recomendação(ões) gerada(s) a partir de lacunas reais.';
+          STATE.panel = 'recommendations';
+        }
+        refresh();
+        return;
+      }
       const rpBtn = e.target.closest('[data-kc-reprocess]');
       if (rpBtn) {
         const doc = STATE.docs.find((x) => x.id === rpBtn.dataset.kcReprocess);
@@ -543,7 +559,7 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     });
   }
 
-  return Object.freeze({
+  const apiRef = Object.freeze({
     VERSAO,
     PANELS,
     view,
@@ -560,4 +576,18 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     lerConfig,
     salvarConfig,
   });
+
+  // Fachada unificada Knowledge Brain (Fase G) sem criar cérebro paralelo.
+  try {
+    w.DiarioKnowledgeBrain = Object.freeze({
+      get engine() { return w.DiarioKnowledgeEngine || null; },
+      get router() { return w.DiarioKnowledgeRouter || null; },
+      get discovery() { return w.DiarioKnowledgeDiscovery || null; },
+      get evolution() { return w.DiarioKnowledgeEvolution || null; },
+      get central() { return apiRef; },
+      get legado() { return w.DiarioCerebroIA || null; },
+    });
+  } catch { /* ambiente restrito */ }
+
+  return apiRef;
 });
