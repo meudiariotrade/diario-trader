@@ -4423,7 +4423,21 @@
     }
     if (!d) return null;
     const pu = tk ? b3Quote(tk) : null;
-    return Object.assign({}, d, { spot: num(pu?.px) > 0 ? num(pu.px) : num(d.spot), fonte, em: fonte === 'ponte' ? pt.updated_at : null });
+    let spot = num(pu?.px) > 0 ? num(pu.px) : null, spotFonte = pu?.fonte || '';
+    if (!(spot > 0) && tk) {
+      try {
+        const pf = state.cache.liveProfit?.[tk];
+        if (pf && profitFresco(pf) && num(pf.px) > 0) { spot = num(pf.px); spotFonte = 'Profit'; }
+      } catch {}
+    }
+    if (!(spot > 0) && tk) {
+      try {
+        const md = root.DiarioMarketData?.get?.(tk);
+        if (md && num(md.px) > 0) { spot = num(md.px); spotFonte = md.fonte || 'TradingView'; }
+      } catch {}
+    }
+    if (!(spot > 0)) { spot = num(d.spot); spotFonte = fonte === 'ponte' ? 'Profit' : 'B3 fechamento'; }
+    return Object.assign({}, d, { spot, spotFonte, fonte, em: fonte === 'ponte' ? pt.updated_at : null });
   }
   function renderOmonDesktop() {
     const c = state.cache.opcB3 || {};
@@ -4453,13 +4467,14 @@
     const nC = doV.filter((x) => x.t === 'C').reduce((s, x) => s + (num(x.n) || 0), 0), nP = doV.filter((x) => x.t === 'P').reduce((s, x) => s + (num(x.n) || 0), 0);
     const mais = [...vivas].sort((a, b) => (b.n || 0) - (a.n || 0)).slice(0, 14);
     const porVenc = vencs.slice(0, 8).map((v) => ({ rot: dataCurta(v), v: vivas.filter((x) => x.v === v).reduce((s, x) => s + (num(x.n) || 0), 0) }));
+    const gradeLbl = d.fonte === 'ponte' ? 'Grade: Profit ' + E(new Date(d.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })) : 'Grade: B3 fechamento ' + E(dataCurta(d.data));
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 330px">
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
-        <div class="pane-hd"><div class="pane-title">OMON · Grade de opções · ${E(tk)}</div><span class="pane-badge">À vista ${spot != null ? 'R$ ' + fmtN(spot, 2) : '—'} · ${d.fonte === 'ponte' ? 'Profit (ponte) ' + E(new Date(d.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })) : 'fechamento ' + E(dataCurta(d.data))}</span></div>
+        <div class="pane-hd"><div class="pane-title">OMON · Grade de opções · ${E(tk)}</div><span class="pane-badge">À vista ${spot != null ? 'R$ ' + fmtN(spot, 2) + (d.spotFonte ? ' (' + E(d.spotFonte) + ')' : '') : '—'} · ${gradeLbl}</span></div>
         ${topo}
         <div class="hs-bar"><span>Vencimento:</span>${vencs.slice(0, 8).map((v) => `<button type="button" class="pbtn${v === venc ? ' on' : ''}" data-omon-venc="${E(v)}">${E(dataCurta(v))}</button>`).join('')}</div>
         <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Call</th><th class="num">Compra</th><th class="num">Venda</th><th class="num">Último</th><th class="num">Negócios</th><th class="num">Strike</th><th class="num">Compra</th><th class="num">Venda</th><th class="num">Último</th><th class="num">Negócios</th><th>Put</th></tr></thead><tbody>${linhas || '<tr><td colspan="11" class="empty-msg">Sem séries neste vencimento.</td></tr>'}</tbody></table>
-        <div class="mut v1630-nota">${d.fonte === 'ponte' ? 'Grade do Profit enviada pela ponte (a mesma do Research)' : 'Fechamento da B3 (COTAHIST) do dia ' + E(dataCurta(d.data))}; a linha destacada é o strike mais perto do preço à vista. Código verde: call dentro do dinheiro; vermelho: put dentro do dinheiro.</div></div>
+        <div class="mut v1630-nota">${d.fonte === 'ponte' ? 'Grade do Profit enviada pela ponte (a mesma do Research)' : 'Sem grade de opções viva da ponte Profit agora — exibindo fechamento da B3 (COTAHIST) do dia ' + E(dataCurta(d.data))}; o preço à vista acima já usa a melhor fonte ao vivo disponível.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only">
         <section class="pane" style="flex:0 0 auto"><div class="pane-hd"><div class="pane-title">Neste vencimento</div></div><div class="pane-body" style="overflow:visible"><div class="card-grid">

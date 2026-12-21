@@ -289,6 +289,66 @@ async function gerarCobertura(d){
   if(d.tese.riscos){txt('Riscos / Stop:',M,y,{bold:true,size:8.2,color:C.neg});y=wrap(d.tese.riscos+(d.tese.stop?' (Invalida abaixo de '+brl(Number(d.tese.stop))+')':''),M+66,y,CW-66,{size:8.2});y+=4}
  }
 
+ // 5. Resultados Trimestrais Recentes (CVM ITR/DFP)
+ if(Array.isArray(d.tri)&&d.tri.length){
+  sec('5. Resultados Trimestrais Recentes (CVM ITR/DFP)');
+  const cols=[['Trimestre',68],['Receita',76],['EBIT',76],['Mg. EBIT',64],['Lucro',76],['Mg. Líq.',64],['Dív. Líq.',84]];
+  let x=M;cols.forEach(([n,wd],i)=>{txt(n,i?x+wd:x,y,{bold:true,size:7.3,color:C.mut,align:i?'right':'left'});x+=wd});
+  y+=12;lin(M,y,W-M,y);y+=4;
+  for(const q of d.tri.slice(0,8)){
+   ensure(16);
+   x=M;[q.lbl||'—',q.rec||'—',q.ebit||'—',q.mgEbit||'—',q.luc||'—',q.mgLuc||'—',q.dl||'—'].forEach((v,i)=>{
+    txt(v,i?x+cols[i][1]:x,y,{bold:i===0,size:7.4,align:i?'right':'left'});x+=cols[i][1];
+   });
+   y+=13;
+  }
+  y+=6;
+ }
+
+ // 6. Panorama Técnico & Risco
+ if(d.tec){
+  sec('6. Panorama Técnico & Risco');
+  const tkRows=[
+   ['Tendência / Estado',d.tec.estado||'—'],
+   ['Média 20 / 50 / 200',d.tec.medias||'—'],
+   ['RSI (14) · ATR (14)',d.tec.osc||'—'],
+   ['Suporte / Resistência',d.tec.niveis||'—'],
+  ];
+  tkRows.forEach(([k,v])=>{
+   ensure(15);
+   txt(k+':',M,y,{bold:true,size:8,color:C.mut});
+   y=wrap(String(v),M+108,y,CW-108,{size:8});
+   y+=2;
+  });
+  y+=6;
+ }
+
+ // 7. Sua Posição & Operações no Ativo
+ if(d.pos||(Array.isArray(d.ops)&&d.ops.length)){
+  sec('7. Sua Posição & Operações Registradas');
+  if(d.pos){
+   y=wrap('Posição atual: '+d.pos.qtd+' un. · Preço médio '+brl(d.pos.pm)+' · Resultado aberto '+sin(d.pos.retPct,1)+'.',M,y,CW,{bold:true,size:8.2});
+   y+=3;
+  }
+  if(Array.isArray(d.ops)&&d.ops.length){
+   const cols=[['Data',68],['Lado',52],['Qtd',58],['Entrada',72],['Saída',72],['Resultado',84],['Estratégia',102]];
+   let x=M;cols.forEach(([n,wd],i)=>{txt(n,i?x+wd:x,y,{bold:true,size:7.2,color:C.mut,align:i>=2&&i<=5?'right':'left'});x+=wd});
+   y+=12;lin(M,y,W-M,y);y+=4;
+   for(const op of d.ops.slice(0,10)){
+    ensure(15);
+    x=M;[op.dt||'—',op.lado||'—',op.qtd||'—',op.ent||'—',op.sai||'—',op.res||'—',String(op.est||'—').slice(0,18)].forEach((v,i)=>{
+     txt(v,i>=2&&i<=5?x+cols[i][1]:x,y,{size:7.2,align:i>=2&&i<=5?'right':'left'});x+=cols[i][1];
+    });
+    y+=13;
+   }
+  }
+  y+=6;
+ }
+
+ // Nota de transparência / cobertura
+ ensure(22);
+ y=wrap('Relatório consolidado localmente com todos os blocos disponíveis da ficha do ativo (Valuation, Pares, Qualidade do Lucro, Insiders, Tese, Resultados Trimestrais, Técnico e Operações). Informativo — não constitui recomendação.',M,y,CW,{size:7.1,color:C.mut});
+
  rodape();
  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Cobertura-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
 }

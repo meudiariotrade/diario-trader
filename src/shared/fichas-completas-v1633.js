@@ -96,7 +96,7 @@
         '<rect x="' + (x + wv / 2).toFixed(1) + '" y="' + (80 - hl).toFixed(1) + '" width="' + (wv / 2).toFixed(1) + '" height="' + hl.toFixed(1) + '" rx="2" class="' + ((q.luc || 0) < 0 ? 'fc-bar-neg' : 'fc-bar-luc') + '"></rect>' +
         '<text x="' + (x + wv / 2).toFixed(1) + '" y="94" text-anchor="middle" class="fc-bar-lbl">' + E(triLbl(q.t)) + '</text>';
     }).join('');
-    const svg = '<svg class="fc-barras" viewBox="0 0 320 100" role="img" aria-label="Receita e lucro dos últimos trimestres"><title>Receita (barra clara) e lucro (barra âmbar) por trimestre</title>' + barras + '</svg>';
+    const svg = '<svg class="fc-barras" viewBox="0 0 320 100" style="width:100%;max-width:760px;max-height:190px;margin:0 auto 12px;display:block" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Receita e lucro dos últimos trimestres"><title>Receita (barra clara) e lucro (barra âmbar) por trimestre</title>' + barras + '</svg>';
     return card('Resultados trimestrais', svg + tabela(['Trimestre', 'Receita', 'Receita vs ano anterior', 'EBIT', 'Margem EBIT', 'Lucro', 'Margem líquida', 'Dívida líquida'], linhas, [0, 1, 1, 1, 1, 1, 1, 1]) +
       '<p class="ap-mut">Trimestres isolados (3 meses). * 4º trimestre calculado: ano fechado (DFP) menos os 9 meses do ITR. Dívida líquida = empréstimos e debêntures menos caixa.</p>' + fonte('CVM ITR e DFP', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="tri"');
   }

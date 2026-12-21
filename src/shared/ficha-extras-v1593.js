@@ -282,9 +282,10 @@
         ${linePath('m50', '#38bdf8')}
         ${linePath('m20', '#f59e0b')}
         <line x1="${padL}" y1="${yLast.toFixed(1)}" x2="${W - padR}" y2="${yLast.toFixed(1)}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.75"/>
-        <text x="${W - padR + 5}" y="${padT + 9}" fill="#94a3b8" font-size="10">${E(N(hi, casas))}</text>
-        <text x="${W - padR + 5}" y="${yLast.toFixed(1)}" fill="#fbbf24" font-size="10.5" font-weight="700" dy="3">${E(N(last.c, casas))}</text>
-        <text x="${W - padR + 5}" y="${H - padB}" fill="#94a3b8" font-size="10">${E(N(lo, casas))}</text>
+        ${Math.abs(yLast - (padT + 9)) >= 14 ? `<text x="${W - padR + 5}" y="${padT + 9}" fill="#94a3b8" font-size="10">${E(N(hi, casas))}</text>` : ''}
+        ${Math.abs(yLast - (H - padB)) >= 14 ? `<text x="${W - padR + 5}" y="${H - padB}" fill="#94a3b8" font-size="10">${E(N(lo, casas))}</text>` : ''}
+        <rect x="${W - padR + 2}" y="${(yLast - 8).toFixed(1)}" width="${padR - 4}" height="16" rx="4" fill="#fbbf24"/>
+        <text x="${W - padR + 5}" y="${yLast.toFixed(1)}" fill="#0f172a" font-size="10" font-weight="800" dy="3.5">${E(N(last.c, casas))}</text>
         <text x="${padL}" y="${H - 5}" fill="#64748b" font-size="10">${E(dtIni)}</text>
         <text x="${W - padR - 4}" y="${H - 5}" fill="#64748b" font-size="10" text-anchor="end">${E(dtFim)}</text>
       </svg>
