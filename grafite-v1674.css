@@ -33,7 +33,7 @@ html.gf1674[data-v427-tema=claro]:root:not(#gf_a){
   --gf-bg:#efeeea;--gf-l1:#f8f7f4;--gf-l2:#f1f0ec;--gf-l3:#e9e8e3;
   --gf-bd:#e2e0da;--gf-bd2:#eae8e3;--gf-tx:#141518;--gf-tx2:#3a3b40;--gf-mut:#66676d;
   --gf-ac:#18191c;--gf-ac-ink:#f8f7f4;--gf-sel:rgba(0,0,0,.06);
-  --gf-amb-bg:#dedcd5;--gf-bd-f:#c9c6bd;
+  --gf-amb-bg:#dedcd5;--gf-bd-f:#c9c6bd;--gf-cz:#5f6066; /* v1681: cinza-claro de texto vira cinza legível no claro */
 }
 
 /* ---------- Superfícies ---------- */
@@ -109,15 +109,15 @@ html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(
 /* ---------- v1681: ajustes de layout da auditoria (valem com ou sem o grafite) ---------- */
 /* Caixinha que estourava: a coluna crescia com o gráfico de dentro. */
 #app #ib1301{grid-template-columns:minmax(0,1fr)}
-#app #ib1301>*{min-width:0;max-width:100%}
+#app #ib1301>*{min-width:0;max-width:100%;white-space:normal!important}
 /* Botão com ícone colado no texto (Carteira: Markowitz e Histórico). */
 #app .org-pfextra>button{display:inline-flex;align-items:center;gap:6px}
 /* Aviso "tem trade sem foto": texto do botão sumia no branco. */
 html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .v508-ontem button{background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:currentColor!important}
 @media (max-width:900px){
-  /* Área de toque de 40 px sem engordar o desenho (peso zero: não vence nenhuma regra existente). */
-  :where(#app button:not([role=tab]):not([role=tablist] *):not(.cqr *),#app summary){position:relative}
-  :where(#app button:not([role=tab]):not([role=tablist] *):not(.cqr *),#app summary)::after{content:"";position:absolute;inset:-4px 0}
+  /* Botões pequenos passam a ter 40 px de altura no toque (eram 32). */
+  html body #app#app :is(.btn,.btn.s,.dt975-btn-gold,.dt975-btn-glass,.dt975-evitei button,.mtv-chip,.mtv-rchip):not([role=tab]):not(.cqr *){min-height:40px}
+  html body #app#app summary{min-height:40px}
   /* Título do topo inteiro ("Financial Academy", "Imposto de renda"). */
   #dt393-global-head .dt393-title{font-size:clamp(14px,4vw,17px)!important;letter-spacing:-.02em;text-overflow:ellipsis}
 }

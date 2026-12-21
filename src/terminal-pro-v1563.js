@@ -2175,7 +2175,7 @@
     const rows = src.map((it) => {
       const fRow = tickRowCls(it.tk, it.px);
       const fCell = tickCellCls(it.tk, it.px);
-      return `<tr class="clickable ${fRow}" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num ${fCell}">${it.px !== null ? fmtN(it.px, it.dp) + (it.un ? ' ' + E(it.un) : '') : '—'}</td><td class="num ${clsChg(it.d1)} ${fCell}">${fmtPct(it.d1)}</td></tr>`;
+      return `<tr class="clickable ${fRow}" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num ${fCell}">${it.px !== null ? fmtN(it.px, it.dp) + (it.un ? ' <span class="un-1681">' + E(it.un) + '</span>' : '') : '—'}</td><td class="num ${clsChg(it.d1)} ${fCell}">${fmtPct(it.d1)}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Commodity</th><th class="num">Preço</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }

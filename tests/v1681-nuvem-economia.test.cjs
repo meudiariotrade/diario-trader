@@ -47,14 +47,15 @@ test('cancelar uma tela não cancela a outra que pediu o mesmo dado', async () =
 test('limite do dia: para de insistir, avisa uma vez, não segura gravação e volta sozinho', async () => {
   let fora = true;
   const { n, chamadas, eventos } = novo(() => { if (fora) throw new TypeError('Failed to fetch'); return json({ ok: 1 }); });
-  for (let i = 0; i < 30; i++) await n.pedir(B + '/v1/adrs?s=' + i).catch(() => {});
-  assert.equal(chamadas.length, 4);
+  const rotas = ['adrs', 'juros', 'mercado'];
+  for (let i = 0; i < 30; i++) for (const r of rotas) await n.pedir(B + '/v1/' + r + '?s=' + i).catch(() => {});
+  assert.equal(chamadas.length, 9); // 3 por rota, não 90
   assert.equal(n.fora(), true);
   await n.pedir(B + '/v1/diario', { method: 'POST' }).catch(() => {});
-  assert.equal(chamadas.length, 5);
+  assert.equal(chamadas.length, 10);
   fora = false;
   await n.pedir(B + '/v1/diario', { method: 'POST' });
-  await n.pedir(B + '/v1/adrs?s=9');
+  assert.equal((await (await n.pedir(B + '/v1/adrs?s=9')).json()).ok, 1);
   assert.equal(n.fora(), false);
   assert.deepEqual(eventos, ['fora', 'voltou']);
 });
@@ -72,6 +73,12 @@ test('nuvem fora: devolve a última leitura guardada, marcada como desatualizada
   const r = await abas(); assert.equal(r[0].itens[0].c, 'idx'); assert.equal(r[0].desatualizado, true);
   assert.equal((await (await n.pedir(B + '/v1/juros')).json()).cacheOffline, true);
   await assert.rejects(n.pedir(B + '/v1/diario', { headers: { Authorization: 'x' } }));
+});
+test('uma rota com defeito não segura as outras nem dá aviso de nuvem fora', async () => {
+  const { n, eventos } = novo((u) => { if (/ruim/.test(u)) throw new TypeError('Failed to fetch'); return json({ ok: 1 }); });
+  for (let i = 0; i < 9; i++) await n.pedir(B + '/v1/ruim?i=' + i).catch(() => {});
+  assert.equal((await (await n.pedir(B + '/v1/candles')).json()).ok, 1);
+  assert.deepEqual(eventos, []);
 });
 test('o limite zera às 21h de Brasília', () => {
   const { n } = novo(() => json({}));

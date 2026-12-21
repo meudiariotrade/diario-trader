@@ -2,8 +2,8 @@
  * Fica na frente do fetch, só para os Workers do Diário e só para leituras (GET):
  *  1. Lote: listas de cotação pedidas juntas (idx, fx, fut…) viram um pedido só (/v1/macro?modo=lote), até 4 por vez.
  *  2. Pedido repetido: duas telas pedindo o mesmo endereço público ao mesmo tempo usam a mesma resposta.
- *  3. Disjuntor: se a nuvem cai ou estoura o limite do dia, para de insistir (1 min, 2 min… até 10 min),
- *     avisa uma vez e volta sozinho. Gravações (POST/PUT/PATCH/DELETE) nunca são seguradas.
+ *  3. Disjuntor por rota: 3 falhas seguidas e ela descansa (1 min, 2 min… até 10 min). Com 3 rotas paradas,
+ *     avisa uma vez que a nuvem está fora e volta sozinho. Gravações (POST/PUT/PATCH/DELETE) nunca são seguradas.
  *  4. Última leitura: listas e painéis públicos ficam guardados no aparelho; com a nuvem fora, a tela mostra essa
  *     leitura marcada como desatualizada (o horário de cada preço vai junto), em vez de "Carregando…" sem fim.
  * Sem timer próprio, sem guardar dado privado: pedido com sessão (Authorization) nunca é compartilhado. */
@@ -14,13 +14,16 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
   const HOST = /^https:\/\/[a-z0-9-]+\.lucianosilva43567\.workers\.dev$/;
-  const ESPERA_LOTE = 25, MAX_LOTE = 4, FALHAS = 4, BASE = 60000, TETO = 600000;
+  const ESPERA_LOTE = 25, MAX_LOTE = 4, FALHAS = 3, ROTAS_FORA = 3, BASE = 60000, TETO = 600000;
   const cont = { total: 0, rede: 0, economizados: 0, bloqueados: 0 };
   const disj = new Map(), voo = new Map();
   let nativo = null, fila = [], timerFila = 0, semLote = false;
 
   const erroRede = (m) => { const e = new TypeError(m); e.diarioNuvem = true; return e; };
-  const estado = (h) => { let d = disj.get(h); if (!d) disj.set(h, d = { falhas: 0, ate: 0, vezes: 0, sonda: false }); return d; };
+  /* O disjuntor é por rota (host + caminho): uma rota com defeito não segura as outras. */
+  const estado = (k) => { let d = disj.get(k); if (!d) disj.set(k, d = { falhas: 0, ate: 0, vezes: 0, sonda: false }); return d; };
+  const paradas = () => [...disj.values()].filter((d) => d.vezes > 0).length;
+  let avisou = false;
   /** Hora local em que o limite diário da Cloudflare zera (00:00 UTC). */
   function volta(agora = Date.now()) { const d = new Date(agora); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)); }
   function avisa(tipo) {
@@ -31,14 +34,16 @@
       else w.toast('Nuvem de volta: preços ao vivo de novo.');
     } catch {}
   }
-  function ok(h) { const d = estado(h), estava = d.vezes > 0; d.falhas = 0; d.ate = 0; d.vezes = 0; d.sonda = false; if (estava && ![...disj.values()].some((x) => x.vezes)) avisa('voltou'); }
-  function falha(h, agora = Date.now()) {
+  function ok(k) {
+    const d = estado(k); d.falhas = 0; d.ate = 0; d.vezes = 0; d.sonda = false;
+    if (avisou) { avisou = false; disj.clear(); avisa('voltou'); } /* voltou uma, tenta todas já */
+  }
+  function falha(k, agora = Date.now()) {
     if (w.navigator && w.navigator.onLine === false) return;
-    const d = estado(h); d.falhas++;
+    const d = estado(k); d.falhas++;
     if (d.sonda || d.falhas >= FALHAS) {
-      const primeira = ![...disj.values()].some((x) => x.vezes);
       d.ate = agora + Math.min(TETO, BASE * 2 ** d.vezes); d.vezes++; d.sonda = false; d.falhas = 0;
-      if (primeira) avisa('fora');
+      if (!avisou && paradas() >= ROTAS_FORA) { avisou = true; avisa('fora'); }
     }
   }
   function liberado(h, agora = Date.now()) {
@@ -48,7 +53,8 @@
     d.sonda = true; return true; /* um pedido só testa se voltou */
   }
 
-  async function rede(url, init, h) {
+  async function rede(url, init) {
+    const x = new URL(typeof url === 'string' ? url : url.url), h = x.origin + x.pathname;
     if (!liberado(h)) { cont.bloqueados++; throw erroRede('Nuvem em pausa: limite do dia ou fora do ar'); }
     cont.rede++;
     try {
@@ -136,7 +142,7 @@
     const h = u.origin, metodo = String(init?.method || (ehReq && input.method) || 'GET').toUpperCase();
     cont.total++;
     /* Gravação: passa sempre; se der certo, prova que a nuvem voltou. */
-    if (metodo !== 'GET') { cont.rede++; const p = nativo(input, init); p.then((r) => { if (r.status !== 429 && r.status < 520) ok(h); }, () => {}); return p; }
+    if (metodo !== 'GET') { cont.rede++; const p = nativo(input, init); p.then((r) => { if (r.status !== 429 && r.status < 520) ok(h + u.pathname); }, () => {}); return p; }
     if (ehReq) return rede(input, init, h);
     let auth = false; try { auth = new Headers(init?.headers || {}).has('authorization'); } catch {}
     const sinal = init?.signal || null;
@@ -162,8 +168,8 @@
   }
   const api = Object.freeze({
     versao: 1681, instalar, pedir, volta,
-    fora: () => [...disj.values()].some((d) => d.vezes > 0),
-    uso: () => ({ ...cont, em_pausa: [...disj].filter(([, d]) => d.vezes).map(([h, d]) => ({ host: h.replace('https://', '').split('.')[0], ate: new Date(d.ate).toISOString() })) })
+    fora: () => avisou,
+    uso: () => ({ ...cont, em_pausa: [...disj].filter(([, d]) => d.vezes).map(([h, d]) => ({ rota: h.replace('https://', '').replace('.lucianosilva43567.workers.dev', ''), ate: new Date(d.ate).toISOString() })) })
   });
   return api;
 });

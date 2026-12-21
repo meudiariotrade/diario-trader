@@ -34798,6 +34798,12 @@ try {
         `<button type="button" data-dt393-action="menu" class="${e ? "" : "on"}" ${e ? "" : 'aria-current="page"'} aria-label="Mais telas">${p("list", 24)}<span>Mais</span></button>`;
       /* v1681: a barra só é refeita quando muda (antes piscava a cada redesenho). */
       if (t.__h1681 !== nav1681 || !t.firstElementChild) { t.innerHTML = nav1681; t.__h1681 = nav1681; }
+      else for (const b of t.children) {
+        // Outro módulo pode ter mexido na aba acesa: confere sem refazer a barra.
+        const on = b.dataset.dt393Action === "menu" ? !e : b.dataset.dt393Route === e;
+        if (b.classList.contains("on") !== on) b.classList.toggle("on", on);
+        if (on !== b.hasAttribute("aria-current")) on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+      }
     }
     function Ht() {
       (v.body.classList.remove("v4-own-ticker"),

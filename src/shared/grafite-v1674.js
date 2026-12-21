@@ -28,6 +28,8 @@
   function marinho(r, g, b) { return Math.max(r, g, b) <= 76 && b - r >= 5 && b >= g && g - r >= -2 && b >= 12; }
   /** Texto cinza-azulado escuro (#64748B e parentes): apagava no fundo novo. */
   function ardosia(r, g, b) { const m = Math.max(r, g, b); return m >= 70 && m <= 150 && b - r >= 8 && b - r <= 50 && b >= g && g >= r; }
+  /** Texto cinza-claro: só escurece no tema claro (--gf-cz existe apenas lá). */
+  function cinza(r, g, b) { const m = Math.max(r, g, b); return m > 140 && m <= 212 && m - Math.min(r, g, b) <= 48 && b >= r - 4; }
   const nivel = (m) => (m <= 16 ? 0 : m <= 26 ? 1 : m <= 38 ? 2 : m <= 52 ? 3 : 4);
   function converte(prop, valor) {
     if (valor.includes('--gf-')) return valor;
@@ -35,6 +37,7 @@
       if (/^background|border|outline/.test(prop) && marinho(+r, +g, +b) && (a == null || +a > 0))
         return 'rgb(var(--gf-nv' + (/^background/.test(prop) ? nivel(Math.max(+r, +g, +b)) : 'b') + ',' + r + ' ' + g + ' ' + b + ')/' + (a == null ? 1 : +a) + ')';
       if (/^(color|-webkit-text-fill-color)$/.test(prop) && ardosia(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-mut,' + txt + ')';
+      if (/^(color|-webkit-text-fill-color)$/.test(prop) && cinza(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-cz,' + txt + ')';
       const k = ambar(+r, +g, +b) ? tipo(prop, +r, +g, +b, a == null ? 1 : +a) : '';
       return k ? 'var(--gf-amb-' + k + ',' + txt + ')' : txt;
     });
