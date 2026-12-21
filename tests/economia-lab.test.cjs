@@ -8,13 +8,14 @@ test('Estudos: mantém conteúdo anterior e abre laboratório com 14 ferramentas
  const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.route('https://**',r=>r.abort());
  await p.goto(base+'/?demo=1');await p.locator('#splash').waitFor({state:'hidden'});
- await p.evaluate(()=>{tab='estudos';ESV='liv';render()});
+ // v1664: o Laboratório fica em Prática.
+ await p.evaluate(()=>{tab='estudos';ESV='treino';render()});
  await expect(p.locator('[data-eco-launch]')).toHaveCount(0);
  await expect(p.locator('.v596-sub [data-dt397-view="eco"]')).toBeVisible();
  await p.locator('.v596-sub [data-dt397-view="eco"]').click();
  await expect(p.locator('.eco-head h2')).toHaveText('Laboratório de Economia');
  await expect(p.locator('.eco-nav [data-eco-tool]')).toHaveCount(14);
- await expect(p.locator('.v596-sub [data-dt397-view]')).toHaveCount(6);
+ await expect(p.locator('.v596-sub [data-dt397-view]')).toHaveCount(4);
  await expect(p.locator('.eco-nav [data-eco-tool="mf"]')).toBeVisible();
  await expect(p.locator('.eco-root')).toContainText('Regra de Taylor');
  await p.locator('.eco-nav [data-eco-tool="mf"]').click();

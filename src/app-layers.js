@@ -24503,31 +24503,37 @@ try {
     }
     /* v596 — Estudos em 4 sub-abas (sem menu "+ Mais"): cada ferramenta pertence a uma aba e aparece
        na linha de atalhos da própria aba. A vista vem do estado do núcleo (ESV/EST.v): uma fonte só. */
+    /* v1664 — Financial Academy em 6 seções (mapa do Luciano): Hoje, Aulas, Biblioteca, Prática, Inglês e Cérebro IA.
+       Cada ferramenta continua com o mesmo id e a mesma tela; muda só em qual seção ela aparece. */
     const yt = [
         ["est", "Hoje", "clock"],
         ["aul", "Aulas", "play"],
         ["liv", "Biblioteca", "book"],
-        ["desemp", "Treino", "chart"],
-        /* v628: Replay de mercado (pregão passado candle a candle) virou sub-aba de Estudos. */
-        ["rpy", "Replay", "replay"],
-        /* Knowledge Brain Fase C: Cérebro IA (Knowledge Central) como sub-aba oficial da Financial Academy. */
+        ["treino", "Prática", "target"],
+        ["ing", "Inglês", "globe"],
         ["brain", "Cérebro IA", "spark"],
       ],
       GRUPOS596 = {
-        est: ["est", "foco", "reg", "ciclo", "edital", "conq"],
-        aul: ["aul", "playlists"],
-        liv: ["liv", "cnpi", "fac", "pl", "pr", "resumos", "eco", "econ", "estd"],
-        desemp: ["desemp", "sim", "treino", "ing"],
-        rpy: ["rpy"],
-        brain: ["brain"],
+        est: ["est", "foco", "reg", "ciclo", "edital", "conq", "desemp"],
+        aul: ["aul", "playlists", "econ"],
+        liv: ["liv", "cnpi", "fac", "pl", "resumos", "estd"],
+        treino: ["treino", "sim", "rpy", "eco"],
+        ing: ["ing"],
+        brain: ["brain", "pr"],
       },
       SUB596 = {
-        est: [["est", "← Hoje"], ["foco", "Modo foco"], ["reg", "Registrar estudo"], ["ciclo", "Ciclo"]],
-        /* v1079: Central de Aprendizado — trilha "Economia do zero" (iniciante como padrão). */
-        liv: [["liv", "Livros"], ["econ", "Economia"], ["estd", "Estúdio"], ["pl", "Planos de leitura"], ["pr", "Prompts"], ["eco", "Laboratório"]],
-        /* v597: Inglês (trilha estilo Duolingo) separado do treino técnico de mercado. */
-        desemp: [["desemp", "Progresso"], ["sim", "Simulado CNPI-T"], ["treino", "Treino de mercado"], ["ing", "Inglês"]],
+        /* Prática: só o que é treinar de verdade (Replay e Laboratório vieram para cá). */
+        treino: [["sim", "Simulado CNPI-T"], ["treino", "Leitura de gráfico"], ["rpy", "Replay de pregão"], ["eco", "Laboratório"]],
+        /* Cérebro IA: único lugar do app; Prompts entra como atalho. */
+        brain: [["brain", "Cérebro IA"], ["pr", "Prompts"]],
       };
+    /* v1664: "Economia do Zero" aparece em Aulas como um curso (abre a mesma trilha de sempre). */
+    function cursoEco1664() {
+      const temas = tenta598(() => window.CentralEcoConteudo?.temas || [], []);
+      const prog = tenta598(() => window.CentralAprendizado?.progresso?.()?.feitos || {}, {});
+      const feitos = temas.filter((x) => prog[x.id]).length;
+      return `<section class="fa-curso" aria-label="Curso Economia do Zero"><div><small>Curso</small><b>Economia do Zero</b><p>Juros, inflação, câmbio e fundamentos em linguagem direta${temas.length ? ` · ${feitos} de ${temas.length} temas` : ""}.</p></div><button type="button" class="fa-curso-btn" data-dt397-view="econ">Abrir curso</button></section>`;
+    }
     function grupo596(v) {
       return Object.keys(GRUPOS596).find((g) => GRUPOS596[g].includes(v)) || "est";
     }
@@ -24966,13 +24972,13 @@ try {
         </section>` : ""}
       </section>`
           : "";
-      const h2Est = w === "est" ? "" : `<header><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulados", juros: "Juros", foco: "Foco", treino: "Treino", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de mercado", eco: "Laboratório de Economia", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas" }[w] || "Minha biblioteca")}</h2></header>`;
+      const h2Est = w === "est" ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="est" aria-label="Voltar para Hoje">← Hoje</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
       </div>
       ${sub596()}
-      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Tudo"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}</div>` : ""}${hoje596}</section>
+      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? cursoEco1664() : ""}${hoje596}</section>
       <details class="v4-card dt982-tour-foot" style="padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--gold,#C9A66B)">🎬 Tour Guiado do App no PC (Vídeo com Áudio)</summary><div style="margin-top:10px"><video controls playsinline preload="metadata" style="width:100%;max-height:460px;border-radius:10px;background:#000" src="assets/tour-pc.mp4"></video><p class="sm mut" style="margin:8px 0 0">Guia completo narrado em português mostrando cada tela, checklist, lançamento de operações, Research, Conselho de IA e Carteira.</p></div></details>
     </div>`;
     }

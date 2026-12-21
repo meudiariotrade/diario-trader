@@ -49,7 +49,7 @@ function loadCentral(ownerId = 'user-a', storage = makeStorage()) {
 test('Fase C (1): navegação da Financial Academy registra Cérebro IA (brain) e roteia ESV=brain para Knowledge Central', () => {
   const nav = fs.readFileSync(path.join(ROOT, 'src/domains/layers/02-carteira-e-terminal.js'), 'utf8');
   assert.match(nav, /\["brain",\s*"Cérebro IA"/);
-  assert.match(nav, /brain:\s*\["brain"\]/);
+  assert.match(nav, /brain:\s*\["brain",\s*"pr"\]/);
 
   const hook = fs.readFileSync(path.join(ROOT, 'src/domains/core/18-carteira-e-exportacoes.js'), 'utf8');
   assert.match(hook, /DiarioKnowledgeCentralUI\?\.view\(\)/);
