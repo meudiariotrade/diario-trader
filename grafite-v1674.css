@@ -67,3 +67,15 @@ html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body :is(.dt393-tick 
   font-family:var(--gf-mono)!important;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 
 /* Verde/vermelho das variações, AO VIVO e o piscar dos tiques ficam com as cores de sempre. */
+
+/* ---------- Seleção genérica: botão ligado vira pílula da ação (menos estrelas de favorito nas listas) ---------- */
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app button:is(.on,.active,[aria-pressed=true],[aria-selected=true],[aria-current=page],[aria-current=true]):not(.cqac button):not([data-cqf]):not(.dt962-cart-btn){
+  background:var(--gf-ac)!important;background-image:none!important;color:var(--gf-ac-ink)!important;border-color:var(--gf-ac)!important;box-shadow:none!important}
+
+/* ---------- Marcas do grafite-v1674.js: âmbar escrito à mão nas camadas antigas ---------- */
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-c]{color:var(--gf-tx)!important;-webkit-text-fill-color:currentColor}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bg=cheio]{background:var(--gf-ac)!important;background-image:none!important;color:var(--gf-ac-ink)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bg=cheio] [data-gf-c]{color:var(--gf-ac-ink)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bg=veu]{background:var(--gf-sel)!important;background-image:none!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bd]{border-color:var(--gf-bd)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .cqm-logo-fallback{background:var(--gf-l3)!important;color:var(--gf-tx2)!important;border-color:var(--gf-bd)!important}
