@@ -375,6 +375,12 @@ ${P}[data-vista=treino] .tritem[data-treino="rpy"]{display:none!important}
 ${P}[data-vista=eco] .dt397-native-mount{display:flex!important;flex-direction:column!important}
 ${P}[data-vista=eco] .dt397-native-mount>*{min-width:0}
 ${P}[data-vista=eco] .dt397-native-mount>header.fa-cab{order:-1}
+/* v1667: capa da aula legível no modo claro (fundo escuro antigo com texto escuro). */
+${PC} .pa-capa{background:var(--fa-hero)!important;border-color:var(--fa-accbd)!important;color:var(--fa-tx)!important}
+${PC} .pa-capa h2{color:var(--fa-tx)!important}
+${PC} .pa-capa small{color:var(--fa-acctx)!important}
+${PC} .pa-capa p{color:var(--fa-tx2)!important}
+${PC} .pa-capa-icon{background:var(--fa-accbg)!important}
 ${P}[data-vista=est] :is(.dt1323-est-hub,.estchips,button.btn[data-estv=reg][style*="width:100%"]){display:none!important}
 /* Hoje: dois botões discretos no topo (Modo foco e Registrar estudo). */
 .fa-acad .fa-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
