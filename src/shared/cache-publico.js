@@ -213,7 +213,15 @@
  function get(s){
   const k=key(s);if(!k||w.DIARIO_DEMO)return null;
   if(k==='WIN'||k==='WDO')return miniMercado(k);
-  if(k==='EWZ'){try{const e=w.DiarioEwzCotacao?.();if(valid(e))return normal(k,{s:'AMEX:EWZ',...e});}catch{}}
+  if(k==='EWZ'){try{
+   // v1673: fica a leitura mais nova entre o radar de ADRs e a lista de ADRs (AMEX:EWZ em tempo real).
+   const e=w.DiarioEwzCotacao?.(),a=valid(e)?normal(k,{s:'AMEX:EWZ',...e}):null;
+   const rows=typeof CQ!=='undefined'?CQ.d?.adr?.itens||[]:[];const r=rows.find(x=>x.s==='AMEX:EWZ'&&valid(x));
+   let ov=null;try{if(r&&typeof cqPf==='function')ov=cqPf({...r,_aba:'adr'},'adr');}catch{}
+   const b=r?normal(k,r,ov):null;
+   const t=q=>Date.parse(q?.horarioPreco||q?.dadoEm||'')||0;
+   const melhor=a&&b?(t(b)>t(a)?b:a):(a||b);if(melhor)return melhor;
+  }catch{}}
   const [group,...symbols]=spec(k);
   try{
    const rows=typeof CQ!=='undefined'?CQ.d?.[group]?.itens||[]:[];
@@ -250,7 +258,8 @@
   if(w.DIARIO_DEMO||typeof cqCarrega!=='function'||w.document?.hidden)return Promise.resolve([]);
   if(pending)return pending;
   // Cada lista tem seu próprio TTL. Compartilha inclusive a consulta em voo do botão manual.
-  pending=Promise.allSettled(['cmd','idx','fx','fut','cri','br'].map(g=>Promise.resolve().then(()=>cqCarrega(g,false)))).finally(()=>{pending=null;});
+  // v1673: 'adr' entra para o EWZ seguir o TradingView em tempo real (AMEX:EWZ é streaming) no Início e na barra.
+  pending=Promise.allSettled(['cmd','idx','fx','fut','cri','br','adr'].map(g=>Promise.resolve().then(()=>cqCarrega(g,false)))).finally(()=>{pending=null;});
   return pending;
  }
  function snapshot(keys=Object.keys(specs)){
