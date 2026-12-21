@@ -1856,6 +1856,149 @@
           </table>
         </div>
         <p class="sm mut" style="margin:8px 0 0">Zero Supabase: liquidez via FRED/BCB (<code>macro-fiscal.json</code>) + preços ao vivo (Profit, TradingView, Finnhub e Binance).</p>
+      </section>
+      ${renderEstagioEconomiaCard(D)}`;
+  }
+
+  /* ---------- v1676: Curva de Estágio da Economia (Estágios 1–6 · Modelo de Pring) ---------- */
+  const PRING_ESTAGIOS = [
+    { n: 1, nome: 'Contração inicial', sub: 'Bonds ▲ · Ações ▼ · Comm ▼', bonds: 1, stocks: -1, comm: -1, up: ['Títulos'], dn: ['Ações', 'Commodities'], resumo: 'Atividade desacelera e juros começam a ceder: títulos lideram antes das bolsas.' },
+    { n: 2, nome: 'Fundo do ciclo', sub: 'Bonds ▲ · Ações ▲ · Comm ▼', bonds: 1, stocks: 1, comm: -1, up: ['Títulos', 'Ações'], dn: ['Commodities'], resumo: 'Queda nos juros ajuda ações a antecipar a retomada; commodities ainda fracas.' },
+    { n: 3, nome: 'Expansão inicial', sub: 'Bonds ▲ · Ações ▲ · Comm ▲', bonds: 1, stocks: 1, comm: 1, up: ['Títulos', 'Ações', 'Commodities'], dn: [], resumo: 'Recuperação ampla: liquidez e crescimento sustentam todas as três classes.' },
+    { n: 4, nome: 'Expansão madura', sub: 'Bonds ▼ · Ações ▲ · Comm ▲', bonds: -1, stocks: 1, comm: 1, up: ['Ações', 'Commodities'], dn: ['Títulos'], resumo: 'Inflação e juros pressionam títulos, mas lucros e commodities ainda sobem.' },
+    { n: 5, nome: 'Topo do ciclo', sub: 'Bonds ▼ · Ações ▼ · Comm ▲', bonds: -1, stocks: -1, comm: 1, up: ['Commodities'], dn: ['Títulos', 'Ações'], resumo: 'Juros altos apertam múltiplos das ações; commodities costumam ser as últimas a virar.' },
+    { n: 6, nome: 'Desaceleração', sub: 'Bonds ▼ · Ações ▼ · Comm ▼', bonds: -1, stocks: -1, comm: -1, up: [], dn: ['Títulos', 'Ações', 'Commodities'], resumo: 'Aperto monetário cobra o preço em tudo até o ciclo voltar para o Estágio 1.' },
+  ];
+
+  function calcEstagioEconomia(D) {
+    const it = ST.cmDados?.itens || {};
+    const y102 = it.us_10y2y || null;
+    const aSp = anomPorRe(D, /s&p|sp500|spx|\bspy\b/i);
+    const aNdx = anomPorRe(D, /nasdaq|ndx|qqq/i);
+    const aIbov = anomPorRe(D, /ibov|bvsp/i);
+    const aTlt = anomPorRe(D, /\btlt\b|treasury.*20|bond/i);
+    const aUs10 = anomPorRe(D, /us10y|10.*ano|treasury.*10|\btnx\b/i);
+    const aOuro = anomPorRe(D, /ouro|gold|xau/i);
+    const aOil = anomPorRe(D, /brent|wti|petr[oó]leo|oil/i);
+    const aCop = anomPorRe(D, /cobre|copper/i);
+
+    // Títulos: preço de TLT (ret4s) OU inverso da variação de US10Y (ret4s) OU inclinação 10Y-2Y
+    let bDir = 0, bTxt = 'Sem dado';
+    if (aTlt && temNum(aTlt.ret4s)) {
+      bDir = aTlt.ret4s >= 0 ? 1 : -1;
+      bTxt = `TLT 4s: ${sinal(aTlt.ret4s, 1)}`;
+    } else if (aUs10 && temNum(aUs10.ret4s)) {
+      bDir = aUs10.ret4s <= 0 ? 1 : -1;
+      bTxt = `US10Y 4s: ${sinal(aUs10.ret4s, 1)} (inverso)`;
+    } else if (temNum(y102?.valor) && temNum(y102?.anterior)) {
+      bDir = y102.valor >= y102.anterior ? 1 : -1;
+      bTxt = `10Y−2Y: ${nBr(y102.valor, 2)} (ant. ${nBr(y102.anterior, 2)})`;
+    } else if (temNum(y102?.valor)) {
+      bDir = y102.valor >= 0 ? 1 : -1;
+      bTxt = `10Y−2Y: ${nBr(y102.valor, 2)} p.p.`;
+    }
+
+    // Ações: S&P 500 (ou IBOV como fallback)
+    const eqRef = aSp || aNdx || aIbov;
+    let sDir = 0, sTxt = 'Sem dado';
+    if (eqRef && temNum(eqRef.ret4s)) {
+      sDir = eqRef.ret4s >= 0 ? 1 : -1;
+      sTxt = `${eqRef.nome || 'S&P 500'} 4s: ${sinal(eqRef.ret4s, 1)}`;
+    } else if (eqRef && temNum(eqRef.dd52)) {
+      sDir = eqRef.dd52 > -6 ? 1 : -1;
+      sTxt = `${eqRef.nome || 'S&P 500'} DD52: ${nBr(eqRef.dd52, 1)}%`;
+    }
+
+    // Commodities: média das disponíveis (petróleo, cobre, ouro)
+    const commArr = [aOil, aCop, aOuro].filter((x) => x && temNum(x.ret4s));
+    let cDir = 0, cTxt = 'Sem dado';
+    if (commArr.length) {
+      const avg = commArr.reduce((acc, x) => acc + Number(x.ret4s), 0) / commArr.length;
+      cDir = avg >= 0 ? 1 : -1;
+      cTxt = `Cesta (${commArr.length}) 4s: ${sinal(avg, 1)}`;
+    }
+
+    const match = (bDir && sDir && cDir)
+      ? PRING_ESTAGIOS.find((e) => e.bonds === bDir && e.stocks === sDir && e.comm === cDir)
+      : null;
+    // Se faltar um dos 3 ou combinação fora dos 6 clássicos, usa aproximação mais próxima (sem esconder o motivo)
+    const estagio = match || (sDir > 0 && bDir <= 0 ? PRING_ESTAGIOS[3] : sDir > 0 ? PRING_ESTAGIOS[2] : cDir > 0 ? PRING_ESTAGIOS[4] : PRING_ESTAGIOS[5]);
+    const exato = !!match;
+    const assimetria = aNdx && aIbov && temNum(aNdx.ret4s) && temNum(aIbov.ret4s) && (aNdx.ret4s * aIbov.ret4s < 0);
+    return { estagio, exato, bDir, bTxt, sDir, sTxt, cDir, cTxt, assimetria };
+  }
+
+  function renderEstagioEconomiaCard(D) {
+    const ec = calcEstagioEconomia(D);
+    const W = 720, H = 290, padX = 24, topY = 44, botY = 238, midY = (topY + botY) / 2;
+    const colW = (W - padX * 2) / 6;
+    const amp = 74;
+
+    // Senóide contínua: começa em midY (início da contração), vale no meio do Estágio 2, cruza midY no Estágio 3/4, topo no Estágio 5
+    const pts = [];
+    const N = 120;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N; // 0..1 ao longo dos 6 estágios
+      const x = padX + t * (W - padX * 2);
+      const y = midY + Math.sin(t * Math.PI * 2) * amp;
+      pts.push(`${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    const curvaD = pts.join(' ');
+
+    const colsSvg = PRING_ESTAGIOS.map((e, i) => {
+      const x0 = padX + i * colW;
+      const cx = x0 + colW / 2;
+      const on = e.n === ec.estagio.n;
+      const tx = (i + 0.5) / 6;
+      const cy = midY + Math.sin(tx * Math.PI * 2) * amp;
+      const dnLbls = e.dn.map((lbl, k) => `<text x="${cx}" y="${topY + 14 + k * 14}" text-anchor="middle" fill="#f87171" font-size="10.5" font-weight="700">${esc(lbl)}</text>`).join('');
+      const dnArrow = e.dn.length ? `<text x="${cx}" y="${topY + 14 + e.dn.length * 14 + 3}" text-anchor="middle" fill="#f87171" font-size="13" font-weight="900">▼</text>` : '';
+      const upArrow = e.up.length ? `<text x="${cx}" y="${botY - 10 - e.up.length * 14}" text-anchor="middle" fill="#34d399" font-size="13" font-weight="900">▲</text>` : '';
+      const upLbls = e.up.map((lbl, k) => `<text x="${cx}" y="${botY - 6 - (e.up.length - 1 - k) * 14}" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">${esc(lbl)}</text>`).join('');
+      return `
+        <rect x="${x0.toFixed(1)}" y="${topY - 8}" width="${colW.toFixed(1)}" height="${(botY - topY + 18).toFixed(1)}" fill="${on ? 'rgba(245,158,11,0.16)' : 'transparent'}" stroke="${on ? 'rgba(245,158,11,0.65)' : 'rgba(148,163,184,0.22)'}" stroke-dasharray="${on ? 'none' : '3 3'}" stroke-width="${on ? '1.6' : '1'}"/>
+        ${dnLbls}${dnArrow}${upArrow}${upLbls}
+        <text x="${cx}" y="${botY + 26}" text-anchor="middle" fill="${on ? '#f59e0b' : 'currentColor'}" font-size="11.5" font-weight="${on ? '800' : '600'}" opacity="${on ? '1' : '0.75'}">Estágio ${e.n}</text>
+        ${on ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7" fill="#f59e0b" stroke="#0b1020" stroke-width="2.2"/><text x="${cx.toFixed(1)}" y="${(cy - 13).toFixed(1)}" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="800">HOJE</text>` : ''}`;
+    }).join('');
+
+    const dirBadge = (dir, nome, txt) => {
+      const cor = dir > 0 ? '#10b981' : dir < 0 ? '#f43f5e' : '#94a3b8';
+      const bg = dir > 0 ? 'rgba(16,185,129,.12)' : dir < 0 ? 'rgba(244,63,94,.12)' : 'rgba(148,163,184,.10)';
+      const seta = dir > 0 ? '▲ Alta' : dir < 0 ? '▼ Queda' : '— N/D';
+      return `<div style="padding:9px 11px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.22));display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div><small class="mut" style="display:block;font-size:11px">${esc(nome)}</small><b style="font-size:12.5px">${esc(txt)}</b></div>
+        <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${cor};background:${bg};white-space:nowrap">${seta}</span>
+      </div>`;
+    };
+
+    const hojeStr = new Date().toLocaleDateString('pt-BR');
+    return `
+      <section class="v4-card" style="padding:16px;margin-top:10px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px">
+          <div>
+            <small class="ext1329-kick">CICLO ECONÔMICO · MODELO DE 6 ESTÁGIOS (PRING)</small>
+            <h3 style="margin:2px 0 3px;font-size:15.5px">Curva de Estágio da Economia · <span style="color:#f59e0b">Estágio ${ec.estagio.n} (${esc(ec.estagio.nome)})</span></h3>
+            <p class="sm mut" style="margin:0">${esc(ec.estagio.resumo)}</p>
+          </div>
+          <small class="mut">Atualizado: <b>${esc(hojeStr)}</b> · ${ec.exato ? 'correspondência exata' : 'aproximação'}</small>
+        </div>
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:540px;height:auto;display:block" role="img" aria-label="Curva de Estágio da Economia com 6 estágios">
+            <text x="${padX + 6}" y="${midY - 8}" fill="#10b981" font-size="10.5" font-weight="700">Expansão</text>
+            <text x="${padX + 6}" y="${midY + 15}" fill="#f43f5e" font-size="10.5" font-weight="700">Contração</text>
+            <line x1="${padX}" y1="${midY}" x2="${W - padX}" y2="${midY}" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/>
+            <path d="${curvaD}" fill="none" stroke="currentColor" stroke-opacity="0.82" stroke-width="2.4"/>
+            ${colsSvg}
+          </svg>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin-top:10px">
+          ${dirBadge(ec.bDir, 'Títulos (Bonds)', ec.bTxt)}
+          ${dirBadge(ec.sDir, 'Ações (Stocks)', ec.sTxt)}
+          ${dirBadge(ec.cDir, 'Commodities', ec.cTxt)}
+        </div>
+        ${ec.assimetria ? '<p class="sm" style="margin:8px 0 0;color:#f59e0b"><b>Nota de assimetria:</b> Nasdaq e Ibovespa apontam direções opostas na janela de 4 semanas — típico de transição entre Estágios 5, 6 e 1.</p>' : ''}
+        <p class="sm mut" style="margin:8px 0 0">A posição <b>HOJE</b> recalcula automaticamente conforme os preços diários (Profit, TradingView, Finnhub e Binance) e a curva de juros evoluem.</p>
       </section>`;
   }
 
