@@ -11,7 +11,7 @@
     "XRP-USD": "xrpusdt"
   });
   const PF = Object.freeze({
-    "^BVSP": ["IBOV"],
+    "^BVSP": ["IBOV", "BVSP", "IBOVESPA", "^BVSP", "IBOV.SA"],
     "BRL=X": ["USDBRL"],
     "DX-Y.NYB": ["DXY"],
     "^GSPC": ["SPX"],

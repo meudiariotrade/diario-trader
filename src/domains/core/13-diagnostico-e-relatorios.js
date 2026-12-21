@@ -2964,7 +2964,7 @@ function cqCarrega(e,t){
         if(!ctl.signal.aborted&&tab==="mercado"&&MKT.tab==="cq"&&(CQ.aba===e||CQ.aba==="fav"))cqPinta();
       }
     }
-  }).then(async n=>{if(e==="fut"&&!ctl.signal.aborted&&tab==="mercado"&&MKT.tab==="cq")await cqPonte();return n;});
+  }).then(async n=>{if(['fut','idx','br','jur'].includes(e)&&!ctl.signal.aborted&&tab==="mercado"&&MKT.tab==="cq")await cqPonte();return n;});
   cqPedidosV1030.set(e,job);return job;
 }
 
@@ -3270,9 +3270,9 @@ function ponteCotPublica() {
       ((o.ponteCot = { em: Date.now(), tks: a }), save());
   } catch {}
 }
-cqPonte = async function () {
+cqPonte = async function (force) {
   try {
-    if (typeof SESS > "u" || !SESS || Date.now() - CQ.pfTs < 15e3) return;
+    if (typeof SESS > "u" || !SESS || (!force && Date.now() - CQ.pfTs < 15e3)) return;
     CQ.pfTs = Date.now();
     const e = await (
         await rq(
@@ -3287,6 +3287,7 @@ cqPonte = async function () {
         IND: codFut("IND"),
         DOL: codFut("DOL"),
       };
+    const idxMap = { BVSP: "IBOV", "^BVSP": "IBOV", IBOVESPA: "IBOV", "IBOV.SA": "IBOV", IBRX: "IBXX", IBRX100: "IBXX", IBX100: "IBXX", "IBXX.SA": "IBXX" };
     ((e || []).forEach((o) => {
       const s = String(o.ticker || "").toUpperCase();
       if (!(+o.ult > 0) || Date.now() - Date.parse(o.updated_at) > 3 * 6e4)
@@ -3298,6 +3299,7 @@ cqPonte = async function () {
         em: o.updated_at, // v1652: com o horário, o preço único reconhece o Profit ao vivo
       };
       t[s] = n;
+      if (idxMap[s] && !t[idxMap[s]]) t[idxMap[s]] = n;
       const r = /^(WIN|WDO|IND|DOL)[FGHJKMNQUVXZ]\d\d$/.exec(s);
       r && (s === a[r[1]] || !t["@" + r[1]]) && (t["@" + r[1]] = n);
     }),
@@ -3314,33 +3316,35 @@ const cqPf = (e, t) => {
     if ((t === 'cri' || e._aba === 'cri') && typeof bncQ === 'function') { const b = bncQ(e.c); if (b) return { px: b.px, d1: b.d1, live: true, bnc: true, em: new Date(b.em).toISOString() }; }
     // v624: EUA, ADRs e moedas pela Finnhub no pregão; fora dele (ou sem conexão) segue o TradingView
     if (typeof fhAplica === 'function' && (e._aba || t) !== 'br') { const f = fhAplica(e.c, e.px, e.d1, e._aba || t); if (f) return f; }
-    // v1605: índices e futuros EUA pela iTick ao vivo (com fallback TradingView -> Yahoo no Worker)
-    if (typeof window !== 'undefined' && window.DiarioItickVivo && ['idx', 'fut', 'cmd'].includes(e._aba || t)) { const itk = window.DiarioItickVivo.get(e.c || e.s); if (itk && itk.live && itk.px > 0) return { px: itk.px, d1: itk.d1 != null ? itk.d1 : e.d1, live: true, itick: true, fonte: itk.fonte, em: itk.em }; }
-    if (CQ.owner && (typeof SESS === 'undefined' || CQ.owner !== SESS?.uid)) return null;
+    const ownerOk = !CQ.owner || (typeof SESS !== 'undefined' && CQ.owner === SESS?.uid);
     const code = String(e.c || '').toUpperCase().replace(/^\^/, '');
     const future = /^(WIN|WDO|IND|DOL)/.exec(code);
     const diMatch = /^DI1([FGHJKMNQUVXZ])(?:20)?(\d{2})$/.exec(code);
     const idxAlias = ({ BVSP: 'IBOV', IBOVESPA: 'IBOV', IBRX: 'IBXX', IBRX100: 'IBXX', IBX100: 'IBXX' })[code] || code;
     const isB3Idx = ['IBOV', 'IBXX', 'SMLL', 'IFIX', 'IDIV'].includes(idxAlias);
     const key = future && (t === 'fut' || /1!$/.test(e.s || '')) ? '@'+future[1] : idxAlias;
-    if (!future && !diMatch && !isB3Idx && !['br','idx','jur'].includes(t) && !(e.s || '').startsWith('BMFBOVESPA:')) return null;
+    const elegivelProfit = ownerOk && (future || diMatch || isB3Idx || ['br','idx','jur'].includes(t) || (e.s || '').startsWith('BMFBOVESPA:'));
     const pfKeys = diMatch
       ? [code, 'DI1'+diMatch[1]+diMatch[2], 'DI1'+diMatch[1]+'20'+diMatch[2]]
-      : idxAlias === 'IBOV' ? ['IBOV', '^BVSP', 'IBOVESPA'] : [key, code];
+      : idxAlias === 'IBOV' ? ['IBOV', '^BVSP', 'BVSP', 'IBOVESPA', 'IBOV.SA']
+      : idxAlias === 'IBXX' ? ['IBXX', 'IBRX100', 'IBRX', 'IBX100', 'IBXX.SA'] : [key, code];
     const pickPf = (bag) => {
       if (!bag) return null;
       for (const k of pfKeys) if (bag[k] && Number(bag[k].px) > 0) return bag[k];
       return null;
     };
-    const live = pickPf(CQ.pf);
-    const saved = pickPf(CQ.saved);
+    const live = elegivelProfit ? pickPf(CQ.pf) : null;
+    const saved = elegivelProfit ? pickPf(CQ.saved) : null;
     const sessao = cqSessaoAberta();
-    // v945: Profit só se sobrepõe ao TradingView com negócio efetivamente recente
-    // e dentro do pregão. O reenvio da ponte não transforma fechamento em preço vivo.
+    // v945/v1668: Profit tem prioridade sobre iTick/TradingView quando há negócio
+    // efetivamente recente dentro do pregão. O reenvio da ponte não transforma fechamento em preço vivo.
     const negociadoEm = Date.parse(live?.em || "");
     if (sessao && live?.px > 0 && Number.isFinite(negociadoEm) &&
         negociadoEm <= Date.now()+60000 && Date.now()-negociadoEm < 180000)
       return {...live, live:true};
+    // v1605: índices e futuros pela iTick ao vivo apenas como fallback quando Profit não está fresco
+    if (typeof window !== 'undefined' && window.DiarioItickVivo && ['idx', 'fut', 'cmd'].includes(e._aba || t)) { const itk = window.DiarioItickVivo.get(e.c || e.s); if (itk && itk.live && itk.px > 0) return { px: itk.px, d1: itk.d1 != null ? itk.d1 : e.d1, live: true, itick: true, fonte: itk.fonte, em: itk.em }; }
+    if (!elegivelProfit) return null;
     // Fora do pregão, usar a referência TradingView quando disponível.
     // Exceção: se o horário informado da referência for comprovadamente mais antigo
     // que o último negócio do Profit, preservar esse fechamento identificado como tal.
