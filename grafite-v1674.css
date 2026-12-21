@@ -33,7 +33,7 @@ html.gf1674[data-v427-tema=claro]:root:not(#gf_a){
   --gf-bg:#efeeea;--gf-l1:#f8f7f4;--gf-l2:#f1f0ec;--gf-l3:#e9e8e3;
   --gf-bd:#e2e0da;--gf-bd2:#eae8e3;--gf-tx:#141518;--gf-tx2:#3a3b40;--gf-mut:#66676d;
   --gf-ac:#18191c;--gf-ac-ink:#f8f7f4;--gf-sel:rgba(0,0,0,.06);
-  --gf-amb-bg:#dedcd5;--gf-bd-f:#c9c6bd;--gf-cz:#5f6066;--gf-ganho:#0b7a53;--gf-perda:#b8322b; /* v1681: cinza-claro de texto vira cinza legível no claro */
+  --gf-amb-bg:#dedcd5;--gf-bd-f:#c9c6bd;--gf-cz:#5f6066;--gf-cla:var(--gf-l1);--gf-ganho:#0b7a53;--gf-perda:#b8322b; /* v1681: cinza-claro de texto vira cinza legível no claro */
 }
 
 /* ---------- Superfícies ---------- */
@@ -145,3 +145,5 @@ html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):n
 /* v1681: com uma ficha aberta o topo mostra só o ativo ("ResearchAAP" era o nome da aba colado no ticker). */
 html:root body #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.dt393-title[data-ficha-title]{font-size:0!important}
 html:root body #dt393-global-head .dt393-topbar .dt393-title[data-ficha-title]::after{color:var(--gf-tx,#e8e6e1)!important;-webkit-text-fill-color:currentColor}
+html.gf1674 body #wf-demo-banner{background:var(--gf-l2)!important}
+@media (max-width:900px){html:root body:is([data-v4route=estudos],[data-v4route=imposto]) #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.dt393-title:not([data-ficha-title]){font-size:clamp(12px,3.25vw,17px)!important}}

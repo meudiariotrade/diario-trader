@@ -123,7 +123,7 @@ test('v838: tom da notícia, seus ativos primeiro no pregão e pontos para amanh
   assert.equal(I.sentimento({titulo:'Petrobras sobe com alta do petróleo'}),'pos');
   assert.equal(I.sentimento({titulo:'Vale cai após queda do minério'}),'neg');
   assert.equal(I.sentimento({titulo:'Copom mantém Selic'}),'neu');
-  assert.match(fs.readFileSync('src/app-theme.css','utf8'),/\.i838-pos\{color:#10B981/);
+  assert.match(require('./helpers/sem-grafite.cjs')(fs.readFileSync('src/app-theme.css','utf8')),/\.i838-pos\{color:#10B981/);
 });
 test('v839: preço teto da fórmula do usuário, Bazin e Graham com estimativa do snapshot',()=>{
   const I=require('../src/analysis/screeners-inteligencia.js');

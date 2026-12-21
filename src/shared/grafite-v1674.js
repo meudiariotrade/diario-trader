@@ -41,6 +41,7 @@
       if (/^(color|-webkit-text-fill-color)$/.test(prop) && ardosia(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-mut,' + txt + ')';
       if (prop === 'color' && (a == null || +a > 0.99)) { const c = VAR_FIN[r + ',' + g + ',' + b]; if (c) return 'var(--gf-' + c + ',' + txt + ')'; }
       if (/^(color|-webkit-text-fill-color)$/.test(prop) && cinza(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-cz,' + txt + ')';
+      if (/^background/.test(prop) && (a == null || +a >= 0.5) && Math.min(+r, +g, +b) >= 222 && b - r >= 2) return 'var(--gf-cla,' + txt + ')';
       const k = ambar(+r, +g, +b) ? tipo(prop, +r, +g, +b, a == null ? 1 : +a) : '';
       return k ? 'var(--gf-amb-' + k + ',' + txt + ')' : txt;
     });
