@@ -30,6 +30,8 @@
   function ardosia(r, g, b) { const m = Math.max(r, g, b); return m >= 70 && m <= 150 && b - r >= 8 && b - r <= 50 && b >= g && g >= r; }
   /** Texto cinza-claro: só escurece no tema claro (--gf-cz existe apenas lá). */
   function cinza(r, g, b) { const m = Math.max(r, g, b); return m > 140 && m <= 212 && m - Math.min(r, g, b) <= 48 && b >= r - 4; }
+  /** Verde e vermelho de variação: iguais no escuro; no claro escurecem para dar leitura. */
+  const VAR_FIN = { '16,185,129': 'ganho', '52,211,153': 'ganho', '34,197,94': 'ganho', '74,222,128': 'ganho', '239,68,68': 'perda', '248,113,113': 'perda', '244,63,94': 'perda', '235,127,111': 'perda' };
   const nivel = (m) => (m <= 16 ? 0 : m <= 26 ? 1 : m <= 38 ? 2 : m <= 52 ? 3 : 4);
   function converte(prop, valor) {
     if (valor.includes('--gf-')) return valor;
@@ -37,6 +39,7 @@
       if (/^background|border|outline/.test(prop) && marinho(+r, +g, +b) && (a == null || +a > 0))
         return 'rgb(var(--gf-nv' + (/^background/.test(prop) ? nivel(Math.max(+r, +g, +b)) : 'b') + ',' + r + ' ' + g + ' ' + b + ')/' + (a == null ? 1 : +a) + ')';
       if (/^(color|-webkit-text-fill-color)$/.test(prop) && ardosia(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-mut,' + txt + ')';
+      if (prop === 'color' && (a == null || +a > 0.99)) { const c = VAR_FIN[r + ',' + g + ',' + b]; if (c) return 'var(--gf-' + c + ',' + txt + ')'; }
       if (/^(color|-webkit-text-fill-color)$/.test(prop) && cinza(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-cz,' + txt + ')';
       const k = ambar(+r, +g, +b) ? tipo(prop, +r, +g, +b, a == null ? 1 : +a) : '';
       return k ? 'var(--gf-amb-' + k + ',' + txt + ')' : txt;

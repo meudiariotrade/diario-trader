@@ -120,6 +120,8 @@
     root.tapeRedraw?.();
     // v1454: preço único — valores marcados em qualquer tela seguem a cotação ao vivo, no lugar.
     root.DiarioPreco?.ciclo?.();
+    // v1681: "O dia" (abertura, máxima, mínima…) da ficha aberta segue a mesma cotação.
+    try{ root.DiarioHoverCotacao?.dia?.(); }catch{}
     /* v1494: alertas de Meus Estudos usam este mesmo ciclo e a mesma cotação (sem timer nem rede nova). */
     try{ root.DiarioMeusEstudos?.vigiar?.(); }catch{}
     if(typeof tab==='undefined')return;

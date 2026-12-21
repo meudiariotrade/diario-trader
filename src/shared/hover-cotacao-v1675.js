@@ -112,5 +112,22 @@
   d.addEventListener('mousemove', (ev) => { if (atual) posiciona(ev); }, { passive: true });
   for (const ev of ['scroll', 'mousedown', 'keydown']) w.addEventListener(ev, esconde, { passive: true, capture: true });
   w.addEventListener('diario:tela', esconde); d.addEventListener('diario:tela', esconde);
-  w.DiarioHoverCotacao = Object.freeze({ dadosDe, html, esconde, versao: 1675 });
+  /* v1681 — "O dia" dentro da ficha de qualquer ativo (no celular não existe passar o mouse).
+     Mesmos dados da caixinha; quem chama a cada 2 s é o ciclo da barra (tape-live), sem timer nem rede. */
+  function htmlDia(sym) {
+    const F = fontes(), S = String(sym).toUpperCase(), x = dadosDe(S, F) || dadosDe(S.replace(/USDT?$/, '') + '-USD', F) || dadosDe(S + '=F', F); if (!x) return '';
+    const dp = casas(x.px), pos = x.max && x.min && x.max > x.min ? Math.max(0, Math.min(100, ((x.px - x.min) / (x.max - x.min)) * 100)) : null;
+    const amp = x.max && x.min ? fmt((x.max / x.min - 1) * 100, 2) + '%' : null, fin = x.vol != null ? x.vol * x.px : null;
+    const bi = (v) => (v >= 1e9 ? fmt(v / 1e9, 2) + ' bi' : v >= 1e6 ? fmt(v / 1e6, 1) + ' mi' : fmt(v / 1e3, 0) + ' mil');
+    const gap = x.abe && x.ant ? (x.abe / x.ant - 1) * 100 : null;
+    const l = [['Abertura', x.abe && fmt(x.abe, dp)], ['Máxima', x.max && fmt(x.max, dp)], ['Mínima', x.min && fmt(x.min, dp)], ['Fech. anterior', x.ant && fmt(x.ant, dp)], ['Gap de abertura', gap != null && (gap >= 0 ? '+' : '−') + fmt(Math.abs(gap), 2) + '%'], ['Amplitude do dia', amp], ['Volume', x.vol != null && bi(x.vol)], ['Financeiro (vol. × preço)', fin && bi(fin)], ['Negócios', x.neg && fmt(x.neg, 0)]].filter((k) => k[1]);
+    if (l.length < 3) return '';
+    return '<div class="hd-top"><h4>O dia</h4><small>' + esc(x.fonte) + (x.em ? ' · ' + new Date(x.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : '') + (x.fechado ? ' · FECHADO' : '') + '</small></div>' +
+      (pos != null ? '<div class="hc-faixa" role="img" aria-label="Preço a ' + Math.round(pos) + '% do caminho entre a mínima e a máxima do dia"><i style="left:' + pos.toFixed(1) + '%"></i></div>' : '') +
+      '<div class="hd-kv">' + l.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>';
+  }
+  function dia() {
+    for (const el of d.querySelectorAll('[data-dia1681]')) { const h = htmlDia(el.dataset.dia1681); if (h && el.__h !== h) { el.innerHTML = h; el.__h = h; el.hidden = false; } }
+  }
+  w.DiarioHoverCotacao = Object.freeze({ htmlDia, dia, dadosDe, html, esconde, versao: 1675 });
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

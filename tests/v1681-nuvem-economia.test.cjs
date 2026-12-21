@@ -95,3 +95,12 @@ test('Worker: rota de lote com as mesmas listas; ponte envia menos fora do preg�
   assert.match(p, /INTERVALO_QUOTES_FECHADO_S = 30\.0/); assert.match(p, /def em_pregao/);
   for (const h of ['src/index.html', 'src/terminal.html']) { const s = fs.readFileSync(h, 'utf8'); assert.ok(s.indexOf('nuvem-economia-v1681') > 0 && s.indexOf('nuvem-economia-v1681') < s.indexOf('<body')); }
 });
+test('ficha: bloco "O dia" para ação, cripto e commodity, com gap, amplitude e volume; sem dado não aparece', () => {
+  const api = {}; const agora = new Date().toISOString();
+  const qs = { 'BTC-USD': { px: 100, d1: 1, fechamentoAnterior: 99, horarioPreco: agora, fonte: 'Binance' }, 'GC=F': { px: 50, d1: 0, fechamentoAnterior: 50, horarioPreco: agora, fonte: 'TradingView' } };
+  const w = { addEventListener() {}, matchMedia: () => ({ matches: false }), DiarioMarketData: { has: (k) => !!qs[k], get: (k) => qs[k] || null }, DiarioPreco: { get: (t) => (t === 'PETR4' ? { px: 41, d1: 2.5, ant: 40, at: agora, fonte: 'TradingView' } : null), _memo: { 'BR:PETR4': { abe: 40.4, max: 42, min: 40, vol: 1e6 } } }, CQ: { d: { cri: { itens: [{ s: 'X', c: 'BTC-USD', px: 100, abe: 98, max: 102, min: 97 }] } } } };
+  const d = { addEventListener() {}, querySelectorAll: () => [], body: {} };
+  new Function('window', 'document', 'globalThis', fs.readFileSync('src/shared/hover-cotacao-v1675.js', 'utf8'))(w, d, w); Object.assign(api, w.DiarioHoverCotacao);
+  const h = api.htmlDia('PETR4'); assert.match(h, /Gap de abertura<\/span><b>\+1,00%/); assert.match(h, /Amplitude do dia<\/span><b>5,00%/); assert.match(h, /Financeiro[^<]*<\/span><b>41,0 mi/); assert.match(h, /a 50% do caminho/);
+  assert.match(api.htmlDia('BTC'), /Abertura<\/span><b>98/); assert.equal(api.htmlDia('NADA3'), '');
+});
