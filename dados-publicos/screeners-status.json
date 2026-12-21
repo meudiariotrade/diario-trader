@@ -1,6 +1,6 @@
 {
   "coberturaTesesUS": 559,
-  "processedAt": "2026-12-21T05:56:32.843Z",
+  "processedAt": "2026-12-21T21:11:26.380Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
@@ -8,7 +8,7 @@
   },
   "changed": {
     "BR": 342,
-    "US": 1205
+    "US": 847
   },
   "metrics": {
     "universo_novos_BR": 0,
@@ -19,7 +19,7 @@
         "blocked": false
       },
       "US": {
-        "updates": 328,
+        "updates": 294,
         "errors": [],
         "blocked": false
       }
@@ -31,8 +31,8 @@
         "falhas": 6
       },
       "US": {
-        "alvo": 340,
-        "updates": 328,
+        "alvo": 296,
+        "updates": 284,
         "falhas": 12
       }
     },
@@ -49,22 +49,22 @@
       "asOf": "2026-12-19T10:45:54.151Z"
     },
     "cik": {
-      "updates": 1,
+      "updates": 0,
       "available": 10331,
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 536,
+      "updates": 267,
       "companies": 612,
       "asOf": "2026-12-19T12:47:03.661Z"
     },
     "documentos": {
       "updates": 0,
-      "blocked": false,
+      "blocked": true,
       "checked": 12
     },
     "finnhub": {
-      "updates": 12,
+      "updates": 2,
       "blocked": false,
       "attempted": 12,
       "enabled": true
