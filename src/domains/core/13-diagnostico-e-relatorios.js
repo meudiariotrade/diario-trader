@@ -2964,7 +2964,7 @@ function cqCarrega(e,t){
         if(!ctl.signal.aborted&&tab==="mercado"&&MKT.tab==="cq"&&(CQ.aba===e||CQ.aba==="fav"))cqPinta();
       }
     }
-  }).then(async n=>{if(['fut','idx','br','jur'].includes(e)&&!ctl.signal.aborted&&tab==="mercado"&&MKT.tab==="cq")await cqPonte();return n;});
+  }).then(async n=>{if(['fut','idx','br','jur'].includes(e)&&!ctl.signal.aborted&&tab==="mercado"&&MKT.tab==="cq"&&typeof cqPonte==="function")await cqPonte();return n;});
   cqPedidosV1030.set(e,job);return job;
 }
 
