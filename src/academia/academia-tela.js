@@ -183,6 +183,32 @@ ${P} nav.dt397-category .dt397-chip{background:var(--fa-card)!important;border:1
 ${P} nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
 ${P} .v596-sub>button{color:var(--fa-mut)!important}
 ${P} .v596-sub>button.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* Títulos das telas internas: frase normal, sem letras espaçadas. */
+${P} .dt397-native-mount h1,${P} .dt397-native-mount>h2,${P} .dt397-panel-head h2{text-transform:none!important;letter-spacing:-.01em!important;color:var(--fa-tx)!important;font-weight:800!important}
+${P} .dt397-native-mount h1{font-size:24px!important;line-height:1.25!important;margin:0 0 14px!important}
+/* Inglês (trilha): mesmas cores e cartões do painel; tamanhos, posições e ações continuam os de antes. */
+${P} .duotop{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(64px,1fr))!important;gap:8px!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+${P} .duotop>span{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:48px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:14px!important;color:var(--fa-tx2)!important;box-shadow:var(--fa-sombra)!important}
+${P} .duotop>span b{color:var(--fa-tx)!important;font-size:17px!important;font-variant-numeric:tabular-nums}
+${P} .duometa,${P} .duoun-h{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;box-shadow:var(--fa-sombra)!important;color:var(--fa-tx)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${P} .duometa-t b,${P} .duoun-h b{color:var(--fa-tx)!important}
+${P} .duometa-t span,${P} .duoun-h span:not(.duoun-bt),${P} .duoun-h small{color:var(--fa-mut)!important}
+${P} .duoun-h small{letter-spacing:.06em!important;font-weight:700!important}
+${P} .enbar{background:var(--fa-trk)!important;border-radius:999px!important;overflow:hidden}
+${P} .enbar>i{background:linear-gradient(90deg,#F59E0B,#FBBF24)!important;border-radius:999px!important}
+${P} .duosem span{background:var(--fa-card2)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx)!important;border-radius:12px!important}
+${P} .duosem small{color:var(--fa-mut)!important}
+${P} .duosem b{color:var(--fa-tx2)!important}
+${P} .duosem span.ok{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important}
+${P} .duosem span.ok b{color:var(--fa-acctx)!important}
+${P} .duosem span.hj{outline:2px solid var(--fa-acc)!important;outline-offset:-2px!important}
+${P} .duoatalhos .btn,${P} .duoun-bt .btn{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx)!important;border-radius:12px!important;box-shadow:var(--fa-sombra)!important}
+${P} .duono{border-radius:50%!important;box-shadow:0 4px 0 rgba(0,0,0,.18)!important}
+${P} .duono.trancado{background:var(--fa-trk)!important;color:var(--fa-mut)!important;border:1px solid var(--fa-bd)!important}
+${P} .duono.aberto{background:var(--fa-card)!important;color:var(--fa-acctx)!important;border:2px solid var(--fa-acc)!important}
+${P} .duono.feito{background:var(--fa-accbg)!important;color:var(--fa-acctx)!important;border:2px solid var(--fa-acc)!important}
+${P} .duono.atual{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;box-shadow:0 4px 0 #B45309!important}
+${P} .duobal{background:var(--fa-card)!important;color:var(--fa-acctx)!important;border:1px solid var(--fa-acc)!important;border-radius:999px!important;font-weight:800!important;letter-spacing:.02em!important}
 /* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
 @media (min-width:1100px){
  ${P}{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}

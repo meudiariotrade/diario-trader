@@ -144,6 +144,13 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     if (v) assert.deepEqual(v, [], 'axe sem violações no modo claro');
     await p.evaluate(() => scrollTo(0, 0));
     await captura(p, nome);
+    // Inglês no mesmo visual (só cores e cartões; a trilha e as lições são as de sempre).
+    await p.evaluate(() => { ESV = 'ing'; render(); scrollTo(0, 0); });
+    await expect(p.locator('#app:not(.v503-fantasma) .duometa')).toBeVisible();
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .duometa'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'meta do Inglês em cartão branco no modo claro' }).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: 'Inglês sem rolagem lateral em ' + width }).toBe(true);
+    await p.waitForTimeout(300);
+    await captura(p, nome + '-ingles');
     assert.deepEqual(erros, []);
     await p.close();
   }
