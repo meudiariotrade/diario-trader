@@ -9,7 +9,7 @@
   if (!w || !d || w.DiarioGrafite) return;
   let ligado = true;
   try { ligado = localStorage.getItem('diario-grafite') !== '0'; } catch { /* padrão ligado */ }
-  if (!ligado) { w.DiarioGrafite = Object.freeze({ ligado: false }); return; }
+  if (!ligado) { d.documentElement.classList.remove('gf1674'); w.DiarioGrafite = Object.freeze({ ligado: false }); return; }
   d.documentElement.classList.add('gf1674');
 
   const RGB = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/g;
