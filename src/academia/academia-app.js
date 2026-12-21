@@ -225,6 +225,9 @@
 .fa-acad .fa-tag.parcial{border-color:rgba(251,191,36,.4);color:#FDE68A}
 @media (min-width:700px){.fa-acad .fa-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.fa-acad .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1100px){.fa-acad{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.fa-acad>.fa-larga{grid-column:1/-1}.fa-acad .fa-acads{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Regras gerais de botões do app (#app button, .card button) encolhiam alguns controles no celular: área de toque garantida. */
+#app .fa-acad .fa-sec,#app .fa-acad .fa-primario,#app .fa-acad details>summary{min-height:44px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important}
+#app .fa-acad .fa-sec,#app .fa-acad .fa-primario{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
 @media (prefers-reduced-motion:reduce){.fa-acad *{transition:none!important;animation:none!important}}
 `;
   function estilos() {
