@@ -17,6 +17,7 @@ on:
       - 'tests/v1660-*'
       - 'tests/v1663-*'
       - 'tests/v1666-*'
+      - 'tests/v1667-*'
       - 'src/intelligence/etapa1.js'
       - 'src/navigation/organizacao-v573.js'
       - 'src/contracts/dominios.js'
@@ -54,7 +55,7 @@ jobs:
       - name: Telas de Estudos no navegador (Hoje, Biblioteca, Aulas, Mentor, Laboratório, Financial Academy)
         env:
           CAPTURA_BASE64: '1'
-        run: node --test --test-concurrency=1 tests/estudos-interface.test.cjs tests/estudos-mercado-v546.test.cjs tests/tecnica-aulas-browser.test.cjs tests/economia-lab.test.cjs tests/economia-universidade.test.cjs tests/v1660-financial-academy-aba.test.cjs tests/v1663-conhecimento-utilizado.test.cjs tests/v1666-layout-novo.test.cjs
+        run: node --test --test-concurrency=1 tests/estudos-interface.test.cjs tests/estudos-mercado-v546.test.cjs tests/tecnica-aulas-browser.test.cjs tests/economia-lab.test.cjs tests/economia-universidade.test.cjs tests/v1660-financial-academy-aba.test.cjs tests/v1663-conhecimento-utilizado.test.cjs tests/v1666-layout-novo.test.cjs tests/v1667-capitulos.test.cjs
       - run: node --test tests/estudos-auditoria-v1177.test.cjs tests/professor-aurea-v1176.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
       - name: Capturas de tela (Financial Academy e Estudos)
         if: always()
