@@ -80,6 +80,14 @@ test('uma rota com defeito não segura as outras nem dá aviso de nuvem fora', a
   assert.equal((await (await n.pedir(B + '/v1/candles')).json()).ok, 1);
   assert.deepEqual(eventos, []);
 });
+test('tela que já saiu (sinal cancelado) não deixa erro solto quando a rede falha', async () => {
+  const soltos = []; const h = (e) => soltos.push(e); process.on('unhandledRejection', h);
+  const { n } = novo(() => { throw new TypeError('Failed to fetch'); });
+  const c = new AbortController(); c.abort();
+  for (const u of ['/v1/juros', '/v1/macro?modo=cotacoes&aba=idx']) await assert.rejects(n.pedir(B + u, { signal: c.signal }), { name: 'AbortError' });
+  await new Promise((r) => setTimeout(r, 80)); process.off('unhandledRejection', h);
+  assert.deepEqual(soltos, []);
+});
 test('o limite zera às 21h de Brasília', () => {
   const { n } = novo(() => json({}));
   assert.equal(n.volta(Date.parse('2026-12-21T17:00:00-03:00')).toISOString(), '2026-12-22T00:00:00.000Z');

@@ -68,6 +68,7 @@
   }
   const comSinal = (p, sinal) => {
     if (!sinal) return p;
+    p.catch(() => {}); /* a tela já saiu: a falha da rede não vira erro solto */
     if (sinal.aborted) return Promise.reject(sinal.reason || new DOMException('Aborted', 'AbortError'));
     return new Promise((res, rej) => {
       const fim = () => rej(sinal.reason || new DOMException('Aborted', 'AbortError'));
