@@ -29,41 +29,41 @@ html[data-v427-tema=claro]:root:not(#gf_a){
 }
 
 /* ---------- Superfícies ---------- */
-html:not(#gf_a):not(#gf_b) body{background:var(--gf-bg)!important;color:var(--gf-tx)}
-html:not(#gf_a):not(#gf_b) body::before,html:not(#gf_a):not(#gf_b) body::after{background:none!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.card,.v4-card,.ui-card,.hero,.hero2,.tile,.dt393-card,.ap-card,.fc-card,.market-monitor,.pane,.dt962-pulso){
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body{background:var(--gf-bg)!important;color:var(--gf-tx)}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body::before,html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body::after{background:none!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.card,.v4-card,.ui-card,.hero,.hero2,.tile,.dt393-card,.ap-card,.fc-card,.market-monitor,.pane,.dt962-pulso){
   background:var(--gf-l1)!important;border-color:var(--gf-bd)!important;box-shadow:none!important;
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.card .card,.ui-kpi,.dt393-stat,.dt393-tile,.dt962-pill,.kpi-card){
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.card .card,.ui-kpi,.dt393-stat,.dt393-tile,.dt962-pill,.kpi-card){
   background:var(--gf-l2)!important;border-color:var(--gf-bd2)!important;box-shadow:none!important}
 /* Barras do app: chapadas, sem vidro */
-html:not(#gf_a):not(#gf_b) body :is(#hdr,#dt393-global-head,.v4-hdr,#bnav,#side,.sidebar,.dt-side,#tape,.tape,.dt393-ticker){
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body :is(#hdr,#dt393-global-head,.v4-hdr,#bnav,#side,.sidebar,.dt-side,#tape,.tape,.dt393-ticker){
   background:var(--gf-bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border-color:var(--gf-bd)!important}
 
 /* ---------- Texto ---------- */
-html:not(#gf_a):not(#gf_b) body #app :is(h1,h2,h3,.dt393-cardhead h2){color:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.mut,.sm.mut,small.mut,.v4-sub,.ap-mut){color:var(--gf-mut)!important}
-html:not(#gf_a):not(#gf_b) body .dt393-title{color:var(--gf-tx)!important;border-left-color:var(--gf-bd)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(h1,h2,h3,.dt393-cardhead h2){color:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.mut,.sm.mut,small.mut,.v4-sub,.ap-mut){color:var(--gf-mut)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .dt393-title{color:var(--gf-tx)!important;border-left-color:var(--gf-bd)!important}
 
 /* ---------- Ação principal e seleção: branco (escuro) / preto (claro) no lugar do âmbar ---------- */
-html:not(#gf_a):not(#gf_b) body #app :is(.btn:not(.s):not(.sec):not(.ghost),.dt393-phase>button.active,.dt393-progress span,button.primary,.ap-btn-p){
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.btn:not(.s):not(.sec):not(.ghost),.dt393-phase>button.active,.dt393-progress span,button.primary,.ap-btn-p){
   background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;border-color:var(--gf-ac)!important;box-shadow:none!important;background-image:none!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.seg button.on,.chips2 button.on,.cqtabs>button.on,[role=tab][aria-selected=true],.ap-subs button.on,.pbtn.on,.on[data-cqa],:is(nav,[role=tablist],.m403-primary-tabs)>button.on){
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.seg button.on,.chips2 button.on,.cqtabs>button.on,[role=tab][aria-selected=true],.ap-subs button.on,.pbtn.on,.on[data-cqa],:is(nav,[role=tablist],.m403-primary-tabs)>button.on){
   background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;border-color:var(--gf-ac)!important;box-shadow:none!important;background-image:none!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.seg button.on,.chips2 button.on,.cqtabs>button.on,[role=tab][aria-selected=true],.ap-subs button.on,.pbtn.on)::after{display:none!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.seg,.chips2,.cqtabs,[role=tablist]){background:var(--gf-l2)!important;border-color:var(--gf-bd2)!important}
-html:not(#gf_a):not(#gf_b) body #bnav button.on,html:not(#gf_a):not(#gf_b) body #bnav button[aria-current]{color:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body #bnav button.on::after,html:not(#gf_a):not(#gf_b) body #bnav button[aria-current]::after{background:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body :is(.side a.on,.sidebar .on,.dt-side .on,#side .on){background:var(--gf-sel)!important;color:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.dt393-cardhead h2>svg,.dt393-tile svg:first-child,.dt393-stat-icon,.dt393-shortcuts svg,.dt393-quicklist button svg:first-child,.dt393-panorama h3 svg){color:var(--gf-tx2)!important}
-html:not(#gf_a):not(#gf_b) body #app :is(.dt393-action,.dt393-mini-ai,.dt393-table td button){color:var(--gf-tx)!important;border-color:var(--gf-bd)!important}
-html:not(#gf_a):not(#gf_b) body #app :is(input,select,textarea){background:var(--gf-l2)!important;border-color:var(--gf-bd)!important;color:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body #app :focus-visible{outline-color:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body .dt393-brand-mark i{background:var(--gf-tx)!important}
-html:not(#gf_a):not(#gf_b) body #app .dt393-checkitem input{accent-color:var(--gf-ac)}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.seg button.on,.chips2 button.on,.cqtabs>button.on,[role=tab][aria-selected=true],.ap-subs button.on,.pbtn.on)::after{display:none!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.seg,.chips2,.cqtabs,[role=tablist]){background:var(--gf-l2)!important;border-color:var(--gf-bd2)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #bnav button.on,html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #bnav button[aria-current]{color:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #bnav button.on::after,html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #bnav button[aria-current]::after{background:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body :is(.side a.on,.sidebar .on,.dt-side .on,#side .on){background:var(--gf-sel)!important;color:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.dt393-cardhead h2>svg,.dt393-tile svg:first-child,.dt393-stat-icon,.dt393-shortcuts svg,.dt393-quicklist button svg:first-child,.dt393-panorama h3 svg){color:var(--gf-tx2)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.dt393-action,.dt393-mini-ai,.dt393-table td button){color:var(--gf-tx)!important;border-color:var(--gf-bd)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(input,select,textarea){background:var(--gf-l2)!important;border-color:var(--gf-bd)!important;color:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :focus-visible{outline-color:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .dt393-brand-mark i{background:var(--gf-tx)!important}
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app .dt393-checkitem input{accent-color:var(--gf-ac)}
 
 /* ---------- Números: fonte mono como na referência (cotações, KPIs, fita) ---------- */
-html:not(#gf_a):not(#gf_b) body :is(.dt393-tick strong,.cqp>b,.ui-kpi b,.dt393-kpis strong,.kpi-val.num,.dt962-val){
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body :is(.dt393-tick strong,.cqp>b,.ui-kpi b,.dt393-kpis strong,.kpi-val.num,.dt962-val){
   font-family:var(--gf-mono)!important;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 
 /* Verde/vermelho das variações, AO VIVO e o piscar dos tiques ficam com as cores de sempre. */
