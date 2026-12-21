@@ -12,6 +12,12 @@ async function axe(p, seletor) {
   return p.evaluate((sel) => axe.run(sel, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
     .then((r) => r.violations.map((v) => v.id + ': ' + v.nodes.length)), seletor);
 }
+// No CI (CAPTURA_BASE64=1) as capturas saem no log em JPEG, para conferir o visual sem baixar artefatos.
+async function captura(p, nome) {
+  if (!process.env.CAPTURA_BASE64) return;
+  const b = await p.screenshot({ type: 'jpeg', quality: 45 });
+  console.log('CAPTURA ' + nome + ' ' + b.toString('base64'));
+}
 const semRolagemLateral = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth
   && [...document.querySelectorAll('#app:not(.v503-fantasma) .fa-acad *')].every((n) => n.getBoundingClientRect().right <= innerWidth + 0.5));
 
@@ -63,6 +69,8 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await p.setViewportSize({ width: 1440, height: 900 });
   fs.mkdirSync('test-results', { recursive: true });
   await p.screenshot({ path: 'test-results/financial-academy-aba-1440.png', fullPage: false });
+  await p.evaluate(() => scrollTo(0, 0));
+  await captura(p, 'pc-hoje');
   const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
   if (v) assert.deepEqual(v, [], 'axe sem violações no painel');
   // Abrir Inglês leva à tela de Inglês de sempre, dentro da mesma aba.
@@ -70,6 +78,8 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await painel.getByRole('button', { name: 'Abrir: Inglês', exact: true }).click();
   await expect.poll(() => p.evaluate(() => tab + ':' + ESV)).toBe('estudos:ing');
   await expect(p.locator('#app:not(.v503-fantasma) .fa-acad')).toHaveCount(0);
+  await p.waitForTimeout(600);
+  await captura(p, 'pc-ingles');
   assert.deepEqual(erros, []);
 }));
 
@@ -91,5 +101,6 @@ test('Financial Academy no celular: menu ☰ mostra o novo nome e o painel cabe 
   if (v) assert.deepEqual(v, [], 'axe sem violações no celular');
   fs.mkdirSync('test-results', { recursive: true });
   await p.screenshot({ path: 'test-results/financial-academy-aba-390.png' });
+  await captura(p, 'cel-hoje');
   assert.deepEqual(erros, []);
 }));

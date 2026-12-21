@@ -119,6 +119,20 @@
 /* Regras gerais de botões do app (#app button, .card button) encolhiam alguns controles no celular: área de toque garantida. */
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario,#app .fa-acad details>summary{min-height:44px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important}
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
+/* Base do novo visual da aba (Financial Academy): só aparência, nenhum id, rota ou dado muda.
+   PC (>= 1100 px): navegação das seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
+html:root body #app .dt397-studies.dt-est-interno .dt397-panel{border-radius:16px!important;background:rgba(20,24,36,.86)!important;border:1px solid rgba(255,255,255,.08)!important;border-top-color:rgba(255,255,255,.14)!important}
+html:root body #app .dt397-studies.dt-est-interno nav.dt397-category .dt397-chip.on{background:rgba(245,158,11,.16)!important;border-color:rgba(251,191,36,.5)!important;color:#FDE68A!important}
+html:root body #app .dt397-studies.dt-est-interno .v596-sub>button.on{background:rgba(245,158,11,.16)!important;border-color:rgba(251,191,36,.5)!important;color:#FDE68A!important}
+@media (min-width:1100px){
+ html:root body #app .dt397-studies.dt-est-interno{display:grid!important;grid-template-columns:232px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
+ html:root body #app .dt397-studies.dt-est-interno>*{grid-column:2!important;min-width:0;margin-bottom:12px}
+ html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell{grid-column:1!important;grid-row:1 / span 30!important;display:block!important;position:sticky!important;top:12px;margin:0!important;align-self:start}
+ html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category{display:flex!important;flex-direction:column!important;gap:4px!important;padding:12px 10px!important;background:rgba(20,24,36,.86)!important;border:1px solid rgba(255,255,255,.08)!important;border-top-color:rgba(255,255,255,.14)!important;border-radius:16px!important;grid-template-columns:none!important}
+ html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category::before{content:"Financial Academy";display:block;font-size:15px;font-weight:800;color:#FFFFFF;padding:4px 10px 10px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.08)}
+ html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category .dt397-chip{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;color:#CBD5E1!important;font-size:14px!important;font-weight:600!important;text-align:left!important}
+ html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category .dt397-chip.on{background:rgba(245,158,11,.14)!important;border-color:rgba(251,191,36,.35)!important;color:#FDE68A!important}
+}
 @media (prefers-reduced-motion:reduce){.fa-acad *{transition:none!important;animation:none!important}}
 `;
   function estilos() {
@@ -176,6 +190,7 @@
   if (!A.validarTela(TELA)) return;
 
   w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1660 });
+  estilos(); // o visual da aba vale em todas as telas de Estudos, não só no painel
   // O pacote carrega depois das camadas: se a aba já está aberta, refaz a tela uma vez para o painel aparecer.
   try { if (doc && typeof tab !== 'undefined' && tab === 'estudos' && typeof render === 'function') w.requestAnimationFrame(() => render()); } catch {}
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);
