@@ -139,7 +139,8 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     const painel = p.locator('#app:not(.v503-fantasma) .fa-acad');
     await expect(painel).toBeVisible();
     await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-kpi'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'cartões brancos no modo claro' }).toBe('rgb(255, 255, 255)');
-    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-primario'); return el ? getComputedStyle(el).backgroundImage : ''; }), { message: 'botão principal âmbar no modo claro' }).toContain('gradient');
+    // v1674: identidade grafite — ação principal chapada em preto no claro (antes âmbar em degradê).
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-primario'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'botão principal preto no modo claro' }).toBe('rgb(24, 25, 28)');
     await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) nav.dt397-category .dt397-chip:not(.on)'); return el ? getComputedStyle(el).color : ''; }), { message: 'seções com texto escuro no modo claro' }).not.toBe('rgb(241, 245, 249)');
     await expect.poll(() => semRolagemLateral(p), { message: 'sem rolagem lateral em ' + width }).toBe(true);
     const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
