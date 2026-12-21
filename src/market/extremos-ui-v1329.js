@@ -11,7 +11,7 @@
   const API = 'https://diario-trader.lucianosilva43567.workers.dev';
   const LS_KEY = 'diario-extremos-cache-v1456';
   const CACHE_MS = 15 * 60e3;
-  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit', vcDados: null, vcLoad: false, vcErro: '' };
+  const ST = { dados: null, loading: false, erro: '', selId: 'btc_cap', grp: 'todos', modo: 'termometros', evCat: 'todos', evSel: '', cicloTab: 'selic', cicloSel: '', profit: {}, marcosDados: null, marcosLoad: false, marcosGrp: 'destaques', marcosAjuste: 'descontado', valSel: 'eem_spy', cvmDados: null, cvmLoad: false, setPreset: 'educacao', setTickers: 'CSED3, VTRU3, YDUQ3, COGN3', setMetricaBarra: 'rec', setMetricaLinha: 'margem_ebit', vcDados: null, vcLoad: false, vcErro: '', cmDados: null, cmLoad: false, cmErro: '', cmStep: 1 };
 
   if (d.head && !d.getElementById('ext1557-fix-css')) {
     const st = d.createElement('style');
@@ -1563,6 +1563,364 @@
       </section>`;
   }
 
+  /* ---------- v1675: Cadeia de Transmissão Macro (6 degraus + 5 Forças + Card Telegram) ---------- */
+  const CM_URLS = [
+    'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-fiscal.json',
+    'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/macro-fiscal',
+    './dados-publicos/macro-fiscal.json',
+  ];
+  const CM_ST = {
+    folgado: { lbl: 'Folgada', short: 'FOLGADO', cor: '#10b981', bg: 'rgba(16,185,129,.12)', bd: 'rgba(16,185,129,.42)' },
+    normal:  { lbl: 'Neutra',  short: 'NEUTRO',  cor: '#f59e0b', bg: 'rgba(245,158,11,.12)', bd: 'rgba(245,158,11,.42)' },
+    aperto:  { lbl: 'Apertando', short: 'APERTO', cor: '#f43f5e', bg: 'rgba(244,63,94,.12)', bd: 'rgba(244,63,94,.42)' },
+    nd:      { lbl: 'Sem dado', short: 'N/D',    cor: '#94a3b8', bg: 'rgba(148,163,184,.10)', bd: 'rgba(148,163,184,.30)' },
+  };
+
+  async function carregarCadeiaMacro(force = false) {
+    if (ST.cmLoad) return ST.cmDados;
+    if (!force && ST.cmDados) return ST.cmDados;
+    ST.cmLoad = true;
+    ST.cmErro = '';
+    if (ST.modo === 'cadeia_macro') repinta();
+    try {
+      if (!force && w.DiarioLiquidezSistemica?.carregar) {
+        const lq = await w.DiarioLiquidezSistemica.carregar();
+        if (lq?.itens) {
+          ST.cmDados = lq;
+          return ST.cmDados;
+        }
+      }
+      for (const u of CM_URLS) {
+        try {
+          const url = force ? u + (u.includes('?') ? '&' : '?') + '_t=' + Date.now() : u;
+          const r = await fetch(url, { cache: force ? 'no-store' : 'default' });
+          if (!r.ok) continue;
+          const j = await r.json();
+          const lq = j?.liquidez_sistemica || (j?.itens ? j : null);
+          if (lq?.itens) {
+            ST.cmDados = lq;
+            return ST.cmDados;
+          }
+        } catch {}
+      }
+      if (!ST.cmDados) ST.cmErro = 'Não foi possível carregar os indicadores de liquidez agora.';
+    } catch {
+      if (!ST.cmDados) ST.cmErro = 'Erro ao atualizar a Cadeia Macro.';
+    } finally {
+      ST.cmLoad = false;
+      if (ST.modo === 'cadeia_macro') repinta();
+    }
+    return ST.cmDados;
+  }
+
+  function anomPorRe(D, re) {
+    const arr = D?.anomalias || [];
+    return arr.find((a) => re.test(`${a.id || ''} ${a.nome || ''} ${a.simbolo || ''}`)) || null;
+  }
+
+  function precoVivoAnom(a) {
+    if (!a) return { px: null, fonte: '' };
+    try {
+      const ov = typeof precoVivoQualquerFonte === 'function' ? precoVivoQualquerFonte({ id: a.id, s: a.simbolo || a.nome, n: a.nome }) : null;
+      if (ov && temNum(ov.px)) return { px: Number(ov.px), fonte: ov.fonte || 'Ao vivo' };
+    } catch {}
+    return { px: temNum(a.px) ? Number(a.px) : null, fonte: a.fonte || 'Snapshot' };
+  }
+
+  function piorStatus(lista) {
+    const ok = lista.filter((s) => s && s !== 'nd');
+    if (!ok.length) return 'nd';
+    if (ok.filter((s) => s === 'aperto').length >= 1) return ok.filter((s) => s === 'aperto').length >= Math.ceil(ok.length / 2) ? 'aperto' : 'normal';
+    if (ok.includes('normal')) return 'normal';
+    return 'folgado';
+  }
+
+  function calcCadeiaMacro(D) {
+    const lq = ST.cmDados || {};
+    const it = lq.itens || {};
+    const rrp = it.fed_rrp || null;
+    const tga = it.us_tga || null;
+    const repo = it.fed_repo || null;
+    const sofr = it.sofr_iorb || null;
+    const hy = it.hy_oas || null;
+    const y102 = it.us_10y2y || null;
+    const fxBr = it.br_fluxo_cambial || null;
+
+    const aDxy = anomPorRe(D, /dxy|d[oó]lar.*index|usdx/i);
+    const aVix = anomPorRe(D, /\bvix\b/i);
+    const aSp = anomPorRe(D, /s&p|sp500|spx|\bspy\b/i);
+    const aIbov = anomPorRe(D, /ibov|bvsp/i);
+    const aBtc = anomPorRe(D, /bitcoin|\bbtc\b/i);
+    const aOuro = anomPorRe(D, /ouro|gold|xau/i);
+    const aJpy = anomPorRe(D, /usdjpy|usd\/jpy|iene/i);
+    const aUs10 = anomPorRe(D, /us10y|10.*ano|treasury.*10|\btnx\b/i);
+
+    const vDxy = precoVivoAnom(aDxy), vVix = precoVivoAnom(aVix), vSp = precoVivoAnom(aSp),
+          vIbov = precoVivoAnom(aIbov), vBtc = precoVivoAnom(aBtc), vOuro = precoVivoAnom(aOuro),
+          vJpy = precoVivoAnom(aJpy), vUs10 = precoVivoAnom(aUs10);
+
+    const stRrp = !temNum(rrp?.valor) ? 'nd' : rrp.valor < 15 ? 'aperto' : rrp.valor < 100 ? 'normal' : 'folgado';
+    const stTga = !temNum(tga?.valor) ? 'nd' : (temNum(tga.anterior) && tga.valor > tga.anterior + 25 ? 'aperto' : tga.valor > 850 ? 'normal' : 'folgado');
+    const stRepo = !temNum(repo?.valor) ? 'nd' : repo.valor > 15 ? 'aperto' : repo.valor > 5 ? 'normal' : 'folgado';
+    const stSofr = !temNum(sofr?.valor) ? 'nd' : sofr.valor >= 5 ? 'aperto' : sofr.valor >= 1 ? 'normal' : 'folgado';
+    const stHy = !temNum(hy?.valor) ? 'nd' : hy.valor >= 4.5 ? 'aperto' : hy.valor >= 3.5 ? 'normal' : 'folgado';
+    const st102 = !temNum(y102?.valor) ? 'nd' : y102.valor < 0 ? 'aperto' : y102.valor < 0.25 ? 'normal' : 'folgado';
+    const stDxy = !aDxy ? 'nd' : (aDxy.ret4s || 0) >= 2.5 ? 'aperto' : (aDxy.ret4s || 0) >= 0.5 ? 'normal' : 'folgado';
+    const stVix = !temNum(vVix.px) ? 'nd' : vVix.px >= 25 ? 'aperto' : vVix.px >= 18 ? 'normal' : 'folgado';
+    const stFxBr = !temNum(fxBr?.valor) ? 'nd' : fxBr.valor < -2 ? 'aperto' : fxBr.valor < 1 ? 'normal' : 'folgado';
+    const stSp = !aSp ? 'nd' : (aSp.dd52 || 0) <= -10 ? 'aperto' : (aSp.dd52 || 0) <= -4 ? 'normal' : 'folgado';
+    const stIbov = !aIbov ? 'nd' : (aIbov.dd52 || 0) <= -12 ? 'aperto' : (aIbov.dd52 || 0) <= -5 ? 'normal' : 'folgado';
+    const stBtc = !aBtc ? 'nd' : (aBtc.dd52 || 0) <= -25 ? 'aperto' : (aBtc.dd52 || 0) <= -10 ? 'normal' : 'folgado';
+
+    const steps = [
+      {
+        num: 1, title: 'Política do BC', short: 'BC',
+        status: piorStatus([stRrp, stTga, stRepo]),
+        desc: 'Colchão de liquidez do Fed (ON RRP), conta do Tesouro (TGA) e uso da janela de Repo.',
+        conselho: 'Dalio & Schwartz',
+        source: 'FRED · liquidez-sistemica-v1221',
+        metrics: [
+          { name: 'ON RRP (RRPONTSYD)', val: temNum(rrp?.valor) ? `US$ ${nBr(rrp.valor, 1)} bi` : '—', sub: rrp?.data ? `Data: ${rrp.data}` : 'Aguardando', st: stRrp },
+          { name: 'Conta Tesouro (TGA)', val: temNum(tga?.valor) ? `US$ ${nBr(tga.valor, 1)} bi` : '—', sub: tga?.anterior != null ? `Ant.: ${nBr(tga.anterior, 1)} bi (${tga.data || ''})` : (tga?.data || ''), st: stTga },
+          { name: 'Standing Repo', val: temNum(repo?.valor) ? `US$ ${nBr(repo.valor, 2)} bi` : '—', sub: repo?.data ? `Data: ${repo.data}` : '', st: stRepo },
+        ],
+      },
+      {
+        num: 2, title: 'Financiamento', short: 'Funding',
+        status: piorStatus([stSofr, st102]),
+        desc: 'Custo do dinheiro no overnight (SOFR − IORB) e inclinação da curva americana (10Y − 2Y).',
+        conselho: 'Schwartz',
+        source: 'FRED · Cotação ao vivo',
+        metrics: [
+          { name: 'SOFR − IORB', val: temNum(sofr?.valor) ? `${sofr.valor > 0 ? '+' : ''}${nBr(sofr.valor, 0)} bps` : '—', sub: sofr?.anterior != null ? `Ant.: ${nBr(sofr.anterior, 0)} bps (${sofr.data || ''})` : (sofr?.data || ''), st: stSofr },
+          { name: 'Curva EUA (10Y − 2Y)', val: temNum(y102?.valor) ? `${y102.valor > 0 ? '+' : ''}${nBr(y102.valor, 2)} p.p.` : '—', sub: y102?.data ? `Data: ${y102.data}` : '', st: st102 },
+          { name: 'US10Y / USD/JPY', val: temNum(vUs10.px) ? `${nBr(vUs10.px, 2)}%` : (temNum(vJpy.px) ? `${nBr(vJpy.px, 2)}` : '—'), sub: vUs10.fonte || vJpy.fonte || 'Opcional carry iene', st: 'nd' },
+        ],
+      },
+      {
+        num: 3, title: 'Balanços & USD', short: 'Balanços',
+        status: piorStatus([stDxy, stVix]),
+        desc: 'Pressão do dólar global (DXY) e volatilidade implícita (VIX) refletindo apetite dos intermediários.',
+        conselho: 'Dalio & Markowitz',
+        source: 'Cotações ao vivo',
+        metrics: [
+          { name: 'DXY (Dólar Global)', val: temNum(vDxy.px) ? nBr(vDxy.px, 2) : '—', sub: aDxy ? `4s: ${sinal(aDxy.ret4s, 1)} · ${vDxy.fonte}` : 'Sem feed', st: stDxy },
+          { name: 'VIX (Volatilidade)', val: temNum(vVix.px) ? nBr(vVix.px, 1) : '—', sub: aVix ? `P${nBr(aVix.percentil, 0)} · ${vVix.fonte}` : 'Sem feed', st: stVix },
+          { name: 'USD/JPY (Carry)', val: temNum(vJpy.px) ? nBr(vJpy.px, 2) : '—', sub: aJpy ? `4s: ${sinal(aJpy.ret4s, 1)} · ${vJpy.fonte}` : 'Opcional', st: 'nd' },
+        ],
+      },
+      {
+        num: 4, title: 'Crédito', short: 'Crédito',
+        status: stHy,
+        desc: 'Spreads de alto risco (HY OAS). Historicamente o crédito se move antes do preço das ações.',
+        conselho: 'Dalio & Munger',
+        source: 'FRED (BAMLH0A0HYM2)',
+        metrics: [
+          { name: 'High Yield OAS', val: temNum(hy?.valor) ? `${nBr(hy.valor, 2)}%` : '—', sub: hy?.anterior != null ? `Ant.: ${nBr(hy.anterior, 2)}% (${hy.data || ''})` : (hy?.data || ''), st: stHy },
+          { name: 'SLOOS (DRTSCILM)', val: '—', sub: 'Critérios bancários (opcional)', st: 'nd' },
+        ],
+      },
+      {
+        num: 5, title: 'Fluxo de Capital', short: 'Fluxo',
+        status: piorStatus([stFxBr, stVix]),
+        desc: 'Fluxo cambial Brasil e sinal de apetite global por risco.',
+        conselho: 'Markowitz',
+        source: 'BCB · Mercado',
+        metrics: [
+          { name: 'Fluxo Cambial BR', val: temNum(fxBr?.valor) ? `${fxBr.valor > 0 ? '+' : ''}US$ ${nBr(fxBr.valor, 2)} bi` : '—', sub: fxBr?.data ? `Data: ${fxBr.data}` : '', st: stFxBr },
+          { name: 'Ouro (Abrigo)', val: temNum(vOuro.px) ? nBr(vOuro.px, 0) : '—', sub: aOuro ? `4s: ${sinal(aOuro.ret4s, 1)} · ${vOuro.fonte}` : '', st: 'nd' },
+        ],
+      },
+      {
+        num: 6, title: 'Preço dos Ativos', short: 'Preço',
+        status: piorStatus([stSp, stIbov, stBtc]),
+        desc: 'Desempenho das classes de risco frente às máximas de 52 semanas (atualização ao vivo).',
+        conselho: 'Dow & Livermore',
+        source: 'Profit · TradingView · Binance',
+        metrics: [
+          { name: 'S&P 500', val: temNum(vSp.px) ? nBr(vSp.px, 0) : '—', sub: aSp ? `DD 52s: ${nBr(aSp.dd52, 1)}% · ${vSp.fonte}` : '', st: stSp },
+          { name: 'Ibovespa', val: temNum(vIbov.px) ? nBr(vIbov.px, 0) : '—', sub: aIbov ? `DD 52s: ${nBr(aIbov.dd52, 1)}% · ${vIbov.fonte}` : '', st: stIbov },
+          { name: 'Bitcoin', val: temNum(vBtc.px) ? `US$ ${nBr(vBtc.px, 0)}` : '—', sub: aBtc ? `DD 52s: ${nBr(aBtc.dd52, 1)}% · ${vBtc.fonte}` : '', st: stBtc },
+        ],
+      },
+    ];
+
+    const sBc = steps[0].status, sFund = steps[1].status, sCred = steps[3].status, sPx = steps[5].status;
+    let regime = 'Transição neutra', regSt = 'normal',
+        headline = 'Os degraus estão mistos — sem sinal extremo de expansão nem de estresse sistêmico.',
+        flip = 'SOFR − IORB voltar abaixo de 0 bps e HY OAS comprimir abaixo de 3,5%.';
+    if (sCred === 'aperto' && (sFund === 'aperto' || stVix === 'aperto') && sPx !== 'folgado') {
+      regime = 'BC apagando incêndio'; regSt = 'aperto';
+      headline = 'Estresse simultâneo em financiamento, crédito e risco — atenção à correlação próxima de 1.';
+      flip = 'HY OAS recuar abaixo de 4,0% e VIX fechar abaixo de 22.';
+    } else if ((sFund === 'aperto' || sCred === 'aperto' || sBc === 'aperto') && sPx === 'folgado') {
+      regime = 'Divergência silenciosa'; regSt = 'aperto';
+      headline = 'O preço ainda parece forte, mas os degraus anteriores (liquidez/funding/crédito) já pedem cautela.';
+      flip = 'Liquidez estabilizar (RRP/TGA) e SOFR − IORB recuar para ≤ 0 bps.';
+    } else if (sBc === 'folgado' && sFund === 'folgado' && sCred === 'folgado') {
+      regime = 'Expansão saudável'; regSt = 'folgado';
+      headline = 'Liquidez, financiamento e crédito sustentam os ativos de risco sem sinal de aperto.';
+      flip = 'SOFR − IORB superar +5 bps ou HY OAS romper +3,8%.';
+    }
+
+    const forces = [
+      ['Liquidez', 'O dinheiro está expandindo ou contraindo?', piorStatus([sBc, sFund]), 'Todos os mercados'],
+      ['Juros', 'Quanto vale o dinheiro no tempo?', st102, 'Títulos e ações de crescimento'],
+      ['Crédito / Risco', 'Os spreads estão comprimindo ou abrindo?', piorStatus([sCred, stVix]), 'Ações, FX e crédito'],
+      ['Dólar Global', 'O financiamento em USD está apertando?', stDxy, 'Emergentes e commodities'],
+      ['Preço', 'O mercado já refletiu os degraus acima?', sPx, 'Índices e cripto'],
+    ];
+    return { steps, regime, regSt, headline, flip, forces, atualizadoEm: lq.atualizado_em || D?.geradoEm || '' };
+  }
+
+  function renderCadeiaMacro(D) {
+    if (!ST.cmDados && !ST.cmLoad && !ST.cmErro) {
+      setTimeout(() => carregarCadeiaMacro(false), 0);
+    }
+    const cm = calcCadeiaMacro(D);
+    const rs = CM_ST[cm.regSt] || CM_ST.normal;
+    const selIdx = Math.max(0, Math.min(cm.steps.length - 1, Number(ST.cmStep) || 0));
+    const sel = cm.steps[selIdx];
+    const sst = CM_ST[sel.status] || CM_ST.nd;
+
+    const stepsHtml = cm.steps.map((s, idx) => {
+      const st = CM_ST[s.status] || CM_ST.nd;
+      const on = idx === selIdx;
+      return `<button type="button" data-cm-step="${idx}" style="text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid ${on ? 'var(--acc,#d97706)' : 'var(--bd,rgba(148,163,184,.25))'};background:${on ? 'rgba(217,119,6,.08)' : 'transparent'};cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;font-size:11px;opacity:.75">
+          <span>${s.num}/6</span>
+          <span style="width:9px;height:9px;border-radius:50%;background:${st.cor}"></span>
+        </div>
+        <b style="font-size:12.5px;line-height:1.25">${esc(s.title)}</b>
+        <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;align-self:flex-start;color:${st.cor};background:${st.bg};border:1px solid ${st.bd}">${st.lbl}</span>
+      </button>`;
+    }).join('');
+
+    const metricsHtml = sel.metrics.map((m) => {
+      const ms = CM_ST[m.st] || CM_ST.nd;
+      return `<div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.22));display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+        <div style="min-width:0">
+          <small class="mut" style="display:block;font-size:11px">${esc(m.name)}</small>
+          <b style="font-size:14px;font-variant-numeric:tabular-nums">${esc(m.val)}</b>
+          ${m.sub ? `<small class="mut" style="display:block;font-size:10.5px;margin-top:2px">${esc(m.sub)}</small>` : ''}
+        </div>
+        <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap;color:${ms.cor};background:${ms.bg};border:1px solid ${ms.bd}">${ms.short}</span>
+      </div>`;
+    }).join('');
+
+    const forcesHtml = cm.forces.map(([nome, perg, sk, sens]) => {
+      const fst = CM_ST[sk] || CM_ST.nd;
+      return `<tr>
+        <td><b>${esc(nome)}</b></td>
+        <td class="sm mut">${esc(perg)}</td>
+        <td><span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${fst.cor};background:${fst.bg};border:1px solid ${fst.bd}">${fst.lbl}</span></td>
+        <td class="sm mut">${esc(sens)}</td>
+      </tr>`;
+    }).join('');
+
+    return `
+      <section class="v4-card" style="padding:16px;margin-top:10px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px">
+          <div style="min-width:0;flex:1 1 260px">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:${rs.cor};background:${rs.bg};border:1px solid ${rs.bd}">● ${esc(cm.regime)}</span>
+            <h3 style="margin:6px 0 3px;font-size:16px">Cadeia de Transmissão Macro</h3>
+            <p class="sm mut" style="margin:0">${esc(cm.headline)}</p>
+            <small class="mut" style="display:block;margin-top:4px">Virada: <b>${esc(cm.flip)}</b>${cm.atualizadoEm ? ` · Base liquidez: ${esc(geradoTxt(cm.atualizadoEm) || String(cm.atualizadoEm).slice(0, 10))}` : ''}</small>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button type="button" class="btn s" data-cm-refresh="1">${ST.cmLoad ? 'Atualizando…' : ICO.atualizar + 'Atualizar'}</button>
+            <button type="button" class="btn s" data-cm-png="1">${ICO.baixar}Baixar card</button>
+            <button type="button" class="btn s" data-cm-tg="1">${ICO.enviar}Telegram</button>
+          </div>
+        </div>
+        ${ST.cmErro && !ST.cmDados ? `<p class="sm" style="color:#f43f5e">${esc(ST.cmErro)}</p>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">${stepsHtml}</div>
+        <div style="border-top:1px solid var(--bd,rgba(148,163,184,.22));padding-top:12px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
+            <div>
+              <b style="font-size:14px">Degrau ${sel.num}/6 · ${esc(sel.title)}</b>
+              <span style="margin-left:6px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${sst.cor};background:${sst.bg};border:1px solid ${sst.bd}">${sst.lbl}</span>
+              <p class="sm mut" style="margin:2px 0 0">${esc(sel.desc)}</p>
+            </div>
+            <small class="mut">Conselho: <b>${esc(sel.conselho)}</b> · ${esc(sel.source)}</small>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px">${metricsHtml}</div>
+        </div>
+      </section>
+      <section class="v4-card" style="padding:16px;margin-top:10px">
+        <h3 style="margin:0 0 8px;font-size:14.5px">As 5 Forças Macro</h3>
+        <div class="v4-tablewrap">
+          <table class="ext1329-tbl">
+            <thead><tr><th>Força</th><th>Pergunta-chave</th><th>Leitura</th><th>Mais sensível</th></tr></thead>
+            <tbody>${forcesHtml}</tbody>
+          </table>
+        </div>
+        <p class="sm mut" style="margin:8px 0 0">Zero Supabase: liquidez via FRED/BCB (<code>macro-fiscal.json</code>) + preços ao vivo (Profit, TradingView, Finnhub e Binance).</p>
+      </section>`;
+  }
+
+  function gerarCardCadeiaMacroPng(D, cm) {
+    const W = 1080, H = 1350;
+    const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0b1020'); g.addColorStop(0.55, '#131d33'); g.addColorStop(1, '#0a0f1c');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const rs = CM_ST[cm.regSt] || CM_ST.normal;
+
+    c.fillStyle = '#c9a66b'; c.font = '700 22px ui-monospace,monospace';
+    c.fillText('DIÁRIO DE TRADER · MERCADO › TEMPO', 64, 86);
+    c.fillStyle = '#f8fafc'; c.font = '800 50px system-ui,sans-serif';
+    c.fillText('Cadeia de Transmissão Macro', 64, 152);
+    c.fillStyle = rs.cor; c.font = '700 26px ui-monospace,monospace';
+    c.fillText(`● REGIME: ${cm.regime.toUpperCase()}`, 64, 200);
+
+    // Grid 2x3 dos 6 degraus
+    const cw = (W - 128 - 28) / 2, ch = 178;
+    cm.steps.forEach((s, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = 64 + col * (cw + 28), y = 248 + row * (ch + 24);
+      const st = CM_ST[s.status] || CM_ST.nd;
+      c.fillStyle = 'rgba(22,32,51,.92)'; c.fillRect(x, y, cw, ch);
+      c.strokeStyle = st.bd; c.lineWidth = 2; c.strokeRect(x, y, cw, ch);
+      c.fillStyle = '#94a3b8'; c.font = '700 20px ui-monospace,monospace';
+      c.fillText(`${s.num}/6`, x + 26, y + 40);
+      c.fillStyle = st.cor; c.beginPath(); c.arc(x + cw - 36, y + 32, 10, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f8fafc'; c.font = '800 29px system-ui,sans-serif';
+      c.fillText(s.title, x + 26, y + 86);
+      c.fillStyle = st.cor; c.font = '700 20px ui-monospace,monospace';
+      c.fillText(st.short, x + 26, y + 122);
+      const m0 = s.metrics[0];
+      if (m0) {
+        c.fillStyle = '#cbd5e1'; c.font = '500 20px system-ui,sans-serif';
+        c.fillText(`${m0.name}: ${m0.val}`.slice(0, 34), x + 26, y + 156);
+      }
+    });
+
+    // Bloco leitura
+    const ly = 874;
+    c.fillStyle = 'rgba(26,36,56,.88)'; c.fillRect(64, ly, W - 128, 178);
+    c.strokeStyle = 'rgba(201,166,107,.4)'; c.lineWidth = 2; c.strokeRect(64, ly, W - 128, 178);
+    c.fillStyle = '#c9a66b'; c.font = '700 21px ui-monospace,monospace';
+    c.fillText('LEITURA PRINCIPAL', 94, ly + 44);
+    c.fillStyle = '#e2e8f0'; c.font = '500 25px system-ui,sans-serif';
+    const words = cm.headline.split(' '); let line = '', ty = ly + 88;
+    for (const wd of words) {
+      const tst = line ? line + ' ' + wd : wd;
+      if (c.measureText(tst).width > W - 196 && line) { c.fillText(line, 94, ty); ty += 34; line = wd; } else line = tst;
+    }
+    if (line) c.fillText(line, 94, ty);
+
+    // Virada + rodapé
+    c.fillStyle = '#94a3b8'; c.font = '600 21px system-ui,sans-serif';
+    c.fillText('Condição de virada:', 64, 1126);
+    c.fillStyle = '#f8fafc'; c.font = '700 23px system-ui,sans-serif';
+    c.fillText(cm.flip.slice(0, 76), 64, 1164);
+    c.fillStyle = '#64748b'; c.font = '500 19px ui-monospace,monospace';
+    c.fillText('FRED · BCB · Profit · TradingView · Binance · Zero Supabase', 64, H - 56);
+    return cv.toDataURL('image/png');
+  }
+
   function conteudoHtml() {
     if (ST.loading && !ST.dados) {
       return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando Máquina do Tempo (2007–hoje): termômetros, eventos e ciclos de juros…</p></div>';
@@ -1573,7 +1931,7 @@
     const D = ST.dados || { indices: [], anomalias: [] };
     const indices = D.indices || [];
     const sel = indices.find((x) => x.id === ST.selId) || indices[0];
-    if (!sel && ST.modo !== 'marcos' && ST.modo !== 'setorial' && ST.modo !== 'valuation_crises') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
+    if (!sel && ST.modo !== 'marcos' && ST.modo !== 'setorial' && ST.modo !== 'valuation_crises' && ST.modo !== 'cadeia_macro') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
 
     const modoTabs = `
       <div class="mt1341-subtabs" role="tablist" aria-label="Visões da Máquina do Tempo">
@@ -1583,6 +1941,7 @@
         <button type="button" class="btn s ${ST.modo === 'marcos' ? 'on' : ''}" data-mt-modo="marcos">Marcos &amp; Valuation</button>
         <button type="button" class="btn s ${ST.modo === 'setorial' ? 'on' : ''}" data-mt-modo="setorial">Comparativo Setorial</button>
         <button type="button" class="btn s ${ST.modo === 'valuation_crises' ? 'on' : ''}" data-mt-modo="valuation_crises">Estudo Vivo P/L</button>
+        <button type="button" class="btn s ${ST.modo === 'cadeia_macro' ? 'on' : ''}" data-mt-modo="cadeia_macro">Cadeia Macro</button>
       </div>`;
 
     const cabecalho = `
@@ -1602,6 +1961,7 @@
     if (ST.modo === 'marcos') return cabecalho + renderMarcosValuation();
     if (ST.modo === 'setorial') return cabecalho + renderComparativoSetorial();
     if (ST.modo === 'valuation_crises') return cabecalho + renderValuationCrisesV1579();
+    if (ST.modo === 'cadeia_macro') return cabecalho + renderCadeiaMacro(D);
 
     const tabs = indices.map((x) =>
       `<button type="button" class="ext1329-tab ${x.id === sel.id ? 'on' : ''}" data-ext-sel="${esc(x.id)}">
@@ -1862,10 +2222,39 @@
   }
 
   d.addEventListener('click', async (ev) => {
-    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry],[data-vc-png],[data-vc-tg],[data-vc-retry]');
+    const el = ev.target?.closest?.('[data-ext-sel],[data-ext-grp],[data-ext-refresh],[data-ext-png],[data-ext-tg],[data-ext-copy],[data-mt-modo],[data-mt-cat],[data-mt-ev],[data-mt-back],[data-mt-ciclo],[data-mt-fase],[data-mt-aurea],[data-mt-ev-png],[data-mt-ev-tg],[data-mt-an-png],[data-mt-an-tg],[data-mh-grp],[data-mh-aj],[data-mh-val],[data-mh-png],[data-mh-tg],[data-mh-retry],[data-set-preset],[data-set-mbar],[data-set-mlin],[data-set-go],[data-set-png],[data-set-tg],[data-set-retry],[data-vc-png],[data-vc-tg],[data-vc-retry],[data-cm-step],[data-cm-refresh],[data-cm-png],[data-cm-tg]');
     if (!el) return;
     ev.preventDefault();
     if (el.dataset.mtModo) { ST.modo = el.dataset.mtModo; ST.evSel = ''; repinta(); return; }
+    if (el.dataset.cmStep != null) { ST.cmStep = Number(el.dataset.cmStep) || 0; repinta(); return; }
+    if (el.dataset.cmRefresh) { await carregarCadeiaMacro(true); return; }
+    if (el.dataset.cmPng || el.dataset.cmTg) {
+      if (!ST.cmDados) await carregarCadeiaMacro(false);
+      const cm = calcCadeiaMacro(ST.dados || { indices: [], anomalias: [] });
+      const txt0 = el.textContent; el.disabled = true; el.textContent = el.dataset.cmTg ? 'Enviando…' : 'Gerando…';
+      try {
+        const dataUrl = gerarCardCadeiaMacroPng(ST.dados || {}, cm);
+        const nomeArq = `cadeia-macro-${new Date().toISOString().slice(0, 10)}.png`;
+        if (el.dataset.cmPng) {
+          await baixarOuCompartilharPng(dataUrl, nomeArq, 'Cadeia de Transmissão Macro');
+        } else {
+          const ic = (s) => (s === 'folgado' ? '🟢' : s === 'normal' ? '🟡' : s === 'aperto' ? '🔴' : '⚪');
+          const linhas = cm.steps.map((s) => `${ic(s.status)} ${s.num}. ${s.title}: ${(CM_ST[s.status] || CM_ST.nd).lbl}`).join('\n');
+          const r = await fetch(API + '/v1/telegram/foto', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: `cm-card-${Date.now()}`, tipo: 'cadeia_macro', somenteFoto: true, forcar: true,
+              pngBase64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+              filename: nomeArq,
+              caption: `📡 <b>Cadeia de Transmissão Macro</b>\nRegime: <b>${esc(cm.regime)}</b>\n\n${linhas}\n\n💡 ${esc(cm.headline)}\n🎯 Virada: ${esc(cm.flip)}`.slice(0, 980),
+            }),
+          }).then((res) => res.json());
+          w.toast?.(r?.ok ? 'Card da Cadeia Macro enviado no Telegram!' : 'Falha ao enviar ao Telegram.');
+        }
+      } catch { w.toast?.('Erro ao gerar card da Cadeia Macro.'); }
+      finally { el.disabled = false; el.textContent = txt0; }
+      return;
+    }
     if (el.dataset.mhGrp) { ST.marcosGrp = el.dataset.mhGrp; repinta(); return; }
     if (el.dataset.mhAj) { ST.marcosAjuste = el.dataset.mhAj === 'nominal' ? 'nominal' : 'descontado'; repinta(); return; }
     if (el.dataset.mhVal) { ST.valSel = el.dataset.mhVal; repinta(); return; }
