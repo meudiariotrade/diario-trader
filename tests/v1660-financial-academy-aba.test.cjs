@@ -18,6 +18,14 @@ async function captura(p, nome) {
   const b = await p.screenshot({ type: 'jpeg', quality: 45 });
   console.log('CAPTURA ' + nome + ' ' + b.toString('base64'));
 }
+// Abre a lista de disciplinas de uma academia (clica de novo se a tela tiver sido refeita no meio).
+async function abrirAcademia(painel, id) {
+  const d = painel.locator('details[data-fa-acad="' + id + '"]');
+  await expect.poll(async () => {
+    if (!(await d.evaluate((e) => e.open))) await d.locator('> summary').click();
+    return d.evaluate((e) => e.open);
+  }, { message: 'academia ' + id + ' aberta' }).toBe(true);
+}
 const semRolagemLateral = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth
   && [...document.querySelectorAll('#app:not(.v503-fantasma) .fa-acad *')].every((n) => n.getBoundingClientRect().right <= innerWidth + 0.5));
 
@@ -59,7 +67,7 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await expect(p.locator('#app:not(.v503-fantasma) .dt1323-est-hub')).toBeVisible();
   await expect(p.locator('#app:not(.v503-fantasma) .v596-hoje')).toBeVisible();
   // Disciplinas abrem dentro de cada academia; planejadas não têm botão.
-  await painel.locator('details[data-fa-acad="fin"] > summary').click();
+  await abrirAcademia(painel, 'fin');
   await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Valuation' }).locator('button')).toHaveCount(0);
   await expect(painel.getByRole('button', { name: 'Abrir: Certificação CNPI-T', exact: true })).toBeVisible();
   for (const [width, height] of [[1440, 900], [390, 844], [320, 800]]) {
@@ -77,7 +85,7 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
   if (v) assert.deepEqual(v, [], 'axe sem violações no painel');
   // Abrir Inglês leva à tela de Inglês de sempre, dentro da mesma aba.
-  await painel.locator('details[data-fa-acad="idiomas"] > summary').click();
+  await abrirAcademia(painel, 'idiomas');
   await painel.getByRole('button', { name: 'Abrir: Inglês', exact: true }).click();
   await expect.poll(() => p.evaluate(() => tab + ':' + ESV)).toBe('estudos:ing');
   await expect(p.locator('#app:not(.v503-fantasma) .fa-acad')).toHaveCount(0);

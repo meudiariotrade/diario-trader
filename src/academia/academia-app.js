@@ -190,9 +190,10 @@
      Identidade do Diário: âmbar único de ação, sem neon e sem vidro. As cores vêm de variáveis,
      então o mesmo desenho vale no modo escuro e no modo claro (html[data-v427-tema=claro]). */
   const P = 'html:root body #app#app#app .dt397-studies.dt-est-interno';
+  const PC = 'html:root[data-v427-tema=claro] body #app#app#app .dt397-studies.dt-est-interno';
   const CSS = `
 ${P},.fa-acad{--fa-card:#151A26;--fa-card2:rgba(255,255,255,.04);--fa-bd:rgba(255,255,255,.08);--fa-bdt:rgba(255,255,255,.14);--fa-tx:#F1F5F9;--fa-tx2:#CBD5E1;--fa-mut:#94A3B8;--fa-acc:#FBBF24;--fa-acctx:#FDE68A;--fa-accbg:rgba(245,158,11,.14);--fa-trk:rgba(255,255,255,.09);--fa-ok:#6EE7B7;--fa-hero:linear-gradient(135deg,#2A2114 0%,#171B27 55%,#151A26 100%);--fa-sombra:0 1px 0 rgba(255,255,255,.04) inset}
-html[data-v427-tema=claro] ${P},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;--fa-bd:#E2E8F0;--fa-bdt:#E2E8F0;--fa-tx:#0F172A;--fa-tx2:#334155;--fa-mut:#475569;--fa-acc:#D97706;--fa-acctx:#92400E;--fa-accbg:#FEF3C7;--fa-trk:#E2E8F0;--fa-ok:#047857;--fa-hero:linear-gradient(135deg,#FFF4DC 0%,#FFFBF2 55%,#FFFFFF 100%);--fa-sombra:0 1px 2px rgba(15,23,42,.06)}
+${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;--fa-bd:#E2E8F0;--fa-bdt:#E2E8F0;--fa-tx:#0F172A;--fa-tx2:#334155;--fa-mut:#475569;--fa-acc:#D97706;--fa-acctx:#92400E;--fa-accbg:#FEF3C7;--fa-trk:#E2E8F0;--fa-ok:#047857;--fa-hero:linear-gradient(135deg,#FFF4DC 0%,#FFFBF2 55%,#FFFFFF 100%);--fa-sombra:0 1px 2px rgba(15,23,42,.06)}
 .fa-acad{display:grid;gap:14px;margin:0 0 16px;grid-column:1/-1;min-width:0;overflow-anchor:none;color:var(--fa-tx)}
 .fa-acad *{box-sizing:border-box}
 .fa-acad .fa-card{background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:18px;min-width:0;box-shadow:var(--fa-sombra)}
@@ -225,7 +226,7 @@ html[data-v427-tema=claro] ${P},html[data-v427-tema=claro] .fa-acad{--fa-card:#F
 .fa-acad .fa-kpi{display:flex;align-items:center;gap:12px;background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:14px;min-width:0;box-shadow:var(--fa-sombra)}
 .fa-acad .fa-kpi>div{min-width:0}
 .fa-acad .fa-kpi b{display:block;font-size:22px;line-height:1.15;color:var(--fa-tx);font-variant-numeric:tabular-nums}
-.fa-acad .fa-kpi span{display:block;font-size:12px;color:var(--fa-mut);margin-top:3px;line-height:1.35}
+.fa-acad .fa-kpi>div>span{display:block;font-size:12px;color:var(--fa-mut);margin-top:3px;line-height:1.35}
 /* continuar */
 .fa-acad .fa-cont{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 .fa-acad .fa-capa{flex:none;width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;background:var(--fa-cv,linear-gradient(135deg,#B45309,#78350F))}
@@ -277,6 +278,14 @@ html[data-v427-tema=claro] ${P},html[data-v427-tema=claro] .fa-acad{--fa-card:#F
 /* Regras gerais de botões do app (#app button, .card button) encolhiam alguns controles no celular: área de toque garantida. */
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario,#app .fa-acad details>summary{min-height:44px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important}
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
+/* Regras gerais do app (títulos de painel, svg e botões do tema claro) passavam por cima do painel: reforço só dentro dele. */
+#app#app .fa-acad h2{font-size:16px!important;line-height:1.3!important;letter-spacing:0!important;text-transform:none!important;color:var(--fa-tx)!important;font-weight:700!important;margin:0 0 12px!important}
+#app#app .fa-acad .fa-hero h2{font-size:22px!important;margin:0 0 6px!important}
+#app#app .fa-acad .fa-hero small{font-size:14px!important;color:var(--fa-mut)!important;font-weight:600!important}
+#app#app .fa-acad .fa-ico svg,#app#app .fa-acad .fa-capa svg,#app#app .fa-acad .fa-pilula svg{position:static!important;margin:0!important;display:block!important}
+#app#app .fa-acad .fa-primario{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;border-radius:12px!important;font-weight:700!important;box-shadow:none!important}
+#app#app .fa-acad .fa-sec{background:var(--fa-card2)!important;color:var(--fa-tx)!important;border:1px solid var(--fa-bd)!important;border-radius:10px!important}
+@media (max-width:520px){#app#app .fa-acad .fa-hero h2{font-size:19px!important}}
 /* Visual de todas as telas da aba (Financial Academy): só aparência; nenhum id, rota ou dado muda. */
 ${P} .dt397-panel{border-radius:16px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;box-shadow:var(--fa-sombra)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 ${P} nav.dt397-category .dt397-chip{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;border-radius:12px!important}
@@ -358,11 +367,14 @@ ${P} .v596-sub>button.on{background:var(--fa-accbg)!important;border-color:var(-
     const cont = r.continuar
       ? `<div class="fa-cont"><span class="fa-capa" data-cv="${cv(r.continuar)}">${ico(cv(r.continuar))}</span><div class="fa-cont-txt"><strong>${esc(r.continuar.nome)}</strong><p class="fa-mut">Último estudo em ${esc(dataCurta(r.continuar.dia))}.</p></div><button type="button" class="fa-primario" data-dt397-view="${esc(r.continuar.vista)}">Continuar</button></div>`
       : `<div class="fa-cont"><span class="fa-capa" data-cv="idiomas">${ico('idiomas')}</span><div class="fa-cont-txt"><strong>Inglês</strong><p class="fa-mut">Nenhum estudo registrado ainda. O Inglês é um bom começo.</p></div><button type="button" class="fa-primario" data-dt397-view="ing">Começar</button></div>`;
+    // Se a tela for refeita (dados novos), as academias que estavam abertas continuam abertas.
+    const abertos = new Set();
+    try { doc.querySelectorAll('.fa-acad details[data-fa-acad][open]').forEach((d) => abertos.add(d.getAttribute('data-fa-acad'))); } catch {}
     const acads = A.listarAcademias().map((a) => {
       const ds = A.listarDisciplinas(a.id), at = ds.filter((d) => d.status === 'ativa').length, pa = ds.filter((d) => d.status === 'parcial').length;
       const pct = ds.length ? Math.round((at / ds.length) * 100) : 0;
       const itens = ds.map((d) => `<li class="fa-disc"><div><strong>${esc(d.nome)}</strong><span class="fa-tag ${esc(d.status)}">${esc(STATUS_TXT[d.status] || d.status)}</span></div>${btnDisciplina(d)}</li>`).join('');
-      return `<article class="fa-acad-item"><span class="fa-capa" data-cv="${esc(a.id)}">${ico(a.id)}</span><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><div class="fa-prog"><span aria-hidden="true"><i style="width:${pct}%"></i></span><small>${num(at)} de ${num(ds.length)} prontas</small></div>${pa ? `<p class="fa-mut">${num(pa)} em construção</p>` : ''}<details data-fa-acad="${esc(a.id)}"><summary>Ver disciplinas</summary><ul class="fa-lista">${itens}</ul></details></article>`;
+      return `<article class="fa-acad-item"><span class="fa-capa" data-cv="${esc(a.id)}">${ico(a.id)}</span><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><div class="fa-prog"><span aria-hidden="true"><i style="width:${pct}%"></i></span><small>${num(at)} de ${num(ds.length)} prontas</small></div>${pa ? `<p class="fa-mut">${num(pa)} em construção</p>` : ''}<details data-fa-acad="${esc(a.id)}"${abertos.has(a.id) ? ' open' : ''}><summary>Ver disciplinas</summary><ul class="fa-lista">${itens}</ul></details></article>`;
     }).join('');
     const kpi = (i, v, t) => `<div class="fa-kpi"><span class="fa-ico">${ico(i)}</span><div><b>${v}</b><span>${t}</span></div></div>`;
     return `<section class="fa-acad" aria-label="Painel da Financial Academy">
