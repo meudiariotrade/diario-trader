@@ -161,3 +161,30 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     await p.close();
   }
 }));
+
+test('Financial Academy: todas as telas da aba abrem nos dois modos, sem erro e sem rolagem lateral', { timeout: 240000 }, async () => withApp(async (browser, base) => {
+  const VISTAS = ['liv', 'cnpi', 'fac', 'desemp', 'treino', 'econ', 'estd', 'eco', 'foco', 'rpy'];
+  for (const tema of ['escuro', 'claro']) {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 } }), erros = [];
+    p.on('pageerror', (e) => erros.push(e.message));
+    if (tema === 'claro') await p.addInitScript(() => { try { localStorage.setItem('diario-theme', JSON.stringify('light')); } catch {} });
+    await p.goto(base + '/?demo=1');
+    await p.locator('#splash').waitFor({ state: 'hidden' });
+    for (const v of VISTAS) {
+      await p.evaluate(([vista, t]) => {
+        if (t === 'claro' && document.documentElement.getAttribute('data-v427-tema') !== 'claro') document.documentElement.setAttribute('data-v427-tema', 'claro');
+        tab = 'estudos'; ESV = vista; render(); scrollTo(0, 0);
+      }, [v, tema]);
+      await expect(p.locator('#app:not(.v503-fantasma) .dt397-studies.dt-est-interno')).toBeVisible();
+      await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: v + ' sem rolagem lateral (' + tema + ')' }).toBe(true);
+      await p.waitForTimeout(350);
+      await captura(p, 'tela-' + tema + '-' + v);
+    }
+    // Mentor 3D, dentro de Aulas.
+    await p.evaluate(() => { ESV = 'aul'; render(); scrollTo(0, 0); });
+    const mentor = p.locator('#app:not(.v503-fantasma) [data-tp-aula-sub="mentor"]');
+    if (await mentor.count()) { await mentor.first().click(); await p.waitForTimeout(500); await captura(p, 'tela-' + tema + '-mentor'); }
+    assert.deepEqual(erros, [], 'sem erros de página (' + tema + ')');
+    await p.close();
+  }
+}));
