@@ -77,61 +77,113 @@
     };
   }
 
-  /* ---------- estilos (identidade do Diário: âmbar único de ação, sem vidro em cartões roláveis) ---------- */
+  /* ---------- estilos ----------
+     Identidade do Diário: âmbar único de ação, sem neon e sem vidro. As cores vêm de variáveis,
+     então o mesmo desenho vale no modo escuro e no modo claro (html[data-v427-tema=claro]). */
+  const P = 'html:root body #app#app#app .dt397-studies.dt-est-interno';
   const CSS = `
-.fa-acad{display:grid;gap:12px;margin:0 0 14px;grid-column:1/-1;min-width:0;overflow-anchor:none}
+${P},.fa-acad{--fa-card:#151A26;--fa-card2:rgba(255,255,255,.04);--fa-bd:rgba(255,255,255,.08);--fa-bdt:rgba(255,255,255,.14);--fa-tx:#F1F5F9;--fa-tx2:#CBD5E1;--fa-mut:#94A3B8;--fa-acc:#FBBF24;--fa-acctx:#FDE68A;--fa-accbg:rgba(245,158,11,.14);--fa-trk:rgba(255,255,255,.09);--fa-ok:#6EE7B7;--fa-hero:linear-gradient(135deg,#2A2114 0%,#171B27 55%,#151A26 100%);--fa-sombra:0 1px 0 rgba(255,255,255,.04) inset}
+html[data-v427-tema=claro] ${P},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;--fa-bd:#E2E8F0;--fa-bdt:#E2E8F0;--fa-tx:#0F172A;--fa-tx2:#334155;--fa-mut:#475569;--fa-acc:#D97706;--fa-acctx:#92400E;--fa-accbg:#FEF3C7;--fa-trk:#E2E8F0;--fa-ok:#047857;--fa-hero:linear-gradient(135deg,#FFF4DC 0%,#FFFBF2 55%,#FFFFFF 100%);--fa-sombra:0 1px 2px rgba(15,23,42,.06)}
+.fa-acad{display:grid;gap:14px;margin:0 0 16px;grid-column:1/-1;min-width:0;overflow-anchor:none;color:var(--fa-tx)}
 .fa-acad *{box-sizing:border-box}
-.fa-acad .fa-card{background:rgba(20,24,36,.86);border:1px solid rgba(255,255,255,.08);border-top-color:rgba(255,255,255,.14);border-radius:16px;padding:16px;min-width:0}
-.fa-acad h2{margin:0 0 10px;font-size:16px;line-height:1.3;color:#E2E8F0}
-.fa-acad .fa-mut{color:#94A3B8;font-size:13px;line-height:1.45;margin:0}
-.fa-acad .fa-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.fa-acad .fa-kpi{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px;min-width:0}
-.fa-acad .fa-kpi b{display:block;font-size:24px;line-height:1.15;color:#FFFFFF;font-variant-numeric:tabular-nums}
-.fa-acad .fa-kpi span{display:block;font-size:12px;color:#94A3B8;margin-top:4px}
+.fa-acad .fa-card{background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:18px;min-width:0;box-shadow:var(--fa-sombra)}
+.fa-acad h2{margin:0 0 12px;font-size:16px;line-height:1.3;color:var(--fa-tx);font-weight:700}
+.fa-acad h3{margin:0;font-size:15px;line-height:1.3;color:var(--fa-tx);font-weight:700}
+.fa-acad .fa-mut{color:var(--fa-mut);font-size:13px;line-height:1.45;margin:0}
+.fa-acad .fa-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--fa-accbg);color:var(--fa-acctx)}
+.fa-acad .fa-ico svg{width:20px;height:20px}
 .fa-acad button{font:inherit;cursor:pointer;touch-action:manipulation}
-.fa-acad :focus-visible{outline:2px solid #FBBF24;outline-offset:2px}
-.fa-acad .fa-primario{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1B1204;font-size:15px;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-.fa-acad .fa-sec{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#E2E8F0;font-size:14px;font-weight:600}
-.fa-acad .fa-cont{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.fa-acad .fa-cont strong{display:block;font-size:18px;color:#FFFFFF;margin-bottom:4px}
+.fa-acad :focus-visible{outline:2px solid var(--fa-acc);outline-offset:2px}
+.fa-acad .fa-primario{min-height:44px;padding:0 20px;border-radius:12px;border:0;background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1B1204;font-size:15px;font-weight:700;white-space:nowrap}
+.fa-acad .fa-sec{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--fa-bd);background:var(--fa-card2);color:var(--fa-tx);font-size:14px;font-weight:600;white-space:nowrap}
+/* topo: saudação, ofensiva e anel da semana */
+.fa-acad .fa-hero{background:var(--fa-hero);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px}
+.fa-acad .fa-hero>div:first-child{flex:1;min-width:0}
+.fa-acad .fa-hero small{display:block;font-size:13px;color:var(--fa-mut);margin-bottom:4px}
+.fa-acad .fa-hero h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+.fa-acad .fa-pilula{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 10px;border-radius:999px;background:var(--fa-accbg);color:var(--fa-acctx);font-size:13px;font-weight:700}
+.fa-acad .fa-pilula svg{width:16px;height:16px}
+.fa-acad .fa-anel{position:relative;flex:none;width:96px;height:96px}
+.fa-acad .fa-anel svg{width:96px;height:96px;transform:rotate(-90deg)}
+.fa-acad .fa-anel circle{fill:none;stroke-width:9}
+.fa-acad .fa-anel .t{stroke:var(--fa-trk)}
+.fa-acad .fa-anel .v{stroke:#F59E0B;stroke-linecap:round}
+.fa-acad .fa-anel div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.fa-acad .fa-anel b{font-size:20px;line-height:1;color:var(--fa-tx);font-variant-numeric:tabular-nums}
+.fa-acad .fa-anel span{font-size:11px;color:var(--fa-mut);margin-top:3px}
+/* números do topo */
+.fa-acad .fa-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fa-acad .fa-kpi{display:flex;align-items:center;gap:12px;background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:14px;min-width:0;box-shadow:var(--fa-sombra)}
+.fa-acad .fa-kpi>div{min-width:0}
+.fa-acad .fa-kpi b{display:block;font-size:22px;line-height:1.15;color:var(--fa-tx);font-variant-numeric:tabular-nums}
+.fa-acad .fa-kpi span{display:block;font-size:12px;color:var(--fa-mut);margin-top:3px;line-height:1.35}
+/* continuar */
+.fa-acad .fa-cont{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.fa-acad .fa-capa{flex:none;width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;background:var(--fa-cv,linear-gradient(135deg,#B45309,#78350F))}
+.fa-acad .fa-capa svg{width:30px;height:30px}
+.fa-acad .fa-cont-txt{flex:1 1 160px;min-width:0}
+.fa-acad .fa-cont-txt strong{display:block;font-size:18px;color:var(--fa-tx);margin-bottom:4px}
+/* gráfico da semana */
 .fa-acad .fa-barras{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:150px;margin:6px 0 0;padding:0;list-style:none}
 .fa-acad .fa-barras li{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
-.fa-acad .fa-barras i{display:block;width:100%;max-width:36px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(251,191,36,.85),rgba(245,158,11,.45));min-height:2px}
-.fa-acad .fa-barras i.zero{background:rgba(255,255,255,.08)}
-.fa-acad .fa-barras b{font-size:12px;color:#E2E8F0;font-variant-numeric:tabular-nums}
-.fa-acad .fa-barras span{font-size:11px;color:#94A3B8}
-.fa-acad .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.fa-acad .fa-acad-item{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.fa-acad .fa-acad-item strong{font-size:16px;color:#FFFFFF}
-.fa-acad details>summary{min-height:40px;display:flex;align-items:center;gap:6px;cursor:pointer;color:#FDE68A;font-weight:600;font-size:14px;list-style:none}
+.fa-acad .fa-barras i{display:block;width:100%;max-width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#FBBF24,#D97706);min-height:3px}
+.fa-acad .fa-barras i.zero{background:var(--fa-trk)}
+.fa-acad .fa-barras b{font-size:12px;color:var(--fa-tx2);font-variant-numeric:tabular-nums}
+.fa-acad .fa-barras span{font-size:11px;color:var(--fa-mut)}
+/* próximos passos */
+.fa-acad .fa-passos{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.fa-acad .fa-passo{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:var(--fa-card2);border:1px solid var(--fa-bd);min-width:0}
+.fa-acad .fa-passo .fa-ico{width:36px;height:36px;border-radius:10px}
+.fa-acad .fa-passo .fa-ico svg{width:18px;height:18px}
+.fa-acad .fa-passo>div{flex:1;min-width:0}
+.fa-acad .fa-passo strong{display:block;font-size:14px;color:var(--fa-tx);line-height:1.3}
+.fa-acad .fa-passo .fa-mut{font-size:12px}
+/* academias como cartões de curso */
+.fa-acad .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.fa-acad .fa-acad-item{background:var(--fa-card2);border:1px solid var(--fa-bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.fa-acad .fa-acad-item .fa-capa{width:100%;height:84px;justify-content:flex-start;padding:0 16px}
+.fa-acad .fa-acad-item strong{font-size:16px;color:var(--fa-tx)}
+.fa-acad .fa-prog{display:flex;align-items:center;gap:10px}
+.fa-acad .fa-prog>span{flex:1;height:8px;border-radius:999px;background:var(--fa-trk);overflow:hidden}
+.fa-acad .fa-prog>span>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#F59E0B,#FBBF24)}
+.fa-acad .fa-prog small{font-size:12px;color:var(--fa-mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fa-acad details>summary{min-height:40px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--fa-acctx);font-weight:600;font-size:14px;list-style:none}
 .fa-acad details>summary::-webkit-details-marker{display:none}
 .fa-acad details>summary::before{content:"›";display:inline-block;transition:transform .15s}
 .fa-acad details[open]>summary::before{transform:rotate(90deg)}
 .fa-acad .fa-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0 0;padding:0;list-style:none}
-.fa-acad .fa-disc{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:8px 10px;min-height:52px;min-width:0}
+.fa-acad .fa-disc{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--fa-card);border:1px solid var(--fa-bd);border-radius:10px;padding:8px 10px;min-height:52px;min-width:0}
 .fa-acad .fa-disc div{min-width:0}
-.fa-acad .fa-disc strong{display:block;font-size:14px;color:#E2E8F0;line-height:1.3;font-weight:600}
-.fa-acad .fa-tag{display:inline-block;margin-top:3px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.12);color:#CBD5E1}
-.fa-acad .fa-tag.ativa{border-color:rgba(16,185,129,.45);color:#6EE7B7}
-.fa-acad .fa-tag.parcial{border-color:rgba(251,191,36,.4);color:#FDE68A}
+.fa-acad .fa-disc strong{display:block;font-size:14px;color:var(--fa-tx);line-height:1.3;font-weight:600}
+.fa-acad .fa-tag{display:inline-block;margin-top:3px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--fa-bd);color:var(--fa-tx2)}
+.fa-acad .fa-tag.ativa{border-color:currentColor;color:var(--fa-ok)}
+.fa-acad .fa-tag.parcial{border-color:currentColor;color:var(--fa-acctx)}
+.fa-acad [data-cv=idiomas]{--fa-cv:linear-gradient(135deg,#1E3A8A,#334155)}
+.fa-acad [data-cv=fin]{--fa-cv:linear-gradient(135deg,#B45309,#713F12)}
+.fa-acad [data-cv=geral]{--fa-cv:linear-gradient(135deg,#0F766E,#134E4A)}
+.fa-acad [data-cv=lab]{--fa-cv:linear-gradient(135deg,#5B21B6,#3B0764)}
+@media (max-width:520px){.fa-acad .fa-hero{padding:18px}.fa-acad .fa-hero h2{font-size:19px}.fa-acad .fa-anel,.fa-acad .fa-anel svg{width:80px;height:80px}}
 @media (min-width:700px){.fa-acad .fa-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.fa-acad .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1100px){.fa-acad{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.fa-acad>.fa-larga{grid-column:1/-1}.fa-acad .fa-acads{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1100px){.fa-acad{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}.fa-acad>.fa-larga{grid-column:1/-1}.fa-acad>.fa-lado{grid-column:2;grid-row:span 2;align-self:stretch}.fa-acad .fa-acads{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* Regras gerais de botões do app (#app button, .card button) encolhiam alguns controles no celular: área de toque garantida. */
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario,#app .fa-acad details>summary{min-height:44px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important}
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
-/* Base do novo visual da aba (Financial Academy): só aparência, nenhum id, rota ou dado muda.
-   PC (>= 1100 px): navegação das seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
-html:root body #app .dt397-studies.dt-est-interno .dt397-panel{border-radius:16px!important;background:rgba(20,24,36,.86)!important;border:1px solid rgba(255,255,255,.08)!important;border-top-color:rgba(255,255,255,.14)!important}
-html:root body #app .dt397-studies.dt-est-interno nav.dt397-category .dt397-chip.on{background:rgba(245,158,11,.16)!important;border-color:rgba(251,191,36,.5)!important;color:#FDE68A!important}
-html:root body #app .dt397-studies.dt-est-interno .v596-sub>button.on{background:rgba(245,158,11,.16)!important;border-color:rgba(251,191,36,.5)!important;color:#FDE68A!important}
+/* Visual de todas as telas da aba (Financial Academy): só aparência; nenhum id, rota ou dado muda. */
+${P} .dt397-panel{border-radius:16px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;box-shadow:var(--fa-sombra)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${P} nav.dt397-category .dt397-chip{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;border-radius:12px!important}
+${P} nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+${P} .v596-sub>button{color:var(--fa-mut)!important}
+${P} .v596-sub>button.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
 @media (min-width:1100px){
- html:root body #app .dt397-studies.dt-est-interno{display:grid!important;grid-template-columns:232px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
- html:root body #app .dt397-studies.dt-est-interno>*{grid-column:2!important;min-width:0;margin-bottom:12px}
- html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell{grid-column:1!important;grid-row:1 / span 30!important;display:block!important;position:sticky!important;top:12px;margin:0!important;align-self:start}
- html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category{display:flex!important;flex-direction:column!important;gap:4px!important;padding:12px 10px!important;background:rgba(20,24,36,.86)!important;border:1px solid rgba(255,255,255,.08)!important;border-top-color:rgba(255,255,255,.14)!important;border-radius:16px!important;grid-template-columns:none!important}
- html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category::before{content:"Financial Academy";display:block;font-size:15px;font-weight:800;color:#FFFFFF;padding:4px 10px 10px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.08)}
- html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category .dt397-chip{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;color:#CBD5E1!important;font-size:14px!important;font-weight:600!important;text-align:left!important}
- html:root body #app .dt397-studies.dt-est-interno>.dt401-category-shell nav.dt397-category .dt397-chip.on{background:rgba(245,158,11,.14)!important;border-color:rgba(251,191,36,.35)!important;color:#FDE68A!important}
+ ${P}{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
+ ${P}>*{grid-column:2!important;min-width:0;margin-bottom:12px}
+ ${P}>.dt401-category-shell{grid-column:1!important;grid-row:1 / span 30!important;display:block!important;position:sticky!important;top:12px;margin:0!important;align-self:start;width:auto!important}
+ ${P}>.dt401-category-shell nav.dt397-category{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;padding:14px 10px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;grid-template-columns:none!important;overflow:visible!important;width:100%!important;box-shadow:var(--fa-sombra)!important}
+ ${P}>.dt401-category-shell nav.dt397-category::before{content:"Financial Academy";display:block;font-size:15px;font-weight:800;color:var(--fa-tx);padding:2px 10px 12px;margin-bottom:6px;border-bottom:1px solid var(--fa-bd)}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip{display:flex!important;flex:none!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;width:100%!important;max-width:none!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;color:var(--fa-tx2)!important;font:600 14px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;text-align:left!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip svg{width:18px!important;height:18px!important;flex:none!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:transparent!important;box-shadow:inset 3px 0 0 var(--fa-acc)!important;color:var(--fa-acctx)!important}
 }
 @media (prefers-reduced-motion:reduce){.fa-acad *{transition:none!important;animation:none!important}}
 `;
@@ -151,36 +203,69 @@ html:root body #app .dt397-studies.dt-est-interno .v596-sub>button.on{background
     const h = new Date().getHours();
     return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   }
+  // Ícones de traço simples, só decorativos (o texto ao lado diz o que é).
+  const ICO = {
+    chama: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.8 1.3 2.8 2.5 3C11 9 12 6.5 12 3z"/>',
+    relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    revisar: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+    livro: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+    idiomas: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5S14.5 18 12 20.5C9.5 18 8.5 15 8.5 12S9.5 6 12 3.5z"/>',
+    fin: '<path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M14 7h4v4"/>',
+    geral: '<path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/>',
+    lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>',
+    aula: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z"/>',
+    treino: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  };
+  const ico = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICO[n] || ICO.livro}</svg>`;
   function btnDisciplina(d) {
     const v = d.provedor && d.provedor.vista;
     if (!v || d.status === 'planejada') return '';
     return `<button type="button" class="fa-sec" data-dt397-view="${esc(v)}" aria-label="${esc('Abrir: ' + d.nome)}">Abrir</button>`;
+  }
+  function anel(feitos, total) {
+    const c = 2 * Math.PI * 40, p = total ? Math.min(1, feitos / total) : 0;
+    return `<div class="fa-anel"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><circle class="t" cx="48" cy="48" r="40"/><circle class="v" cx="48" cy="48" r="40" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/></svg><div><b>${num(feitos)}/${num(total)}</b><span>dias</span></div></div>`;
+  }
+  function passos(r) {
+    const out = [];
+    if (r.revIngles > 0) out.push(['revisar', `Revisar ${num(r.revIngles)} ${r.revIngles === 1 ? 'palavra' : 'palavras'} de Inglês`, 'As revisões de hoje fixam o que você já viu.', 'ing', 'Revisar Inglês']);
+    if (r.revEstudos > 0) out.push(['livro', `${num(r.revEstudos)} ${r.revEstudos === 1 ? 'revisão' : 'revisões'} de estudo para hoje`, 'Estão na lista logo abaixo deste painel.', '', '']);
+    out.push(['aula', 'Assistir uma aula', 'Aulas e mentor por tema.', 'aul', 'Ir para Aulas']);
+    out.push(['livro', 'Ler na Biblioteca', 'Livros, resumos e CNPI-T.', 'liv', 'Ir para Biblioteca']);
+    out.push(['treino', 'Treinar o que estudou', 'Exercícios e desempenho.', 'desemp', 'Ir para Treino']);
+    return out.slice(0, 4).map(([i, t, s, v, rot]) => `<li class="fa-passo"><span class="fa-ico">${ico(i)}</span><div><strong>${esc(t)}</strong><p class="fa-mut">${esc(s)}</p></div>${v ? `<button type="button" class="fa-sec" data-dt397-view="${esc(v)}" aria-label="${esc(rot)}">Abrir</button>` : ''}</li>`).join('');
   }
   function painelHtml() {
     estilos();
     let r;
     try { r = resumo(); } catch { return ''; }
     const max = Math.max(1, ...r.semana.map((x) => x.min));
+    const diasSemana = r.semana.filter((x) => x.min > 0).length;
     const barras = r.semana.map((x) => {
       const alt = x.min ? Math.max(4, Math.round((x.min / max) * 100)) : 2;
       return `<li aria-label="${esc(nomeDia(x.d) + ' ' + dataCurta(x.d) + ': ' + x.min + ' minutos')}"><b>${num(x.min)}</b><i class="${x.min ? '' : 'zero'}" style="height:${alt}%"></i><span>${esc(nomeDia(x.d))}</span></li>`;
     }).join('');
+    const cv = (c) => (c && c.vista === 'ing' ? 'idiomas' : 'fin');
     const cont = r.continuar
-      ? `<div class="fa-cont"><div><strong>${esc(r.continuar.nome)}</strong><p class="fa-mut">Último estudo em ${esc(dataCurta(r.continuar.dia))}.</p></div><button type="button" class="fa-primario" data-dt397-view="${esc(r.continuar.vista)}">Continuar</button></div>`
-      : `<div class="fa-cont"><div><strong>Inglês</strong><p class="fa-mut">Nenhum estudo registrado ainda. O Inglês é um bom começo.</p></div><button type="button" class="fa-primario" data-dt397-view="ing">Começar</button></div>`;
+      ? `<div class="fa-cont"><span class="fa-capa" data-cv="${cv(r.continuar)}">${ico(cv(r.continuar))}</span><div class="fa-cont-txt"><strong>${esc(r.continuar.nome)}</strong><p class="fa-mut">Último estudo em ${esc(dataCurta(r.continuar.dia))}.</p></div><button type="button" class="fa-primario" data-dt397-view="${esc(r.continuar.vista)}">Continuar</button></div>`
+      : `<div class="fa-cont"><span class="fa-capa" data-cv="idiomas">${ico('idiomas')}</span><div class="fa-cont-txt"><strong>Inglês</strong><p class="fa-mut">Nenhum estudo registrado ainda. O Inglês é um bom começo.</p></div><button type="button" class="fa-primario" data-dt397-view="ing">Começar</button></div>`;
     const acads = A.listarAcademias().map((a) => {
       const ds = A.listarDisciplinas(a.id), at = ds.filter((d) => d.status === 'ativa').length, pa = ds.filter((d) => d.status === 'parcial').length;
+      const pct = ds.length ? Math.round((at / ds.length) * 100) : 0;
       const itens = ds.map((d) => `<li class="fa-disc"><div><strong>${esc(d.nome)}</strong><span class="fa-tag ${esc(d.status)}">${esc(STATUS_TXT[d.status] || d.status)}</span></div>${btnDisciplina(d)}</li>`).join('');
-      return `<div class="fa-acad-item"><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><p class="fa-mut">${num(ds.length)} disciplinas · ${num(at)} ativas · ${num(pa)} em construção</p><details data-fa-acad="${esc(a.id)}"><summary>Ver disciplinas</summary><ul class="fa-lista">${itens}</ul></details></div>`;
+      return `<article class="fa-acad-item"><span class="fa-capa" data-cv="${esc(a.id)}">${ico(a.id)}</span><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><div class="fa-prog"><span aria-hidden="true"><i style="width:${pct}%"></i></span><small>${num(at)} de ${num(ds.length)} prontas</small></div>${pa ? `<p class="fa-mut">${num(pa)} em construção</p>` : ''}<details data-fa-acad="${esc(a.id)}"><summary>Ver disciplinas</summary><ul class="fa-lista">${itens}</ul></details></article>`;
     }).join('');
+    const kpi = (i, v, t) => `<div class="fa-kpi"><span class="fa-ico">${ico(i)}</span><div><b>${v}</b><span>${t}</span></div></div>`;
     return `<section class="fa-acad" aria-label="Painel da Financial Academy">
-<section class="fa-card fa-larga" aria-labelledby="fa-h-resumo"><h2 id="fa-h-resumo">${esc(saudacao())}. Seu estudo até hoje</h2><div class="fa-kpis">
-<div class="fa-kpi"><b>${num(r.sequencia)}</b><span>${r.sequencia === 1 ? 'dia seguido de estudo' : 'dias seguidos de estudo'}</span></div>
-<div class="fa-kpi"><b>${num(r.minSemana)}</b><span>minutos nos últimos 7 dias</span></div>
-<div class="fa-kpi"><b>${num(r.revisoes)}</b><span>revisões para hoje (Inglês ${num(r.revIngles)}, estudos ${num(r.revEstudos)})</span></div>
-<div class="fa-kpi"><b>${num(r.ativas)} de ${num(r.total)}</b><span>disciplinas já com conteúdo</span></div>
-</div></section>
+<section class="fa-card fa-hero fa-larga" aria-labelledby="fa-h-resumo"><div><small>${esc(saudacao())}</small><h2 id="fa-h-resumo">Seu estudo na Financial Academy</h2><p class="fa-mut">${num(r.minSemana)} minutos nos últimos 7 dias, em ${num(diasSemana)} ${diasSemana === 1 ? 'dia' : 'dias'}.</p><span class="fa-pilula">${ico('chama')}${num(r.sequencia)} ${r.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>${anel(diasSemana, 7)}</section>
+<div class="fa-kpis fa-larga">
+${kpi('chama', num(r.sequencia), r.sequencia === 1 ? 'dia seguido de estudo' : 'dias seguidos de estudo')}
+${kpi('relogio', num(r.minSemana), 'minutos nos últimos 7 dias')}
+${kpi('revisar', num(r.revisoes), `revisões para hoje (Inglês ${num(r.revIngles)}, estudos ${num(r.revEstudos)})`)}
+${kpi('livro', `${num(r.ativas)} de ${num(r.total)}`, 'disciplinas já com conteúdo')}
+</div>
 <section class="fa-card" aria-labelledby="fa-h-cont"><h2 id="fa-h-cont">Continuar de onde parou</h2>${cont}</section>
+<section class="fa-card fa-lado" aria-labelledby="fa-h-passos"><h2 id="fa-h-passos">Próximos passos</h2><ul class="fa-passos">${passos(r)}</ul></section>
 <section class="fa-card" aria-labelledby="fa-h-sem"><h2 id="fa-h-sem">Minutos de estudo por dia</h2><ul class="fa-barras">${barras}</ul></section>
 <section class="fa-card fa-larga" aria-labelledby="fa-h-acad"><h2 id="fa-h-acad">Academias</h2><div class="fa-acads">${acads}</div></section>
 </section>`;

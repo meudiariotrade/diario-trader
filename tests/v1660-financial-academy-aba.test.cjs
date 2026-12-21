@@ -71,6 +71,9 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await p.screenshot({ path: 'test-results/financial-academy-aba-1440.png', fullPage: false });
   await p.evaluate(() => scrollTo(0, 0));
   await captura(p, 'pc-hoje');
+  await p.evaluate(() => scrollTo(0, 640));
+  await captura(p, 'pc-hoje-baixo');
+  await p.evaluate(() => scrollTo(0, 0));
   const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
   if (v) assert.deepEqual(v, [], 'axe sem violações no painel');
   // Abrir Inglês leva à tela de Inglês de sempre, dentro da mesma aba.
@@ -80,6 +83,10 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await expect(p.locator('#app:not(.v503-fantasma) .fa-acad')).toHaveCount(0);
   await p.waitForTimeout(600);
   await captura(p, 'pc-ingles');
+  await p.locator('#app:not(.v503-fantasma) nav.dt397-category [data-dt397-view="aul"]').first().click();
+  await expect.poll(() => p.evaluate(() => ESV)).toBe('aul');
+  await p.waitForTimeout(400);
+  await captura(p, 'pc-aulas');
   assert.deepEqual(erros, []);
 }));
 
@@ -103,4 +110,32 @@ test('Financial Academy no celular: menu ☰ mostra o novo nome e o painel cabe 
   await p.screenshot({ path: 'test-results/financial-academy-aba-390.png' });
   await captura(p, 'cel-hoje');
   assert.deepEqual(erros, []);
+}));
+
+test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem lateral e sem violações', { timeout: 120000 }, async () => withApp(async (browser, base) => {
+  for (const [width, height, nome] of [[1440, 900, 'pc-claro'], [390, 844, 'cel-claro']]) {
+    const p = await browser.newPage({ viewport: { width, height } }), erros = [];
+    p.on('pageerror', (e) => erros.push(e.message));
+    await p.addInitScript(() => { try { localStorage.setItem('diario-theme', JSON.stringify('light')); } catch {} });
+    await p.goto(base + '/?demo=1');
+    await p.locator('#splash').waitFor({ state: 'hidden' });
+    await p.evaluate(() => {
+      if (document.documentElement.getAttribute('data-v427-tema') !== 'claro') document.documentElement.setAttribute('data-v427-tema', 'claro');
+      const h = enHoje();
+      S.ax = S.ax || {};
+      S.ax.en = Object.assign(S.ax.en || {}, { min: { [h]: 15 }, r: { 'a:hello': { box: 1, next: h } } });
+      tab = 'estudos'; ESV = 'est'; render();
+    });
+    const painel = p.locator('#app:not(.v503-fantasma) .fa-acad');
+    await expect(painel).toBeVisible();
+    const fundo = await painel.locator('.fa-kpi').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(fundo, 'rgb(255, 255, 255)', 'cartões brancos no modo claro');
+    await expect.poll(() => semRolagemLateral(p), { message: 'sem rolagem lateral em ' + width }).toBe(true);
+    const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
+    if (v) assert.deepEqual(v, [], 'axe sem violações no modo claro');
+    await p.evaluate(() => scrollTo(0, 0));
+    await captura(p, nome);
+    assert.deepEqual(erros, []);
+    await p.close();
+  }
 }));
