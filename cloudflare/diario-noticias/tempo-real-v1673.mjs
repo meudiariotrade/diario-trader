@@ -56,7 +56,7 @@ async function yahooVivo(sym, fetcher, agora) {
       const m = (await r.json())?.chart?.result?.[0]?.meta;
       const px = fin(m?.regularMarketPrice), ts = fin(m?.regularMarketTime);
       const ant = fin(m?.chartPreviousClose ?? m?.previousClose);
-      if (px > 0 && ts) q = { px, ant: ant > 0 ? ant : null, at: ts * 1000 };
+      if (px > 0 && ts) q = { px, ant: ant > 0 ? ant : null, at: ts * 1000, max: fin(m?.regularMarketDayHigh), min: fin(m?.regularMarketDayLow) };
     }
   } catch (_) {}
   memo.set(sym, { lido: agora, q });
@@ -81,6 +81,9 @@ export async function indicesEuaVivoV1673(itens, fetcher = fetch, agora = Date.n
       fonte: 'Yahoo (tempo real)', fonteAtraso: 'TradingView ' + (it.modoAtualizacao || ''),
       quoteStatus: 'coerente',
     });
+    // v1675: máxima e mínima do dia acompanham o preço ao vivo (a abertura do TradingView não muda).
+    if (q.max > 0) it.max = Math.max(q.max, q.px); else if (it.max > 0) it.max = Math.max(it.max, q.px);
+    if (q.min > 0) it.min = Math.min(q.min, q.px); else if (it.min > 0) it.min = Math.min(it.min, q.px);
   }));
   return itens;
 }
