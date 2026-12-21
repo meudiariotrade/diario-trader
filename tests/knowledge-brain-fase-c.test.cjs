@@ -138,3 +138,21 @@ test('Fase C (4): recomendações e atividade das IAs são isoladas por conta (o
   assert.match(a.view(), /graham/);
   assert.match(a.view(), /Margem e Ciclos/);
 });
+
+test('Fase C (5): Recomendações e demais sub-painéis sempre exibem botão ← Visão Geral e refresh() ignora .v503-fantasma', () => {
+  const { KC } = loadCentral('user-nav');
+
+  KC.setPanel('overview');
+  assert.doesNotMatch(KC.view(), /← Visão Geral/);
+
+  KC.setPanel('recommendations');
+  const recHtml = KC.view();
+  assert.equal((recHtml.match(/data-kc-panel="overview">← Visão Geral</g) || []).length >= 2, true);
+
+  KC.setPanel('gaps');
+  assert.match(KC.view(), /data-kc-panel="overview">← Visão Geral</);
+
+  const src = fs.readFileSync(path.join(ROOT, 'src/ai/knowledge-central-ui.js'), 'utf8');
+  assert.match(src, /#app:not\(\.v503-fantasma\) \[data-kc-root\]/);
+  assert.match(src, /data-dt397-view="brain"/);
+});

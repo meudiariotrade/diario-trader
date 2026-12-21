@@ -357,7 +357,10 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     return `
       <section class="kc-card">
         <div class="kc-row" style="justify-content:space-between;margin-bottom:8px">
-          <h3 style="margin:0;font-size:15px">Fila de Recomendações (aprovação explícita)</h3>
+          <div class="kc-row">
+            <button type="button" class="kc-btn" data-kc-panel="overview">← Visão Geral</button>
+            <h3 style="margin:0;font-size:15px">Fila de Recomendações (aprovação explícita)</h3>
+          </div>
           <button type="button" class="kc-btn gold" data-kc-discover="1">Atualizar recomendações</button>
         </div>
         ${st.recs.length ? st.recs.map((r) => `<article style="padding:12px;border:1px solid var(--kc-bd);border-radius:10px;margin-bottom:8px;background:var(--kc-card2)">
@@ -450,7 +453,10 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
         <div class="kc-main">
           <header class="kc-head">
             <div><h2>${esc(cur.label)}</h2><p>${esc(cur.desc)} · Motor central do cérebro IA (evolução sem duplicidade).</p></div>
-            <button type="button" class="kc-btn" data-kc-legacy="1">Painel clássico</button>
+            <div class="kc-row">
+              ${STATE.panel !== 'overview' ? '<button type="button" class="kc-btn gold" data-kc-panel="overview">← Visão Geral</button>' : ''}
+              <button type="button" class="kc-btn" data-kc-legacy="1">Painel clássico</button>
+            </div>
           </header>
           ${body}
         </div>
@@ -460,8 +466,14 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
 
   function refresh() {
     if (!d) return;
-    const el = d.querySelector('[data-kc-root]');
-    if (el) el.outerHTML = view();
+    const el = d.querySelector('#app:not(.v503-fantasma) [data-kc-root]') || d.querySelector('[data-kc-root]');
+    if (el) {
+      el.outerHTML = view();
+      try {
+        const active = d.querySelector('#app:not(.v503-fantasma) [data-kc-root] .kc-tab.on') || d.querySelector('[data-kc-root] .kc-tab.on');
+        active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      } catch { /* ambiente sem scrollIntoView */ }
+    }
   }
 
   function setPanel(panelId) {
@@ -513,6 +525,12 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
 
   if (d) {
     d.addEventListener('click', (e) => {
+      const brainTab = e.target.closest?.('[data-dt397-view="brain"],[data-brain-open]');
+      if (brainTab) {
+        STATE.panel = 'overview';
+        STATE.legacyMode = false;
+        return;
+      }
       const rootEl = e.target.closest?.('[data-kc-root]');
       if (!rootEl) return;
       const pBtn = e.target.closest('[data-kc-panel]');
