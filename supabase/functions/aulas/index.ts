@@ -1,4 +1,4 @@
-import { gerarTexto, especializarSistema, contextoPrivadoTrading } from '../_shared/ai-router.ts';
+import { gerarTexto, especializarSistema, contextoPrivadoTrading, GRATUITOS_V1489 } from '../_shared/ai-router.ts';
 import { validarMentor, SISTEMA_MENTOR } from './mentor-pdf.ts';
 // Função AULAS — gera videoaulas a partir do texto de capítulos de um livro (Gemini).
 // O app extrai o texto do PDF no aparelho e manda um capítulo por chamada:
@@ -13,10 +13,15 @@ import { validarMentor, SISTEMA_MENTOR } from './mentor-pdf.ts';
 const ENV = (k: string) => Deno.env.get(k) || '';
 const SB = ENV('SUPABASE_URL'), SRK = ENV('SUPABASE_SERVICE_ROLE_KEY'), ANON = ENV('SUPABASE_ANON_KEY'), GEMINI_KEY = ENV('GEMINI_API_KEY');
 export const VERSAO_FN = 'v708';
+// v1658: o PDF do Mentor nunca vai para provedores gratuitos/anônimos (Pollinations, OpenRouter :free).
+const SEM_IA_GRATUITA: string[] = typeof GRATUITOS_V1489 !== 'undefined' ? [...GRATUITOS_V1489] : ['pollinations', 'openrouter', 'openrouter-reserva'];
 const LIMITE_AULAS_DIA = 10, LIMITE_PARTES_DIA = 80, MAX_TEXTO = 90_000;
 
 // ---------- segurança (mesmo padrão das outras funções) ----------
-const CACHE = new Map<string, { uid: string; ate: number }>();
+const CACHE = new Map<string, { uid: string; ate: number; nome?: string }>();
+// v1658: primeiro nome da própria conta (metadados do Supabase Auth), para o professor falar com o aluno certo.
+const NOMES = new Map<string, string>();
+const nomeDaConta = (j: any) => { const m = j?.user_metadata || {}; return String(m.full_name || m.name || m.nome || m.display_name || '').trim().split(/\s+/)[0]?.slice(0, 30) || ''; };
 async function usuarioDe(req: Request): Promise<string | null> {
   const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!tk || !SB || tk.split('.').length !== 3 || tk === ANON || tk.length > 4096) return null;
@@ -24,7 +29,8 @@ async function usuarioDe(req: Request): Promise<string | null> {
   try {
     const r = await fetch(SB + '/auth/v1/user', { headers: { apikey: ANON || SRK, Authorization: 'Bearer ' + tk }, signal: AbortSignal.timeout(6000) });
     if (!r.ok) return null; const j = await r.json(); if (!j || typeof j.id !== 'string') return null;
-    if (CACHE.size > 500) CACHE.clear(); CACHE.set(tk, { uid: j.id, ate: Date.now() + 300_000 }); return j.id;
+    if (CACHE.size > 500) CACHE.clear(); CACHE.set(tk, { uid: j.id, ate: Date.now() + 300_000 });
+    if (NOMES.size > 500) NOMES.clear(); NOMES.set(j.id, nomeDaConta(j)); return j.id;
   } catch { return null; }
 }
 const USO = new Map<string, number[]>();
@@ -192,6 +198,8 @@ async function gemini(prompt: string, sistema: string, prazoMs: number): Promise
 
 // ---------- OpenRouter (modelos gratuitos) como reserva quando o Gemini falha ----------
 const OR_KEY = ENV('OPENROUTER_API_KEY');
+// v1658: o texto do livro só vai para modelos gratuitos do OpenRouter se AULAS_RESERVA_GRATUITA=1 (padrão: não vai).
+const RESERVA_GRATUITA_AULAS = ENV('AULAS_RESERVA_GRATUITA') === '1';
 let cOr: { ts: number; v: string[] } | null = null;
 const OR_PREF = ['deepseek/', 'qwen/qwen3', 'moonshotai/kimi', 'openai/gpt-oss', 'meta-llama/llama-4', 'meta-llama/llama-3.3-70b', 'z-ai/glm', 'google/gemma', 'mistralai/'];
 async function orModelos(): Promise<string[]> {
@@ -224,7 +232,7 @@ async function openrouter(prompt: string, sistema: string, ate: number): Promise
   const er: any = new Error('OpenRouter sem resposta.'); er.falhas = falhas; throw er;
 }
 
-const SISTEMA = `Você é um professor brasileiro de mercado financeiro que transforma capítulos de livros em videoaulas narradas para um aluno chamado Luciano. Ele faz day trade de mini índice (WIN) e mini dólar (WDO) na B3, gosta de operar ações, estuda para a certificação CNPI-T e cursa Ciências Econômicas. A aula é tocada por uma voz sintética (texto para fala) enquanto a tela mostra visuais desenhados pelo app.
+const SISTEMA_BASE = `Você é um professor brasileiro de mercado financeiro que transforma capítulos de livros em videoaulas narradas para {{ALUNO}}, que estuda o mercado financeiro brasileiro. A aula é tocada por uma voz sintética (texto para fala) enquanto a tela mostra visuais desenhados pelo app.
 
 REGRAS DE CONTEÚDO
 - Ensine o conteúdo do capítulo enviado, com fidelidade. Não invente afirmações que não estejam no texto ou que não sejam conhecimento consolidado. O livro pode estar em inglês: escreva SEMPRE em português do Brasil.
@@ -262,11 +270,16 @@ TIPOS DE VISUAL ("vis") — use variedade e escolha o que melhor ensina
 11. {"tipo":"figura","id":"p45a","t":"Título curto","nota":"Figura 3.2 do livro: o que observar","zoom":false}  mostra uma figura do próprio livro (gráfico, tabela, diagrama). Use SÓ ids listados em FIGURAS DO LIVRO. Quando o texto do trecho tiver uma marca [FIGURA p45a ...], mostre essa figura na cena em que a explicação fala dela e explique na fala o que ela mostra com base no texto do livro (não descreva detalhes que o texto não confirma). Uma figura por cena; prefira a figura do livro a um desenho genérico quando ela ilustra o conceito. "zoom":true quando a figura tem detalhes pequenos.
 
 FORMATO DA RESPOSTA: apenas JSON {"titulo_aula":"...","cenas":[{"titulo":"nome curto da cena","vis":{...},"fala":["...","..."]}]}`;
+// v1658: o aluno vem da conta que pediu a aula (nome salvo em roteiro.aluno ao iniciar), nunca fixo no código.
+// Sem nome conhecido, o professor fala com "o aluno". O perfil de operação não entra no prompt.
+const nomeAlunoSeguro = (x: unknown) => String(x || '').normalize('NFC').replace(/[^\p{L}' -]/gu, '').trim().split(/\s+/)[0]?.slice(0, 30) || '';
+const sistemaAula = (nome?: string) => SISTEMA_BASE.replace('{{ALUNO}}', nomeAlunoSeguro(nome) ? 'um aluno chamado ' + nomeAlunoSeguro(nome) : 'o aluno');
+const SISTEMA = sistemaAula('');
 
-function promptParte(b: { livro: string; numero: number; idx: number; total: number; capitulo: string; texto: string; caps: string[]; anteriores: string[]; bloco: number; blocos: number; figuras?: { id: string; pag: number; leg: string }[] }) {
+function promptParte(b: { aluno?: string; livro: string; numero: number; idx: number; total: number; capitulo: string; texto: string; caps: string[]; anteriores: string[]; bloco: number; blocos: number; figuras?: { id: string; pag: number; leg: string }[] }) {
   const prim = b.idx === 0, ult = b.idx === b.total - 1, iniCap = b.bloco === 0, fimCap = b.bloco === b.blocos - 1;
   const estrutura = [
-    prim ? `- Comece com a cena de GANCHO (vis "pergunta", ver GANCHO E RITMO). Depois, UMA cena de abertura (vis "titulo", kicker "Aula ${b.numero}") que cumprimenta o Luciano e diz o que a aula cobre: ${b.caps.join('; ')}.` : '',
+    prim ? `- Comece com a cena de GANCHO (vis "pergunta", ver GANCHO E RITMO). Depois, UMA cena de abertura (vis "titulo", kicker "Aula ${b.numero}") que cumprimenta ${nomeAlunoSeguro(b.aluno) ? 'o ' + nomeAlunoSeguro(b.aluno) : 'o aluno'} e diz o que a aula cobre: ${b.caps.join('; ')}.` : '',
     iniCap ? `- ${prim ? 'Depois da abertura, uma' : 'Comece com uma'} cena "titulo" com kicker "${b.capitulo.slice(0, 40)}" apresentando o capítulo.` : `- Este texto é a CONTINUAÇÃO do capítulo "${b.capitulo}" (trecho ${b.bloco + 1} de ${b.blocos}). Não abra o capítulo de novo: siga direto do ponto onde as cenas anteriores pararam.`,
     `- ${ult ? '5 a 7' : '6 a 9'} cenas que ensinam TODO o conteúdo deste trecho, na ordem, com visuais variados (tabela, fórmula com exemplo numérico, diagrama, payoff quando houver opções). Cada exemplo numérico do livro merece uma cena de fórmula com o passo a passo.`,
     !ult && fimCap && b.blocos > 1 ? '- Feche o capítulo com uma frase de transição para o próximo.' : '',
@@ -329,16 +342,17 @@ async function fazParte(uid: string, b: any): Promise<{ s: number; o: any }> {
       const anteriores = (rot.cenas || []).map((c: any) => c.titulo).slice(-60);
       let res: any, modelo = ''; const t0Req = Date.now();
       try {
-      const pp = promptParte({ livro: a.livro, numero: a.numero, idx, total, capitulo, texto, caps: rot.caps || [capitulo], anteriores, bloco, blocos, figuras });
-      try { const g = await gemini(pp, SISTEMA, OR_KEY ? 80_000 : 125_000); res = g.json; modelo = g.modelo; rot.falhas = (g.falhas || []).slice(0, 4); }
-      catch (e0) { if (!OR_KEY) throw e0; const g = await openrouter(pp, SISTEMA, t0Req + 140_000).catch((e1: any) => { const er: any = new Error((e0 as Error).message); er.falhas = [...((e0 as any).falhas || []), ...(e1.falhas || [e1.message])]; throw er; }); res = g.json; modelo = g.modelo; rot.falhas = [...((e0 as any).falhas || []), ...(g.falhas || [])].slice(0, 6); }
+      const sis = sistemaAula(rot.aluno?.nome);
+      const pp = promptParte({ aluno: rot.aluno?.nome, livro: a.livro, numero: a.numero, idx, total, capitulo, texto, caps: rot.caps || [capitulo], anteriores, bloco, blocos, figuras });
+      try { const g = await gemini(pp, sis, OR_KEY && RESERVA_GRATUITA_AULAS ? 80_000 : 125_000); res = g.json; modelo = g.modelo; rot.falhas = (g.falhas || []).slice(0, 4); }
+      catch (e0) { if (!OR_KEY || !RESERVA_GRATUITA_AULAS) throw e0; const g = await openrouter(pp, sis, t0Req + 140_000).catch((e1: any) => { const er: any = new Error((e0 as Error).message); er.falhas = [...((e0 as any).falhas || []), ...(e1.falhas || [e1.message])]; throw er; }); res = g.json; modelo = g.modelo; rot.falhas = [...((e0 as any).falhas || []), ...(g.falhas || [])].slice(0, 6); }
     } catch (e) { const msg = String((e as Error).message || e); await db(`aulas?id=eq.${id}&user_id=eq.${uid}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ erro: ((e as any).falhas || [msg]).join(' | ').slice(0, 900) }) }).catch(() => {}); return out({ error: /429|quota|RESOURCE/i.test(msg) ? 'A cota da IA do Google acabou por agora. Tente mais tarde.' : /503|overload|UNAVAILABLE/i.test(msg) ? 'A IA do Google está sobrecarregada. Tente de novo em alguns minutos.' : 'A IA não conseguiu escrever este capítulo: ' + msg.slice(0, 160) }, 502); }
       let novas = arr(res?.cenas).map((c: any) => limpaCena(c, figSet)).filter(Boolean).slice(0, 16);
       // modelo mais fraco (cota dos melhores esgotada) costuma escrever curto: uma segunda passada aprofunda as falas
       const media = (L: any[]) => { const c = L.filter((x) => !['titulo', 'pergunta'].includes(x.vis.tipo)); return c.length ? c.reduce((s, x) => s + x.fala.join(' ').split(/\s+/).length, 0) / c.length : 999; };
       if (novas.length >= 2 && media(novas) < 90 && Date.now() - t0Req < 75_000) {
         try {
-          const g2 = await gemini(promptExpande(novas, texto), SISTEMA, Math.max(20_000, 138_000 - (Date.now() - t0Req)));
+          const g2 = await gemini(promptExpande(novas, texto), sis, Math.max(20_000, 138_000 - (Date.now() - t0Req)));
           const mais = arr(g2.json?.cenas).map((c: any) => limpaCena(c, figSet)).filter(Boolean).slice(0, 14);
           if (mais.length >= novas.length - 1 && media(mais) > media(novas) * 1.25) { novas = mais; modelo += ' + ' + g2.modelo; }
         } catch { /* fica com a primeira versão */ }
@@ -433,11 +447,11 @@ Deno.serve(async (req) => {
       // v857: JSON solto (texto antes/depois, cercas, vírgula sobrando) é recuperado; se ainda falhar, uma 2ª tentativa com trecho menor e pedido explícito de JSON.
       const solto=(t:string)=>{let r=String(t||'').replace(/^```(?:json)?\s*|\s*```$/g,'').trim();const a=r.indexOf('{'),z=r.lastIndexOf('}');if(a<0||z<=a)return null;r=r.slice(a,z+1).replace(/,\s*([}\]])/g,'$1');try{return JSON.parse(r);}catch{return null;}};
       const inicio=Date.now();
-      let result=await gerarTexto(sistema,JSON.stringify({tema,arquivo,paginas,conteudoPDF:texto}),{json:true,ate:inicio+85000,temp:0.35});
+      let result=await gerarTexto(sistema,JSON.stringify({tema,arquivo,paginas,conteudoPDF:texto}),{json:true,ate:inicio+85000,temp:0.35,excluir:SEM_IA_GRATUITA});
       let parsed=solto(result.texto);
       if(!parsed&&Date.now()-inicio<95000){
         const curto=texto.length>60000?texto.slice(0,60000):texto;
-        result=await gerarTexto(sistema+'\nResponda SOMENTE com o objeto JSON pedido, completo e válido, sem texto antes ou depois. Seja conciso nos campos de texto.',JSON.stringify({tema,arquivo,paginas,conteudoPDF:curto}),{json:true,ate:Date.now()+50000,temp:0.2});
+        result=await gerarTexto(sistema+'\nResponda SOMENTE com o objeto JSON pedido, completo e válido, sem texto antes ou depois. Seja conciso nos campos de texto.',JSON.stringify({tema,arquivo,paginas,conteudoPDF:curto}),{json:true,ate:Date.now()+50000,temp:0.2,excluir:SEM_IA_GRATUITA});
         parsed=solto(result.texto);
       }
       if(!parsed)throw Error('A IA não devolveu uma aula estruturada. Tente um intervalo menor de páginas ou tente novamente.');
@@ -456,7 +470,7 @@ Deno.serve(async (req) => {
       const reserva=await reservaUso(uid,'iniciar','inicio:'+livro.slice(0,180)+':'+numero);
       if(!reserva.permitido)return out({error:reserva.motivo==='em_andamento'?'Esta aula já está sendo iniciada. Espere alguns instantes.':`Limite de ${LIMITE_AULAS_DIA} inícios de aula por dia atingido.`},reserva.motivo==='em_andamento'?409:429);
       reservaId=reserva.id;
-      const linha = { user_id: uid, livro, numero, titulo: 'Gerando…', capitulos: caps.map((c) => (/^\d+/.exec(c.replace(/^cap[íi]tulo\s*/i, '')) || [c.slice(0, 18)])[0]).join(', '), status: 'gerando', erro: null, roteiro: { versao: 1, livro, min: 0, cenas: [], partes: [], caps }, progresso: {}, criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() };
+      const linha = { user_id: uid, livro, numero, titulo: 'Gerando…', capitulos: caps.map((c) => (/^\d+/.exec(c.replace(/^cap[íi]tulo\s*/i, '')) || [c.slice(0, 18)])[0]).join(', '), status: 'gerando', erro: null, roteiro: { versao: 1, livro, min: 0, cenas: [], partes: [], caps, ...(NOMES.get(uid) ? { aluno: { nome: NOMES.get(uid) } } : {}) }, progresso: {}, criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() };
       const r = await db('aulas?on_conflict=user_id,livro,numero', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(linha) });
       gerouOk=true;return out({ id: r?.[0]?.id });
     }
