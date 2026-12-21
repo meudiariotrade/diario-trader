@@ -1,5 +1,5 @@
 {
-  "version": 1657,
+  "version": 1658,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -145,6 +145,7 @@
       "src/domains/layers/03-apresentacao.js",
       "src/domains/layers/04-design-e-navegacao.js",
       "src/operations/auditoria-monte-carlo-v691.js",
+      "src/studies/sync-estudos-v1658.js",
       "src/studies/eco-core.js",
       "src/studies/eco-monetaria.js",
       "src/studies/eco-mf.js",

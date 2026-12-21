@@ -3498,14 +3498,28 @@ function rsRefresh() {
   (e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.value) || render();
 }
 var rsLoad;
+// v1658: sem polling. Antes, um setInterval de 45 s chamava a função "resumo" (lista no Supabase) enquanto
+// houvesse resumo pendente (CLAUDE.md §8.3). Agora a lista atualiza por evento: ao voltar para o app
+// (listener de visibilidade já existente abaixo), ao focar a janela ou recuperar a internet, e ao abrir ou
+// repintar Estudos (rsLoad já limita a 1 vez a cada 15 s).
+function rsAoVoltar() {
+  if (document.hidden || !navigator.onLine || !rsTela()) return;
+  if (!Object.values(RS.jobs).some((j) => rsPend(j) && !j.local)) return;
+  if (Date.now() - RS.loadedAt < 30e3) return;
+  rsLoad(!0);
+}
 function rsPoll() {
   const e = Object.values(RS.jobs).some(j => rsPend(j) && !j.local);
   (e &&
     !RS.poll &&
-    (RS.poll = setInterval(() => {
-      if (!document.hidden && navigator.onLine && rsTela()) rsLoad(!0);
-    }, 45e3)),
-    !e && RS.poll && (clearInterval(RS.poll), (RS.poll = null)),
+    ((RS.poll = 1),
+    window.addEventListener("focus", rsAoVoltar),
+    window.addEventListener("online", rsAoVoltar)),
+    !e &&
+      RS.poll &&
+      (window.removeEventListener("focus", rsAoVoltar),
+      window.removeEventListener("online", rsAoVoltar),
+      (RS.poll = null)),
     e &&
       !RS.clock &&
       (RS.clock = setInterval(() => {

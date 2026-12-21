@@ -4,6 +4,16 @@ on:
     branches: [main]
     paths:
       - 'src/studies/**'
+      # v1658: o núcleo de Estudos (src/domains), os dados (estudos.js, ingles.js, cnpi.js), a Academia e as aulas também disparam.
+      - 'src/domains/**'
+      - 'src/academia/**'
+      - 'src/ai/**'
+      - 'estudos.js'
+      - 'ingles.js'
+      - 'cnpi.js'
+      - 'supabase/functions/aulas/**'
+      - 'tests/v1658-*'
+      - 'tests/helpers/estudos-fonte-v1658.cjs'
       - 'release.config.json'
       - 'tests/estudos-layout-v1166.browser.cjs'
       - 'tests/cards-educativos-v1170.browser.cjs'
@@ -19,7 +29,7 @@ permissions:
 jobs:
   estudos:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,4 +38,25 @@ jobs:
       - run: npm ci
       - run: npm run build && npm run check
       - run: npx playwright install --with-deps chromium
+      - name: Rede de proteção de Estudos v1658 (inglês, livros, CNPI, aulas, sincronização, Academia)
+        run: node --test --test-concurrency=1 tests/v1658-*.test.cjs tests/estudos.test.cjs tests/mentor-pdf-servidor.test.cjs tests/central-aprendizado-v1079.test.cjs tests/central-pratica-v1080.test.cjs tests/material-estudo-v1140.test.cjs tests/estudos-final-v1166.test.cjs tests/cerebro-estudos-v845.test.cjs tests/cerebro-local-v924.test.cjs tests/storage-egress-v709.test.cjs tests/auditoria-360-v1425.test.cjs tests/sync-revisao.test.cjs tests/backup-recuperacao-v722.test.cjs tests/tecnica-aulas.test.cjs tests/tecnica-voz-nuvem.test.cjs tests/v855-aula-pdf-limite.test.cjs
+      # aulas-recuperacao.test.cjs fica no job quality (npm test), onde passa: rodado como primeiro teste de navegador
+      # num runner frio ele falha também com o código do main (sonda de 21/12/2026), por corrida de carregamento.
+      - name: Telas de Estudos no navegador (Hoje, Biblioteca, Aulas, Mentor, Laboratório)
+        run: node --test --test-concurrency=1 tests/estudos-interface.test.cjs tests/estudos-mercado-v546.test.cjs tests/tecnica-aulas-browser.test.cjs tests/economia-lab.test.cjs tests/economia-universidade.test.cjs
       - run: node --test tests/estudos-auditoria-v1177.test.cjs tests/professor-aurea-v1176.test.cjs tests/academia-mercado-v1140.test.cjs tests/mercado-pratica-v1141.test.cjs tests/estudos-layout-v1166.browser.cjs tests/cards-educativos-v1170.browser.cjs tests/colecoes-educativas-v1174.browser.cjs
+  # v1658: a suíte completa (a mesma do job quality do deploy) também roda no PR de Estudos, para mostrar
+  # antes do merge se alguma tela fora de Estudos foi afetada. Informativa: o deploy continua exigindo o quality.
+  suite-completa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

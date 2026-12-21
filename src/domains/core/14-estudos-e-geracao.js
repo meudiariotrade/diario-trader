@@ -1104,6 +1104,9 @@ function numAuto() {
   };
 }
 function enMin(e) {
+  // v1658: o fim da lição passa por duas camadas (14 e 17) que chamavam enMin: conta só uma vez por lição.
+  if (!e || e._minContado) return;
+  e._minContado = 1;
   const t = enS(),
     a = enHoje();
   (t.min ?? (t.min = {}),

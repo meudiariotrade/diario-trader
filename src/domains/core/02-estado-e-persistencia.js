@@ -2550,6 +2550,11 @@ function mergeInV1427(e) {
     st: S.st,
     mt: Date.now(),
   };
+  // v1658: progresso de estudo (Inglês, registros, revisões, cartões, CNPI-T) é juntado por item,
+  // em vez de o último aparelho apagar o outro. Sem a camada carregada, fica a regra antiga.
+  try {
+    typeof window < "u" && window.DiarioSyncEstudos && window.DiarioSyncEstudos.aplicar(S, d, l);
+  } catch {}
 }
 async function photos() {
   const usuario=syncOwner(), api=window.DiarioArquivos;
