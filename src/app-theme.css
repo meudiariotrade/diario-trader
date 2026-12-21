@@ -4307,7 +4307,7 @@ html:root body:not([data-v4route=term]) #dt393-global-head .dt393-topactions{ord
  html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button,
  html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button,
  html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button{
-  flex:0 0 auto!important;white-space:nowrap!important;min-height:32px!important;height:32px!important;
+  flex:0 0 auto!important;white-space:nowrap!important;min-height:40px!important;height:40px!important;
   padding:0 11px!important;font-size:12px!important;border-radius:999px!important
  }
  /* Análises (Brasil Sentimento / EUA Sazonalidade): segmented limpo + sub-abas em 1 linha */

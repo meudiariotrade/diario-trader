@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 232b523a050d087b510c7a19019f79618b259437f1b166fbbe9f8a4bd9b47643 */
+/* Gerado de src/app-theme.css · SHA256 e8b4af3bc8b60d081f50da833a502ce605a2e9d2e2f7ff64e292a27fdfc0b0aa */
 :root{--ui-bg:rgb(var(--gf-nv0,8 9 13)/1);--ui-chrome:#0C0E14;--ui-card:rgb(var(--gf-nv2,18 21 30)/1);--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:var(--gf-amb-ac,#F59E0B);--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:var(--gf-cz,#94A3B8);--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:var(--gf-amb-ac,#B45309);--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -4308,7 +4308,7 @@ html:root body:not([data-v4route=term]) #dt393-global-head .dt393-topactions{ord
  html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button,
  html:root body.mkt549 #app .v4-card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button,
  html:root body.mkt549 #app section:not(.us-rank):not(.us-study) > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board) > button{
-  flex:0 0 auto!important;white-space:nowrap!important;min-height:32px!important;height:32px!important;
+  flex:0 0 auto!important;white-space:nowrap!important;min-height:40px!important;height:40px!important;
   padding:0 11px!important;font-size:12px!important;border-radius:999px!important
  }
  /* Análises (Brasil Sentimento / EUA Sazonalidade): segmented limpo + sub-abas em 1 linha */
