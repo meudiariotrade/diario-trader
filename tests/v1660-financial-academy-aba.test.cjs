@@ -68,14 +68,6 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   await expect(p.locator('#app:not(.v503-fantasma) .v596-hoje')).toBeVisible();
   // Disciplinas abrem dentro de cada academia; planejadas não têm botão.
   await abrirAcademia(painel, 'fin');
-  console.log('DIAG fin', JSON.stringify(await p.evaluate(() => {
-    const ps = [...document.querySelectorAll('.fa-acad')].map((x) => x.closest('#app') ? (x.closest('#app').className || 'app') : 'fora');
-    const d = document.querySelector('#app:not(.v503-fantasma) .fa-acad details[data-fa-acad="fin"]');
-    const b = d && d.querySelector('[aria-label="Abrir: Certificação CNPI-T"]');
-    const cad = [];
-    for (let n = b; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility !== 'visible' || n.getAttribute('aria-hidden') === 'true' || n.inert) cad.push(n.tagName + '.' + n.className + ' ' + cs.display + ' ' + cs.visibility); }
-    return { ps, open: d && d.open, btn: !!b, rect: b && b.getBoundingClientRect().toJSON(), cad, n: d && d.querySelectorAll('button').length };
-  })));
   await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Valuation' }).locator('button')).toHaveCount(0);
   await expect(painel.getByRole('button', { name: 'Abrir: Certificação CNPI-T', exact: true })).toBeVisible();
   for (const [width, height] of [[1440, 900], [390, 844], [320, 800]]) {
@@ -144,8 +136,8 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     });
     const painel = p.locator('#app:not(.v503-fantasma) .fa-acad');
     await expect(painel).toBeVisible();
-    const fundo = await painel.locator('.fa-kpi').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.equal(fundo, 'rgb(255, 255, 255)', 'cartões brancos no modo claro');
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) .fa-acad .fa-kpi'); return el ? getComputedStyle(el).backgroundColor : ''; }), { message: 'cartões brancos no modo claro' }).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => p.evaluate(() => { const el = document.querySelector('#app:not(.v503-fantasma) nav.dt397-category .dt397-chip:not(.on)'); return el ? getComputedStyle(el).color : ''; }), { message: 'seções com texto escuro no modo claro' }).not.toBe('rgb(241, 245, 249)');
     await expect.poll(() => semRolagemLateral(p), { message: 'sem rolagem lateral em ' + width }).toBe(true);
     const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
     if (v) assert.deepEqual(v, [], 'axe sem violações no modo claro');

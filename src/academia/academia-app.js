@@ -251,7 +251,7 @@ ${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;-
 /* academias como cartões de curso */
 .fa-acad .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .fa-acad .fa-acad-item{background:var(--fa-card2);border:1px solid var(--fa-bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.fa-acad .fa-acad-item .fa-capa{width:100%;height:84px;justify-content:flex-start;padding:0 16px}
+.fa-acad .fa-acad-item .fa-capa{width:100%;height:76px;justify-content:flex-start;padding:0 16px}
 .fa-acad .fa-acad-item strong{font-size:16px;color:var(--fa-tx)}
 .fa-acad .fa-prog{display:flex;align-items:center;gap:10px}
 .fa-acad .fa-prog>span{flex:1;height:8px;border-radius:999px;background:var(--fa-trk);overflow:hidden}
@@ -259,8 +259,8 @@ ${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;-
 .fa-acad .fa-prog small{font-size:12px;color:var(--fa-mut);white-space:nowrap;font-variant-numeric:tabular-nums}
 .fa-acad details>summary{min-height:40px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--fa-acctx);font-weight:600;font-size:14px;list-style:none}
 .fa-acad details>summary::-webkit-details-marker{display:none}
-.fa-acad details>summary::before{content:"›";display:inline-block;transition:transform .15s}
-.fa-acad details[open]>summary::before{transform:rotate(90deg)}
+.fa-acad details>summary::before{content:"";display:inline-block;flex:none;width:7px;height:7px;margin:0 4px 0 2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.fa-acad details[open]>summary::before{transform:rotate(45deg)}
 .fa-acad .fa-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0 0;padding:0;list-style:none}
 .fa-acad .fa-disc{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--fa-card);border:1px solid var(--fa-bd);border-radius:10px;padding:8px 10px;min-height:52px;min-width:0}
 .fa-acad .fa-disc div{min-width:0}
@@ -274,7 +274,7 @@ ${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;-
 .fa-acad [data-cv=lab]{--fa-cv:linear-gradient(135deg,#5B21B6,#3B0764)}
 @media (max-width:520px){.fa-acad .fa-hero{padding:18px}.fa-acad .fa-hero h2{font-size:19px}.fa-acad .fa-anel,.fa-acad .fa-anel svg{width:80px;height:80px}}
 @media (min-width:700px){.fa-acad .fa-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.fa-acad .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1100px){.fa-acad{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}.fa-acad>.fa-larga{grid-column:1/-1}.fa-acad>.fa-lado{grid-column:2;grid-row:span 2;align-self:stretch}.fa-acad .fa-acads{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1100px){.fa-acad{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}.fa-acad>.fa-larga{grid-column:1/-1}.fa-acad>.fa-lado{grid-column:2;grid-row:span 2;align-self:stretch}.fa-acad .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Regras gerais de botões do app (#app button, .card button) encolhiam alguns controles no celular: área de toque garantida. */
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario,#app .fa-acad details>summary{min-height:44px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important}
 #app .fa-acad .fa-sec,#app .fa-acad .fa-primario{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
