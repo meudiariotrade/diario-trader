@@ -168,7 +168,10 @@ test('v1648 HDS e MGMT: recompra separada, FRE pelo ano, assembleia passada e ca
   assert.match(hds, /free float \d+,\d% · FRE 2026/);
   assert.doesNotMatch(hds, /free float [\d,]+% · 31\/12/);
   const mg = await abrir(m, 'TAEE11 MGMT'); // edital de 18/12/2026 na base, hoje é depois
-  if (new Date().toISOString().slice(0, 10) > '2026-12-18') assert.match(mg, /Última assembleia 18\/12\/2?0?26/);
+  // v1673: a base é atualizada pela coleta e só guarda os eventos mais recentes; o edital pode sair dela.
+  const evTaee = fc.empresas[fc.tickers.TAEE11]?.ev || [];
+  const temEdital = evTaee.some((x) => x.d === '2026-12-18' && /edital|convoca/i.test([x.cat, x.tipo, x.txt].join(' ')));
+  if (temEdital && new Date().toISOString().slice(0, 10) > '2026-12-18') assert.match(mg, /Última assembleia 18\/12\/2?0?26/);
   const mgP = await abrir(m, 'PETR4 MGMT');
   assert.match(mgP, /Controlador 29,02% União Federal · do capital total/);
   limpo(hds); limpo(mg); limpo(mgP);
