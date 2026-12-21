@@ -18,19 +18,37 @@
   const tr = () => root.TRM?.TR || root.TR || null;
   const num = x => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
   const ms = x => { if (typeof x === 'number' && Number.isFinite(x)) return x > 1e12 ? x : x > 1e9 ? x * 1000 : x; const d = Date.parse(x || ''); return Number.isFinite(d) ? d : 0; };
+  const FX_RE = /^(OANDA:)?[A-Z]{3}[\/_]?[A-Z]{3}$/;
+  const B3_IDX_ALIAS = { IBOV: ['IBOV', '^BVSP', 'BVSP', 'IBOVESPA', 'IBOV.SA'], IBXX: ['IBXX', 'IBRX100', 'IBRX', 'IBX100', 'IBXX.SA'] };
   function par(sym) { const m = /^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|LINK|AVAX)(USD|USDT)$/.exec(sym); return m ? (m[1] + 'USDT').toLowerCase() : null; }
+  function ehFx(sym) { return sym !== 'IBOV' && sym !== 'IBXX' && sym !== 'USDBRL' && FX_RE.test(String(sym || '').toUpperCase()); }
   function fonte(sym) {
     if (par(sym)) return 'binance';
     if (B3.test(sym) || PROFIT_IDX.has(sym) || /^(WIN|WDO|IND|DOL)/.test(sym)) return 'profit';
-    if (/^[A-Z]{1,5}(\.[A-Z])?$/.test(sym)) return 'finnhub';
+    if (ehFx(sym) || /^[A-Z]{1,5}(\.[A-Z])?$/.test(sym)) return 'finnhub';
     return '';
   }
   function cotacao(sym, agora) {
     const T = tr(), f = fonte(sym);
     let d = null, nome = '';
     if (f === 'binance') { d = T?.px?.['BIN:' + par(sym)]; nome = 'Binance'; }
-    else if (f === 'finnhub') { d = T?.px?.['FH:' + sym]; nome = 'Finnhub'; }
-    else if (f === 'profit') { d = g(() => root.TRM.profitDe(sym), null) || T?.profit?.[sym]; nome = 'Profit'; }
+    else if (f === 'finnhub') {
+      d = T?.px?.['FH:' + sym] || g(() => root.useFinnhubTicker.get(sym), null);
+      nome = 'Finnhub';
+    }
+    else if (f === 'profit') {
+      const chaves = B3_IDX_ALIAS[sym] || [sym];
+      for (const k of chaves) { d = g(() => root.TRM.profitDe(k), null) || T?.profit?.[k]; if (d) break; }
+      nome = 'Profit';
+      if (!d && (sym === 'USDBRL' || sym === 'EWZ' || sym === 'SPX' || sym === 'NDX' || sym === 'DJI')) {
+        const fh = g(() => root.useFinnhubTicker.get(sym === 'USDBRL' ? 'USD/BRL' : sym), null);
+        if (fh) { d = fh; nome = 'Finnhub'; }
+      }
+      if (!d && (sym === 'SPX' || sym === 'NDX' || sym === 'DJI' || sym === 'WTI' || sym === 'OURO')) {
+        const itk = g(() => root.DiarioItickVivo.get(sym), null);
+        if (itk && itk.live && Number(itk.px) > 0) { d = itk; nome = itk.fonte || 'iTick'; }
+      }
+    }
     if (!d) return null;
     const px = num(d.px ?? d.ult ?? d.p), ts = ms(d.horarioPreco || d.ts || d.up || d.em || d.t);
     if (!(px > 0) || !ts || ts > agora + 60000 || agora - ts > 90000) return null;

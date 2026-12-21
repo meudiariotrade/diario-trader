@@ -74994,9 +74994,12 @@ function fhSym(code, grupo = "") {
   if ((bolsa || grupo === "us" || grupo === "adr" || FH_ACOES.includes(ticker)) && /^[A-Z][A-Z0-9.\-]{0,12}$/.test(ticker)) return ticker;
   return null;
 }
+const FH_FX_CORE = ["USD/BRL", "EUR/USD", "GBP/USD", "USD/JPY", "USD/MXN", "USD/ZAR", "AUD/USD", "USD/CAD", "USD/CHF", "USD/CNH", "NZD/USD"];
+const FH_REST_SKIP = new Set();
 function fhLista() {
   const encontrados = new Set();
   const add = (code, grupo) => { const s = fhSym(code, grupo); if (s) encontrados.add(s); };
+  for (const fx of FH_FX_CORE) add(fx, "fx");
   try { cqFavs().forEach(x => add(x.s, x.aba)); } catch {}
   for (const it of CQ_FUT_EXT) add(it.c, "fut");
   const grupos = m623Ativo() ? ["fx", CQ.aba, "us", "adr"] : [CQ.aba, "fx", "us", "adr"];
@@ -75170,14 +75173,15 @@ function fhRest() {
   if (FH.rest || !FH.k || document.hidden) return;
   const tick = async () => {
     if (document.hidden || !FH.k || !(m606Aberto({ ss: "nyse" }) || m606Aberto({ ss: "fx24" }))) return;
-    const lista = [...FH_TODOS];
+    const lista = [...FH_TODOS].filter((x) => !FH_REST_SKIP.has(x));
     if (!lista.length) return;
     for (let i = 0; i < Math.min(18, lista.length); i++) {
       const s = lista[FH.restI++ % lista.length];
       try {
         const r = await fetch("https://finnhub.io/api/v1/quote?symbol=" + encodeURIComponent(s) + "&token=" + encodeURIComponent(FH.k), { signal: AbortSignal.timeout(8e3) });
         if (r.status === 429) break;
-        if (r.status === 401 || r.status === 403) return void ((FH.recusa = 1), (FH.modo = "tv"), fhRestPara());
+        if (r.status === 401) return void ((FH.recusa = 1), (FH.modo = "tv"), fhRestPara());
+        if (r.status === 403) { FH_REST_SKIP.add(s); continue; }
         const j = await r.json();
         fhGuarda(s, +j.c, +j.pc);
       } catch {}
