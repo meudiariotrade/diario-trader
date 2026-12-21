@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..');
 const mod = () => import('../cloudflare/diario-noticias/cotacoes-ativos-v1454.mjs');
 const AGORA = Date.parse('2026-12-11T15:00:00Z');
 const TOKEN = 'chave-de-teste-123';
-const tvRow = (s, close, chgAbs, ts) => ({ s, d: [close, (chgAbs / (close - chgAbs)) * 100, chgAbs, ts, 'delayed_streaming_900', 'Nome', 'USD'] });
+const tvRow = (s, close, chgAbs, ts) => ({ s, d: [close, (chgAbs / (close - chgAbs)) * 100, chgAbs, ts, 'streaming', 'Nome', 'USD'] });
 
 function rede({ tvTs, fhTs, fh = {} }) {
   const chamadas = [];
@@ -31,7 +31,7 @@ test('Finnhub ganha quando o negócio dele é mais novo; a chave vai só no cabe
   const M = await mod();
   const { fetcher, chamadas } = rede({ tvTs: AGORA / 1000 - 900, fhTs: AGORA / 1000 - 20 });
   const r = await M.cotarAtivos({ br: [], us: ['MPC'] }, fetcher, AGORA, TOKEN);
-  assert.equal(r.versao, 1475);
+  assert.equal(r.versao, 1673);
   assert.equal(r.itens['US:MPC'].fonte, 'Finnhub');
   assert.equal(r.itens['US:MPC'].px, 366.4);
   assert.equal(r.itens['US:MPC'].ant, 376);
