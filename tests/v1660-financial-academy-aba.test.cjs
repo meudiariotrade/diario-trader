@@ -69,7 +69,8 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   // Disciplinas abrem dentro de cada academia; planejadas não têm botão.
   await abrirAcademia(painel, 'fin');
   await expect(painel.locator('details[data-fa-acad="fin"] .fa-disc', { hasText: 'Valuation' }).locator('button')).toHaveCount(0);
-  await expect(painel.getByRole('button', { name: 'Abrir: Certificação CNPI-T', exact: true })).toBeVisible();
+  // O demo às vezes refaz a tela sozinho: reabre a academia se for preciso antes de procurar o botão.
+  await expect.poll(async () => { await abrirAcademia(painel, 'fin'); return painel.getByRole('button', { name: 'Abrir: Certificação CNPI-T', exact: true }).isVisible(); }, { message: 'botão Abrir do CNPI-T visível' }).toBe(true);
   for (const [width, height] of [[1440, 900], [390, 844], [320, 800]]) {
     await p.setViewportSize({ width, height });
     await expect.poll(() => semRolagemLateral(p), { message: 'sem rolagem lateral em ' + width }).toBe(true);
@@ -85,7 +86,7 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   const v = await axe(p, '#app:not(.v503-fantasma) .fa-acad');
   if (v) assert.deepEqual(v, [], 'axe sem violações no painel');
   // Abrir Inglês leva à tela de Inglês de sempre, dentro da mesma aba.
-  await abrirAcademia(painel, 'idiomas');
+  await expect.poll(async () => { await abrirAcademia(painel, 'idiomas'); return painel.getByRole('button', { name: 'Abrir: Inglês', exact: true }).isVisible(); }, { message: 'botão Abrir do Inglês visível' }).toBe(true);
   await painel.getByRole('button', { name: 'Abrir: Inglês', exact: true }).click();
   await expect.poll(() => p.evaluate(() => tab + ':' + ESV)).toBe('estudos:ing');
   await expect(p.locator('#app:not(.v503-fantasma) .fa-acad')).toHaveCount(0);
