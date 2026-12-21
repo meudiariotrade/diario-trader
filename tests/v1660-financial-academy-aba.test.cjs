@@ -63,9 +63,8 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   assert.equal(r.minSemana, 45, '12 + 8 de Inglês e 25 de outro estudo');
   assert.equal(r.revisoes, 2, 'uma palavra de Inglês e uma revisão de estudo vencem hoje');
   await expect(painel.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
-  // v1664: a busca única continua; os blocos antigos que repetiam o painel e o menu saem da tela.
-  await expect(p.locator('#app:not(.v503-fantasma) .dt1323-uni-search')).toBeVisible();
-  for (const sel of ['.dt1323-trilhas', '.dt1119-est-quick', '.dt982-est-hero', '.dt397-suggestions', '[data-brain-open]'])
+  // v1666: Hoje só com o painel novo; trilhas, atalhos, busca e cartões antigos saem da tela.
+  for (const sel of ['.dt1323-uni-search', '.dt1323-trilhas', '.dt1119-est-quick', '.dt982-est-hero', '.dt397-suggestions', '[data-brain-open]'])
     await expect(p.locator('#app:not(.v503-fantasma) ' + sel).first()).toBeHidden();
   // Disciplinas abrem dentro de cada academia; planejadas não têm botão.
   await abrirAcademia(painel, 'fin');

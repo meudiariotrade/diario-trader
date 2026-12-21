@@ -30,8 +30,8 @@ test('celular: voltar para Hoje de qualquer tela, seções numa linha e sem bloc
     await p.evaluate((vista) => { ESV = vista; render(); scrollTo(0, 0); }, v);
     const voltar = p.locator(raiz + ' .fa-voltar');
     await expect(voltar, 'voltar em ' + v).toBeVisible();
-    const h = await voltar.evaluate((el) => el.getBoundingClientRect().height);
-    assert.ok(h >= 43.5, 'toque de 44 px em ' + v + ': ' + h);
+    // A tela pode ser refeita pelo demo logo depois de abrir: mede de novo até estabilizar.
+    await expect.poll(() => p.evaluate((sel) => { const el = document.querySelector(sel); return el ? Math.round(el.getBoundingClientRect().height) : 0; }, raiz + ' .fa-voltar'), { message: 'toque de 44 px em ' + v }).toBeGreaterThanOrEqual(44);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral em ' + v);
     if (v === 'liv') await expect(p.locator(raiz + ' .fa-criar')).toBeVisible();
     if (v === 'aul') await expect(p.locator(raiz + ' .fa-curso [data-dt397-view="econ"]')).toBeVisible();
