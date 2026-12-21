@@ -79,3 +79,5 @@ html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bg=chei
 html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bg=veu]{background:var(--gf-sel)!important;background-image:none!important}
 html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body [data-gf-bd]{border-color:var(--gf-bd)!important}
 html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .cqm-logo-fallback{background:var(--gf-l3)!important;color:var(--gf-tx2)!important;border-color:var(--gf-bd)!important}
+/* Texto dentro do que está selecionado acompanha a tinta da pílula (rótulos com cor própria sumiam no preto). */
+html:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(button:is(.on,.active,[aria-pressed=true],[aria-selected=true],[aria-current=page],[aria-current=true]),[data-gf-bg=cheio],.btn:not(.s):not(.sec):not(.ghost)) :is(b,small,span,strong,em,i,div,p){color:inherit!important;-webkit-text-fill-color:currentColor!important}
