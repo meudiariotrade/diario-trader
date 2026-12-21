@@ -23,9 +23,10 @@ test('Estudos: meta única, sessões vinculadas, navegação, biblioteca e contr
   await page.reload();
   await page.locator('#splash').waitFor({ state: 'hidden' });
   await page.locator('[data-dt393-action="menu"]').first().click().then(()=>page.locator('#dt394-drawer [data-dt393-route="estudos"]').first().click());
-  // v596/v628: 5 sub-abas (Hoje, Aulas, Biblioteca, Treino & Progresso, Replay), sem menu "+ Mais"; abre em Hoje.
-  assert.equal(await app.locator('.dt397-category [data-dt397-view]').count(), 5);
+  // v596/v628/v1661: 6 sub-abas (Hoje, Aulas, Biblioteca, Treino & Progresso, Replay, Cérebro IA), sem menu "+ Mais"; abre em Hoje.
+  assert.equal(await app.locator('.dt397-category [data-dt397-view]').count(), 6);
   assert.equal(await app.locator('.dt397-category [data-dt397-view="rpy"]').count(), 1);
+  assert.equal(await app.locator('.dt397-category [data-dt397-view="brain"]').count(), 1);
   await page.locator('.v503-fantasma').waitFor({ state: 'detached' });
   assert.equal(await app.locator('[data-dt401-more-toggle]').count(), 0);
   const foco = app.locator('.dt982-est-hero [data-dt397-view="foco"]');
