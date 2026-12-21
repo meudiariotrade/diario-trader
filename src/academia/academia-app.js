@@ -192,8 +192,8 @@
   const P = 'html:root body #app#app#app .dt397-studies.dt-est-interno';
   const PC = 'html:root[data-v427-tema=claro] body #app#app#app .dt397-studies.dt-est-interno';
   const CSS = `
-${P},.fa-acad{--fa-card:#151A26;--fa-card2:rgba(255,255,255,.04);--fa-bd:rgba(255,255,255,.08);--fa-bdt:rgba(255,255,255,.14);--fa-tx:#F1F5F9;--fa-tx2:#CBD5E1;--fa-mut:#94A3B8;--fa-acc:#FBBF24;--fa-acctx:#FDE68A;--fa-accbg:rgba(245,158,11,.14);--fa-trk:rgba(255,255,255,.09);--fa-ok:#6EE7B7;--fa-hero:linear-gradient(135deg,#2A2114 0%,#171B27 55%,#151A26 100%);--fa-sombra:0 1px 0 rgba(255,255,255,.04) inset}
-${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;--fa-bd:#E2E8F0;--fa-bdt:#E2E8F0;--fa-tx:#0F172A;--fa-tx2:#334155;--fa-mut:#475569;--fa-acc:#D97706;--fa-acctx:#92400E;--fa-accbg:#FEF3C7;--fa-trk:#E2E8F0;--fa-ok:#047857;--fa-hero:linear-gradient(135deg,#FFF4DC 0%,#FFFBF2 55%,#FFFFFF 100%);--fa-sombra:0 1px 2px rgba(15,23,42,.06)}
+${P},.fa-acad{--fa-bg:#0A0E15;--fa-side:#0D121B;--fa-card:#101622;--fa-card2:#161E2E;--fa-bd:rgba(255,255,255,.08);--fa-bdt:rgba(255,255,255,.14);--fa-tx:#F3F5F9;--fa-tx2:#CBD5E1;--fa-mut:#9AA5B8;--fa-acc:#E5A93C;--fa-acctx:#FDE68A;--fa-accbg:rgba(245,158,11,.12);--fa-accbd:rgba(245,158,11,.35);--fa-trk:rgba(255,255,255,.08);--fa-ok:#10B981;--fa-sky:#38BDF8;--fa-hero:linear-gradient(135deg,#1D1810 0%,#101622 60%,#0D121B 100%);--fa-sombra:0 10px 26px rgba(0,0,0,.28)}
+${PC},html[data-v427-tema=claro] .fa-acad{--fa-bg:#F5F2EA;--fa-side:#EFECE2;--fa-card:#FFFFFF;--fa-card2:#F2EFE6;--fa-bd:rgba(18,22,31,.10);--fa-bdt:rgba(18,22,31,.16);--fa-tx:#12161F;--fa-tx2:#2D3545;--fa-mut:#525B6C;--fa-acc:#B45309;--fa-acctx:#92400E;--fa-accbg:rgba(217,119,6,.10);--fa-accbd:rgba(180,83,9,.32);--fa-trk:rgba(18,22,31,.08);--fa-ok:#059669;--fa-sky:#0284C7;--fa-hero:linear-gradient(135deg,#FFF6E3 0%,#FFFDF8 58%,#FFFFFF 100%);--fa-sombra:0 6px 20px rgba(18,22,31,.06)}
 .fa-acad{display:grid;gap:14px;margin:0 0 16px;grid-column:1/-1;min-width:0;overflow-anchor:none;color:var(--fa-tx)}
 .fa-acad *{box-sizing:border-box}
 .fa-acad .fa-card{background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:18px;min-width:0;box-shadow:var(--fa-sombra)}
@@ -351,16 +351,26 @@ ${P} button.btn[data-cnm=sim] small{display:block!important;font-weight:600!impo
 /* Laboratório de Economia: as 14 ferramentas em etiquetas que quebram linha, sem espremer o texto. */
 ${P} .eco-nav{display:flex!important;flex-wrap:wrap!important;gap:6px!important;overflow:visible!important;grid-template-columns:none!important}
 ${P} .eco-nav>button{flex:0 0 auto!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:40px!important;padding:0 12px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;word-break:normal!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;font-size:13px!important}
+/* v1662: Terminal Premium × Universidade Digital em todas as sub-abas (Hoje, Aulas, Biblioteca, Estúdio, Economia, Lab, Treino, Replay). */
+${P} .dt397-native-mount h1,${P} .dt397-native-mount>header>h2,${P} .eco-head h2,.fa-acad .fa-hero h2{font-family:Georgia,'Iowan Old Style','Times New Roman',serif!important;letter-spacing:-.02em!important}
+.fa-acad .fa-kpi b,.fa-acad .fa-anel b,.fa-acad .fa-barras b,${P} .duotop>span b,${P} .eco-kpi b,${P} .ca-kpi b{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace!important;font-variant-numeric:tabular-nums!important}
+${P} .dt1323-trilha,${P} .dt982-est-hero,${P} .v598-rec,${P} .ca-card,${P} .ca-kpi,${P} .ca-tema,${P} .eco-card,${P} .eco-kpi,${P} .eco-head,${P} .tritem{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:14px!important;box-shadow:var(--fa-sombra)!important;color:var(--fa-tx)!important}
+${P} .v598-rec{border-color:var(--fa-accbd)!important;background:var(--fa-hero)!important}
+${P} .dt1119-eq-btn{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:12px!important;color:var(--fa-tx)!important;box-shadow:var(--fa-sombra)!important}
+${P} .dt1119-eq-btn.on,${P} .dt1119-eq-btn:hover{border-color:var(--fa-accbd)!important;background:var(--fa-accbg)!important}
+${P} .dt1323-tr-k,${P} .dt975-kicker,${P} .eco-head small,${P} .ca-head small{color:var(--fa-acc)!important;letter-spacing:.08em!important;font-weight:700!important}
+${P} .dt1323-tr-btn.on,${P} .dt975-btn-gold{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;border-radius:10px!important;font-weight:700!important}
 /* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
 @media (min-width:1100px){
- ${P}{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
+ ${P}{display:grid!important;grid-template-columns:228px minmax(0,1fr)!important;column-gap:22px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
  ${P}>*{grid-column:2!important;min-width:0;margin-bottom:12px}
  ${P}>.dt401-category-shell{grid-column:1!important;grid-row:1 / span 30!important;display:block!important;position:sticky!important;top:12px;margin:0!important;align-self:start;width:auto!important}
- ${P}>.dt401-category-shell nav.dt397-category{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;padding:14px 10px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;grid-template-columns:none!important;overflow:visible!important;width:100%!important;box-shadow:var(--fa-sombra)!important}
- ${P}>.dt401-category-shell nav.dt397-category::before{content:"Financial Academy";display:block;font-size:15px;font-weight:800;color:var(--fa-tx);padding:2px 10px 12px;margin-bottom:6px;border-bottom:1px solid var(--fa-bd)}
+ ${P}>.dt401-category-shell nav.dt397-category{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;padding:16px 12px!important;background:var(--fa-side)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;grid-template-columns:none!important;overflow:visible!important;width:100%!important;box-shadow:var(--fa-sombra)!important}
+ ${P}>.dt401-category-shell nav.dt397-category::before{content:"Financial Academy";display:block;order:-2;font-family:Georgia,'Iowan Old Style',serif;font-size:16px;font-weight:700;color:var(--fa-tx);padding:2px 10px 2px;letter-spacing:-.01em}
+ ${P}>.dt401-category-shell nav.dt397-category::after{content:"TERMINAL × UNIVERSIDADE";display:block;order:-1;font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--fa-acc);padding:0 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--fa-bd)}
  ${P}>.dt401-category-shell nav.dt397-category .dt397-chip{display:flex!important;flex:none!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;width:100%!important;max-width:none!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;color:var(--fa-tx2)!important;font:600 14px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;text-align:left!important}
  ${P}>.dt401-category-shell nav.dt397-category .dt397-chip svg{width:18px!important;height:18px!important;flex:none!important}
- ${P}>.dt401-category-shell nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:transparent!important;box-shadow:inset 3px 0 0 var(--fa-acc)!important;color:var(--fa-acctx)!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-accbd)!important;box-shadow:inset 3px 0 0 var(--fa-acc)!important;color:var(--fa-acctx)!important}
 }
 @media (prefers-reduced-motion:reduce){.fa-acad *{transition:none!important;animation:none!important}}
 `;
@@ -454,7 +464,7 @@ ${kpi('livro', `${num(r.ativas)} de ${num(r.total)}`, 'disciplinas já com conte
   const TELA = { titulo: 'Financial Academy', montar(raiz) { raiz.innerHTML = painelHtml(); return () => { raiz.innerHTML = ''; }; } };
   if (!A.validarTela(TELA)) return;
 
-  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1660 });
+  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1662 });
   estilos(); // o visual da aba vale em todas as telas de Estudos, não só no painel
   // O pacote carrega depois das camadas: se a aba já está aberta, refaz a tela uma vez para o painel aparecer.
   try { if (doc && typeof tab !== 'undefined' && tab === 'estudos' && typeof render === 'function') w.requestAnimationFrame(() => render()); } catch {}
