@@ -800,12 +800,12 @@
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">Juros Nominais (12m · BCB)</div>
-          <div style="font-size:19px;font-weight:900;color:#EA580C;margin:3px 0">${fmtN(bcb?.juros_nominais_12m_pib?.valor)} PIB</div>
+          <div style="font-size:19px;font-weight:900;color:var(--gf-amb-tx,#EA580C);margin:3px 0">${fmtN(bcb?.juros_nominais_12m_pib?.valor)} PIB</div>
           <div style="font-size:11px;color:${mut}">Var. 12m: ${fmtS(bcb?.juros_nominais_12m_pib?.var_12m, ' p.p.')} · Juro real: ${fmtN(imp?.juro_real_expost)}</div>
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">DBGG (% PIB · SGS 13762)</div>
-          <div style="font-size:19px;font-weight:900;color:#D97706;margin:3px 0">${fmtN(bcb?.divida_bruta_pib?.valor)}</div>
+          <div style="font-size:19px;font-weight:900;color:var(--gf-amb-tx,#D97706);margin:3px 0">${fmtN(bcb?.divida_bruta_pib?.valor)}</div>
           <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_bruta_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}</div>
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
@@ -836,7 +836,7 @@
             </tr></thead>
             <tbody>
               <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Resultado Primário (Setor Público · SGS 5793)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.primario_sp_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.primario_sp_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.primario_sp_var_12m, ' p.p.')}</td></tr>
-              <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Juros Nominais Apropriados (SGS 5727 − 5793)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800;color:#EA580C">${fmtN(dec.juros_nominais_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(dec.juros_nominais_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.juros_nominais_var_12m, ' p.p.')}</td></tr>
+              <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Juros Nominais Apropriados (SGS 5727 − 5793)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800;color:var(--gf-amb-tx,#EA580C)">${fmtN(dec.juros_nominais_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(dec.juros_nominais_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.juros_nominais_var_12m, ' p.p.')}</td></tr>
               <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Resultado Nominal (Setor Público · SGS 5727)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800;color:#DC2626">${fmtS(dec.resultado_nominal_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.resultado_nominal_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.resultado_nominal_var_12m, ' p.p.')}</td></tr>
             </tbody>
           </table></div>
@@ -894,7 +894,7 @@
             <b>Regimes Fiscais (últimos 12m · DBGG/PIB):</b> <span style="color:${mut}">${escH(reg.criterio || '')}</span><br>
             • <b>Deterioração (n = ${reg.meses_deterioracao} meses):</b> Dólar <b>${fmtS(reg.dolar_media_deterioracao_pct)}/mês</b> · Ibovespa <b>${fmtS(reg.ibov_media_deterioracao_pct)}/mês</b><br>
             • <b>Estabilidade/Melhora (n = ${reg.meses_estabilidade_melhora} meses):</b> Dólar <b>${fmtS(reg.dolar_media_melhora_pct)}/mês</b> · Ibovespa <b>${fmtS(reg.ibov_media_melhora_pct)}/mês</b>
-            ${reg.aviso_amostra ? `<div style="margin-top:4px;font-size:10.5px;color:#B45309">⚠️ ${escH(reg.aviso_amostra)}</div>` : ''}
+            ${reg.aviso_amostra ? `<div style="margin-top:4px;font-size:10.5px;color:var(--gf-amb-tx,#B45309)">⚠️ ${escH(reg.aviso_amostra)}</div>` : ''}
           </div>` : ''}
           <ul style="margin:0;padding-left:16px;font-size:11px;color:${mut};line-height:1.45">${canaisHtml}</ul>
           ${indispHtml ? `<div style="font-size:10.5px;color:${mut}"><b>Séries sem base diária pública (não estimadas):</b><ul style="margin:2px 0 0;padding-left:16px">${indispHtml}</ul></div>` : ''}
@@ -1407,7 +1407,7 @@
     wrap.style.cssText = `position:fixed;inset:0;z-index:9600;background:${claro ? 'rgba(15,23,42,.56)' : 'rgba(4,7,13,.84)'};backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px`;
     const optCss = claro ? 'background:#FFFFFF;color:#0F172A' : 'background:#0F172A;color:#F8FAFC';
     const selHtml = (tipo === 'saz_br' || tipo === 'saz_us')
-      ? `<select id="dt1361-ev" style="padding:7px 10px;border-radius:10px;${claro ? 'background:#F8FAFC;color:#0F172A;border:1px solid #CBD5E1' : 'background:#0F172A;color:#F8FAFC;border:1px solid rgba(255,255,255,.16)'};font-size:12.5px;font-weight:600">${EVENTOS.map((e) => `<option value="${e.id}" style="${optCss}"${e.id === eventoId ? ' selected' : ''}>${e.label}</option>`).join('')}</select>`
+      ? `<select id="dt1361-ev" style="padding:7px 10px;border-radius:10px;${claro ? 'background:#F8FAFC;color:#0F172A;border:1px solid #CBD5E1' : 'background:rgb(var(--gf-nvb,15 23 42)/1);color:#F8FAFC;border:1px solid rgba(255,255,255,.16)'};font-size:12.5px;font-weight:600">${EVENTOS.map((e) => `<option value="${e.id}" style="${optCss}"${e.id === eventoId ? ' selected' : ''}>${e.label}</option>`).join('')}</select>`
       : '';
     const tabOnCss = claro
       ? 'background:#0F172A;color:#FFFFFF;border:1px solid #0F172A'
@@ -1511,7 +1511,7 @@
     bar.id = 'dt1361-pulso-bar';
     bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;padding:8px 10px;border-radius:14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);align-items:center';
     bar.innerHTML = alvoPulso
-      ? `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Cards p/ Telegram:</span>
+      ? `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:var(--gf-amb-tx,#FDE68A);margin-right:4px">✈ Cards p/ Telegram:</span>
         <button type="button" class="btn s" data-p1361="saz_br" style="min-height:32px;padding:4px 10px;font-size:12px">📊 Sazonal BR</button>
         <button type="button" class="btn s" data-p1361="saz_us" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Sazonal EUA</button>
         <button type="button" class="btn s" data-p1361="medo" style="min-height:32px;padding:4px 10px;font-size:12px">🌡️ Medo &amp; Ganância</button>
@@ -1519,7 +1519,7 @@
         <button type="button" class="btn s" data-p1361="us10y" style="min-height:32px;padding:4px 10px;font-size:12px">🇺🇸 Treasury 10Y (1965)</button>
         <button type="button" class="btn s" data-p1361="arcabouco" style="min-height:32px;padding:4px 10px;font-size:12px">🏛️ Arcabouço Fiscal</button>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Calendário Jornal</button>`
-      : `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:#FDE68A;margin-right:4px">✈ Card da Semana:</span>
+      : `<span class="dt1361-bar-lbl" style="font-size:11.5px;font-weight:700;color:var(--gf-amb-tx,#FDE68A);margin-right:4px">✈ Card da Semana:</span>
         <button type="button" class="btn s" data-p1361="calendario" style="min-height:32px;padding:4px 10px;font-size:12px">📰 Gerar Folha de Jornal (PNG / Telegram)</button>`;
     alvo.insertAdjacentElement('afterend', bar);
   }

@@ -2500,7 +2500,7 @@
     return `<section id="data-health-v1409" style="margin-top:10px;padding:14px;border-radius:14px;background:var(--card,var(--bg2,#fff));border:1px solid var(--bd,rgba(128,128,128,.25));color:var(--tx,inherit);box-shadow:0 2px 12px rgba(0,0,0,.06)">
       <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <div>
-          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,#9a6b16);font-weight:700">DATA HEALTH CENTER · RECOVERY ENGINE v${VERSAO}</div>
+          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,var(--gf-amb-tx,#9a6b16));font-weight:700">DATA HEALTH CENTER · RECOVERY ENGINE v${VERSAO}</div>
           <h2 style="margin:2px 0 4px;font-size:17px">Central de Saúde dos Dados Fundamentalistas</h2>
           <div style="font-size:11.5px;opacity:.8">${esc(r?.cobertura_real || 'Pronto para auditar e recuperar Brasil (CVM/B3/FIIs) e EUA (SEC EDGAR/NYSE/Nasdaq) em lotes.')}</div>
         </div>

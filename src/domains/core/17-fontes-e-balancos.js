@@ -8297,7 +8297,7 @@ Dados do terminal agora:
         Ae = new Date(O[0] * 1e3),
         ge = ue(),
         je = (Ze) => (Ze && Ze[ne] != null ? g(Ze[ne], Ee) : "—");
-      return `<b>${F.iv === "1d" ? Ae.toLocaleDateString("pt-BR") : Ae.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> A ${g(O[1], Ee)} M ${g(O[2], Ee)} m ${g(O[3], Ee)} F <b class="${b(O[4] - O[1])}">${g(O[4], Ee)}</b> V ${y(O[5])}${ge.m9 ? ` <i style="color:#4dc388">9 ${je(F.m9)}</i>` : ""}${ge.m20 ? ` <i style="color:#86abcb">20 ${je(F.m20)}</i>` : ""}${ge.m50 ? ` <i style="color:#c9a156">50 ${je(F.m50)}</i>` : ""}${ge.m200 ? ` <i style="color:#c0bbb2">200 ${je(F.m200)}</i>` : ""}${ge.rsi ? ` <i style="color:#c9c5bc">RSI ${F.R[ne] != null ? g(F.R[ne], 1) : "—"}</i>` : ""}${ge.atr ? ` ATR ${je(F.A)}` : ""}`;
+      return `<b>${F.iv === "1d" ? Ae.toLocaleDateString("pt-BR") : Ae.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> A ${g(O[1], Ee)} M ${g(O[2], Ee)} m ${g(O[3], Ee)} F <b class="${b(O[4] - O[1])}">${g(O[4], Ee)}</b> V ${y(O[5])}${ge.m9 ? ` <i style="color:#4dc388">9 ${je(F.m9)}</i>` : ""}${ge.m20 ? ` <i style="color:#86abcb">20 ${je(F.m20)}</i>` : ""}${ge.m50 ? ` <i style="color:var(--gf-amb-tx,#c9a156)">50 ${je(F.m50)}</i>` : ""}${ge.m200 ? ` <i style="color:#c0bbb2">200 ${je(F.m200)}</i>` : ""}${ge.rsi ? ` <i style="color:#c9c5bc">RSI ${F.R[ne] != null ? g(F.R[ne], 1) : "—"}</i>` : ""}${ge.atr ? ` ATR ${je(F.A)}` : ""}`;
     }
     document.addEventListener("pointermove", (q) => {
       const L = q.target && q.target.dataset && q.target.dataset.g9hit;
@@ -19779,7 +19779,7 @@ Validação do app: atenção a ` +
         ee = 760,
         le = 60,
         Y = ee / V.length;
-      return `<svg class="pfsvg" viewBox="0 0 ${ee} ${le}" role="img" aria-label="volume">${V.map((q, L) => `<rect x="${(L * Y).toFixed(1)}" y="${(le - (q / ae) * (le - 4)).toFixed(1)}" width="${Math.max(1, Y - 1).toFixed(1)}" height="${((q / ae) * (le - 4)).toFixed(1)}" fill="#373a3f"/>`).join("")}</svg><div class="pfleg"><span><i style="background:#373a3f"></i>Volume</span></div>`;
+      return `<svg class="pfsvg" viewBox="0 0 ${ee} ${le}" role="img" aria-label="volume">${V.map((q, L) => `<rect x="${(L * Y).toFixed(1)}" y="${(le - (q / ae) * (le - 4)).toFixed(1)}" width="${Math.max(1, Y - 1).toFixed(1)}" height="${((q / ae) * (le - 4)).toFixed(1)}" fill="#373a3f"/>`).join("")}</svg><div class="pfleg"><span><i style="background:rgb(var(--gf-nv4,55 58 63)/1)"></i>Volume</span></div>`;
     }
     function N() {
       const V = e.form,

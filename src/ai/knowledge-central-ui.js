@@ -333,20 +333,20 @@ html[data-v427-tema="claro"] .kc-root{--kc-bg:#F5F2EA;--kc-side:#EFECE2;--kc-car
     const tipos = [['todos', 'Todos'], ['obra', 'Obras'], ['disciplina', 'Disciplinas'], ['autor', 'Autores'], ['conceito', 'Conceitos']];
     return `
       <div class="kc-grid2" style="align-items:start">
-        <section class="kc-card" style="padding:12px;background:#0b1220;border-color:rgba(148,163,184,.25);color:#e2e8f0">
+        <section class="kc-card" style="padding:12px;background:rgb(var(--gf-nv2,11 18 32)/1);border-color:rgba(148,163,184,.25);color:#e2e8f0">
           <div class="kc-row" style="justify-content:space-between;gap:8px;margin-bottom:8px">
-            <input id="kc-graph-q" type="search" value="${esc(GRAPH_UI.query)}" placeholder="Buscar nó no grafo…" style="flex:1;min-width:140px;padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.3);background:#0f172a;color:#f8fafc;font-size:12px">
+            <input id="kc-graph-q" type="search" value="${esc(GRAPH_UI.query)}" placeholder="Buscar nó no grafo…" style="flex:1;min-width:140px;padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.3);background:rgb(var(--gf-nv3,15 23 42)/1);color:#f8fafc;font-size:12px">
             <div class="kc-row" style="gap:4px">
-              <button type="button" class="kc-btn" data-kc-gzoom="out" aria-label="Diminuir zoom" style="padding:5px 10px;background:#1e293b;color:#f8fafc;border-color:rgba(148,163,184,.3)">−</button>
-              <button type="button" class="kc-btn" data-kc-gzoom="reset" style="padding:5px 8px;background:#1e293b;color:#f8fafc;border-color:rgba(148,163,184,.3)">${Math.round(GRAPH_UI.zoom * 100)}%</button>
-              <button type="button" class="kc-btn" data-kc-gzoom="in" aria-label="Aumentar zoom" style="padding:5px 10px;background:#1e293b;color:#f8fafc;border-color:rgba(148,163,184,.3)">+</button>
+              <button type="button" class="kc-btn" data-kc-gzoom="out" aria-label="Diminuir zoom" style="padding:5px 10px;background:rgb(var(--gf-nv4,30 41 59)/1);color:#f8fafc;border-color:rgba(148,163,184,.3)">−</button>
+              <button type="button" class="kc-btn" data-kc-gzoom="reset" style="padding:5px 8px;background:rgb(var(--gf-nv4,30 41 59)/1);color:#f8fafc;border-color:rgba(148,163,184,.3)">${Math.round(GRAPH_UI.zoom * 100)}%</button>
+              <button type="button" class="kc-btn" data-kc-gzoom="in" aria-label="Aumentar zoom" style="padding:5px 10px;background:rgb(var(--gf-nv4,30 41 59)/1);color:#f8fafc;border-color:rgba(148,163,184,.3)">+</button>
             </div>
           </div>
           <div class="kc-row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
             ${tipos.map(([id, lb]) => `<button type="button" class="kc-pill ${GRAPH_UI.tipo === id ? 'gold' : ''}" data-kc-gtipo="${id}" style="cursor:pointer;border:1px solid rgba(148,163,184,.28);background:${GRAPH_UI.tipo === id ? 'rgba(245,158,11,.2)' : '#111827'};color:${GRAPH_UI.tipo === id ? '#fbbf24' : '#cbd5e1'}">${lb}</button>`).join('')}
             <span style="margin-left:auto;font-size:11px;color:#94a3b8">${maxNodes.length} nós · ${edgesVis.length} ligações · arraste nós ou o fundo</span>
           </div>
-          <svg id="kc-graph-svg" data-kc-graph="1" viewBox="${vb}" class="kc-graph" role="img" aria-label="Mapa de Conhecimento interativo" style="width:100%;height:380px;border-radius:10px;background:radial-gradient(circle at 1px 1px,rgba(148,163,184,.18) 1px,transparent 0) 0 0/22px 22px #070d18;touch-action:none;cursor:grab;user-select:none">
+          <svg id="kc-graph-svg" data-kc-graph="1" viewBox="${vb}" class="kc-graph" role="img" aria-label="Mapa de Conhecimento interativo" style="width:100%;height:380px;border-radius:10px;background:radial-gradient(circle at 1px 1px,rgba(148,163,184,.18) 1px,transparent 0) 0 0/22px 22px rgb(var(--gf-nv1,7 13 24)/1);touch-action:none;cursor:grab;user-select:none">
             <g id="kc-graph-edges">
             ${edgesVis.map((e) => {
               const a = GRAPH_UI.pos.get(e.from), b = GRAPH_UI.pos.get(e.to);

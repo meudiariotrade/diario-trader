@@ -238,7 +238,7 @@ function report(){
     const brHit=quadBR===k,usHit=quadUS===k,on=brHit||usHit;
     return '<div style="padding:9px 10px;border-radius:8px;border:1px solid '+(on?'rgba(201,166,107,.7)':'var(--bd)')+';background:'+(on?'rgba(201,166,107,.10)':'var(--bg)')+'">'+
      '<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-bottom:4px"><b style="font-size:12.5px">'+tit+'</b>'+
-     '<span>'+(brHit?'<span style="font-size:10px;padding:2px 6px;border-radius:99px;background:#C9A66B;color:#111;font-weight:700">BR HOJE</span> ':'')+(usHit?'<span style="font-size:10px;padding:2px 6px;border-radius:99px;border:1px solid #C9A66B;color:#C9A66B;font-weight:700">EUA</span>':'')+'</span></div>'+
+     '<span>'+(brHit?'<span style="font-size:10px;padding:2px 6px;border-radius:99px;background:#C9A66B;color:#111;font-weight:700">BR HOJE</span> ':'')+(usHit?'<span style="font-size:10px;padding:2px 6px;border-radius:99px;border:1px solid #C9A66B;color:var(--gf-amb-tx,#C9A66B);font-weight:700">EUA</span>':'')+'</span></div>'+
      '<small style="color:var(--mut);font-size:11.5px;line-height:1.4;display:block">'+cls+'</small></div>';
    }).join('')+'</div></div>';
   return '<section class="an-section an-briefing"><header class="an-br-head"><div><p class="an-kicker">TERMÔMETRO FISCAL &amp; DÍVIDA PÚBLICA · BCB OFICIAL + MUNDO (SEM VIÉS POLÍTICO)</p><h3>Panorama Estrutural de Dalio</h3><p class="mut">Mecânica econômica pura: dívida pública, juro real vs crescimento, geopolítica e microeconomia setorial.</p></div>'+
@@ -264,7 +264,7 @@ function report(){
   const picks=[...new Set([...topTks,'WEGE3','ITUB4','PETR4','NVDA'])].slice(0,5);
   const grid='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:10px 0 12px">'+
    poderes.map(([tit,en,desc])=>'<div style="padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)">'+
-    '<div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline;margin-bottom:3px"><b style="font-size:12.5px">'+tit+'</b><small style="font-size:10px;color:var(--gold,#C9A66B);font-weight:700">'+en+'</small></div>'+
+    '<div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline;margin-bottom:3px"><b style="font-size:12.5px">'+tit+'</b><small style="font-size:10px;color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:700">'+en+'</small></div>'+
     '<small style="color:var(--mut);font-size:11.5px;line-height:1.4;display:block">'+desc+'</small></div>').join('')+'</div>';
   const btns=picks.map(tk=>'<button type="button" class="btn s" data-an-aurea-prompt="@helmer Faça o diagnóstico completo dos 7 Powers (Hamilton Helmer) para '+E(tk)+': classifique cada um dos 7 poderes (Presente/Parcial/Ausente), detalhe Benefício + Barreira, estágio (Originação/Decolagem/Estabilidade), maior risco de erosão em 3–5 anos e qual indicador financeiro comprova o fosso.">7 Powers · '+E(tk)+'</button>').join('');
   return '<section class="an-section an-briefing"><header class="an-br-head"><div><p class="an-kicker">ESTRATÉGIA COMPETITIVA · HAMILTON HELMER (7 POWERS)</p><h3>Mapa de Fosso &amp; Vantagem Durável</h3><p class="mut">Poder real = <b>Benefício</b> (margem/ROIC superior) + <b>Barreira</b> (por que concorrentes não conseguem copiar).</p></div>'+
@@ -880,7 +880,7 @@ function cardPremioCdiIpca(row,m,valuation){
  const faixa=rReal==null?['Sem P/L positivo','']:(rReal>=10?['Atrativo (≥ IPCA+10%)','ok']:rReal>=7?['Neutro (IPCA+7% a 10%)','at']:['Caro vs. Renda Fixa','neg']);
  const alvoSug=valuation?.methods?.proprio>0?valuation.methods.proprio:(valuation?.methods?.graham>0?valuation.methods.graham:+(px*1.18).toFixed(2));
  const fmtS=(v,s='%')=>v==null?'N/D':((v>0?'+':v<0?'−':'')+fmt(Math.abs(v),2)+s);
- return '<div class="scr1388-box" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgba(15,23,42,.04))">'+
+ return '<div class="scr1388-box" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgb(var(--gf-nv3,15 23 42)/0.04))">'+
   '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
    '<b style="font-size:13.5px">'+(isUs?'💵 Retorno Implícito vs. Treasury EUA':'🎯 Retorno Real (IPCA + X%) & Prêmio vs. CDI')+'</b>'+
    '<span class="scr1388-badge '+faixa[1]+'" style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid currentColor">'+E(faixa[0])+'</span>'+
@@ -889,7 +889,7 @@ function cardPremioCdiIpca(row,m,valuation){
    '<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.2))"><div style="font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase">Earnings Yield (1/P/L)</div><div style="font-size:17px;font-weight:900;margin:2px 0">'+(ey!=null?fmt(ey,2)+'% a.a.':'N/D')+'</div><div style="font-size:10.5px;opacity:.72">'+(Number.isFinite(pl)&&pl>0?'P/L '+fmt(pl,1)+'x':'P/L negativo/N/D')+(Number.isFinite(dy)&&dy>0?' · DY '+fmt(dy,1)+'%':'')+'</div></div>'+
    '<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.2))"><div style="font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase">'+(isUs?'Retorno Real (USD)':'Retorno Real Implícito')+'</div><div style="font-size:17px;font-weight:900;margin:2px 0">'+(rReal!=null?(isUs?'CPI + ':'IPCA + ')+fmt(rReal,1)+'%':'N/D')+'</div><div style="font-size:10.5px;opacity:.72">Nominal est.: '+(rNom!=null?fmt(rNom,1)+'% a.a.':'N/D')+'</div></div>'+
    '<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.2))"><div style="font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase">'+(isUs?'Prêmio vs. US 10Y':'Prêmio sobre CDI (12m)')+'</div><div style="font-size:17px;font-weight:900;margin:2px 0;color:'+(premioCdi!=null&&premioCdi>=0?'#16A34A':'#DC2626')+'">'+fmtS(premioCdi,'%')+'</div><div style="font-size:10.5px;opacity:.72">'+(isUs?'US 10Y: '+fmt(ref.us10y,2)+'%':'CDI ref.: '+fmt(ref.cdi,2)+'% · Fisher')+'</div></div>'+
-   '<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.2))"><div style="font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase">'+(isUs?'Spread Real vs. T-10Y':'Prêmio vs. NTN-B')+'</div><div style="font-size:17px;font-weight:900;margin:2px 0;color:'+(premioRf!=null&&premioRf>=3?'#16A34A':premioRf!=null&&premioRf>=0?'#D97706':'#DC2626')+'">'+fmtS(premioRf,' p.p.')+'</div><div style="font-size:10.5px;opacity:.72">'+(isUs?'Real EUA ~'+fmt(ref.us10y-2.5,1)+'%':'IPCA+ ref.: '+fmt(ref.ntnb,2)+'%')+'</div></div>'+
+   '<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.2))"><div style="font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase">'+(isUs?'Spread Real vs. T-10Y':'Prêmio vs. NTN-B')+'</div><div style="font-size:17px;font-weight:900;margin:2px 0;color:'+(premioRf!=null&&premioRf>=3?'#16A34A':premioRf!=null&&premioRf>=0?'var(--gf-amb-tx,#D97706)':'#DC2626')+'">'+fmtS(premioRf,' p.p.')+'</div><div style="font-size:10.5px;opacity:.72">'+(isUs?'Real EUA ~'+fmt(ref.us10y-2.5,1)+'%':'IPCA+ ref.: '+fmt(ref.ntnb,2)+'%')+'</div></div>'+
   '</div>'+
   '<div class="scr1388-sim" data-sim1388-px="'+px+'" data-sim1388-dy="'+(Number.isFinite(dy)&&dy>0?dy:0)+'" data-sim1388-ipca="'+(isUs?2.5:ref.ipca)+'" data-sim1388-cdi="'+(isUs?ref.us10y:ref.cdi)+'" data-sim1388-us="'+(isUs?1:0)+'" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px dashed var(--bd,rgba(148,163,184,.25));font-size:12px">'+
    '<label style="display:inline-flex;align-items:center;gap:6px;font-weight:700">Simular Preço-Alvo 12m ('+(isUs?'US$':'R$')+') <input type="number" step="0.1" min="0.1" data-scr1388-alvo="1" value="'+alvoSug.toFixed(2)+'" style="width:92px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd,rgba(148,163,184,.35));background:transparent;color:inherit;font-weight:800"></label>'+
@@ -911,7 +911,7 @@ function atualizarSim1388(box){
 }
 function blocoAcaoVsCdi(row,m){
  const tk=String(row.ticker||'').toUpperCase();
- return '<div class="scr1388-cdi" data-scr1388-cdi-box="'+E(tk)+'" data-scr1388-mkt="'+E(m)+'" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgba(15,23,42,.04))">'+
+ return '<div class="scr1388-cdi" data-scr1388-cdi-box="'+E(tk)+'" data-scr1388-mkt="'+E(m)+'" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgb(var(--gf-nv3,15 23 42)/0.04))">'+
   '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
    '<b style="font-size:13.5px">📈 '+E(tk)+(m==='us'?' vs. S&amp;P 500 (USD)':' vs. CDI Acumulado (BCB SGS 4391)')+'</b>'+
    '<div style="display:flex;gap:4px">'+['1A','3A','5A'].map(j=>'<button type="button" class="btn s" data-scr1388-jan="'+j+'" style="min-height:28px;padding:3px 9px;font-size:11.5px;font-weight:800'+(j==='5A'?';outline:2px solid #F59E0B':'')+'">'+j+'</button>').join('')+'</div>'+
@@ -992,7 +992,7 @@ function desenharSvgAcaoCdi(tk,candles,cdiMensal,janela,ref=null){
   separarRotulos1507([{y:toY(ult.acao),txt:'A',cor:corA},{y:toY(ult.cdi),txt:letraRef,cor:'#D97706'}],20,PT,H-PB).map(g=>{const v=g.txt==='A'?ult.acao:ult.cdi;return '<rect x="'+(W-PR+4)+'" y="'+(g.y-9).toFixed(1)+'" width="58" height="18" rx="4" fill="'+g.cores[0]+'"/><text x="'+(W-PR+33)+'" y="'+(g.y+3.5).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">'+(v>=0?'+':'')+v.toFixed(0)+'%</text>'}).join('')+
  '</svg>'+
  '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-size:11.5px;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd,rgba(148,163,184,.2))">'+
-  '<span><b style="color:'+corA+'">● '+E(tk)+': '+(ult.acao>=0?'+':'')+fmt(ult.acao,1)+'%</b> · <b style="color:#D97706">-- '+nomeRef+': '+(ult.cdi>=0?'+':'')+fmt(ult.cdi,1)+'%</b> · Spread: <b style="color:'+(spread>=0?'#16A34A':'#DC2626')+'">'+(spread>=0?'+':'')+fmt(spread,1)+' p.p.</b></span>'+
+  '<span><b style="color:'+corA+'">● '+E(tk)+': '+(ult.acao>=0?'+':'')+fmt(ult.acao,1)+'%</b> · <b style="color:var(--gf-amb-tx,#D97706)">-- '+nomeRef+': '+(ult.cdi>=0?'+':'')+fmt(ult.cdi,1)+'%</b> · Spread: <b style="color:'+(spread>=0?'#16A34A':'#DC2626')+'">'+(spread>=0?'+':'')+fmt(spread,1)+' p.p.</b></span>'+
   '<span style="opacity:.68;font-size:10.5px">'+(ref?'Preço nominal em US$ (Yahoo/Cloudflare) vs. S&amp;P 500 (^GSPC, sem dividendos)':'Preço nominal (Yahoo/Cloudflare) vs. CDI (BCB SGS 4391)')+' · '+E(janela)+(pts[0][0]*1000>corte+60*86400000?' · dados desde '+E(serie[0].iso.slice(0,7)):'')+'</span>'+
  '</div>';
 }
@@ -1047,7 +1047,7 @@ async function carregarBaseFundosCvm(){
 function blocoFundosCvm(row,m){
  if(m!=='br')return '';
  const tk=String(row.ticker||'').toUpperCase();
- return '<div class="scr1390-cvm" data-scr1390-cvm-box="'+E(tk)+'" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgba(15,23,42,.04))">'+
+ return '<div class="scr1390-cvm" data-scr1390-cvm-box="'+E(tk)+'" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--bd,rgba(148,163,184,.25));background:var(--bg2,rgb(var(--gf-nv3,15 23 42)/0.04))">'+
   '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
    '<b style="font-size:13.5px">🏦 Fluxo dos Grandes Fundos BR · '+E(tk)+' (CVM CDA)</b>'+
    '<span data-scr1390-meta="1" style="font-size:11px;font-weight:700;opacity:.75">Carregando base CVM…</span>'+

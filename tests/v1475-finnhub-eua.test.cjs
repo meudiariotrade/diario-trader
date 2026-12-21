@@ -31,7 +31,7 @@ test('Finnhub ganha quando o negócio dele é mais novo; a chave vai só no cabe
   const M = await mod();
   const { fetcher, chamadas } = rede({ tvTs: AGORA / 1000 - 900, fhTs: AGORA / 1000 - 20 });
   const r = await M.cotarAtivos({ br: [], us: ['MPC'] }, fetcher, AGORA, TOKEN);
-  assert.equal(r.versao, 1673);
+  assert.equal(r.versao, 1675);
   assert.equal(r.itens['US:MPC'].fonte, 'Finnhub');
   assert.equal(r.itens['US:MPC'].px, 366.4);
   assert.equal(r.itens['US:MPC'].ant, 376);

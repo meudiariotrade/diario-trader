@@ -921,7 +921,8 @@
     livePollInFlight = true;
     try {
       const [cot, edgeOk, localOk] = await Promise.all([
-        ensureCotacoes(true),
+        // v1681: listas públicas a cada 10 s (é o tempo de vida delas na nuvem); Profit e Binance seguem no ritmo rápido.
+        Date.now() - (state.cache.cotacoesUpdatedAt || 0) >= 9500 ? ensureCotacoes(true) : state.cache.cotacoes,
         pollProfitEdge(),
         fetch('http://127.0.0.1:8766/health', { signal: AbortSignal.timeout(800) }).then((r) => r.ok).catch(() => false)
       ]);

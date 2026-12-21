@@ -695,7 +695,7 @@ ${errBox}
 ${l.length ? `<details class="gsec"><summary style="cursor:pointer;min-height:44px"><b>3. Minhas regras pessoais</b> <span class="sm mut">(opcional · ${lOk}/${l.length} · toque para abrir)</span></summary><div style="margin-top:8px">${l.map((d) => i("data-gate-chk", d.id, d.t)).join("")}</div></details>` : ""}
 <details class="gsec"><summary style="cursor:pointer;min-height:44px"><b>4. Mentalidade</b> <span class="sm mut">(opcional · toque para abrir)</span></summary><div style="margin-top:8px">${GATE_MENT.map(([d, c]) => i("data-gcl", d, c)).join("")}</div></details>
 <div class="gdica sm">“${esc(s)}” <span class="mut">Psicologia Financeira, Celso Sant'Ana</span></div>
-${e.falta.length ? `<div class="sm" style="margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.5);background:rgba(201,166,107,.1);color:var(--gold,#C9A66B)"><b>Falta preencher (obrigatório):</b> ${e.falta.map((d) => esc(GATE_NOME[d] || d)).join(" · ")}</div>` : ""}</div>`;
+${e.falta.length ? `<div class="sm" style="margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.5);background:rgba(201,166,107,.1);color:var(--gold,var(--gf-amb-tx,#C9A66B))"><b>Falta preencher (obrigatório):</b> ${e.falta.map((d) => esc(GATE_NOME[d] || d)).join(" · ")}</div>` : ""}</div>`;
 }
 {
   const e = gateHtml;

@@ -323,7 +323,7 @@ function sectionSeven(p){
   rendaTotalMes+=rendaMes;
   const nMagico=Math.ceil(px/divMesCota);
   const prog=Math.min(100,Math.round(qtd/nMagico*100));
-  rows.push('<tr><th><b>'+esc(tk)+'</b>'+(fii?' <small style="color:#C9A66B">FII</small>':'')+'</th><td>'+num(qtd,0)+' / '+num(nMagico,0)+' <small style="color:#9FABBA">('+prog+'%)</small></td><td>'+money(rendaMes)+'/mês</td></tr>');
+  rows.push('<tr><th><b>'+esc(tk)+'</b>'+(fii?' <small style="color:var(--gf-amb-tx,#C9A66B)">FII</small>':'')+'</th><td>'+num(qtd,0)+' / '+num(nMagico,0)+' <small style="color:#9FABBA">('+prog+'%)</small></td><td>'+money(rendaMes)+'/mês</td></tr>');
  });
  const resumoLista=pos.slice(0,12).map(h=>{
   const tk=String(h.tk||h.ticker||'').toUpperCase(),val=Number(h.v||h.valor||0),peso=(p.v>0?(val/p.v*100).toFixed(1):'0')+'%';

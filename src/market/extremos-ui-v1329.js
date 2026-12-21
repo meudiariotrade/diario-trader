@@ -1156,7 +1156,7 @@
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px">
           <div class="v4-card" style="padding:10px;margin:0;min-width:0;background:rgba(255,255,255,0.03)">
             <small class="mut" style="display:block;font-size:10px;letter-spacing:.3px">IBOV AO VIVO</small>
-            <div style="font-size:17px;font-weight:700;color:#F59E0B;margin:2px 0">${nBr(lv.ibov, 0)}</div>
+            <div style="font-size:17px;font-weight:700;color:var(--gf-amb-tx,#F59E0B);margin:2px 0">${nBr(lv.ibov, 0)}</div>
             <small class="r" style="font-size:11px">${nBr(lv.dd, 1)}% do topo</small>
           </div>
           <div class="v4-card" style="padding:10px;margin:0;min-width:0;background:rgba(255,255,255,0.03)">
@@ -1177,7 +1177,7 @@
         </div>
 
         ${corr.length ? `<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:12px">
-          ${corr.map((c) => `<div style="display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.025)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px"><b>${esc(c.label)}</b><span style="color:#F59E0B;font-weight:700;white-space:nowrap">${esc(c.afinidade_pct)}% correlação</span></div><small class="mut" style="font-size:11px;line-height:1.3">${esc(c.motivo)}</small></div>`).join('')}
+          ${corr.map((c) => `<div style="display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.025)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px"><b>${esc(c.label)}</b><span style="color:var(--gf-amb-tx,#F59E0B);font-weight:700;white-space:nowrap">${esc(c.afinidade_pct)}% correlação</span></div><small class="mut" style="font-size:11px;line-height:1.3">${esc(c.motivo)}</small></div>`).join('')}
         </div>` : ''}
 
         <div class="v4-tablewrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%">
@@ -1193,7 +1193,7 @@
             </thead>
             <tbody>
               <tr style="background:rgba(245,158,11,0.12)">
-                <td><b style="color:#F59E0B">HOJE (Ao Vivo)</b><small class="mut" style="display:block;font-size:11px">Base evolutiva 15/12/2026</small></td>
+                <td><b style="color:var(--gf-amb-tx,#F59E0B)">HOJE (Ao Vivo)</b><small class="mut" style="display:block;font-size:11px">Base evolutiva 15/12/2026</small></td>
                 <td class="num">${nBr(lv.selic, 2)}%</td>
                 <td class="num"><b>${nBr(lv.plCheio, 2)}x</b></td>
                 <td class="num"><b style="color:#22C55E">${nBr(lv.plEx, 2)}x</b></td>
@@ -1312,7 +1312,7 @@
       anos.push(`<text x="${xOf(i).toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="11" text-anchor="middle">${esc(String(S[i][0]).slice(0, 4))}</text>`);
     }
     const fmtR = (v) => (v < 0.1 ? Number(v).toFixed(4) : v < 10 ? Number(v).toFixed(2) : Math.round(v).toLocaleString('pt-BR'));
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0B1220;border-radius:10px">
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:rgb(var(--gf-nv2,11 18 32)/1);border-radius:10px">
       <line x1="${pL}" y1="${yMed.toFixed(1)}" x2="${W - pR}" y2="${yMed.toFixed(1)}" stroke="#94A3B8" stroke-dasharray="5 5" stroke-width="1.3"/>
       <text x="${W - pR - 4}" y="${(yMed - 5).toFixed(1)}" fill="#94A3B8" font-size="11" text-anchor="end">Média 20a: ${fmtR(obj.media)}</text>
       <line x1="${pL}" y1="${yAtu.toFixed(1)}" x2="${W - pR}" y2="${yAtu.toFixed(1)}" stroke="#F472B6" stroke-width="1.4" opacity="0.85"/>
@@ -1692,7 +1692,7 @@
       });
       bars.push(`<text x="${(pL + ai * grpW + grpW / 2).toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="11" text-anchor="middle">${esc(ano)}</text>`);
     });
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0B1220;border-radius:10px">
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:rgb(var(--gf-nv2,11 18 32)/1);border-radius:10px">
       <line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="#334155" stroke-width="1"/>
       ${bars.join('')}
     </svg>`;
@@ -1727,7 +1727,7 @@
       if (ult) linhas.push(`<text x="${(ult.px + 6).toFixed(1)}" y="${(ult.py + 3).toFixed(1)}" fill="${cor}" font-size="10.5" font-weight="700">${esc(emp.tk)} ${nBr(ult.v, 1)}%</text>`);
     });
     const xLbls = anos.map((ano, ai) => `<text x="${xOf(ai).toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="11" text-anchor="middle">${esc(ano)}</text>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0B1220;border-radius:10px">
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:rgb(var(--gf-nv2,11 18 32)/1);border-radius:10px">
       <text x="${pL - 6}" y="${pT + 6}" fill="#94A3B8" font-size="10" text-anchor="end">${nBr(maxV, 0)}%</text>
       <text x="${pL - 6}" y="${H - pB}" fill="#94A3B8" font-size="10" text-anchor="end">${nBr(minV, 0)}%</text>
       ${linhas.join('')}
@@ -2237,7 +2237,7 @@
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px">
           <div>
             <small class="ext1329-kick">CICLO ECONÔMICO · MODELO DE 6 ESTÁGIOS (PRING)</small>
-            <h3 style="margin:2px 0 3px;font-size:15.5px">Curva de Estágio da Economia · <span style="color:#f59e0b">Estágio ${ec.estagio.n} (${esc(ec.estagio.nome)})</span></h3>
+            <h3 style="margin:2px 0 3px;font-size:15.5px">Curva de Estágio da Economia · <span style="color:var(--gf-amb-tx,#f59e0b)">Estágio ${ec.estagio.n} (${esc(ec.estagio.nome)})</span></h3>
             <p class="sm mut" style="margin:0">${esc(ec.estagio.resumo)}</p>
           </div>
           <small class="mut">Atualizado: <b>${esc(hojeStr)}</b> · ${ec.exato ? 'correspondência exata' : 'aproximação'}</small>
@@ -2256,7 +2256,7 @@
           ${dirBadge(ec.sDir, 'Ações (Stocks)', ec.sTxt)}
           ${dirBadge(ec.cDir, 'Commodities', ec.cTxt)}
         </div>
-        ${ec.assimetria ? '<p class="sm" style="margin:8px 0 0;color:#f59e0b"><b>Nota de assimetria:</b> Nasdaq e Ibovespa apontam direções opostas na janela de 4 semanas — típico de transição entre Estágios 5, 6 e 1.</p>' : ''}
+        ${ec.assimetria ? '<p class="sm" style="margin:8px 0 0;color:var(--gf-amb-tx,#f59e0b)"><b>Nota de assimetria:</b> Nasdaq e Ibovespa apontam direções opostas na janela de 4 semanas — típico de transição entre Estágios 5, 6 e 1.</p>' : ''}
         <p class="sm mut" style="margin:8px 0 0">A posição <b>HOJE</b> recalcula automaticamente conforme os preços diários (Profit, TradingView, Finnhub e Binance) e a curva de juros evoluem.</p>
       </section>`;
   }

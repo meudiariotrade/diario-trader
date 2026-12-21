@@ -472,7 +472,7 @@
       </g>`;
     }).join('');
 
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#070c16;border-radius:6px;border:1px solid #162032">
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:rgb(var(--gf-nv1,7 12 22)/1);border-radius:6px;border:1px solid rgb(var(--gf-nvb,22 32 50)/1)">
       <line x1="${midX.toFixed(1)}" y1="${padT - 8}" x2="${midX.toFixed(1)}" y2="${H - padB + 4}" stroke="#334155" stroke-width="1" stroke-dasharray="3,3"></line>
       <text x="${(midX - 10).toFixed(1)}" y="12" text-anchor="end" fill="#f87171" font-size="9.5" font-weight="700">◀ SHORT Γ / CHARM COMPRA (−)</text>
       <text x="${(midX + 10).toFixed(1)}" y="12" text-anchor="start" fill="#34d399" font-size="9.5" font-weight="700">LONG Γ / CHARM VENDA (+) ▶</text>
@@ -614,7 +614,7 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span class="gex18-op-badge">🧠 Opinião Real · ${E(op.vies)}</span>
               ${op.faixa ? `<span style="font-size:11px;color:#94a3b8">Faixa provável: <b style="color:#f8fafc">${E(op.faixa)}</b></span>` : ''}
-              ${d.simulado ? `<span class="gex18-op-badge" style="background:#7c2d12;color:#fde68a">🎯 Cenário Simulado (Spot ${fmtPx(d.spot)})</span>` : ''}
+              ${d.simulado ? `<span class="gex18-op-badge" style="background:#7c2d12;color:var(--gf-amb-tx,#fde68a)">🎯 Cenário Simulado (Spot ${fmtPx(d.spot)})</span>` : ''}
             </div>
             <button type="button" class="gex18-btn grn" data-gex-copy="1">${st.copiado ? '✓ Opinião copiada!' : '📋 Copiar Opinião (Post / Nota)'}</button>
           </div>
@@ -769,7 +769,7 @@
               GEX <b class="${s.gex >= 0 ? 'gex18-grn' : 'gex18-red'}">${fmtMoney(s.gex)}</b> ·
               Vanna <b class="gex18-purp">${fmtMoney(s.vanna)}</b> ·
               Charm <b class="gex18-teal">${fmtMoney(s.charm)}</b> ·
-              <span style="color:#fbbf24"><b>${E(s.papel)}</b></span>`;
+              <span style="color:var(--gf-amb-tx,#fbbf24)"><b>${E(s.papel)}</b></span>`;
           };
           row.addEventListener('mouseenter', show);
           row.addEventListener('click', show);

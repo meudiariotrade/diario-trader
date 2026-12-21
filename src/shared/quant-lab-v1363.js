@@ -363,18 +363,18 @@
           ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">
               ${[['Retorno', fmtPct(ts.retTotalPct)], ['Sharpe', ts.sharpe], ['Sortino', ts.sortino], ['Calmar', ts.calmar], ['Max DD', fmtPct(ts.maxDdPct)], ['Profit Factor', ts.profitFactor], ['Acerto', fmtPct(ts.winRate, false)], ['Expectância', fmtBrl(ts.expectancia)]].map(([k, v]) => `<div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="font-size:11px;color:#94A3B8">${k}</div><b style="font-size:16px">${v}</b></div>`).join('')}
             </div>
-            <h4 style="margin:10px 0 6px;font-size:13px;color:#FDE68A">📊 Placar de Alfa por Estratégia</h4>
+            <h4 style="margin:10px 0 6px;font-size:13px;color:var(--gf-amb-tx,#FDE68A)">📊 Placar de Alfa por Estratégia</h4>
             <div style="overflow:auto"><table style="width:100%;font-size:12.5px"><thead><tr><th style="text-align:left">Estratégia</th><th style="text-align:right">Trades</th><th style="text-align:right">Acerto</th><th style="text-align:right">PF</th><th style="text-align:right">Expectância</th><th style="text-align:left">Veredito</th></tr></thead><tbody>${alfa.map((a) => `<tr><td>${a.nome}</td><td style="text-align:right">${a.n}</td><td style="text-align:right">${a.winRate}%</td><td style="text-align:right">${a.pf}</td><td style="text-align:right">${fmtBrl(a.expectancia)}</td><td>${a.veredito}</td></tr>`).join('')}</tbody></table></div>`
           : '<p style="color:#94A3B8">Registre trades encerrados no Diário para gerar o Tearsheet QuantStats e o Placar de Alfa.</p>')
         : aba === 'stress'
         ? `<p style="font-size:13px;color:#94A3B8;margin-bottom:10px">Patrimônio mapeado na Carteira: <b style="color:#F8FAFC">${fmtBrl(stress.total)}</b></p>
            ${stress.var95 != null ? `<p style="font-size:13px;color:#94A3B8;margin-bottom:10px">Perda provável em 1 dia (95%): <b style="color:#F87171">${fmtPct(stress.var95)}</b> · média nos 5% piores dias: <b style="color:#F87171">${fmtPct(stress.cvar95)}</b><br><small>${riscoRC.amostra} pregões até ${String(riscoRC.ate).split('-').reverse().join('/')}, cobrindo ${String(riscoRC.coberturaPct).replace('.', ',')}% do valor. Mesmo cálculo do cartão de risco do Início.</small></p>` : '<p style="font-size:12.5px;color:#94A3B8;margin-bottom:10px">Perda provável em 1 dia: toque em "Calcular risco da carteira" no Início para ver com o histórico real.</p>'}
-           <h4 style="margin:10px 0 6px;font-size:13px;color:#FDE68A">Crises reais (preços históricos)</h4>
+           <h4 style="margin:10px 0 6px;font-size:13px;color:var(--gf-amb-tx,#FDE68A)">Crises reais (preços históricos)</h4>
            ${crises ? `<div style="display:grid;gap:8px">${crises.cenarios.map((c) => `<div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.nome)}</b>${c.pct == null ? '<span style="color:#94A3B8">sem preço histórico dos seus ativos</span>' : `<b style="color:${c.pct < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.valor)} (${fmtPct(c.pct)})</b>`}</div><small style="color:#94A3B8">${c.ibovPct != null ? 'Ibovespa ' + fmtPct(c.ibovPct) + ' · ' : ''}cobre ${String(c.coberturaPct).replace('.', ',')}% do valor${c.semDado.length ? ' · sem dado: ' + esc(c.semDado.slice(0, 5).join(', ')) : ''}</small></div>`).join('')}</div>
               <p style="font-size:11.5px;color:#94A3B8;margin-top:6px">Fechamentos reais (Yahoo Finance via Cloudflare). Só entram ativos que já tinham preço na época, sem estimativa para os demais.</p>`
              : `<button type="button" class="btn s" data-ql-crises="1" style="min-height:40px">Testar crises reais</button><p style="font-size:12px;color:#94A3B8;margin-top:6px">Aplica à carteira de hoje a queda real de cada ativo em 2008, Joesley Day, Covid e fim de 2024.</p>`}
            ${precQuant}
-           <h4 style="margin:14px 0 6px;font-size:13px;color:#FDE68A">Cenários hipotéticos (choque fixo por classe)</h4>
+           <h4 style="margin:14px 0 6px;font-size:13px;color:var(--gf-amb-tx,#FDE68A)">Cenários hipotéticos (choque fixo por classe)</h4>
            <div style="display:grid;gap:8px">${stress.cenarios.map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><span><b>${c.nome}</b></span><b style="color:${c.impacto < 0 ? '#F87171' : '#34D399'}">${fmtBrl(c.impacto)} (${fmtPct(c.impactoPct)})</b></div>`).join('')}</div>
            <p style="font-size:11.5px;color:#94A3B8;margin-top:6px">Choques fixos por classe de ativo, iguais para todos os ativos da mesma classe. Servem de referência rápida; as crises reais acima usam os preços de cada ativo.</p>`
         : aba === 'bs'
@@ -386,7 +386,7 @@
             <label style="font-size:11.5px;color:#94A3B8">IV (%)<input id="ql-iv" type="number" value="35" style="width:100%;margin-top:4px"/></label>
             <label style="font-size:11.5px;color:#94A3B8">HV20 (%)<input id="ql-hv" type="number" value="28" style="width:100%;margin-top:4px"/></label>
           </div>
-          <div id="ql-bs-out" style="padding:12px;border-radius:12px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);font-size:13px">Preço justo: <b>R$ ${bsDef.preco}</b> · Delta <b>${bsDef.delta}</b> · Theta/dia <b>${bsDef.thetaDia}</b> · Vega <b>${bsDef.vega}</b><div style="margin-top:4px;color:#FDE68A">${bsDef.leituraIv}</div></div>`
+          <div id="ql-bs-out" style="padding:12px;border-radius:12px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);font-size:13px">Preço justo: <b>R$ ${bsDef.preco}</b> · Delta <b>${bsDef.delta}</b> · Theta/dia <b>${bsDef.thetaDia}</b> · Vega <b>${bsDef.vega}</b><div style="margin-top:4px;color:var(--gf-amb-tx,#FDE68A)">${bsDef.leituraIv}</div></div>`
         : aba === 'backtest'
         ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:10px">
             <label style="font-size:11.5px;color:#94A3B8">Ativo (B3/EUA)<input id="ql-bt-tk" type="text" value="PETR4" maxlength="10" style="width:100%;margin-top:4px;text-transform:uppercase"/></label>
@@ -397,15 +397,15 @@
           <p style="font-size:11.5px;color:#94A3B8;margin:0 0 10px">Execução sem look-ahead (abertura da barra seguinte) · Custo líquido padrão <b>20 bps</b> (emolumentos + slippage + spread) · Validação Out-Of-Sample nos <b>30% finais</b>.</p>
           <div id="ql-bt-out" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);font-size:12.5px;color:#CBD5E1">Digite um ticker e clique em <b>Rodar OOS</b> para testar a estratégia sobre candles reais.</div>`
         : `<p style="font-size:12.5px;color:#94A3B8;margin-bottom:8px">Operações simuladas em execução seca (com emolumentos + slippage):</p>
-           ${papers.length ? papers.map((p) => `<div style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px;font-size:12.5px"><span><b>${p.ticker}</b> · ${p.dir.toUpperCase()} · Ent ${p.entrada} / Stop ${p.stop} / Alvo ${p.alvo}</span><span style="color:#FDE68A">${p.status}</span></div>`).join('') : '<p style="color:#94A3B8">Nenhum paper trade salvo ainda.</p>'}`;
+           ${papers.length ? papers.map((p) => `<div style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px;font-size:12.5px"><span><b>${p.ticker}</b> · ${p.dir.toUpperCase()} · Ent ${p.entrada} / Stop ${p.stop} / Alvo ${p.alvo}</span><span style="color:var(--gf-amb-tx,#FDE68A)">${p.status}</span></div>`).join('') : '<p style="color:#94A3B8">Nenhum paper trade salvo ainda.</p>'}`;
 
-      wrap.innerHTML = `<div style="width:min(760px,100%);max-height:90vh;overflow:auto;background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;color:#F8FAFC">
+      wrap.innerHTML = `<div style="width:min(760px,100%);max-height:90vh;overflow:auto;background:linear-gradient(180deg,rgb(var(--gf-nv3,22 30 46)/1),rgb(var(--gf-nv2,12 17 28)/1));border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;color:#F8FAFC">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
           <b style="font-size:16px">🧪 Mesa Quant Lab · Ferramentas Institucionais</b>
           <button type="button" id="ql-x" class="btn s" style="min-height:32px;padding:4px 10px">✕</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
-          ${[['tearsheet', '📊 QuantStats & Alfa'], ['backtest', '🔁 Backtest OOS'], ['stress', '💥 Stress Test Carteira'], ['bs', '⚙️ Black-Scholes Opções'], ['paper', '🧪 Paper Trade']].map(([k, l]) => `<button type="button" data-ql-aba="${k}" class="btn s" style="${aba === k ? 'background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.55);color:#FDE68A' : ''}">${l}</button>`).join('')}
+          ${[['tearsheet', '📊 QuantStats & Alfa'], ['backtest', '🔁 Backtest OOS'], ['stress', '💥 Stress Test Carteira'], ['bs', '⚙️ Black-Scholes Opções'], ['paper', '🧪 Paper Trade']].map(([k, l]) => `<button type="button" data-ql-aba="${k}" class="btn s" style="${aba === k ? 'background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.55);color:var(--gf-amb-tx,#FDE68A)' : ''}">${l}</button>`).join('')}
         </div>
         ${bodyHtml}
       </div>`;
@@ -470,7 +470,7 @@
             sigma: Number(wrap.querySelector('#ql-iv').value) / 100,
             hv: Number(wrap.querySelector('#ql-hv').value) / 100,
           });
-          if (res && out) out.innerHTML = `Preço justo: <b>R$ ${res.preco}</b> · Delta <b>${res.delta}</b> · Gamma <b>${res.gamma}</b> · Theta/dia <b>${res.thetaDia}</b> · Vega <b>${res.vega}</b><div style="margin-top:4px;color:#FDE68A">${res.leituraIv}</div>`;
+          if (res && out) out.innerHTML = `Preço justo: <b>R$ ${res.preco}</b> · Delta <b>${res.delta}</b> · Gamma <b>${res.gamma}</b> · Theta/dia <b>${res.thetaDia}</b> · Vega <b>${res.vega}</b><div style="margin-top:4px;color:var(--gf-amb-tx,#FDE68A)">${res.leituraIv}</div>`;
         };
         wrap.querySelectorAll('input,select').forEach((el) => el.addEventListener('input', recalc));
       }

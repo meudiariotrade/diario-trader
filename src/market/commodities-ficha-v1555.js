@@ -711,7 +711,7 @@
       else if (id === 'minerio_sgx') { valBrl = cot.preco * fx; unBrl = 'R$ / tonelada'; }
       else if (id === 'cobre') { valBrl = cot.preco * 2.20462 * fx; unBrl = 'R$ / kg'; }
       if (valBrl != null && Number.isFinite(valBrl)) {
-        parHtml = `<div class="cmd-card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><small style="color:#94a3b8;display:block">Paridade Estimada em Reais (USD/BRL ${nBr(fx, 4)})</small><b style="font-size:18px;color:#fbbf24">R$ ${nBr(valBrl, 2)}</b> <small style="color:#94a3b8">${esc(unBrl)}</small></div><small style="color:#64748b">Conversão matemática de referência (sem prêmio porto/frete)</small></div></div>`;
+        parHtml = `<div class="cmd-card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><small style="color:#94a3b8;display:block">Paridade Estimada em Reais (USD/BRL ${nBr(fx, 4)})</small><b style="font-size:18px;color:var(--gf-amb-tx,#fbbf24)">R$ ${nBr(valBrl, 2)}</b> <small style="color:#94a3b8">${esc(unBrl)}</small></div><small style="color:var(--gf-mut,#64748b)">Conversão matemática de referência (sem prêmio porto/frete)</small></div></div>`;
       }
     }
     const acoes = CMD_ACOES_1593[item.id] || [];

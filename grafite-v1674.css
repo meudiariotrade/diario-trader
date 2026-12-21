@@ -24,6 +24,10 @@
   --gf-amb-tx:var(--gf-tx);--gf-amb-bg:#e9e7e1;--gf-amb-veu:var(--gf-sel);--gf-amb-bd:var(--gf-bd-f);--gf-amb-sh:transparent;--gf-amb-ac:var(--gf-ac);
   --gf-bd-f:#4a4b52;
 }
+/* v1681: fundos e bordas azul-marinho das camadas antigas → cinza neutro, do mais fundo ao mais claro (só no escuro). */
+html.gf1674:not([data-v427-tema=claro]):root:not(#gf_a){
+  --gf-nv0:23 24 27;--gf-nv1:29 30 34;--gf-nv2:38 39 44;--gf-nv3:46 47 53;--gf-nv4:54 55 61;--gf-nvb:58 59 66;
+}
 /* ---------- Tokens: claro ---------- */
 html.gf1674[data-v427-tema=claro]:root:not(#gf_a){
   --gf-bg:#efeeea;--gf-l1:#f8f7f4;--gf-l2:#f1f0ec;--gf-l3:#e9e8e3;
@@ -101,3 +105,26 @@ html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(
 #hc1675 .hc-pe{margin-top:10px;padding-top:8px;border-top:1px solid var(--gf-bd,#34353b);color:var(--gf-mut,#8e9096);font-size:11px}
 #hc1675 .hc-pe b{color:var(--gf-tx2,#c9cacd);font-weight:650}
 @media (prefers-reduced-motion:reduce){#hc1675{transition:none}}
+
+/* ---------- v1681: ajustes de layout da auditoria (valem com ou sem o grafite) ---------- */
+/* Caixinha que estourava: a coluna crescia com o gráfico de dentro. */
+#app #ib1301{grid-template-columns:minmax(0,1fr)}
+#app #ib1301>*{min-width:0;max-width:100%}
+/* Botão com ícone colado no texto (Carteira: Markowitz e Histórico). */
+#app .org-pfextra>button{display:inline-flex;align-items:center;gap:6px}
+/* Aviso "tem trade sem foto": texto do botão sumia no branco. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body .v508-ontem button{background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:currentColor!important}
+@media (max-width:900px){
+  /* Área de toque de 40 px sem engordar o desenho (peso zero: não vence nenhuma regra existente). */
+  :where(#app button:not([role=tab]):not([role=tablist] *):not(.cqr *),#app summary){position:relative}
+  :where(#app button:not([role=tab]):not([role=tablist] *):not(.cqr *),#app summary)::after{content:"";position:absolute;inset:-4px 0}
+  /* Título do topo inteiro ("Financial Academy", "Imposto de renda"). */
+  #dt393-global-head .dt393-title{font-size:clamp(14px,4vw,17px)!important;letter-spacing:-.02em;text-overflow:ellipsis}
+}
+/* v1681: Financial Academy no mesmo grafite do app (as superfícies eram azul-marinho). O destaque âmbar dela fica. */
+html.gf1674 body :is(.fa-acad,.dt-est-interno,.dt397-studies){
+  --fa-bg:var(--gf-bg)!important;--fa-side:var(--gf-l1)!important;--fa-card:var(--gf-l1)!important;--fa-card2:var(--gf-l2)!important;
+  --fa-bd:var(--gf-bd)!important;--fa-bdt:var(--gf-bd-f)!important;--fa-tx:var(--gf-tx)!important;--fa-tx2:var(--gf-tx2)!important;--fa-mut:var(--gf-mut)!important;
+  --fa-hero:linear-gradient(var(--gf-l1),var(--gf-l1))!important;--fa-sombra:none!important}
+/* Faixa do modo demonstração: letra marrom sumia no cinza. */
+html.gf1674 body #wf-demo-banner,html.gf1674 body #wf-demo-banner a{color:var(--gf-tx)!important}

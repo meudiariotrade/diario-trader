@@ -627,7 +627,7 @@
       }
     } catch (_) {}
     const txt = String(tk || '?').replace(/[^A-Z0-9]/gi, '').slice(0, 2).toUpperCase() || '?';
-    return `<span class="mv16-logo" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;flex:0 0 ${sz}px;border-radius:50%;background:rgba(245,158,11,.18);color:#fbbf24;font-size:${Math.max(8, Math.floor(sz * 0.42))}px;font-weight:800;border:1px solid rgba(245,158,11,.35)">${E(txt)}</span>`;
+    return `<span class="mv16-logo" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;flex:0 0 ${sz}px;border-radius:50%;background:rgba(245,158,11,.18);color:var(--gf-amb-tx,#fbbf24);font-size:${Math.max(8, Math.floor(sz * 0.42))}px;font-weight:800;border:1px solid rgba(245,158,11,.35)">${E(txt)}</span>`;
   }
 
 
@@ -1033,7 +1033,7 @@
             </div>
           </div>
           ${faixa}
-          ${foco?.antiFomo?.esticado ? `<p style="margin:0 0 8px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:#fcd34d;font-size:12px">⚠ ${E(foco.antiFomo.motivo)}</p>` : ''}
+          ${foco?.antiFomo?.esticado ? `<p style="margin:0 0 8px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:var(--gf-amb-tx,#fcd34d);font-size:12px">⚠ ${E(foco.antiFomo.motivo)}</p>` : ''}
           ${renderNeuralSvg(foco)}
         </div>
         <div class="mv16-side">

@@ -21790,7 +21790,7 @@ function opcCard940(e) {
       </div>
       <div style="display:flex;gap:5px;align-items:center;flex-shrink:0">
         <span style="padding:2px 8px;border-radius:6px;font-size:11.5px;border:1px solid var(--bd);color:var(--mut)">${tipoLbl}</span>
-        <span style="padding:2px 8px;border-radius:6px;font-size:11.5px;border:1px solid rgba(201,166,107,.55);background:rgba(201,166,107,.14);color:var(--gold,#C9A66B);font-weight:700">${qtyLbl}</span>
+        <span style="padding:2px 8px;border-radius:6px;font-size:11.5px;border:1px solid rgba(201,166,107,.55);background:rgba(201,166,107,.14);color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:700">${qtyLbl}</span>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr auto;row-gap:6px;font-size:13px;padding-top:8px;border-top:1px solid var(--bd)">
@@ -23838,7 +23838,7 @@ function maChart(e) {
         .map((p, u) => (p == null ? null : r(u) + "," + n(p)))
         .filter(Boolean)
         .join(" ")}"/>`;
-  return `<svg viewBox="0 0 300 100" style="width:100%;margin-top:8px">${i(e.m200, "#e55d48", 1.4)}${i(e.m150, "#c89e51", 1.4)}${i(e.m50, "#cfaa66", 1.4)}${i(e.m20, "#80a7c9", 1.4)}${i(e.c, "var(--tx)", 1.8)}<circle cx="300" cy="${n(e.c[t - 1])}" r="3" fill="var(--tx)"/></svg><div class="sm mut">Preço · <span style="color:#80a7c9">MM20</span> · <span style="color:#cfaa66">MM50</span> · <span style="color:#c89e51">MM150</span> · <span style="color:#e55d48">MM200</span> · últimos ${t} pregões (o último ponto é o candle de hoje)</div>`;
+  return `<svg viewBox="0 0 300 100" style="width:100%;margin-top:8px">${i(e.m200, "#e55d48", 1.4)}${i(e.m150, "#c89e51", 1.4)}${i(e.m50, "#cfaa66", 1.4)}${i(e.m20, "#80a7c9", 1.4)}${i(e.c, "var(--tx)", 1.8)}<circle cx="300" cy="${n(e.c[t - 1])}" r="3" fill="var(--tx)"/></svg><div class="sm mut">Preço · <span style="color:#80a7c9">MM20</span> · <span style="color:var(--gf-amb-tx,#cfaa66)">MM50</span> · <span style="color:var(--gf-amb-tx,#c89e51)">MM150</span> · <span style="color:var(--gf-amb-tx,#e55d48)">MM200</span> · últimos ${t} pregões (o último ponto é o candle de hoje)</div>`;
 }
 function scPanel(e) {
   const t = SCD[e.s];
@@ -29659,7 +29659,7 @@ function mkPaint() {
         const catPill = isProv
           ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,.16);color:#34d399">Provento</span>'
           : (isFato ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(14,165,233,.16);color:#38bdf8">Fato relevante</span>' : "");
-        const tkPills = tks.map((tk) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#fbbf24">${esc(tk)}</span>`).join("");
+        const tkPills = tks.map((tk) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:var(--gf-amb-tx,#fbbf24)">${esc(tk)}</span>`).join("");
         const srcLabel = n.a ? `<span style="font-size:11px;font-weight:600;color:var(--mut)">${esc(n.a)}</span>` : "";
         const topRow = `<header style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">${mkNewsLogoBadge(n.a)}${srcLabel}${catPill}${tkPills}</header>`;
         const wTxt = mkNorm((n.t || "") + " " + (n.a || ""));
@@ -31890,7 +31890,7 @@ function rsAndamento(e, t) {
   return `<div class="sm" style="margin:8px 0 4px"><b>${i}</b> <span class="mut">· <b data-rs-t="${esc(t.criado)}">${rsMin(t.criado)}</b></span></div>
 <div style="height:6px;border-radius:3px;background:var(--bd);overflow:hidden"><div style="height:100%;width:${r}%;background:var(--ac);transition:width .4s"></div></div>
 <div class="sm mut" style="margin-top:6px">${a.palavras ? a.palavras.toLocaleString("pt-BR") + " palavras · " + rsPagTxt(a.paginas) + " de " + o : "Meta: " + o + " páginas"}${l ? " · faltam ~" + l + " min" : ""}</div>
-${t.erro ? `<div class="sm" style="margin-top:4px;color:#a57d34">Tentando de novo: ${esc(t.erro)}</div>` : ""}
+${t.erro ? `<div class="sm" style="margin-top:4px;color:var(--gf-amb-tx,#a57d34)">Tentando de novo: ${esc(t.erro)}</div>` : ""}
 ${a.prontas ? `<button class="btn s" style="margin-top:8px" data-ep="ler" data-id="${e.id}">📖 Ler o que já está pronto (${a.prontas} parte${a.prontas > 1 ? "s" : ""})</button>` : ""}
 <div class="sm mut" style="margin-top:6px">${t.local ? 'Geração local em andamento: mantenha a aba aberta.':'Pode fechar o app. '+rsPushHint()}</div>`;
 }
@@ -81494,7 +81494,7 @@ function jrPlHtml() {
                   timeZone: "America/Sao_Paulo",
                 })
               : "";
-          return `<article class="jrplit"><div class="jrchap" style="color:#e7614c">Plantão${s ? " · " + s : ""}${e.pais ? " · " + esc(e.pais) : ""}</div><h4>${esc(e.titulo)}</h4>${e.linha_fina ? `<div class="jrfina">${esc(e.linha_fina)}</div>` : ""}${jrNums(e.numeros)}
+          return `<article class="jrplit"><div class="jrchap" style="color:var(--gf-amb-tx,#e7614c)">Plantão${s ? " · " + s : ""}${e.pais ? " · " + esc(e.pais) : ""}</div><h4>${esc(e.titulo)}</h4>${e.linha_fina ? `<div class="jrfina">${esc(e.linha_fina)}</div>` : ""}${jrNums(e.numeros)}
 ${o ? `<div class="jrtxt">${glMarca(jrPar(e.texto))}</div><button class="jrler" data-jrab="${a}">Fechar</button>` : `<button class="jrler" data-jrab="${a}">Ler</button>`}</article>`;
         })
         .join("")}</section></div>`;
@@ -86175,7 +86175,7 @@ ${errBox}
 ${l.length ? `<details class="gsec"><summary style="cursor:pointer;min-height:44px"><b>3. Minhas regras pessoais</b> <span class="sm mut">(opcional · ${lOk}/${l.length} · toque para abrir)</span></summary><div style="margin-top:8px">${l.map((d) => i("data-gate-chk", d.id, d.t)).join("")}</div></details>` : ""}
 <details class="gsec"><summary style="cursor:pointer;min-height:44px"><b>4. Mentalidade</b> <span class="sm mut">(opcional · toque para abrir)</span></summary><div style="margin-top:8px">${GATE_MENT.map(([d, c]) => i("data-gcl", d, c)).join("")}</div></details>
 <div class="gdica sm">“${esc(s)}” <span class="mut">Psicologia Financeira, Celso Sant'Ana</span></div>
-${e.falta.length ? `<div class="sm" style="margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.5);background:rgba(201,166,107,.1);color:var(--gold,#C9A66B)"><b>Falta preencher (obrigatório):</b> ${e.falta.map((d) => esc(GATE_NOME[d] || d)).join(" · ")}</div>` : ""}</div>`;
+${e.falta.length ? `<div class="sm" style="margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(201,166,107,.5);background:rgba(201,166,107,.1);color:var(--gold,var(--gf-amb-tx,#C9A66B))"><b>Falta preencher (obrigatório):</b> ${e.falta.map((d) => esc(GATE_NOME[d] || d)).join(" · ")}</div>` : ""}</div>`;
 }
 {
   const e = gateHtml;
@@ -98448,7 +98448,7 @@ Dados do terminal agora:
         Ae = new Date(O[0] * 1e3),
         ge = ue(),
         je = (Ze) => (Ze && Ze[ne] != null ? g(Ze[ne], Ee) : "—");
-      return `<b>${F.iv === "1d" ? Ae.toLocaleDateString("pt-BR") : Ae.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> A ${g(O[1], Ee)} M ${g(O[2], Ee)} m ${g(O[3], Ee)} F <b class="${b(O[4] - O[1])}">${g(O[4], Ee)}</b> V ${y(O[5])}${ge.m9 ? ` <i style="color:#4dc388">9 ${je(F.m9)}</i>` : ""}${ge.m20 ? ` <i style="color:#86abcb">20 ${je(F.m20)}</i>` : ""}${ge.m50 ? ` <i style="color:#c9a156">50 ${je(F.m50)}</i>` : ""}${ge.m200 ? ` <i style="color:#c0bbb2">200 ${je(F.m200)}</i>` : ""}${ge.rsi ? ` <i style="color:#c9c5bc">RSI ${F.R[ne] != null ? g(F.R[ne], 1) : "—"}</i>` : ""}${ge.atr ? ` ATR ${je(F.A)}` : ""}`;
+      return `<b>${F.iv === "1d" ? Ae.toLocaleDateString("pt-BR") : Ae.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> A ${g(O[1], Ee)} M ${g(O[2], Ee)} m ${g(O[3], Ee)} F <b class="${b(O[4] - O[1])}">${g(O[4], Ee)}</b> V ${y(O[5])}${ge.m9 ? ` <i style="color:#4dc388">9 ${je(F.m9)}</i>` : ""}${ge.m20 ? ` <i style="color:#86abcb">20 ${je(F.m20)}</i>` : ""}${ge.m50 ? ` <i style="color:var(--gf-amb-tx,#c9a156)">50 ${je(F.m50)}</i>` : ""}${ge.m200 ? ` <i style="color:#c0bbb2">200 ${je(F.m200)}</i>` : ""}${ge.rsi ? ` <i style="color:#c9c5bc">RSI ${F.R[ne] != null ? g(F.R[ne], 1) : "—"}</i>` : ""}${ge.atr ? ` ATR ${je(F.A)}` : ""}`;
     }
     document.addEventListener("pointermove", (q) => {
       const L = q.target && q.target.dataset && q.target.dataset.g9hit;
@@ -109930,7 +109930,7 @@ Validação do app: atenção a ` +
         ee = 760,
         le = 60,
         Y = ee / V.length;
-      return `<svg class="pfsvg" viewBox="0 0 ${ee} ${le}" role="img" aria-label="volume">${V.map((q, L) => `<rect x="${(L * Y).toFixed(1)}" y="${(le - (q / ae) * (le - 4)).toFixed(1)}" width="${Math.max(1, Y - 1).toFixed(1)}" height="${((q / ae) * (le - 4)).toFixed(1)}" fill="#373a3f"/>`).join("")}</svg><div class="pfleg"><span><i style="background:#373a3f"></i>Volume</span></div>`;
+      return `<svg class="pfsvg" viewBox="0 0 ${ee} ${le}" role="img" aria-label="volume">${V.map((q, L) => `<rect x="${(L * Y).toFixed(1)}" y="${(le - (q / ae) * (le - 4)).toFixed(1)}" width="${Math.max(1, Y - 1).toFixed(1)}" height="${((q / ae) * (le - 4)).toFixed(1)}" fill="#373a3f"/>`).join("")}</svg><div class="pfleg"><span><i style="background:rgb(var(--gf-nv4,55 58 63)/1)"></i>Volume</span></div>`;
     }
     function N() {
       const V = e.form,
@@ -114975,7 +114975,7 @@ async function rpPrevia(e) {
       }
     } catch {
       t.innerHTML =
-        '<div style="padding:30px 10px;text-align:center;color:#6d737e;font-size:14px">PDF pronto. A prévia não abriu aqui, mas o arquivo está certo: toque em "Salvar / compartilhar".</div>';
+        '<div style="padding:30px 10px;text-align:center;color:var(--gf-mut,#6d737e);font-size:14px">PDF pronto. A prévia não abriu aqui, mas o arquivo está certo: toque em "Salvar / compartilhar".</div>';
     }
 }
 {

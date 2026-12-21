@@ -24,9 +24,17 @@
     if (/border|outline|column-rule/.test(prop)) return 'bd';
     return '';
   }
+  /** Azul-marinho de fundo/borda: mesma regra usada nas folhas .css (o tom sai de --gf-nv0…4, --gf-nvb). */
+  function marinho(r, g, b) { return Math.max(r, g, b) <= 76 && b - r >= 5 && b >= g && g - r >= -2 && b >= 12; }
+  /** Texto cinza-azulado escuro (#64748B e parentes): apagava no fundo novo. */
+  function ardosia(r, g, b) { const m = Math.max(r, g, b); return m >= 70 && m <= 150 && b - r >= 8 && b - r <= 50 && b >= g && g >= r; }
+  const nivel = (m) => (m <= 16 ? 0 : m <= 26 ? 1 : m <= 38 ? 2 : m <= 52 ? 3 : 4);
   function converte(prop, valor) {
     if (valor.includes('--gf-')) return valor;
     return valor.replace(COR, (txt, r, g, b, a) => {
+      if (/^background|border|outline/.test(prop) && marinho(+r, +g, +b) && (a == null || +a > 0))
+        return 'rgb(var(--gf-nv' + (/^background/.test(prop) ? nivel(Math.max(+r, +g, +b)) : 'b') + ',' + r + ' ' + g + ' ' + b + ')/' + (a == null ? 1 : +a) + ')';
+      if (/^(color|-webkit-text-fill-color)$/.test(prop) && ardosia(+r, +g, +b) && (a == null || +a >= 0.5)) return 'var(--gf-mut,' + txt + ')';
       const k = ambar(+r, +g, +b) ? tipo(prop, +r, +g, +b, a == null ? 1 : +a) : '';
       return k ? 'var(--gf-amb-' + k + ',' + txt + ')' : txt;
     });
@@ -56,5 +64,6 @@
   const agenda = () => { if (!pedido) pedido = w.requestAnimationFrame(() => { pedido = 0; folhas(); }); };
   folhas();
   new MutationObserver(agenda).observe(d.head, { childList: true, subtree: true, characterData: true });
-  w.DiarioGrafite = Object.freeze({ ligado: true, converte, ambar, folhas, versao: 1681 });
+  w.addEventListener('diario:render', agenda); /* módulos que põem o <style> fora do <head> */
+  w.DiarioGrafite = Object.freeze({ ligado: true, converte, ambar, marinho, folhas, versao: 1681 });
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

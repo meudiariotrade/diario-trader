@@ -1839,7 +1839,7 @@ function opcCard940(e) {
       </div>
       <div style="display:flex;gap:5px;align-items:center;flex-shrink:0">
         <span style="padding:2px 8px;border-radius:6px;font-size:11.5px;border:1px solid var(--bd);color:var(--mut)">${tipoLbl}</span>
-        <span style="padding:2px 8px;border-radius:6px;font-size:11.5px;border:1px solid rgba(201,166,107,.55);background:rgba(201,166,107,.14);color:var(--gold,#C9A66B);font-weight:700">${qtyLbl}</span>
+        <span style="padding:2px 8px;border-radius:6px;font-size:11.5px;border:1px solid rgba(201,166,107,.55);background:rgba(201,166,107,.14);color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:700">${qtyLbl}</span>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr auto;row-gap:6px;font-size:13px;padding-top:8px;border-top:1px solid var(--bd)">
@@ -3887,7 +3887,7 @@ function maChart(e) {
         .map((p, u) => (p == null ? null : r(u) + "," + n(p)))
         .filter(Boolean)
         .join(" ")}"/>`;
-  return `<svg viewBox="0 0 300 100" style="width:100%;margin-top:8px">${i(e.m200, "#e55d48", 1.4)}${i(e.m150, "#c89e51", 1.4)}${i(e.m50, "#cfaa66", 1.4)}${i(e.m20, "#80a7c9", 1.4)}${i(e.c, "var(--tx)", 1.8)}<circle cx="300" cy="${n(e.c[t - 1])}" r="3" fill="var(--tx)"/></svg><div class="sm mut">Preço · <span style="color:#80a7c9">MM20</span> · <span style="color:#cfaa66">MM50</span> · <span style="color:#c89e51">MM150</span> · <span style="color:#e55d48">MM200</span> · últimos ${t} pregões (o último ponto é o candle de hoje)</div>`;
+  return `<svg viewBox="0 0 300 100" style="width:100%;margin-top:8px">${i(e.m200, "#e55d48", 1.4)}${i(e.m150, "#c89e51", 1.4)}${i(e.m50, "#cfaa66", 1.4)}${i(e.m20, "#80a7c9", 1.4)}${i(e.c, "var(--tx)", 1.8)}<circle cx="300" cy="${n(e.c[t - 1])}" r="3" fill="var(--tx)"/></svg><div class="sm mut">Preço · <span style="color:#80a7c9">MM20</span> · <span style="color:var(--gf-amb-tx,#cfaa66)">MM50</span> · <span style="color:var(--gf-amb-tx,#c89e51)">MM150</span> · <span style="color:var(--gf-amb-tx,#e55d48)">MM200</span> · últimos ${t} pregões (o último ponto é o candle de hoje)</div>`;
 }
 function scPanel(e) {
   const t = SCD[e.s];

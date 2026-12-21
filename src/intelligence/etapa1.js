@@ -17,7 +17,7 @@
         const titulo=m[1].replace(/\*\*/g,'').trim();
         const corpo=md(m[2].trim()).replace(/\n/g,'<br>');
         return '<div style="margin:0 0 12px;padding:9px 12px;border-left:2px solid rgba(201,166,107,.65);background:rgba(201,166,107,.05);border-radius:0 8px 8px 0">'+
-          '<div style="font-weight:700;font-size:13.5px;letter-spacing:.01em;color:var(--gold,#C9A66B);margin-bottom:4px">'+titulo+'</div>'+
+          '<div style="font-weight:700;font-size:13.5px;letter-spacing:.01em;color:var(--gold,var(--gf-amb-tx,#C9A66B));margin-bottom:4px">'+titulo+'</div>'+
           '<div style="font-size:14.5px;line-height:1.65">'+corpo+'</div></div>';
       }
       if(/^(?:[-•*]\s+)/m.test(p)){
@@ -67,7 +67,7 @@
     dialog.id = 'conselho-ia-resposta';
     dialog.setAttribute('aria-labelledby','conselho-ia-titulo');
     dialog.style.cssText = 'width:min(94vw,600px);max-height:84dvh;overflow:auto;background:var(--ui-surface,#141414);color:#ECE7DD;border:1px solid rgba(201,166,107,.45);border-radius:6px;padding:20px';
-    dialog.innerHTML = '<h2 id="conselho-ia-titulo" style="margin:0 0 12px;font-size:16px;letter-spacing:.03em;color:var(--gold,#C9A66B);font-family:Georgia,serif"></h2><div role="status" style="font-size:14.5px;line-height:1.65;margin-bottom:12px"></div><p class="mut sm">Usa os números da ficha e, quando disponíveis, percentuais agregados da carteira e dados macro. Auditoria de carteira e Anti-Tilt usam também resumo agregado local de metas ou histórico operacional (30 dias), sem notas ou fotos. Cada aprofundamento é uma nova consulta.</p><div data-ia950-follow style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" hidden><button type="button" class="btn s" data-f950="pior" style="font-size:12px;min-height:40px;padding:4px 9px">Pior cenário</button><button type="button" class="btn s" data-f950="selic" style="font-size:12px;min-height:40px;padding:4px 9px">Comparar c/ Selic</button><button type="button" class="btn s" data-f950="saida" style="font-size:12px;min-height:40px;padding:4px 9px">Gatilho de saída</button></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" type="button" data-ia1010-books>Aplicar livros (enviar até 2 trechos à IA)</button><button class="btn s" type="button" data-ia950-retry hidden>Tentar novamente</button> <button class="btn s" type="button" data-ia950-close>Fechar</button></div>';
+    dialog.innerHTML = '<h2 id="conselho-ia-titulo" style="margin:0 0 12px;font-size:16px;letter-spacing:.03em;color:var(--gold,var(--gf-amb-tx,#C9A66B));font-family:Georgia,serif"></h2><div role="status" style="font-size:14.5px;line-height:1.65;margin-bottom:12px"></div><p class="mut sm">Usa os números da ficha e, quando disponíveis, percentuais agregados da carteira e dados macro. Auditoria de carteira e Anti-Tilt usam também resumo agregado local de metas ou histórico operacional (30 dias), sem notas ou fotos. Cada aprofundamento é uma nova consulta.</p><div data-ia950-follow style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" hidden><button type="button" class="btn s" data-f950="pior" style="font-size:12px;min-height:40px;padding:4px 9px">Pior cenário</button><button type="button" class="btn s" data-f950="selic" style="font-size:12px;min-height:40px;padding:4px 9px">Comparar c/ Selic</button><button type="button" class="btn s" data-f950="saida" style="font-size:12px;min-height:40px;padding:4px 9px">Gatilho de saída</button></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" type="button" data-ia1010-books>Aplicar livros (enviar até 2 trechos à IA)</button><button class="btn s" type="button" data-ia950-retry hidden>Tentar novamente</button> <button class="btn s" type="button" data-ia950-close>Fechar</button></div>';
     const retry = dialog.querySelector('[data-ia950-retry]');
     const close = dialog.querySelector('[data-ia950-close]');
     const followBar = dialog.querySelector('[data-ia950-follow]');
@@ -441,7 +441,7 @@
   function estudo(e) {
     const lig=ligar(e);
     const chips=lig.length?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+lig.map(l=>'<button type="button" class="btn s" data-intel-ticker="'+escape(l.tk)+'" style="min-height:28px;padding:3px 9px;font-size:11.5px">'+escape(l.tk)+'</button>').join('')+'</div>':'';
-    const detalhes=lig.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold,#C9A66B);font-weight:600">Ver impacto nos ativos ('+lig.length+') e laboratório</summary>'+
+    const detalhes=lig.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:600">Ver impacto nos ativos ('+lig.length+') e laboratório</summary>'+
       '<ul class="i833-lig" style="margin-top:6px">'+lig.map(l=>'<li'+(l.tipo==='hipotese'?' class="i852-hip"':'')+'><b>'+escape(l.tk)+'</b> <span>'+escape(l.porque)+'</span></li>').join('')+'</ul>'+
       '<button type="button" class="i833-lab" data-intel-study="'+escape(e.id)+'">Abrir no laboratório</button></details>'
       :'<button type="button" class="i833-lab" style="margin-top:6px" data-intel-study="'+escape(e.id)+'">Abrir no laboratório</button>';
@@ -558,7 +558,7 @@
       (winPts?' · <b>WIN teórico:</b> <b>'+winPts.toLocaleString('pt-BR')+' pts</b>':'')+
       (ewzBrl!=null?' · <b>EWZ em R$:</b> <b class="'+cor(ewzBrl)+'">'+pct(ewzBrl)+'</b>':'')+
       ' · Dólar: <b>'+brl(fx)+'</b></p>'+
-      '<details style="margin-top:6px"><summary class="sm" style="cursor:pointer;color:var(--accent,#C9A66B)">Ver preço teórico das ações (Paridade de ADRs · '+linhas.length+' ativos)</summary>'+
+      '<details style="margin-top:6px"><summary class="sm" style="cursor:pointer;color:var(--accent,var(--gf-amb-tx,#C9A66B))">Ver preço teórico das ações (Paridade de ADRs · '+linhas.length+' ativos)</summary>'+
       '<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:1px solid rgba(255,255,255,.1)"><th style="text-align:left;padding:4px 6px">Ação (ADR)</th><th style="text-align:right;padding:4px 6px">Fech. B3</th><th style="text-align:right;padding:4px 6px">Teórico</th><th style="text-align:right;padding:4px 6px">Gap</th></tr></thead><tbody>'+trs+'</tbody></table></div>'+
       '<p class="mut sm" style="margin:6px 0 0">Cálculo: <b>(ADR em US$ ÷ equivalência) × USD/BRL</b> vs fechamento B3 ('+(comB3?'fechamento oficial':'variação ADR+dólar')+'). PETR4 ajustada pelo spread PETR4/PETR3 sobre PBR.</p></details></div>';
   }
@@ -1112,7 +1112,7 @@
   function aureaPulsoV1027(pulso,m){
     const ab=pulso.abertos||(typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora():{b3Aberto:true,usAberto:true,futurosAberto:true,criptoAberto:true,ewzAdrsAbertos:true,apenasCripto:false,abertos:['B3','NYSE/Nasdaq','Futuros EUA','Cripto 24/7']});
     const riskTit=pulso.riskContext==='Cripto 24/7'?'Humor (Cripto 24/7)':pulso.riskContext==='Futuros EUA & Cripto'?'Humor (Futuros & Cripto)':'Humor Global (Abertos)';
-    const riskBar=pulso.riskScore!=null?'<div class="sm dt987-risk"><span>🧭 '+riskTit+': <b style="color:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'">'+escape(pulso.riskLabel)+'</b></span><span style="display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums"><span style="display:inline-block;width:72px;height:6px;border-radius:99px;background:rgba(128,128,128,.22);overflow:hidden"><i style="display:block;height:100%;width:'+Math.round((pulso.riskScore+100)/2)+'%;background:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'"></i></span><b>'+(pulso.riskScore>0?'+':'')+pulso.riskScore+'</b></span></div>':'';
+    const riskBar=pulso.riskScore!=null?'<div class="sm dt987-risk"><span>🧭 '+riskTit+': <b style="color:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'var(--gf-amb-tx,#C9A66B)')+'">'+escape(pulso.riskLabel)+'</b></span><span style="display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums"><span style="display:inline-block;width:72px;height:6px;border-radius:99px;background:rgba(128,128,128,.22);overflow:hidden"><i style="display:block;height:100%;width:'+Math.round((pulso.riskScore+100)/2)+'%;background:'+(pulso.riskScore>=25?'#10B981':pulso.riskScore<=-25?'#EF4444':'#C9A66B')+'"></i></span><b>'+(pulso.riskScore>0?'+':'')+pulso.riskScore+'</b></span></div>':'';
     const divLine=pulso.divergencia?'<p class="sm" style="margin:6px 0;padding:7px 9px;border-radius:8px;border:1px solid rgba(201,166,107,.45);background:rgba(201,166,107,.09)">'+escape(pulso.divergencia)+'</p>':'';
     const mkGrp=(tit,arr)=>arr.length?'<div class="dt987-grp"><span class="dt987-gtit">'+tit+'</span><div class="dt987-chips">'+arr.map(x=>'<span class="dt987-pill '+(x.d1>0?'pos':x.d1<0?'neg':'')+'"><span>'+escape(x.n)+((x.n==='Brent'&&x.quoteStatus==='referencia_anterior'||x.n==='SGX FEF2!'&&x.quoteStatus==='referencia_mensal')?' (ref.)':'')+(x.sessao==='LAST_CLOSE'?' · fech.':x.sessao==='DELAYED'?' · atraso':x.sessao==='UNAVAILABLE'?' · s/ horário':'')+'</span><b>'+sinalNum(x.d1)+'</b></span>').join('')+'</div></div>':'';
     const doisMkts=(pulso.br.length||pulso.us.length||pulso.futuros?.length||pulso.cripto.length)?'<div class="dt987-pulso">'+
@@ -2107,7 +2107,7 @@
         const histHtml=state.radioHistAberto?('<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(201,166,107,.2)">'+
           (hist.length?hist.slice(0,6).map((h,idx)=>
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.12)">'+
-              '<div style="min-width:0;flex:1"><div class="sm" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.programaNome||'Rádio')+' · '+escape(h.hora||'')+(h.usaSchwartz?' · <span style="color:#C9A66B">🧠 Schwartz</span>':'')+'</div>'+
+              '<div style="min-width:0;flex:1"><div class="sm" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.programaNome||'Rádio')+' · '+escape(h.hora||'')+(h.usaSchwartz?' · <span style="color:var(--gf-amb-tx,#C9A66B)">🧠 Schwartz</span>':'')+'</div>'+
               '<div class="mut sm" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escape(h.manchete||'')+'</div></div>'+
               '<button type="button" class="btn s" data-aurea-replay="'+idx+'" style="padding:3px 8px;font-size:11px;flex-shrink:0">▶ Ouvir</button>'+
             '</div>'
@@ -2116,7 +2116,7 @@
         const playerCard='<div data-radio-player="1" style="margin:10px 0;padding:11px 12px;border-radius:12px;border:1px solid '+(aoVivo?'rgba(239,68,68,.45)':'rgba(201,166,107,.38)')+';background:'+(aoVivo?'rgba(239,68,68,.06)':'rgba(201,166,107,.06)')+'">'+
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+
             '<span style="font-size:11px;font-weight:800;letter-spacing:.05em;color:'+badgeCor+'">'+badgeTxt+' · RÁDIO DO PREGÃO 2.0</span>'+
-            '<span class="mut sm" style="font-size:11.5px">'+(swHoje.lista.length?'<span style="color:#C9A66B;font-weight:700;margin-right:6px">'+(swHoje.plantaoElegivel?'⚡ Plantão Schwartz':'🧠 Schwartz ('+swHoje.lista.length+')')+'</span>':'')+'🎙️ '+escape(vozMeta.label)+'</span>'+
+            '<span class="mut sm" style="font-size:11.5px">'+(swHoje.lista.length?'<span style="color:var(--gf-amb-tx,#C9A66B);font-weight:700;margin-right:6px">'+(swHoje.plantaoElegivel?'⚡ Plantão Schwartz':'🧠 Schwartz ('+swHoje.lista.length+')')+'</span>':'')+'🎙️ '+escape(vozMeta.label)+'</span>'+
           '</div>'+
           '<div style="font-size:13.5px;font-weight:700;margin-bottom:2px">'+escape(progMeta.nome)+'</div>'+
           '<div class="mut sm" style="font-size:12px;margin-bottom:8px">'+escape(state.radioManchete||progMeta.desc)+'</div>'+
@@ -2126,7 +2126,7 @@
             '<span data-radio-time="1" class="mut sm" style="font-size:11px;font-variant-numeric:tabular-nums;min-width:68px;text-align:right">'+fmtTempoRadio(state.radioCur)+' / '+fmtTempoRadio(state.radioDur)+'</span>'+
           '</div>'+
           '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
-            '<button type="button" class="btn s" data-aurea-ouvir="'+ed+'" style="font-weight:700;'+(aoVivo?'border-color:#EF4444;color:#EF4444':'border-color:#C9A66B')+'">'+(state.radioBusy?'⏳ Sintonizando…':state.falando?'⏹ Encerrar':'🎙️ Iniciar Transmissão')+'</button>'+
+            '<button type="button" class="btn s" data-aurea-ouvir="'+ed+'" style="font-weight:700;'+(aoVivo?'border-color:#EF4444;color:#EF4444':'border-color:var(--gf-amb-tx,#C9A66B)')+'">'+(state.radioBusy?'⏳ Sintonizando…':state.falando?'⏹ Encerrar':'🎙️ Iniciar Transmissão')+'</button>'+
             (state.falando?'<button type="button" class="btn s" data-aurea-pausar="1"'+(state.radioEsperaToque?' style="font-weight:700;border-color:#10B981;color:#10B981"':'')+'>'+(state.radioEsperaToque?'▶ Tocar':state.pausado?'▶ Retomar':'⏸ Pausar')+'</button>':'')+
             (state.radioRoteiro&&!state.radioBusy?'<button type="button" class="btn s" data-aurea-replay="atual" title="Ouvir novamente sem gerar novo roteiro">🔁 Ouvir novamente</button>':'')+
             '<button type="button" class="btn s" data-aurea-formato="1" title="Alternar entre Boletim curto e Programa completo">📻 '+fmtNome+'</button>'+
@@ -2136,7 +2136,7 @@
             '<button type="button" class="btn s" data-aurea-tg="'+ed+'"'+(state.radioTgStatus==='enviando'?' disabled':'')+' title="'+escape(state.radioTgErro||'Enviar o áudio desta edição para o Telegram')+'" style="'+(state.radioTgStatus==='ok'?'border-color:#10B981;color:#10B981':state.radioTgStatus==='erro'?'border-color:#EF4444;color:#EF4444':'')+'">'+(state.radioTgStatus==='enviando'?'⏳ Enviando…':state.radioTgStatus==='ok'?'✓ No Telegram':state.radioTgStatus==='erro'?'⚠️ Tentar Telegram':'✈️ Telegram')+'</button>'+
             '<button type="button" class="btn s" data-aurea-hist="1">🕒 Histórico'+(hist.length?' ('+hist.length+')':'')+'</button>'+
           '</div>'+
-          (state.radioErro?'<p class="mut sm" data-radio-erro="1" style="margin:6px 0 0;color:#F59E0B">'+escape(state.radioErro)+'</p>':'')+
+          (state.radioErro?'<p class="mut sm" data-radio-erro="1" style="margin:6px 0 0;color:var(--gf-amb-tx,#F59E0B)">'+escape(state.radioErro)+'</p>':'')+
           (state.radioEsperaToque?'<p class="mut sm" style="margin:6px 0 0;color:#10B981">Áudio pronto. Toque em ▶ Tocar.</p>':'')+
           (state.radioTgStatus==='erro'&&state.radioTgErro?'<p class="mut sm" style="margin:6px 0 0;color:#EF4444">'+escape(state.radioTgErro)+'</p>':'')+
           (state.radioVerRoteiro&&state.radioRoteiro?'<p class="mut sm" style="margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(201,166,107,.2);line-height:1.58">'+escape(state.radioRoteiro)+'</p>':'')+
@@ -2144,7 +2144,7 @@
           (()=>{try{return w.DiarioRadioHipoteses?.html?.()||'';}catch(_){return '';}})()+
         '</div>';
         return '<div style="margin:10px 0 8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn s" data-aurea-resumao="'+ed+'"'+(state.resumaoBusy?' disabled aria-busy="true"':'')+'>'+(state.resumaoBusy?'Gerando resumão…':info.cta)+'</button>'+
-          '<button type="button" class="btn s" data-aurea-foco="1" style="'+(state.modoFoco?'border-color:#C9A66B;color:#C9A66B;font-weight:700':'')+'">'+(state.modoFoco?'🎯 Foco ON':'🎯 Modo Foco')+'</button></div>'+playerCard;
+          '<button type="button" class="btn s" data-aurea-foco="1" style="'+(state.modoFoco?'border-color:#C9A66B;color:var(--gf-amb-tx,#C9A66B);font-weight:700':'')+'">'+(state.modoFoco?'🎯 Foco ON':'🎯 Modo Foco')+'</button></div>'+playerCard;
       })()+
       (state.resumaoEd===ed&&state.resumaoHtml?'<div data-aurea-resumo-gerado style="margin:12px 0 6px;padding-top:12px;border-top:1px solid rgba(201,166,107,.28)">'+state.resumaoHtml+'</div>':'')+
       (state.modoFoco?'':'<details><summary>Fatos publicados, hipóteses e fontes · '+mine.length+' ligados aos seus ativos</summary>'+
@@ -2542,7 +2542,7 @@
         });
         const j=await res.json().catch(()=>({}));
         if(!res.ok||!j.ok||!j.text)throw Error(j.error||'A IA não conseguiu gerar o texto agora.');
-        state.resumaoHtml='<div style="margin-bottom:10px;font-size:12.5px;color:var(--gold,#C9A66B);font-weight:700;letter-spacing:.02em">✦ RESUMÃO DA ÁUREA</div>'+
+        state.resumaoHtml='<div style="margin-bottom:10px;font-size:12.5px;color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:700;letter-spacing:.02em">✦ RESUMÃO DA ÁUREA</div>'+
           formatarTextoEditorial(j.text);
       }catch(err){
         const stale=state.mercado?.atualizadoEm?'Último registro: '+when(state.mercado.atualizadoEm)+'.':'Sem carimbo de atualização.';
@@ -2558,7 +2558,7 @@
           '3) Agenda Crítica BR/EUA\n'+(agEvs.length?agEvs.map(x=>'• '+x).join('\n'):'Nenhum evento de alto impacto nos próximos horários. Acompanhe o fluxo técnico e as manchetes corporativas.'),
           '4) Plano Prático e Riscos\nEvite operar nos 10 minutos anteriores a dados de alto impacto.'+alsTxt+(meus.length?' Ativos no seu radar: **'+meus.slice(0,6).join(', ')+'**.':'')
         ];
-        state.resumaoHtml='<div style="margin-bottom:10px"><div style="font-size:13px;font-weight:700;color:var(--gold,#C9A66B)">✦ Resumão Local · Leitura Direta dos Mercados Abertos</div>'+
+        state.resumaoHtml='<div style="margin-bottom:10px"><div style="font-size:13px;font-weight:700;color:var(--gold,var(--gf-amb-tx,#C9A66B))">✦ Resumão Local · Leitura Direta dos Mercados Abertos</div>'+
           '<div class="mut sm" style="margin-top:2px">'+escape(String(err?.message||'IA indisponível').slice(0,140))+' · '+escape(stale)+'</div></div>'+
           formatarTextoEditorial(blocos.join('\n\n'));
       }finally{

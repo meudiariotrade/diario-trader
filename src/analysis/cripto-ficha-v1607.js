@@ -117,7 +117,7 @@
         if (h) return h;
       }
     } catch (_) {}
-    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:rgba(245,158,11,.18);color:#fbbf24;font-size:11px;font-weight:800;border:1px solid rgba(245,158,11,.35)">${E(coin.slice(0, 2))}</span>`;
+    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:rgba(245,158,11,.18);color:var(--gf-amb-tx,#fbbf24);font-size:11px;font-weight:800;border:1px solid rgba(245,158,11,.35)">${E(coin.slice(0, 2))}</span>`;
   }
 
   async function carregarBinance() {
@@ -214,7 +214,7 @@
           <button type="button" class="cf16-back" data-cf-close>← Voltar</button>
           ${logoHtml(coin)}
           <div style="min-width:0">
-            <div class="cf16-tit">${E(coin)} <span style="font-size:11px;font-weight:700;color:#fbbf24;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.35);padding:1px 6px;border-radius:6px">CRIPTO 24/7</span></div>
+            <div class="cf16-tit">${E(coin)} <span style="font-size:11px;font-weight:700;color:var(--gf-amb-tx,#fbbf24);background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.35);padding:1px 6px;border-radius:6px">CRIPTO 24/7</span></div>
             <div class="cf16-sub">${E(meta.nome)} · ${E(ST.par)}</div>
           </div>
         </div>

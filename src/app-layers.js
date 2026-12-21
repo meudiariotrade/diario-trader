@@ -3442,7 +3442,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         const pl=window.DiarioPlacarAurea?.resumo?.(M?.por),plTxt=pl&&pl.acertos+pl.erros>0?'Placar desta lente: '+pl.acertos+' acerto(s), '+pl.erros+' erro(s)'+(pl.abertos?', '+pl.abertos+' em aberto':''):'';
         const rot={favoravel:["Favorável","#067647"],desfavoravel:["Desfavorável","#b91c1c"],aguardar:["Aguardar","#b45309"],inconclusivo:["Inconclusivo","#475569"]}[v.decisao]||["Leitura","#475569"];
         const f=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:2});
-        return '<section class="wf-chat-parecer" data-aurea-veredito style="border-left:3px solid '+rot[1]+';padding-left:10px"><b style="color:'+rot[1]+'">Veredito · '+rot[0]+(v.direcao?' · viés de '+s(v.direcao):'')+'</b><p>'+s(v.texto)+'</p>'+((v.gatilho_preco||v.invalidacao_preco)?'<p style="font-variant-numeric:tabular-nums">'+(v.gatilho_preco?'Gatilho R$ '+f(v.gatilho_preco):'')+(v.gatilho_preco&&v.invalidacao_preco?' · ':'')+(v.invalidacao_preco?'Invalida em R$ '+f(v.invalidacao_preco):'')+'</p>':'')+(v.aviso?'<p style="color:#b45309">'+s(v.aviso)+'</p>':'')+(plTxt?'<small>'+s(plTxt)+'</small>':'')+'</section>';
+        return '<section class="wf-chat-parecer" data-aurea-veredito style="border-left:3px solid '+rot[1]+';padding-left:10px"><b style="color:'+rot[1]+'">Veredito · '+rot[0]+(v.direcao?' · viés de '+s(v.direcao):'')+'</b><p>'+s(v.texto)+'</p>'+((v.gatilho_preco||v.invalidacao_preco)?'<p style="font-variant-numeric:tabular-nums">'+(v.gatilho_preco?'Gatilho R$ '+f(v.gatilho_preco):'')+(v.gatilho_preco&&v.invalidacao_preco?' · ':'')+(v.invalidacao_preco?'Invalida em R$ '+f(v.invalidacao_preco):'')+'</p>':'')+(v.aviso?'<p style="color:var(--gf-amb-tx,#b45309)">'+s(v.aviso)+'</p>':'')+(plTxt?'<small>'+s(plTxt)+'</small>':'')+'</section>';
       }
       function dossieAureaV1048(){
         // Card expansível de Raio-X removido da interface (v1061); cálculos preservados em E.dossie_v1048.
@@ -32957,8 +32957,8 @@ try {
           '" style="min-height:44px" data-v789-mode="' + key + '" aria-pressed="' + ((p.mods||[]).includes(key)) + '">' + label + '</button>').join("") + '</div>';
       return '<details id="v789-plano" data-v789-day="' + esc789(data) + '" class="v789-plano" ' +
         (planoAberto789 ? 'open ' : '') +
-        'style="background:var(--dt-s1);border-top:1px solid #1E232E;border-bottom:1px solid #1E232E;padding:12px 14px;color:inherit">' +
-        '<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;color:#D4A017;font-weight:700">Editar preparação do dia <span>' +
+        'style="background:var(--dt-s1);border-top:1px solid rgb(var(--gf-nvb,30 35 46)/1);border-bottom:1px solid rgb(var(--gf-nvb,30 35 46)/1);padding:12px 14px;color:inherit">' +
+        '<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;color:var(--gf-amb-tx,#D4A017);font-weight:700">Editar preparação do dia <span>' +
         (dia.ckok ? 'Concluída' : lack.length ? lack.length + ' pendência(s)' : 'Pronto para concluir') + '</span></summary>' +
         '<div class="g2" style="margin-top:10px;gap:8px">' +
         field("metaDia","Meta diária (R$)",dv("metaDia",dia.metaDia)) +
@@ -33366,7 +33366,7 @@ try {
           const isC = !!g.crit;
           const controls = chkOrg932
             ? `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0"><button type="button" data-chk932-crit="${b(g.id)}" title="Marcar como crítica (trava)" style="min-height:40px;padding:2px 7px;border-radius:6px;border:1px solid ${isC ? "rgba(201,166,107,.65)" : "var(--bd)"};background:${isC ? "rgba(201,166,107,.16)" : "transparent"};color:${isC ? "var(--gold,#C9A66B)" : "var(--mut)"};font-size:12px;cursor:pointer">★</button><select class="v1458-fase" data-dt393-rule-phase="${b(g.id)}" aria-label="Fase da regra"><option value="pre" ${at(g) === "pre" ? "selected" : ""}>Pré</option><option value="during" ${at(g) === "during" ? "selected" : ""}>Durante</option><option value="post" ${at(g) === "post" ? "selected" : ""}>Pós</option></select><button type="button" data-chk932-del="${b(g.id)}" aria-label="Apagar regra" style="min-height:28px;padding:2px 7px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--mut);font-size:12px;cursor:pointer">✕</button></div>`
-            : (isC ? `<span title="Regra crítica (trava)" style="color:var(--gold,#C9A66B);font-size:12px;flex-shrink:0">★</span>` : "");
+            : (isC ? `<span title="Regra crítica (trava)" style="color:var(--gold,var(--gf-amb-tx,#C9A66B));font-size:12px;flex-shrink:0">★</span>` : "");
           return `<div class="dt393-checkitem v4-check" data-rule-phase="${at(g)}" ${at(g) !== H ? "hidden" : ""} style="gap:8px"><label style="flex:1"><input type="checkbox" data-chk="${b(g.id)}" ${A[g.id] ? "checked" : ""}/><span>${b(g.t)}</span></label>${controls}</div>`;
         }).join(""),
         orgBar932 = chkOrg932
@@ -33376,7 +33376,7 @@ try {
                 <label style="display:flex;align-items:center;gap:4px;font-size:12px;margin:0;cursor:pointer"><input type="checkbox" data-chk932-ncrit> ★ Crítica</label>
                 <button type="button" class="btn s" data-chk932-add="${H}" style="min-height:36px">+ Adicionar</button>
               </div>
-              <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold,#C9A66B);font-weight:600">Modelos prontos por estilo (1 clique)</summary>
+              <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:600">Modelos prontos por estilo (1 clique)</summary>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${Object.entries(CHK_MOD932).map(([k, m]) => `<button type="button" class="btn s" data-chk932-mod="${k}" style="min-height:40px;font-size:12px">+ ${b(m.nome)}</button>`).join("")}</div>
                 <p class="sm mut" style="margin:6px 0 0;font-size:11.5px">Adiciona apenas itens que você ainda não tem (não apaga suas regras atuais).</p>
               </details>
@@ -33928,7 +33928,7 @@ try {
         ].filter(Boolean).join("\n");
         window.__dt950RxPrompt = "Analise este Raio-X de execução de trades no Profit, aponte exatamente onde o dinheiro está vazando e proponha 3 regras curtas e objetivas para colocar no Checklist (sem citar livros nem clichês):\n" + resumoIA950;
         const btnIA = `<div style="margin-top:10px"><button type="button" class="btn s" data-dt978-ia="rx" style="font-size:12.5px;min-height:40px">✦ Diagnosticar sangramento com Munger</button></div>`;
-        return `<details class="v4-card" style="margin-top:12px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,#C9A66B)">🩸 Raio-X de Sangramento (${todos.length} trades)</summary><div style="margin-top:10px">${alertaFx}${fxAtivas.length ? `<div class="sm mut" style="margin-bottom:4px">Por faixa de horário</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Horário</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${fxAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${ordAtivas.length ? `<div class="sm mut" style="margin:10px 0 4px">Por ordem no dia (overtrading)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Sequência</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${ordAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${custoErro}${btnIA}</div></details>`;
+        return `<details class="v4-card" style="margin-top:12px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,var(--gf-amb-tx,#C9A66B))">🩸 Raio-X de Sangramento (${todos.length} trades)</summary><div style="margin-top:10px">${alertaFx}${fxAtivas.length ? `<div class="sm mut" style="margin-bottom:4px">Por faixa de horário</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Horário</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${fxAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${ordAtivas.length ? `<div class="sm mut" style="margin:10px 0 4px">Por ordem no dia (overtrading)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Sequência</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${ordAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${custoErro}${btnIA}</div></details>`;
       })();
       /* v959: Matriz Humor × Dinheiro + Placar de Disciplina (Seguir Plano vs Quebrar Regra) + Revisão Semanal com a Áurea. */
       const psico959 = (() => {
@@ -33990,7 +33990,7 @@ try {
         ].filter(Boolean).join("\n");
         window.__dt959SemPrompt = "Faça o fechamento semanal executivo deste trader em 4 blocos curtos e diretos (1. Onde ganhou dinheiro · 2. Onde sangrou · 3. Impacto real do emocional e da disciplina · 4. 1 regra prática de ouro para segunda-feira), usando apenas estes números, sem citar livros nem frases genéricas:\n" + resumoSem;
         const btnSem = `<div style="margin-top:10px"><button type="button" class="btn s" data-dt978-ia="sem" style="font-size:12.5px;min-height:40px">✦ Fechar Semana com a Áurea (${sem.n} trades / 7d)</button></div>`;
-        return `<details class="v4-card" style="margin-top:10px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,#C9A66B)">🧠 Disciplina, Humor × Dinheiro &amp; Revisão Semanal</summary><div style="margin-top:10px">${hAtivos.length ? `<div class="sm mut" style="margin-bottom:4px">Humor do Checklist × Resultado (R$)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Estado emocional</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${hAtivos.map(ln).join("")}</tbody></table></div>` : '<p class="sm mut" style="margin:0 0 8px">Conclua o checklist matinal com sua nota emocional (1–5) para cruzar seu humor com o resultado financeiro.</p>'}${dAtivos.length ? `<div class="sm mut" style="margin:10px 0 4px">Seguir o Plano × Quebrar Regra</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Disciplina</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${dAtivos.map(ln).join("")}</tbody></table></div>` : ""}${topSetups.length ? `<div class="sm mut" style="margin:10px 0 4px">Placar por Setup (Playbook)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Setup</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${topSetups.map(ln).join("")}</tbody></table></div>` : ""}${btnSem}</div></details>`;
+        return `<details class="v4-card" style="margin-top:10px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,var(--gf-amb-tx,#C9A66B))">🧠 Disciplina, Humor × Dinheiro &amp; Revisão Semanal</summary><div style="margin-top:10px">${hAtivos.length ? `<div class="sm mut" style="margin-bottom:4px">Humor do Checklist × Resultado (R$)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Estado emocional</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${hAtivos.map(ln).join("")}</tbody></table></div>` : '<p class="sm mut" style="margin:0 0 8px">Conclua o checklist matinal com sua nota emocional (1–5) para cruzar seu humor com o resultado financeiro.</p>'}${dAtivos.length ? `<div class="sm mut" style="margin:10px 0 4px">Seguir o Plano × Quebrar Regra</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Disciplina</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${dAtivos.map(ln).join("")}</tbody></table></div>` : ""}${topSetups.length ? `<div class="sm mut" style="margin:10px 0 4px">Placar por Setup (Playbook)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Setup</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${topSetups.map(ln).join("")}</tbody></table></div>` : ""}${btnSem}</div></details>`;
       })();
       /* v978: Radar de Gatilhos / Níveis do Dia (distância ao vivo para níveis planejados). */
       const radar978 = (() => {
@@ -43315,7 +43315,7 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
 #v512-ls .x{min-width:44px;min-height:44px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;font-size:20px}
 #v512-ls .f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #v512-ls input,#v512-ls select{min-height:44px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:#0d0d0e;color:inherit;padding:0 12px;font-size:16px;text-transform:uppercase;width:100%;box-sizing:border-box}
-#v512-ls .go{width:100%;min-height:46px;border-radius:8px;border:0;background:#b58b3d;color:#09090a;font-weight:700;font-size:15px}
+#v512-ls .go{width:100%;min-height:46px;border-radius:8px;border:0;background:var(--gf-ac,#b58b3d);color:var(--gf-ac-ink,#09090a);font-weight:700;font-size:15px}
 #v512-ls .sig{font-size:15px;font-weight:700;margin:8px 0}#v512-ls svg{width:100%;height:auto;display:block}
 #v512-ls .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#v512-ls .chips button{min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;padding:0 12px;font-size:13px}
 .v512-bk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,0.06);font-size:13px}
@@ -44280,10 +44280,10 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
       ((a.className = "v512-card"), (a.id = "v512-ar"));
       const t = x("v512-ar2-feitas", []).length;
       ((a.innerHTML = `<button type="button" class="v512-go" style="width:100%;min-height:46px;border-radius:12px;border:0;background:#b58b3d;color:#09090a;font-weight:700;font-size:15px">${t >= A.length ? "Videoaulas geradas" : t ? "Continuar videoaulas (" + t + " de " + A.length + ")" : "Gerar videoaulas do curso (4 aulas, 33 lições)"}</button><div class="mut" style="margin-top:6px" id="v512-ar-st">4 aulas com os 11 módulos (33 lições). Depois a ponte gera os vídeos.</div>`),
-        (e.parentElement || n.getElementById("app")).insertBefore(
-          a,
-          e.nextSibling,
-        ),
+        /* v1681: na estante nova o nome do curso fica dentro da capa do livro; o cartão vai para baixo da estante. */
+        e.closest(".fa-bk-card")?.parentElement
+          ? e.closest(".fa-bk-card").parentElement.after(a)
+          : (e.parentElement || n.getElementById("app")).insertBefore(a, e.nextSibling),
         (a.querySelector("button").onclick = () =>
           he(a.querySelector("#v512-ar-st"))));
     }
@@ -45500,7 +45500,7 @@ try {
         const est = g.some((t) => t.est_compra || t.est_venda),
           hora = g.reduce((a, t) => (String(t.atualizado || "") > a ? String(t.atualizado) : a), "");
         const velho = u !== new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); /* v1472: dado de outro dia não passa por atual */
-        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,#d4a54a)">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: abra o Profit e ligue a ponte (INICIAR CLOUDFLARE.bat).</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${hora ? new Date(hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
+        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,var(--gf-amb-tx,#d4a54a))">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: abra o Profit e ligue a ponte (INICIAR CLOUDFLARE.bat).</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${hora ? new Date(hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
 <div class="v520-t"><div class="v520-r${est ? "" : " v520-r2"} v520-c"><span>Ação</span><span>Saldo da agressão</span>${est ? "<span>Estrangeiras</span>" : ""}</div>${g.map((t) => `<div class="v520-r${est ? "" : " v520-r2"}"><b>${f(t.ativo.replace(/FUT$/, ""))}</b><span class="${t.sag >= 0 ? "v518-up" : "v518-dn"}">${l(t.ativo, t.sag, t.novo)}<small> · ${t.pct}% compra</small></span>${est ? `<span class="${t.sest >= 0 ? "v518-up" : "v518-dn"}">${t.est_compra || t.est_venda ? l(t.ativo, t.sest, t.novo) : "—"}</span>` : ""}</div>`).join("")}</div>
 <div class="sm mut" style="margin-top:6px">Saldo da agressão: quem foi a mercado comprando menos quem foi vendendo.${est ? " Estrangeiras: compras menos vendas de corretoras como Morgan, JP, UBS e Goldman." : ""}</div>`;
       } catch {
@@ -52896,7 +52896,7 @@ function sectionSeven(p){
   rendaTotalMes+=rendaMes;
   const nMagico=Math.ceil(px/divMesCota);
   const prog=Math.min(100,Math.round(qtd/nMagico*100));
-  rows.push('<tr><th><b>'+esc(tk)+'</b>'+(fii?' <small style="color:#C9A66B">FII</small>':'')+'</th><td>'+num(qtd,0)+' / '+num(nMagico,0)+' <small style="color:#9FABBA">('+prog+'%)</small></td><td>'+money(rendaMes)+'/mês</td></tr>');
+  rows.push('<tr><th><b>'+esc(tk)+'</b>'+(fii?' <small style="color:var(--gf-amb-tx,#C9A66B)">FII</small>':'')+'</th><td>'+num(qtd,0)+' / '+num(nMagico,0)+' <small style="color:#9FABBA">('+prog+'%)</small></td><td>'+money(rendaMes)+'/mês</td></tr>');
  });
  const resumoLista=pos.slice(0,12).map(h=>{
   const tk=String(h.tk||h.ticker||'').toUpperCase(),val=Number(h.v||h.valor||0),peso=(p.v>0?(val/p.v*100).toFixed(1):'0')+'%';

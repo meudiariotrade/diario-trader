@@ -782,7 +782,7 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
       const edVivo = gerarEdicaoJornal();
       if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje)) JRN.v = edVivo;
       const bannerFds = fds
-        ? '<div class="card" style="margin-bottom:10px;border-color:rgba(245,158,11,.38);background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(15,23,42,.40))"><div class="top"><div><b>✦ Revista de Fim de Semana</b><p class="sm mut" style="margin:2px 0 0">Estudos técnicos, cenários para a abertura e PDF completo.</p></div><button type="button" class="btn s" data-mtv-modo="revista">Abrir Revista</button></div></div>'
+        ? '<div class="card" style="margin-bottom:10px;border-color:rgba(245,158,11,.38);background:linear-gradient(135deg,rgba(245,158,11,.12),rgb(var(--gf-nv3,15 23 42)/0.4))"><div class="top"><div><b>✦ Revista de Fim de Semana</b><p class="sm mut" style="margin:2px 0 0">Estudos técnicos, cenários para a abertura e PDF completo.</p></div><button type="button" class="btn s" data-mtv-modo="revista">Abrir Revista</button></div></div>'
         : '';
       corpoHtml = typeof jrCorpo === 'function'
         ? `${bannerFds}<div class="mtv-jr-inline">${jrCorpo()}</div>`
