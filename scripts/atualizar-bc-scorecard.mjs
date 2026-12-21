@@ -83,11 +83,13 @@ async function main() {
   const doc = JSON.parse(fs.readFileSync(JSON_PATH, 'utf8'));
   const antes = JSON.stringify(doc.reunioes);
 
-  // Atualiza taxas oficiais de referência (COPOM/FOMC) quando a rede permitir
-  const [selic, fedHi, fedLo] = await Promise.all([
+  // Atualiza taxas oficiais de referência (COPOM/FOMC) e extras da Cadeia Macro (SLOOS / JGB 10Y)
+  const [selic, fedHi, fedLo, sloos, jgb10y] = await Promise.all([
     fetchSelicAtual(),
     fetchFredUltimo('DFEDTARU'),
     fetchFredUltimo('DFEDTARL'),
+    fetchFredUltimo('DRTSCILM'),
+    fetchFredUltimo('IRLTLT01JPM156N'),
   ]);
 
   const taxas = { ...(doc.taxas_ref || {}) };
@@ -95,10 +97,15 @@ async function main() {
   if (fedHi && fedLo) taxas.FOMC = { taxa: `${fedLo.valor.toFixed(2)}%–${fedHi.valor.toFixed(2)}%`, data: fedHi.data, fonte: 'FRED DFEDTARL/DFEDTARU' };
   if (Object.keys(taxas).length) doc.taxas_ref = taxas;
 
+  const extras = { ...(doc.macro_extras || {}) };
+  if (sloos) extras.sloos = { valor: sloos.valor, data: sloos.data, fonte: 'FRED DRTSCILM' };
+  if (jgb10y) extras.jgb10y = { valor: jgb10y.valor, data: jgb10y.data, fonte: 'FRED IRLTLT01JPM156N' };
+  if (Object.keys(extras).length) doc.macro_extras = extras;
+
   // Recalcula pontuação determinística de todas as reuniões com prev + real
   doc.reunioes = (Array.isArray(doc.reunioes) ? doc.reunioes : []).map((rec) => avaliarReuniaoAuto(rec));
 
-  const mudou = antes !== JSON.stringify(doc.reunioes) || Object.keys(taxas).length > 0;
+  const mudou = antes !== JSON.stringify(doc.reunioes) || Object.keys(taxas).length > 0 || Object.keys(extras).length > 0;
   if (mudou) {
     doc.atualizado_em = new Date().toISOString();
     fs.writeFileSync(JSON_PATH, JSON.stringify(doc, null, 2) + '\n', 'utf8');
