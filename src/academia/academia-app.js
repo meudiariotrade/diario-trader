@@ -293,8 +293,8 @@ ${P} nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;bord
 ${P} .v596-sub>button{color:var(--fa-mut)!important}
 ${P} .v596-sub>button.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
 /* Títulos das telas internas: frase normal, sem letras espaçadas. */
-${P} .dt397-native-mount h1,${P} .dt397-native-mount>h2,${P} .dt397-panel-head h2{text-transform:none!important;letter-spacing:-.01em!important;color:var(--fa-tx)!important;font-weight:800!important}
-${P} .dt397-native-mount h1{font-size:24px!important;line-height:1.25!important;margin:0 0 14px!important}
+${P} .dt397-native-mount h1,${P} .dt397-native-mount>h2,${P} .dt397-native-mount>header>h2,${P} .dt397-panel-head h2{text-transform:none!important;letter-spacing:-.01em!important;color:var(--fa-tx)!important;font-weight:800!important}
+${P} .dt397-native-mount h1,${P} .dt397-native-mount>header>h2{font-size:24px!important;line-height:1.25!important;margin:0 0 14px!important;font-family:inherit!important}
 /* Inglês (trilha): mesmas cores e cartões do painel; tamanhos, posições e ações continuam os de antes. */
 ${P} .duotop{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(64px,1fr))!important;gap:8px!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
 ${P} .duotop>span{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:48px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:14px!important;color:var(--fa-tx2)!important;box-shadow:var(--fa-sombra)!important}
