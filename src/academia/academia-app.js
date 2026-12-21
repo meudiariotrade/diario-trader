@@ -369,6 +369,12 @@ ${P} .dt1323-tr-btn.on,${P} .dt975-btn-gold{background:linear-gradient(180deg,#F
 ${P}[data-vista=est] :is(.dt1323-trilhas,.dt1119-est-quick,.dt982-est-hero,.v596-continuar,.dt397-suggestions){display:none!important}
 ${P}[data-vista=est] #dt393-workspace .kv{display:none!important}
 ${P}[data-vista=est] .e2fc{display:none!important}
+/* v1667: Prática sem repetir as sub-abas. O Replay de pregão já tem a própria sub-aba, então sai da lista do Treino;
+   no Laboratório o "← Hoje" fica no topo, acima do bloco Estudos ↔ Mercado real. */
+${P}[data-vista=treino] .tritem[data-treino="rpy"]{display:none!important}
+${P}[data-vista=eco] .dt397-native-mount{display:flex!important;flex-direction:column!important}
+${P}[data-vista=eco] .dt397-native-mount>*{min-width:0}
+${P}[data-vista=eco] .dt397-native-mount>header.fa-cab{order:-1}
 ${P}[data-vista=est] :is(.dt1323-est-hub,.estchips,button.btn[data-estv=reg][style*="width:100%"]){display:none!important}
 /* Hoje: dois botões discretos no topo (Modo foco e Registrar estudo). */
 .fa-acad .fa-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -517,7 +523,7 @@ ${kpi('livro', `${num(r.ativas)} de ${num(r.total)}`, 'disciplinas já com conte
   const TELA = { titulo: 'Financial Academy', montar(raiz) { raiz.innerHTML = painelHtml(); return () => { raiz.innerHTML = ''; }; } };
   if (!A.validarTela(TELA)) return;
 
-  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1666 });
+  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1667 });
   estilos(); // o visual da aba vale em todas as telas de Estudos, não só no painel
   // O pacote carrega depois das camadas: se a aba já está aberta, refaz a tela uma vez para o painel aparecer.
   try { if (doc && typeof tab !== 'undefined' && tab === 'estudos' && typeof render === 'function') w.requestAnimationFrame(() => render()); } catch {}

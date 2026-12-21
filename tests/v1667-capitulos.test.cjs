@@ -73,3 +73,25 @@ test('celular e PC: a aula abre como capítulo legível, sem rolagem lateral, no
     }
   });
 });
+
+test('Prática sem repetir: Replay fora da lista do Treino e "← Hoje" no topo do Laboratório', { timeout: 120000 }, async () => {
+  const { expect } = require('playwright/test');
+  const { withApp } = require('./helpers/app.cjs');
+  await withApp(async (browser, base) => {
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await p.goto(base + '/?demo=1');
+    await p.locator('#splash').waitFor({ state: 'hidden' });
+    const raiz = '#app:not(.v503-fantasma) .dt397-studies.dt-est-interno';
+    await p.evaluate(() => { tab = 'estudos'; ESV = 'treino'; render(); });
+    await expect(p.locator(raiz + ' .tritem[data-treino="gt"]')).toBeVisible();
+    assert.equal(await p.locator(raiz + ' .tritem[data-treino="rpy"]').evaluateAll((els) => els.filter((e) => e.getClientRects().length).length), 0, 'Replay só na sub-aba');
+    await p.evaluate(() => { ESV = 'eco'; render(); scrollTo(0, 0); });
+    await expect(p.locator(raiz + ' .fa-voltar')).toBeVisible();
+    await expect.poll(() => p.evaluate((r) => {
+      const cab = document.querySelector(r + ' .dt397-native-mount>header.fa-cab'), intel = document.querySelector(r + ' [data-intel-etapa2]');
+      if (!cab) return 'sem cabeçalho';
+      if (!intel) return 'ok';
+      return cab.getBoundingClientRect().top < intel.getBoundingClientRect().top ? 'ok' : 'voltar abaixo do bloco';
+    }, raiz)).toBe('ok');
+  });
+});
