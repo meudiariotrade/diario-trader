@@ -33,6 +33,8 @@ on:
       - 'tests/pesquisa-ia-v1000.test.cjs'
       - 'cloudflare/diario-noticias/finnhub-v940.mjs'
       - 'cloudflare/diario-noticias/cotacoes-v954.mjs'
+      - 'cloudflare/diario-noticias/tempo-real-v1673.mjs'
+      - 'tests/v1673-tempo-real.test.cjs'
       - 'tests/cotacoes-v954.test.cjs'
       - 'cloudflare/diario-noticias/cripto-v1277.mjs'
       - 'cloudflare/diario-noticias/perpetuos-v1306.mjs'
@@ -131,6 +133,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/cotacoes-v954.mjs
       - run: node --test tests/pesquisa.test.cjs tests/livermore-eua-v998.test.cjs tests/pesquisa-cloudflare-v999.test.cjs tests/pesquisa-ia-v1000.test.cjs
       - run: node --test tests/cotacoes-v954.test.cjs tests/fef2-v1029.test.cjs tests/cotacoes-auto-v1030.test.cjs
+      - run: node --check cloudflare/diario-noticias/tempo-real-v1673.mjs && node --test tests/v1673-tempo-real.test.cjs
       - run: node --test tests/cloudflare-finnhub-v940.test.cjs
       - run: node --test tests/cloudflare-funcoes-v1042.test.cjs tests/cloudflare-funcoes-vault-v1054.test.cjs tests/conta-cloudflare-v1061.test.cjs
       - run: node --test tests/cloudflare-noticias.test.cjs tests/cloudflare-dados-publicos-v811.test.cjs

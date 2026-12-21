@@ -174,6 +174,8 @@
    else if(q.fh){fonte='Finnhub';basis='fechamento anterior';}
    else if(!q.fonte&&!q.source){fonte='Profit';instrument=q.tk||instrument;basis='fechamento/ajuste anterior';}
   }
+  // v1673: com o Profit (ou Binance/Finnhub) por cima, o atraso declarado pelo TradingView da linha não vale mais.
+  const sobre=!!(overlay&&q===overlay);
   if(k==='TIO=F'&&instrument!=='SGX:FEF2!'){
    const at=date(q.horarioPreco||q.priceAt||q.dadoEm),p=num(q.fechamentoAnterior);
    if(!['SGX:FEF2!','TIO=F'].includes(row?.s)||!/^SGX:FEF[FGHJKMNQUVXZ]\d{4}$/.test(instrument)||!at||Date.now()-Date.parse(at)>96*3600000||p===null||p<=0||d===null||Math.abs((num(q.px)/p-1)*100-d)>0.08)return null;
@@ -184,7 +186,7 @@
   if(prev>0&&d!==null&&basis!=='24h'&&Math.abs((num(q.px)/prev-1)*100-d)>0.08)d=null;
   const at=date(q.horarioPreco||q.priceAt||q.dadoEm||q.em||q.ts);
   if(q.live===true&&(!at||Date.now()-Date.parse(at)>180000))return overlay&&q===overlay?normal(k,row):null;
-  return Object.freeze({...row,...q,s:spec(k)[1]||row?.s||k,simboloFonte:instrument,px:num(q.px),d1:d,chg:d,fonte,source:fonte,baseVariacao:basis,fechamentoAnterior:prev,horarioPreco:at,priceAt:at,dadoEm:at,fechado:q.fechado===true,live:q.live===true&&!!at,quoteStatus:k==='TIO=F'&&instrument!=='SGX:FEF2!'?'referencia_mensal':q.quoteStatus||(!at?'horario_nao_confirmado':null)});
+  return Object.freeze({...row,...q,s:spec(k)[1]||row?.s||k,simboloFonte:instrument,px:num(q.px),d1:d,chg:d,fonte,source:fonte,baseVariacao:basis,fechamentoAnterior:prev,horarioPreco:at,priceAt:at,dadoEm:at,fechado:q.fechado===true,live:q.live===true&&!!at,atrasoSeg:sobre?0:(num(q.atrasoSeg)||0),modoAtualizacao:sobre?(fonte==='Profit'?'profit':'streaming'):(q.modoAtualizacao||null),quoteStatus:k==='TIO=F'&&instrument!=='SGX:FEF2!'?'referencia_mensal':q.quoteStatus||(!at?'horario_nao_confirmado':null)});
  }
  // Mesma seleção de preço de cqLinha/cqPx em Futuros; a identidade do
  // negócio deve ser do mini, nunca inferida do rótulo de outro contrato.
@@ -211,7 +213,15 @@
  function get(s){
   const k=key(s);if(!k||w.DIARIO_DEMO)return null;
   if(k==='WIN'||k==='WDO')return miniMercado(k);
-  if(k==='EWZ'){try{const e=w.DiarioEwzCotacao?.();if(valid(e))return normal(k,{s:'AMEX:EWZ',...e});}catch{}}
+  if(k==='EWZ'){try{
+   // v1673: fica a leitura mais nova entre o radar de ADRs e a lista de ADRs (AMEX:EWZ em tempo real).
+   const e=w.DiarioEwzCotacao?.(),a=valid(e)?normal(k,{s:'AMEX:EWZ',...e}):null;
+   const rows=typeof CQ!=='undefined'?CQ.d?.adr?.itens||[]:[];const r=rows.find(x=>x.s==='AMEX:EWZ'&&valid(x));
+   let ov=null;try{if(r&&typeof cqPf==='function')ov=cqPf({...r,_aba:'adr'},'adr');}catch{}
+   const b=r?normal(k,r,ov):null;
+   const t=q=>Date.parse(q?.horarioPreco||q?.dadoEm||'')||0;
+   const melhor=a&&b?(t(b)>t(a)?b:a):(a||b);if(melhor)return melhor;
+  }catch{}}
   const [group,...symbols]=spec(k);
   try{
    const rows=typeof CQ!=='undefined'?CQ.d?.[group]?.itens||[]:[];
@@ -248,7 +258,8 @@
   if(w.DIARIO_DEMO||typeof cqCarrega!=='function'||w.document?.hidden)return Promise.resolve([]);
   if(pending)return pending;
   // Cada lista tem seu próprio TTL. Compartilha inclusive a consulta em voo do botão manual.
-  pending=Promise.allSettled(['cmd','idx','fx','fut','cri','br'].map(g=>Promise.resolve().then(()=>cqCarrega(g,false)))).finally(()=>{pending=null;});
+  // v1673: 'adr' entra para o EWZ seguir o TradingView em tempo real (AMEX:EWZ é streaming) no Início e na barra.
+  pending=Promise.allSettled(['cmd','idx','fx','fut','cri','br','adr'].map(g=>Promise.resolve().then(()=>cqCarrega(g,false)))).finally(()=>{pending=null;});
   return pending;
  }
  function snapshot(keys=Object.keys(specs)){

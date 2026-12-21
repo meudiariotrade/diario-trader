@@ -72769,7 +72769,7 @@ function cqIntervaloV1022(aba,agora=Date.now()){
     const s=sess.session(bolsa,agora);
     if(s.verified&&["fechado","post"].includes(s.state))return 300000;
   }
-  return 30000;
+  return 10000; // v1673: 10 s com mercado aberto (a Cloudflare guarda 10 s); antes 30 s
 }
 const cqControllersV1022=new Map(),cqPedidosV1030=new Map();
 /* Etapa 1 (v1054): na rolagem, o contínuo do TradingView (WDO1!, WIN1!…) mede a
@@ -72895,7 +72895,7 @@ function cqCicloV1022(){
   if(!ativo){const saiu=cqTimerV1022!==null;if(saiu)clearInterval(cqTimerV1022);cqTimerV1022=null;
     // As requisições compartilhadas não pertencem à tela Mercado. Início/Meu Dia e Panorama podem estar aguardando.
     if(document.hidden)cqCancelarV1022();return;}
-  if(cqTimerV1022===null){cqTimerV1022=setInterval(()=>{if(!document.hidden&&tab==="mercado"&&MKT.tab==="cq")cqCarrega(CQ.aba);else cqCicloV1022();},30000);cqCarrega(CQ.aba);}
+  if(cqTimerV1022===null){cqTimerV1022=setInterval(()=>{if(!document.hidden&&tab==="mercado"&&MKT.tab==="cq")cqCarrega(CQ.aba);else cqCicloV1022();},10000);cqCarrega(CQ.aba);}
 }
 document.addEventListener("visibilitychange",cqCicloV1022);
 document.addEventListener("diario:tela",()=>requestAnimationFrame(cqCicloV1022));
@@ -72919,7 +72919,7 @@ function cqPulsoIdxV1606() {
 }
 if (!cqIdxVivoV1606 && typeof setInterval === "function") {
   setTimeout(cqPulsoIdxV1606, 1500);
-  cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 30000);
+  cqIdxVivoV1606 = setInterval(cqPulsoIdxV1606, 10000); // v1673: 10 s (respeita o intervalo de cqCarrega)
 }
 
 const AG_MEXE =
@@ -73199,6 +73199,12 @@ const cqPf = (e, t) => {
     if (sessao && live?.px > 0 && Number.isFinite(negociadoEm) &&
         negociadoEm <= Date.now()+60000 && Date.now()-negociadoEm < 180000)
       return {...live, live:true};
+    // v1673: papel com pouco negócio — o último negócio do Profit vale mais que a linha atrasada do
+    // TradingView quando é igual ou mais novo que a hora real dela (a Cloudflare já desconta o atraso).
+    const horaLinha = Date.parse(e.horarioPreco || "");
+    if (sessao && live?.px > 0 && Number.isFinite(negociadoEm) && Number.isFinite(horaLinha) &&
+        negociadoEm <= Date.now()+60000 && negociadoEm >= horaLinha - 1000)
+      return {...live, live:false}; // sem negócio há mais de 3 min: preço atual, mas não "ao vivo"
     // v1605: índices e futuros pela iTick ao vivo apenas como fallback quando Profit não está fresco
     if (typeof window !== 'undefined' && window.DiarioItickVivo && ['idx', 'fut', 'cmd'].includes(e._aba || t)) { const itk = window.DiarioItickVivo.get(e.c || e.s); if (itk && itk.live && itk.px > 0) return { px: itk.px, d1: itk.d1 != null ? itk.d1 : e.d1, live: true, itick: true, fonte: itk.fonte, em: itk.em }; }
     if (!elegivelProfit) return null;

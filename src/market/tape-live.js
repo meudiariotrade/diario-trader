@@ -133,7 +133,7 @@
     if(tab==='mercado')root.DiarioIndicesB3?.vivo?.();
     if(!painel&&tab!=='mercado')return;
     if(root.DIARIO_DEMO||typeof navigator!=='undefined'&&navigator.onLine===false)return;
-    if(Date.now()-ultimaBordaV1027<30000)return;
+    if(Date.now()-ultimaBordaV1027<10000)return; // v1673: 10 s
     ultimaBordaV1027=Date.now();
     root.DiarioMarketData?.refresh?.().then(()=>{if(!doc.hidden){root.tapeRedraw?.();root.DiarioInteligenciaEtapa1?.atualizarPulso?.();root.DiarioVivo?.atualizarInicio?.();}}).catch(()=>{});
   }

@@ -108,7 +108,7 @@ function carregaRankings(over = {}) {
     st: { tk: '', sub: 'visao', origem: '', fiis: { rows: [{ ticker: 'HGLG11' }] }, usRows: [{ ticker: 'AAPL' }], ...over.st },
     E: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     logo: () => '', carregarUS: () => Promise.resolve(), requestAnimationFrame() {}, setTimeout, Promise,
-    d: { getElementById() { return null; }, createElement() { return {}; } },
+    d: { getElementById() { return null; }, createElement() { return {}; }, querySelector() { return null; }, querySelectorAll() { return []; } },
     w: {
       DiarioFicha: { montarEm() { return true; }, soltar() {}, classe: over.classe, futuro: (t) => (/^WIN/.test(t) ? 'WIN' : /^WDO/.test(t) ? 'WDO' : null), FUTUROS: { WIN: { nome: 'Mini Índice (B3)' }, WDO: { nome: 'Mini Dólar (B3)' } } },
       DiarioAnalises: { abrirBusca949(tipo, id) { abertos.push([tipo, id]); ctx.st.tk = id; return true; } },
