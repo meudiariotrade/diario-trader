@@ -766,9 +766,10 @@
       }, 4000);
       if (res && res.ok === true && Array.isArray(res.cotacoes) && res.cotacoes.length) {
         const age = Date.now() - Date.parse(res.received_at || '');
-        if (!Number.isFinite(age) || (age >= -60000 && age <= 45000)) {
+        if (!Number.isFinite(age) || (age >= -60000 && age <= 180000)) {
           const fresh = {};
           const saved = {};
+          const idxMap = { BVSP: 'IBOV', '^BVSP': 'IBOV', IBOVESPA: 'IBOV', 'IBOV.SA': 'IBOV', IBRX: 'IBXX', IBRX100: 'IBXX', IBX100: 'IBXX', 'IBXX.SA': 'IBXX' };
           for (const o of res.cotacoes) {
             const s = String(o?.ticker || '').toUpperCase();
             const px = num(o?.ult);
@@ -778,8 +779,12 @@
             trackTick(s, px);
             const entry = { px, d1, tk: s, em };
             saved[s] = entry;
+            if (idxMap[s] && !saved[idxMap[s]]) saved[idxMap[s]] = entry;
             const ts = Date.parse(em || '');
-            if (!Number.isFinite(ts) || (Date.now() - ts) <= 180000) fresh[s] = entry;
+            if (!Number.isFinite(ts) || (Date.now() - ts) <= 180000) {
+              fresh[s] = entry;
+              if (idxMap[s] && !fresh[idxMap[s]]) fresh[idxMap[s]] = entry;
+            }
           }
           if (Object.keys(saved).length) state.cache.liveProfitSaved = Object.assign({}, state.cache.liveProfitSaved || {}, saved);
           if (Object.keys(fresh).length) state.cache.liveProfit = Object.assign({}, state.cache.liveProfit || {}, fresh);
@@ -1134,8 +1139,9 @@
     const liveIdx = buildQuoteIndex(extractMarketRows());
     // v1648: Profit só entra se fresco (≤180 s); o salvo (pfSaved) é último fechamento, não preço vivo → fora daqui
     const pfOk = (q) => (profitFresco(q) ? q : null);
+    const idxAlias = ({ BVSP: 'IBOV', '^BVSP': 'IBOV', IBOVESPA: 'IBOV', IBRX: 'IBXX', IBRX100: 'IBXX', IBX100: 'IBXX' })[disp] || disp;
     const candidates = [
-      pfOk(pf[disp]), pfOk(pf[cf]), pfOk(pf[disp.replace(/\.SA$/, '')]),
+      pfOk(pf[disp]), pfOk(pf[cf]), pfOk(pf[disp.replace(/\.SA$/, '')]), pfOk(pf[idxAlias]),
       cr[disp], cr[disp + 'USDT'], cr[baseCrypto + 'USDT'],
       liveIdx.get(disp), liveIdx.get(cf), liveIdx.get(disp.replace(/\//g, ''))
     ];
@@ -1144,12 +1150,13 @@
       if (p != null && p > 0) return p;
     }
     try {
-      const it = root.DiarioItickVivo?.state?.itens || [];
-      const ach = it.find((x) => {
-        const k = String(x?.simbolo || x?.id || '').toUpperCase().replace(/\.SA$/, '');
-        return k === disp || k === cf;
-      });
-      const p = num(ach?.preco);
+      const fh = root.useFinnhubTicker?.get?.(disp === 'USDBRL' ? 'USD/BRL' : disp) || root.useFinnhubTicker?.get?.(cf);
+      const pf = num(fh?.px);
+      if (pf != null && pf > 0) return pf;
+    } catch {}
+    try {
+      const itk = root.DiarioItickVivo?.get?.(disp) || root.DiarioItickVivo?.get?.(cf);
+      const p = num(itk?.px ?? itk?.preco);
       if (p != null && p > 0) return p;
     } catch {}
     return null;
