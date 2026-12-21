@@ -230,6 +230,18 @@ ${P} #au-search:focus-visible{outline:2px solid var(--fa-acc)!important;outline-
 ${P} .au-study-filters{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
 ${P} .au-study-filters .btn{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;border-radius:999px!important;box-shadow:none!important;font-weight:700!important}
 ${P} .au-study-filters .btn.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* Botões e abas selecionados em qualquer tela da aba: mesmo destaque âmbar suave, nos dois modos. */
+${P} :is(.seg,[role=group],[role=tablist],.eco-nav,.de-secoes)>button:is(.on,[aria-pressed=true],[aria-selected=true]):not(.dt397-chip),${P} button.btn:is(.on,[aria-pressed=true]):not(.dt397-chip){background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important;box-shadow:none!important}
+/* Biblioteca: filtros Tudo, CNPI-T e Faculdade numa linha só. */
+${P} .dt397-filtros{grid-column:1/-1!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important}
+${P} .dt397-filtros>.dt397-chip{width:auto!important;flex:0 0 auto!important;min-height:40px!important;padding:0 16px!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important}
+${P} .dt397-filtros>.dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* CNPI-T: botões de simulado e treino com o texto inteiro (duas linhas quando precisa). */
+${P} button[data-cnm]{display:block!important;height:auto!important;min-height:44px!important;white-space:normal!important;line-height:1.25!important;padding:8px 10px!important;text-align:center!important}
+${P} button[data-cnm] small{display:block!important;font-weight:600!important;opacity:.85}
+/* Laboratório de Economia: as 14 ferramentas em etiquetas que quebram linha, sem espremer o texto. */
+${P} .eco-nav{display:flex!important;flex-wrap:wrap!important;gap:6px!important;overflow:visible!important;grid-template-columns:none!important}
+${P} .eco-nav>button{flex:0 0 auto!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:40px!important;padding:0 12px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;word-break:normal!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;font-size:13px!important}
 /* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
 @media (min-width:1100px){
  ${P}{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
