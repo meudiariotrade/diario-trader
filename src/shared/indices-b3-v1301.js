@@ -136,20 +136,30 @@ let cart = null;      // {ts, j}
 let cot = null;       // {ts, mapa}
 let ctrl = null, carregando = false, erro = '', ultimoClique = 0;
 
-function lerCartLocal() {
-  try { const c = JSON.parse(localStorage.getItem(LS_CART) || 'null'); if (c?.j?.indices?.IBOV && Date.now() - c.ts < TTL_CART) return c; } catch (e) { /* segue */ }
+function lerCartLocal(permitirVencido) {
+  try {
+    const c = JSON.parse(localStorage.getItem(LS_CART) || 'null');
+    if (c?.j?.indices?.IBOV && (permitirVencido || Date.now() - c.ts < TTL_CART)) return c;
+  } catch (e) { /* segue */ }
   return null;
 }
 
 async function garantirCarteira(sinal) {
-  if (!cart) cart = lerCartLocal();
+  if (!cart) cart = lerCartLocal(false);
   if (cart) return cart;
-  const r = await fetch(PUB + '/v1/indices-b3', { signal: sinal, credentials: 'omit' });
-  const j = await r.json().catch(() => null);
-  if (!j?.indices?.IBOV) throw new Error(r.ok ? 'composição inválida' : 'HTTP ' + r.status);
-  cart = { ts: Date.now(), j };
-  try { localStorage.setItem(LS_CART, JSON.stringify(cart)); } catch (e) { /* segue */ }
-  return cart;
+  try {
+    const r = await fetch(PUB + '/v1/indices-b3', { signal: sinal, credentials: 'omit' });
+    const j = await r.json().catch(() => null);
+    if (!j?.indices?.IBOV) throw new Error(r.ok ? 'composição inválida' : 'HTTP ' + r.status);
+    cart = { ts: Date.now(), j };
+    try { localStorage.setItem(LS_CART, JSON.stringify(cart)); } catch (e) { /* segue */ }
+    return cart;
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+    const vencido = lerCartLocal(true);
+    if (vencido) { cart = vencido; return cart; }
+    throw e;
+  }
 }
 async function buscarCotas(indices, sinal) {
   // v1472: TradingView primeiro (Yahoo de reserva na própria rota); o que faltar vai ao /v1/adrs.
@@ -172,8 +182,10 @@ async function buscarCotas(indices, sinal) {
   const faltam = lotes(indices, 1e4).flat().filter((t) => !out[t]);
   for (let i = 0; i < faltam.length; i += 40) {
     const l = faltam.slice(i, i + 40);
-    const r = await fetch(PUB + '/v1/adrs?s=' + encodeURIComponent(l.map((t) => t + '.SA').join(',')), { signal: sinal, credentials: 'omit' });
-    if (r.ok) { const m = cotasDeAdrs([await r.json().catch(() => null)]); for (const t of l) if (m[t]) out[t] = { ...m[t], fonte: 'Yahoo' }; }
+    try {
+      const r = await fetch(PUB + '/v1/adrs?s=' + encodeURIComponent(l.map((t) => t + '.SA').join(',')), { signal: sinal, credentials: 'omit' });
+      if (r.ok) { const m = cotasDeAdrs([await r.json().catch(() => null)]); for (const t of l) if (m[t]) out[t] = { ...m[t], fonte: 'Yahoo' }; }
+    } catch (e) { if (e?.name === 'AbortError') throw e; }
   }
   return out;
 }

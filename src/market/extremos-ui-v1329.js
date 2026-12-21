@@ -838,7 +838,7 @@
       ['BOJ', 'BoJ'],
       ['BCE', 'BCE'],
       ['BOE', 'BoE'],
-    ].map(([id, lbl]) => `<button type="button" class="btn s ${bc === id ? 'on' : ''}" data-bc-tab="${id}">${lbl}</button>`).join('');
+    ].map(([id, lbl]) => `<button type="button" class="btn s ${bc === id ? 'on' : ''}" data-bc-tab="${id}" style="${bc === id ? 'background:#d97706;color:#fff;border-color:#b45309;font-weight:700' : 'color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))'}">${lbl}</button>`).join('');
 
     return `
       <section class="v4-card" style="padding:16px">
@@ -855,9 +855,9 @@
         ${formPre}
         ${formPos}
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
-          <button type="button" class="btn s" data-bc-form="pre">+ Pré-reunião</button>
-          ${rec ? '<button type="button" class="btn s" data-bc-form="pos">Conferir resultado</button>' : ''}
-          ${rec ? `<button type="button" class="btn s" data-bc-png="1">${ICO.baixar}Baixar card</button><button type="button" class="btn s" data-bc-tg="1">${ICO.enviar}Telegram</button>` : ''}
+          <button type="button" class="btn s" data-bc-form="pre" style="color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45));font-weight:600">+ Pré-reunião</button>
+          ${rec ? '<button type="button" class="btn s" data-bc-form="pos" style="color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))">Conferir resultado</button>' : ''}
+          ${rec ? `<button type="button" class="btn s" data-bc-png="1" style="color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))">${ICO.baixar}Baixar card</button><button type="button" class="btn s" data-bc-tg="1" style="color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))">${ICO.enviar}Telegram</button>` : ''}
           ${rec && rec.local ? `<button type="button" class="btn s" data-bc-del="${esc(rec.id)}">Remover</button>` : ''}
         </div>
       </section>`;
