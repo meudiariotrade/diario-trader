@@ -2725,7 +2725,7 @@ var segM, segD;
         "Padrões do calendário e humor do mercado",
       ],
       ["dia", "moon", "Meu dia", "Rotina, diário e regras"],
-      ["estudos", "book", "Estudos", "Livros, resumos e simulados"],
+      ["estudos", "book", "Financial Academy", "Livros, resumos e simulados"],
       [
         "ferr",
         "grid",

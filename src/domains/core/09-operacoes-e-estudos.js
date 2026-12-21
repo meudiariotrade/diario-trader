@@ -171,7 +171,7 @@ const FER2 = [
       ["imposto", "receipt", "Imposto de renda", "Notas, custos e DARF"],
     ],
   ],
-  ["Estudo", [["estudos", "book", "Estudos", "Livros, resumos e simulados"]]],
+  ["Estudo", [["estudos", "book", "Financial Academy", "Livros, resumos e simulados"]]],
   [
     "Dados e conta",
     [

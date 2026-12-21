@@ -5754,7 +5754,7 @@ const IC = (e) =>
         ["graf", "Gráficos", "TradingView e níveis"],
         ["painel", "Painel", "Mesa, metas e backup"],
         ["rev", "Revisão", "Calendário do mês"],
-        ["estudos", "Estudos", "Livros e padrões de candles"],
+        ["estudos", "Financial Academy", "Livros e padrões de candles"],
         ["ativos", "Ativos", "Margem, risco e lote"],
         ["contratos", "Contratos", "Lotes pelo capital e volatilidade"],
         ["carteiras", "Carteiras", "Brasil e EUA, evolução"],

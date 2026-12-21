@@ -1,23 +1,18 @@
-/* v1659 — Financial Academy · tela própria (Fase 3).
- * - Abre em tela cheia por cima do Diário, com cabeçalho e navegação próprios; "Voltar ao Diário" e Esc fecham.
- * - Entrada: item "Financial Academy" na barra lateral do PC (#org-side) e no menu ☰ (#dt394-drawer).
- * - As disciplinas abrem as telas que já existem em Estudos (mesmo roteador data-dt397-view): nada é copiado,
- *   nenhum id muda e o progresso continua onde está. Ao chegar em Estudos pela Academia aparece "Voltar à Financial Academy".
- * - Só lê o estado (S.ax): não grava nada, não chama rede, não cria timer. Fechar remove a tela e todos os ouvintes dela.
- * - Não usa código do Terminal: só a ideia de tela independente.
+/* v1660 — Financial Academy dentro da aba Estudos (correção pedida pelo Luciano em 21/12/2026: nada de aba ou tela nova).
+ * - A aba Estudos passa a se chamar Financial Academy (só o nome exibido; a rota, os ids e os dados continuam "estudos").
+ * - O painel da Academia é o topo da tela inicial da aba (Hoje), montado no próprio render de Estudos (painelHtml).
+ * - As disciplinas abrem as telas que já existem (mesmo roteador data-dt397-view): nada é copiado e nenhum id muda.
+ * - Só lê o estado (S.ax): não grava nada, não chama rede, não cria timer nem ouvinte.
  */
 (function (w, doc) {
   'use strict';
-  if (!w || !doc || w.DiarioAcademiaTela) return;
+  if (!w || w.DiarioAcademiaTela) return;
   const A = w.DiarioAcademia;
   if (!A) return;
 
-  const ORIGEM = 'diario-fa-origem';
   const STATUS_TXT = { ativa: 'Ativa', parcial: 'Em construção', planejada: 'Planejada' };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n) => Math.round(+n || 0).toLocaleString('pt-BR');
-  const ICONE = 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6';
-  const svg = (d, t = 18) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
   /* ---------- dados: leitura pura do estado do Diário ---------- */
   function hoje() {
@@ -82,66 +77,193 @@
     };
   }
 
-  /* ---------- estilos (identidade do Diário: fundo #08090D, âmbar único de ação) ---------- */
+  /* ---------- estilos ----------
+     Identidade do Diário: âmbar único de ação, sem neon e sem vidro. As cores vêm de variáveis,
+     então o mesmo desenho vale no modo escuro e no modo claro (html[data-v427-tema=claro]). */
+  const P = 'html:root body #app#app#app .dt397-studies.dt-est-interno';
+  const PC = 'html:root[data-v427-tema=claro] body #app#app#app .dt397-studies.dt-est-interno';
   const CSS = `
-html.fa-aberta,html.fa-aberta body{overflow:hidden!important}
-#fa-root{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#08090D radial-gradient(1200px 600px at 10% -10%,rgba(245,158,11,.07),transparent 60%) fixed;color:#E2E8F0;font:inherit;overflow:hidden;overscroll-behavior:contain}
-#fa-root *{box-sizing:border-box}
-#fa-root .fa-top{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:rgba(9,11,17,.86);border-bottom:1px solid rgba(255,255,255,.08)}
-#fa-root .fa-top h1{margin:0;font-size:18px;line-height:1.25;font-weight:700;color:#FFFFFF;flex:1 1 auto;min-width:0}
-#fa-root .fa-top h1 small{display:block;font-size:12px;font-weight:500;color:#94A3B8}
-#fa-root button{font:inherit;cursor:pointer;touch-action:manipulation}
-#fa-root .fa-voltar{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#E2E8F0;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
-#fa-root :focus-visible{outline:2px solid #FBBF24;outline-offset:2px}
-#fa-root .fa-seg{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 0}
-#fa-root .fa-seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#CBD5E1;font-size:14px;font-weight:600}
-#fa-root .fa-seg button[aria-pressed=true]{background:rgba(245,158,11,.16);border-color:rgba(251,191,36,.5);color:#FDE68A}
-#fa-root .fa-main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overflow-anchor:none;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px))}
-#fa-root .fa-wrap{width:100%;max-width:none;display:grid;gap:14px;align-content:start}
-#fa-root .fa-card{background:rgba(20,24,36,.86);border:1px solid rgba(255,255,255,.08);border-top-color:rgba(255,255,255,.14);border-radius:16px;padding:16px;min-width:0}
-#fa-root .fa-card h2{margin:0 0 10px;font-size:16px;line-height:1.3;color:#E2E8F0}
-#fa-root .fa-mut{color:#94A3B8;font-size:13px;line-height:1.45;margin:0}
-#fa-root .fa-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#fa-root .fa-kpi{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px;min-width:0}
-#fa-root .fa-kpi b{display:block;font-size:24px;line-height:1.15;color:#FFFFFF;font-variant-numeric:tabular-nums}
-#fa-root .fa-kpi span{display:block;font-size:12px;color:#94A3B8;margin-top:4px}
-#fa-root .fa-primario{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1B1204;font-size:15px;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-#fa-root .fa-sec{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#E2E8F0;font-size:14px;font-weight:600}
-#fa-root .fa-cont{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-#fa-root .fa-cont strong{display:block;font-size:18px;color:#FFFFFF;margin-bottom:4px}
-#fa-root .fa-barras{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:150px;margin:6px 0 0;padding:0;list-style:none}
-#fa-root .fa-barras li{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
-#fa-root .fa-barras i{display:block;width:100%;max-width:36px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(251,191,36,.85),rgba(245,158,11,.45));min-height:2px}
-#fa-root .fa-barras i.zero{background:rgba(255,255,255,.08)}
-#fa-root .fa-barras b{font-size:12px;color:#E2E8F0;font-variant-numeric:tabular-nums}
-#fa-root .fa-barras span{font-size:11px;color:#94A3B8}
-#fa-root .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-#fa-root .fa-acad{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
-#fa-root .fa-acad strong{font-size:16px;color:#FFFFFF}
-#fa-root .fa-acad .fa-sec{align-self:flex-start}
-#fa-root .fa-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0;list-style:none}
-#fa-root .fa-disc{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:10px 12px;min-height:56px;min-width:0}
-#fa-root .fa-disc div{min-width:0}
-#fa-root .fa-disc strong{display:block;font-size:15px;color:#E2E8F0;line-height:1.3}
-#fa-root .fa-tag{display:inline-block;margin-top:3px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.12);color:#CBD5E1}
-#fa-root .fa-tag.ativa{border-color:rgba(16,185,129,.45);color:#6EE7B7}
-#fa-root .fa-tag.parcial{border-color:rgba(251,191,36,.4);color:#FDE68A}
-#fa-root .fa-ia{font-size:12px;color:#94A3B8}
-@media (min-width:700px){#fa-root .fa-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}#fa-root .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}#fa-root .fa-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1100px){#fa-root .fa-top,#fa-root .fa-seg,#fa-root .fa-main{padding-left:32px;padding-right:32px}#fa-root .fa-painel{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}#fa-root .fa-painel>.fa-larga{grid-column:1/-1}#fa-root .fa-acads{grid-template-columns:repeat(4,minmax(0,1fr))}#fa-root .fa-lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (prefers-reduced-motion:reduce){#fa-root *{transition:none!important;animation:none!important}}
-.fa-entrada-volta{display:flex;margin:0 0 10px}
-.fa-entrada-volta button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(251,191,36,.4);background:rgba(245,158,11,.1);color:#FDE68A;font-size:14px;font-weight:600;cursor:pointer}
+${P},.fa-acad{--fa-card:#151A26;--fa-card2:rgba(255,255,255,.04);--fa-bd:rgba(255,255,255,.08);--fa-bdt:rgba(255,255,255,.14);--fa-tx:#F1F5F9;--fa-tx2:#CBD5E1;--fa-mut:#94A3B8;--fa-acc:#FBBF24;--fa-acctx:#FDE68A;--fa-accbg:rgba(245,158,11,.14);--fa-trk:rgba(255,255,255,.09);--fa-ok:#6EE7B7;--fa-hero:linear-gradient(135deg,#2A2114 0%,#171B27 55%,#151A26 100%);--fa-sombra:0 1px 0 rgba(255,255,255,.04) inset}
+${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;--fa-bd:#E2E8F0;--fa-bdt:#E2E8F0;--fa-tx:#0F172A;--fa-tx2:#334155;--fa-mut:#475569;--fa-acc:#D97706;--fa-acctx:#92400E;--fa-accbg:#FEF3C7;--fa-trk:#E2E8F0;--fa-ok:#047857;--fa-hero:linear-gradient(135deg,#FFF4DC 0%,#FFFBF2 55%,#FFFFFF 100%);--fa-sombra:0 1px 2px rgba(15,23,42,.06)}
+.fa-acad{display:grid;gap:14px;margin:0 0 16px;grid-column:1/-1;min-width:0;overflow-anchor:none;color:var(--fa-tx)}
+.fa-acad *{box-sizing:border-box}
+.fa-acad .fa-card{background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:18px;min-width:0;box-shadow:var(--fa-sombra)}
+.fa-acad h2{margin:0 0 12px;font-size:16px;line-height:1.3;color:var(--fa-tx);font-weight:700}
+.fa-acad h3{margin:0;font-size:15px;line-height:1.3;color:var(--fa-tx);font-weight:700}
+.fa-acad .fa-mut{color:var(--fa-mut);font-size:13px;line-height:1.45;margin:0}
+.fa-acad .fa-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--fa-accbg);color:var(--fa-acctx)}
+.fa-acad .fa-ico svg{width:20px;height:20px}
+.fa-acad button{font:inherit;cursor:pointer;touch-action:manipulation}
+.fa-acad :focus-visible{outline:2px solid var(--fa-acc);outline-offset:2px}
+.fa-acad .fa-primario{min-height:44px;padding:0 20px;border-radius:12px;border:0;background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1B1204;font-size:15px;font-weight:700;white-space:nowrap}
+.fa-acad .fa-sec{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--fa-bd);background:var(--fa-card2);color:var(--fa-tx);font-size:14px;font-weight:600;white-space:nowrap}
+/* topo: saudação, ofensiva e anel da semana */
+.fa-acad .fa-hero{background:var(--fa-hero);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px}
+.fa-acad .fa-hero>div:first-child{flex:1;min-width:0}
+.fa-acad .fa-hero small{display:block;font-size:13px;color:var(--fa-mut);margin-bottom:4px}
+.fa-acad .fa-hero h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+.fa-acad .fa-pilula{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 10px;border-radius:999px;background:var(--fa-accbg);color:var(--fa-acctx);font-size:13px;font-weight:700}
+.fa-acad .fa-pilula svg{width:16px;height:16px}
+.fa-acad .fa-anel{position:relative;flex:none;width:96px;height:96px}
+.fa-acad .fa-anel svg{width:96px;height:96px;transform:rotate(-90deg)}
+.fa-acad .fa-anel circle{fill:none;stroke-width:9}
+.fa-acad .fa-anel .t{stroke:var(--fa-trk)}
+.fa-acad .fa-anel .v{stroke:#F59E0B;stroke-linecap:round}
+.fa-acad .fa-anel div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.fa-acad .fa-anel b{font-size:20px;line-height:1;color:var(--fa-tx);font-variant-numeric:tabular-nums}
+.fa-acad .fa-anel span{font-size:11px;color:var(--fa-mut);margin-top:3px}
+/* números do topo */
+.fa-acad .fa-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fa-acad .fa-kpi{display:flex;align-items:center;gap:12px;background:var(--fa-card);border:1px solid var(--fa-bd);border-top-color:var(--fa-bdt);border-radius:16px;padding:14px;min-width:0;box-shadow:var(--fa-sombra)}
+.fa-acad .fa-kpi>div{min-width:0}
+.fa-acad .fa-kpi b{display:block;font-size:22px;line-height:1.15;color:var(--fa-tx);font-variant-numeric:tabular-nums}
+.fa-acad .fa-kpi>div>span{display:block;font-size:12px;color:var(--fa-mut);margin-top:3px;line-height:1.35}
+/* continuar */
+.fa-acad .fa-cont{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.fa-acad .fa-capa{flex:none;width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;background:var(--fa-cv,linear-gradient(135deg,#B45309,#78350F))}
+.fa-acad .fa-capa svg{width:30px;height:30px}
+.fa-acad .fa-cont-txt{flex:1 1 160px;min-width:0}
+.fa-acad .fa-cont-txt strong{display:block;font-size:18px;color:var(--fa-tx);margin-bottom:4px}
+/* gráfico da semana */
+.fa-acad .fa-barras{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:150px;margin:6px 0 0;padding:0;list-style:none}
+.fa-acad .fa-barras li{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.fa-acad .fa-barras i{display:block;width:100%;max-width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#FBBF24,#D97706);min-height:3px}
+.fa-acad .fa-barras i.zero{background:var(--fa-trk)}
+.fa-acad .fa-barras b{font-size:12px;color:var(--fa-tx2);font-variant-numeric:tabular-nums}
+.fa-acad .fa-barras span{font-size:11px;color:var(--fa-mut)}
+/* próximos passos */
+.fa-acad .fa-passos{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.fa-acad .fa-passo{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:var(--fa-card2);border:1px solid var(--fa-bd);min-width:0}
+.fa-acad .fa-passo .fa-ico{width:36px;height:36px;border-radius:10px}
+.fa-acad .fa-passo .fa-ico svg{width:18px;height:18px}
+.fa-acad .fa-passo>div{flex:1;min-width:0}
+.fa-acad .fa-passo strong{display:block;font-size:14px;color:var(--fa-tx);line-height:1.3}
+.fa-acad .fa-passo .fa-mut{font-size:12px}
+/* academias como cartões de curso */
+.fa-acad .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.fa-acad .fa-acad-item{background:var(--fa-card2);border:1px solid var(--fa-bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.fa-acad .fa-acad-item .fa-capa{width:100%;height:76px;justify-content:flex-start;padding:0 16px}
+.fa-acad .fa-acad-item strong{font-size:16px;color:var(--fa-tx)}
+.fa-acad .fa-prog{display:flex;align-items:center;gap:10px}
+.fa-acad .fa-prog>span{flex:1;height:8px;border-radius:999px;background:var(--fa-trk);overflow:hidden}
+.fa-acad .fa-prog>span>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#F59E0B,#FBBF24)}
+.fa-acad .fa-prog small{font-size:12px;color:var(--fa-mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fa-acad details>summary{min-height:40px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--fa-acctx);font-weight:600;font-size:14px;list-style:none}
+.fa-acad details>summary::-webkit-details-marker{display:none}
+.fa-acad details>summary::before{content:"";display:inline-block;flex:none;width:7px;height:7px;margin:0 4px 0 2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.fa-acad details[open]>summary::before{transform:rotate(45deg)}
+.fa-acad .fa-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0 0;padding:0;list-style:none}
+.fa-acad .fa-disc{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--fa-card);border:1px solid var(--fa-bd);border-radius:10px;padding:8px 10px;min-height:52px;min-width:0}
+.fa-acad .fa-disc div{min-width:0}
+.fa-acad .fa-disc strong{display:block;font-size:14px;color:var(--fa-tx);line-height:1.3;font-weight:600}
+.fa-acad .fa-tag{display:inline-block;margin-top:3px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--fa-bd);color:var(--fa-tx2)}
+.fa-acad .fa-tag.ativa{border-color:currentColor;color:var(--fa-ok)}
+.fa-acad .fa-tag.parcial{border-color:currentColor;color:var(--fa-acctx)}
+.fa-acad [data-cv=idiomas]{--fa-cv:linear-gradient(135deg,#1E3A8A,#334155)}
+.fa-acad [data-cv=fin]{--fa-cv:linear-gradient(135deg,#B45309,#713F12)}
+.fa-acad [data-cv=geral]{--fa-cv:linear-gradient(135deg,#0F766E,#134E4A)}
+.fa-acad [data-cv=lab]{--fa-cv:linear-gradient(135deg,#5B21B6,#3B0764)}
+@media (max-width:520px){.fa-acad .fa-hero{padding:18px}.fa-acad .fa-hero h2{font-size:19px}.fa-acad .fa-anel,.fa-acad .fa-anel svg{width:80px;height:80px}}
+@media (min-width:700px){.fa-acad .fa-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.fa-acad .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.fa-acad{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}.fa-acad>.fa-larga{grid-column:1/-1}.fa-acad>.fa-lado{grid-column:2;grid-row:span 2;align-self:stretch}.fa-acad .fa-acads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Regras gerais de botões do app (#app button, .card button) encolhiam alguns controles no celular: área de toque garantida. */
+#app .fa-acad .fa-sec,#app .fa-acad .fa-primario,#app .fa-acad details>summary{min-height:44px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important}
+#app .fa-acad .fa-sec,#app .fa-acad .fa-primario{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
+/* Regras gerais do app (títulos de painel, svg e botões do tema claro) passavam por cima do painel: reforço só dentro dele. */
+#app#app .fa-acad h2{font-size:16px!important;line-height:1.3!important;letter-spacing:0!important;text-transform:none!important;color:var(--fa-tx)!important;font-weight:700!important;margin:0 0 12px!important}
+#app#app .fa-acad .fa-hero h2{font-size:22px!important;margin:0 0 6px!important}
+#app#app .fa-acad .fa-hero small{font-size:14px!important;color:var(--fa-mut)!important;font-weight:600!important}
+#app#app .fa-acad .fa-ico svg,#app#app .fa-acad .fa-capa svg,#app#app .fa-acad .fa-pilula svg{position:static!important;margin:0!important;display:block!important}
+html:root body #app#app#app .fa-acad .fa-primario{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;border-radius:12px!important;font-weight:700!important;box-shadow:none!important}
+html:root body #app#app#app .fa-acad .fa-sec{background:var(--fa-card2)!important;color:var(--fa-tx)!important;border:1px solid var(--fa-bd)!important;border-radius:10px!important}
+@media (max-width:520px){#app#app .fa-acad .fa-hero h2{font-size:19px!important}}
+/* Visual de todas as telas da aba (Financial Academy): só aparência; nenhum id, rota ou dado muda. */
+${P} .dt397-panel{border-radius:16px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;box-shadow:var(--fa-sombra)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${P} nav.dt397-category .dt397-chip{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;border-radius:12px!important}
+${P} nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+${P} .v596-sub>button{color:var(--fa-mut)!important}
+${P} .v596-sub>button.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* Títulos das telas internas: frase normal, sem letras espaçadas. */
+${P} .dt397-native-mount h1,${P} .dt397-native-mount>h2,${P} .dt397-native-mount>header>h2,${P} .dt397-panel-head h2{text-transform:none!important;letter-spacing:-.01em!important;color:var(--fa-tx)!important;font-weight:800!important}
+${P} .dt397-native-mount h1,${P} .dt397-native-mount>header>h2{font-size:24px!important;line-height:1.25!important;margin:0 0 14px!important;font-family:inherit!important}
+/* Inglês (trilha): mesmas cores e cartões do painel; tamanhos, posições e ações continuam os de antes. */
+${P} .duotop{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(64px,1fr))!important;gap:8px!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+${P} .duotop>span{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:48px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:14px!important;color:var(--fa-tx2)!important;box-shadow:var(--fa-sombra)!important}
+${P} .duotop>span b{color:var(--fa-tx)!important;font-size:17px!important;font-variant-numeric:tabular-nums}
+${P} .duometa,${P} .duoun-h{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;box-shadow:var(--fa-sombra)!important;color:var(--fa-tx)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${P} .duometa-t b,${P} .duoun-h b{color:var(--fa-tx)!important}
+${P} .duometa-t span,${P} .duoun-h span:not(.duoun-bt),${P} .duoun-h small{color:var(--fa-mut)!important}
+${P} .duoun-h small{letter-spacing:.06em!important;font-weight:700!important}
+${P} .enbar{background:var(--fa-trk)!important;border-radius:999px!important;overflow:hidden}
+${P} .enbar>i{background:linear-gradient(90deg,#F59E0B,#FBBF24)!important;border-radius:999px!important}
+${P} .duosem span{background:var(--fa-card2)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx)!important;border-radius:12px!important}
+${P} .duosem small{color:var(--fa-mut)!important}
+${P} .duosem b{color:var(--fa-tx2)!important}
+${P} .duosem span.ok{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important}
+${P} .duosem span.ok b{color:var(--fa-acctx)!important}
+${P} .duosem span.hj{outline:2px solid var(--fa-acc)!important;outline-offset:-2px!important}
+${P} .duoatalhos .btn,${P} .duoun-bt .btn{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx)!important;border-radius:12px!important;box-shadow:var(--fa-sombra)!important}
+${P} .duono{border-radius:50%!important;box-shadow:0 4px 0 rgba(0,0,0,.18)!important}
+${P} .duono.trancado{background:var(--fa-trk)!important;color:var(--fa-mut)!important;border:1px solid var(--fa-bd)!important}
+${P} .duono.aberto{background:var(--fa-card)!important;color:var(--fa-acctx)!important;border:2px solid var(--fa-acc)!important}
+${P} .duono.feito{background:var(--fa-accbg)!important;color:var(--fa-acctx)!important;border:2px solid var(--fa-acc)!important}
+${P} .duono.atual{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;box-shadow:0 4px 0 #B45309!important}
+${P} .duobal{background:var(--fa-card)!important;color:var(--fa-acctx)!important;border:1px solid var(--fa-acc)!important;border-radius:999px!important;font-weight:800!important;letter-spacing:.02em!important}
+/* Superfícies do app dentro da aba usam a paleta da Financial Academy (cartões, bordas, textos e campos). */
+${P}{--card:var(--fa-card);--card2:var(--fa-card2);--bd:var(--fa-bd);--bd2:var(--fa-bd);--tx:var(--fa-tx);--mut:var(--fa-mut);--field:var(--fa-card2);--fbd:var(--fa-bd)}
+/* Aulas: abas, resumo do espaço de aprendizado, busca e filtros. */
+${P} .tp-aulas-nav{display:grid!important;grid-template-columns:1fr 1fr!important;gap:4px!important;padding:4px!important;background:var(--fa-card2)!important;border:1px solid var(--fa-bd)!important;border-radius:14px!important}
+${P} .tp-aulas-nav>button{min-height:44px!important;border-radius:10px!important;background:transparent!important;border:0!important;color:var(--fa-tx2)!important;font:700 14px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;box-shadow:none!important}
+${P} .tp-aulas-nav>button.on{background:var(--fa-accbg)!important;color:var(--fa-acctx)!important;box-shadow:inset 0 -2px 0 var(--fa-acc)!important}
+${P} .au-dashboard{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;box-shadow:var(--fa-sombra)!important;color:var(--fa-tx)!important}
+${P} .au-dash-label{color:var(--fa-mut)!important;letter-spacing:.06em!important;font-weight:700!important}
+${P} .au-dashboard h2{color:var(--fa-tx)!important;text-transform:none!important;letter-spacing:-.01em!important;font-size:20px!important}
+${P} .au-dash-stats b{color:var(--fa-tx)!important}
+${P} .au-dash-stats span{color:var(--fa-mut)!important}
+${P} .dt975-pbar{background:var(--fa-trk)!important;border-radius:999px!important;overflow:hidden}
+${P} .dt975-pbar>i{background:linear-gradient(90deg,#F59E0B,#FBBF24)!important;border-radius:999px!important}
+${P} .dt976-est-tip{background:var(--fa-accbg)!important;border:1px solid transparent!important;border-radius:12px!important;color:var(--fa-tx)!important}
+${P} .dt976-est-tip b{color:var(--fa-acctx)!important}
+${P} #au-search{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-radius:12px!important;color:var(--fa-tx)!important;box-shadow:var(--fa-sombra)!important}
+${P} #au-search::placeholder{color:var(--fa-mut)!important}
+${P} #au-search:focus-visible{outline:2px solid var(--fa-acc)!important;outline-offset:1px!important}
+${P} .au-study-filters{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+${P} .au-study-filters .btn{background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;border-radius:999px!important;box-shadow:none!important;font-weight:700!important}
+${P} .au-study-filters .btn.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* Botões e abas selecionados em qualquer tela da aba: mesmo destaque âmbar suave, nos dois modos. */
+${P} :is(.seg,[role=group],[role=tablist],.eco-nav,.de-secoes)>button:is(.on,[aria-pressed=true],[aria-selected=true]):not(.dt397-chip),${P} button.btn:is(.on,[aria-pressed=true]):not(.dt397-chip){background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important;box-shadow:none!important}
+/* Biblioteca: filtros Tudo, CNPI-T e Faculdade numa linha só. */
+${P} .dt397-filtros{grid-column:1/-1!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important}
+${P} .dt397-filtros>.dt397-chip{width:auto!important;flex:0 0 auto!important;min-height:40px!important;padding:0 16px!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important}
+${P} .dt397-filtros>.dt397-chip.on{background:var(--fa-accbg)!important;border-color:var(--fa-acc)!important;color:var(--fa-acctx)!important}
+/* CNPI-T: botões de simulado e treino com o texto inteiro (duas linhas quando precisa). */
+${P} button.btn:is([data-cnm=sim],[data-cnm=rap],[data-cnm=rev],[data-cnm=erros]){display:block!important;height:auto!important;min-height:44px!important;white-space:normal!important;line-height:1.25!important;padding:8px 10px!important;text-align:center!important}
+${P} button.btn[data-cnm=sim] small{display:block!important;font-weight:600!important;opacity:.85}
+/* Laboratório de Economia: as 14 ferramentas em etiquetas que quebram linha, sem espremer o texto. */
+${P} .eco-nav{display:flex!important;flex-wrap:wrap!important;gap:6px!important;overflow:visible!important;grid-template-columns:none!important}
+${P} .eco-nav>button{flex:0 0 auto!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:40px!important;padding:0 12px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;word-break:normal!important;border-radius:999px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;color:var(--fa-tx2)!important;font-size:13px!important}
+/* PC (>= 1100 px): seções numa coluna à esquerda, como plataforma de cursos; conteúdo à direita, na largura toda. */
+@media (min-width:1100px){
+ ${P}{display:grid!important;grid-template-columns:220px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;max-width:none!important;margin-inline:0!important;align-items:start!important}
+ ${P}>*{grid-column:2!important;min-width:0;margin-bottom:12px}
+ ${P}>.dt401-category-shell{grid-column:1!important;grid-row:1 / span 30!important;display:block!important;position:sticky!important;top:12px;margin:0!important;align-self:start;width:auto!important}
+ ${P}>.dt401-category-shell nav.dt397-category{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;padding:14px 10px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;border-radius:16px!important;grid-template-columns:none!important;overflow:visible!important;width:100%!important;box-shadow:var(--fa-sombra)!important}
+ ${P}>.dt401-category-shell nav.dt397-category::before{content:"Financial Academy";display:block;font-size:15px;font-weight:800;color:var(--fa-tx);padding:2px 10px 12px;margin-bottom:6px;border-bottom:1px solid var(--fa-bd)}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip{display:flex!important;flex:none!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;width:100%!important;max-width:none!important;min-height:44px!important;padding:0 12px!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;color:var(--fa-tx2)!important;font:600 14px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;text-align:left!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip svg{width:18px!important;height:18px!important;flex:none!important}
+ ${P}>.dt401-category-shell nav.dt397-category .dt397-chip.on{background:var(--fa-accbg)!important;border-color:transparent!important;box-shadow:inset 3px 0 0 var(--fa-acc)!important;color:var(--fa-acctx)!important}
+}
+@media (prefers-reduced-motion:reduce){.fa-acad *{transition:none!important;animation:none!important}}
 `;
   function estilos() {
-    if (doc.getElementById('fa-css')) return;
+    if (!doc || doc.getElementById('fa-css')) return;
     const st = doc.createElement('style');
     st.id = 'fa-css';
     st.textContent = CSS;
     doc.head.append(st);
   }
 
-  /* ---------- telas internas ---------- */
+  /* ---------- painel ---------- */
   const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const nomeDia = (d) => DIA_SEM[new Date(d + 'T12:00:00Z').getUTCDay()];
   const dataCurta = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '');
@@ -149,180 +271,82 @@ html.fa-aberta,html.fa-aberta body{overflow:hidden!important}
     const h = new Date().getHours();
     return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   }
-  function btnDisciplina(d, rotulo, classe) {
+  // Ícones de traço simples, só decorativos (o texto ao lado diz o que é).
+  const ICO = {
+    chama: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.8 1.3 2.8 2.5 3C11 9 12 6.5 12 3z"/>',
+    relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    revisar: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+    livro: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+    idiomas: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5S14.5 18 12 20.5C9.5 18 8.5 15 8.5 12S9.5 6 12 3.5z"/>',
+    fin: '<path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M14 7h4v4"/>',
+    geral: '<path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/>',
+    lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>',
+    aula: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z"/>',
+    treino: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  };
+  const ico = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICO[n] || ICO.livro}</svg>`;
+  function btnDisciplina(d) {
     const v = d.provedor && d.provedor.vista;
-    if (!v) return '';
-    return `<button type="button" class="${classe}" data-fa-ir="${esc(d.id)}" data-dt397-view="${esc(v)}" aria-label="${esc(rotulo + ': ' + d.nome)}">${esc(rotulo)}</button>`;
+    if (!v || d.status === 'planejada') return '';
+    return `<button type="button" class="fa-sec" data-dt397-view="${esc(v)}" aria-label="${esc('Abrir: ' + d.nome)}">Abrir</button>`;
   }
-  function htmlPainel(r) {
+  function anel(feitos, total) {
+    const c = 2 * Math.PI * 40, p = total ? Math.min(1, feitos / total) : 0;
+    return `<div class="fa-anel"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><circle class="t" cx="48" cy="48" r="40"/><circle class="v" cx="48" cy="48" r="40" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/></svg><div><b>${num(feitos)}/${num(total)}</b><span>dias</span></div></div>`;
+  }
+  function passos(r) {
+    const out = [];
+    if (r.revIngles > 0) out.push(['revisar', `Revisar ${num(r.revIngles)} ${r.revIngles === 1 ? 'palavra' : 'palavras'} de Inglês`, 'As revisões de hoje fixam o que você já viu.', 'ing', 'Revisar Inglês']);
+    if (r.revEstudos > 0) out.push(['livro', `${num(r.revEstudos)} ${r.revEstudos === 1 ? 'revisão' : 'revisões'} de estudo para hoje`, 'Estão na lista logo abaixo deste painel.', '', '']);
+    out.push(['aula', 'Assistir uma aula', 'Aulas e mentor por tema.', 'aul', 'Ir para Aulas']);
+    out.push(['livro', 'Ler na Biblioteca', 'Livros, resumos e CNPI-T.', 'liv', 'Ir para Biblioteca']);
+    out.push(['treino', 'Treinar o que estudou', 'Exercícios e desempenho.', 'desemp', 'Ir para Treino']);
+    return out.slice(0, 4).map(([i, t, s, v, rot]) => `<li class="fa-passo"><span class="fa-ico">${ico(i)}</span><div><strong>${esc(t)}</strong><p class="fa-mut">${esc(s)}</p></div>${v ? `<button type="button" class="fa-sec" data-dt397-view="${esc(v)}" aria-label="${esc(rot)}">Abrir</button>` : ''}</li>`).join('');
+  }
+  function painelHtml() {
+    estilos();
+    let r;
+    try { r = resumo(); } catch { return ''; }
     const max = Math.max(1, ...r.semana.map((x) => x.min));
+    const diasSemana = r.semana.filter((x) => x.min > 0).length;
     const barras = r.semana.map((x) => {
       const alt = x.min ? Math.max(4, Math.round((x.min / max) * 100)) : 2;
       return `<li aria-label="${esc(nomeDia(x.d) + ' ' + dataCurta(x.d) + ': ' + x.min + ' minutos')}"><b>${num(x.min)}</b><i class="${x.min ? '' : 'zero'}" style="height:${alt}%"></i><span>${esc(nomeDia(x.d))}</span></li>`;
     }).join('');
+    const cv = (c) => (c && c.vista === 'ing' ? 'idiomas' : 'fin');
     const cont = r.continuar
-      ? `<div class="fa-cont"><div><strong>${esc(r.continuar.nome)}</strong><p class="fa-mut">Último estudo em ${esc(dataCurta(r.continuar.dia))}.</p></div><button type="button" class="fa-primario" data-fa-ir="continuar" data-dt397-view="${esc(r.continuar.vista)}">Continuar</button></div>`
-      : `<div class="fa-cont"><div><strong>Inglês</strong><p class="fa-mut">Nenhum estudo registrado ainda. O Inglês é um bom começo.</p></div><button type="button" class="fa-primario" data-fa-ir="continuar" data-dt397-view="ing">Começar</button></div>`;
+      ? `<div class="fa-cont"><span class="fa-capa" data-cv="${cv(r.continuar)}">${ico(cv(r.continuar))}</span><div class="fa-cont-txt"><strong>${esc(r.continuar.nome)}</strong><p class="fa-mut">Último estudo em ${esc(dataCurta(r.continuar.dia))}.</p></div><button type="button" class="fa-primario" data-dt397-view="${esc(r.continuar.vista)}">Continuar</button></div>`
+      : `<div class="fa-cont"><span class="fa-capa" data-cv="idiomas">${ico('idiomas')}</span><div class="fa-cont-txt"><strong>Inglês</strong><p class="fa-mut">Nenhum estudo registrado ainda. O Inglês é um bom começo.</p></div><button type="button" class="fa-primario" data-dt397-view="ing">Começar</button></div>`;
+    // Se a tela for refeita (dados novos), as academias que estavam abertas continuam abertas.
+    const abertos = new Set();
+    try { doc.querySelectorAll('.fa-acad details[data-fa-acad][open]').forEach((d) => abertos.add(d.getAttribute('data-fa-acad'))); } catch {}
     const acads = A.listarAcademias().map((a) => {
       const ds = A.listarDisciplinas(a.id), at = ds.filter((d) => d.status === 'ativa').length, pa = ds.filter((d) => d.status === 'parcial').length;
-      return `<div class="fa-acad"><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><p class="fa-mut">${num(ds.length)} disciplinas · ${num(at)} ativas · ${num(pa)} em construção</p><button type="button" class="fa-sec" data-fa-acad="${esc(a.id)}">Ver disciplinas</button></div>`;
+      const pct = ds.length ? Math.round((at / ds.length) * 100) : 0;
+      const itens = ds.map((d) => `<li class="fa-disc"><div><strong>${esc(d.nome)}</strong><span class="fa-tag ${esc(d.status)}">${esc(STATUS_TXT[d.status] || d.status)}</span></div>${btnDisciplina(d)}</li>`).join('');
+      return `<article class="fa-acad-item"><span class="fa-capa" data-cv="${esc(a.id)}">${ico(a.id)}</span><strong>${esc(a.nome)}</strong><p class="fa-mut">${esc(a.resumo)}</p><div class="fa-prog"><span aria-hidden="true"><i style="width:${pct}%"></i></span><small>${num(at)} de ${num(ds.length)} prontas</small></div>${pa ? `<p class="fa-mut">${num(pa)} em construção</p>` : ''}<details data-fa-acad="${esc(a.id)}"${abertos.has(a.id) ? ' open' : ''}><summary>Ver disciplinas</summary><ul class="fa-lista">${itens}</ul></details></article>`;
     }).join('');
-    return `<div class="fa-wrap fa-painel">
-<section class="fa-card fa-larga" aria-labelledby="fa-h-resumo"><h2 id="fa-h-resumo">${esc(saudacao())}. Seu estudo até hoje</h2><div class="fa-kpis">
-<div class="fa-kpi"><b>${num(r.sequencia)}</b><span>${r.sequencia === 1 ? 'dia seguido de estudo' : 'dias seguidos de estudo'}</span></div>
-<div class="fa-kpi"><b>${num(r.minSemana)}</b><span>minutos nos últimos 7 dias</span></div>
-<div class="fa-kpi"><b>${num(r.revisoes)}</b><span>revisões para hoje (Inglês ${num(r.revIngles)}, estudos ${num(r.revEstudos)})</span></div>
-<div class="fa-kpi"><b>${num(r.ativas)} de ${num(r.total)}</b><span>disciplinas já com conteúdo</span></div>
-</div></section>
+    const kpi = (i, v, t) => `<div class="fa-kpi"><span class="fa-ico">${ico(i)}</span><div><b>${v}</b><span>${t}</span></div></div>`;
+    return `<section class="fa-acad" aria-label="Painel da Financial Academy">
+<section class="fa-card fa-hero fa-larga" aria-labelledby="fa-h-resumo"><div><small>${esc(saudacao())}</small><h2 id="fa-h-resumo">Seu estudo na Financial Academy</h2><p class="fa-mut">${num(r.minSemana)} minutos nos últimos 7 dias, em ${num(diasSemana)} ${diasSemana === 1 ? 'dia' : 'dias'}.</p><span class="fa-pilula">${ico('chama')}${num(r.sequencia)} ${r.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>${anel(diasSemana, 7)}</section>
+<div class="fa-kpis fa-larga">
+${kpi('chama', num(r.sequencia), r.sequencia === 1 ? 'dia seguido de estudo' : 'dias seguidos de estudo')}
+${kpi('relogio', num(r.minSemana), 'minutos nos últimos 7 dias')}
+${kpi('revisar', num(r.revisoes), `revisões para hoje (Inglês ${num(r.revIngles)}, estudos ${num(r.revEstudos)})`)}
+${kpi('livro', `${num(r.ativas)} de ${num(r.total)}`, 'disciplinas já com conteúdo')}
+</div>
 <section class="fa-card" aria-labelledby="fa-h-cont"><h2 id="fa-h-cont">Continuar de onde parou</h2>${cont}</section>
+<section class="fa-card fa-lado" aria-labelledby="fa-h-passos"><h2 id="fa-h-passos">Próximos passos</h2><ul class="fa-passos">${passos(r)}</ul></section>
 <section class="fa-card" aria-labelledby="fa-h-sem"><h2 id="fa-h-sem">Minutos de estudo por dia</h2><ul class="fa-barras">${barras}</ul></section>
 <section class="fa-card fa-larga" aria-labelledby="fa-h-acad"><h2 id="fa-h-acad">Academias</h2><div class="fa-acads">${acads}</div></section>
-</div>`;
+</section>`;
   }
-  function htmlDisciplinas(filtro) {
-    const acads = A.listarAcademias();
-    const chips = [['', 'Todas']].concat(acads.map((a) => [a.id, a.nome]))
-      .map(([id, nome]) => `<button type="button" class="fa-sec" data-fa-filtro="${esc(id)}" aria-pressed="${filtro === id}">${esc(nome)}</button>`).join('');
-    const blocos = acads.filter((a) => !filtro || a.id === filtro).map((a) => {
-      const itens = A.listarDisciplinas(a.id).map((d) => `<li class="fa-disc"><div><strong>${esc(d.nome)}</strong><span class="fa-tag ${esc(d.status)}">${esc(STATUS_TXT[d.status] || d.status)}</span></div>${d.status === 'planejada' ? '' : btnDisciplina(d, 'Abrir', 'fa-sec')}</li>`).join('');
-      return `<section class="fa-card" aria-labelledby="fa-h-${esc(a.id)}"><h2 id="fa-h-${esc(a.id)}">${esc(a.nome)}</h2><ul class="fa-lista">${itens}</ul></section>`;
-    }).join('');
-    return `<div class="fa-wrap"><div class="fa-seg" role="group" aria-label="Filtrar por academia" style="padding:0">${chips}</div>${blocos}<p class="fa-mut">Disciplinas em construção abrem o conteúdo que já existe em Estudos. As planejadas ainda não têm conteúdo.</p></div>`;
-  }
-
-  /* ---------- montagem: contrato DiarioAcademia.validarTela ---------- */
-  const TELA = {
-    titulo: 'Financial Academy',
-    montar(raiz, ctx) {
-      let secao = (ctx && ctx.secao) || 'painel', filtro = (ctx && ctx.filtro) || '';
-      raiz.innerHTML = `<header class="fa-top"><button type="button" class="fa-voltar" data-fa-fechar aria-label="Voltar ao Diário">${svg('M15 18l-6-6 6-6')}<span>Voltar ao Diário</span></button><h1 id="fa-titulo" tabindex="-1">Financial Academy<small>Sua formação no mercado financeiro</small></h1></header>
-<div class="fa-seg" role="group" aria-label="Seções da Academia"><button type="button" data-fa-secao="painel">Painel</button><button type="button" data-fa-secao="disc">Disciplinas</button></div>
-<div class="fa-main" id="fa-main"></div>`;
-      const main = raiz.querySelector('#fa-main');
-      const pinta = () => {
-        raiz.querySelectorAll('[data-fa-secao]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.faSecao === secao)));
-        main.innerHTML = secao === 'disc' ? htmlDisciplinas(filtro) : htmlPainel(resumo());
-        main.scrollTop = 0;
-      };
-      const clique = (ev) => {
-        const t = ev.target.closest && ev.target.closest('button');
-        if (!t || !raiz.contains(t)) return;
-        if (t.hasAttribute('data-fa-fechar')) { ev.preventDefault(); ctx.fechar(); return; }
-        if (t.dataset.faSecao) { secao = t.dataset.faSecao; pinta(); return; }
-        if (t.dataset.faAcad != null) { secao = 'disc'; filtro = t.dataset.faAcad; pinta(); return; }
-        if (t.dataset.faFiltro != null) { filtro = t.dataset.faFiltro; pinta(); return; }
-      };
-      // "Abrir"/"Continuar": o roteador de Estudos (data-dt397-view) ouve o documento na captura e para a propagação,
-      // então a Academia marca a saída antes dele, na captura da janela, e deixa o clique seguir até o roteador.
-      const ir = (ev) => {
-        const t = ev.target.closest && ev.target.closest('[data-fa-ir]');
-        if (t && raiz.contains(t)) ctx.irPara();
-      };
-      raiz.addEventListener('click', clique);
-      w.addEventListener('click', ir, true);
-      pinta();
-      return () => { raiz.removeEventListener('click', clique); w.removeEventListener('click', ir, true); raiz.innerHTML = ''; };
-    },
-  };
+  // Contrato de tela do núcleo (DiarioAcademia.validarTela): a tela da Academia é o painel desta aba.
+  const TELA = { titulo: 'Financial Academy', montar(raiz) { raiz.innerHTML = painelHtml(); return () => { raiz.innerHTML = ''; }; } };
   if (!A.validarTela(TELA)) return;
 
-  /* ---------- abrir / fechar ---------- */
-  let raiz = null, desmonta = null, quemAbriu = null;
-  function teclas(ev) {
-    if (!raiz) return;
-    if (ev.key === 'Escape') { ev.preventDefault(); fechar(); return; }
-    if (ev.key !== 'Tab') return;
-    const foco = [...raiz.querySelectorAll('button:not([disabled]),[href],[tabindex]:not([tabindex="-1"])')].filter((n) => n.getClientRects().length);
-    if (!foco.length) return;
-    const pri = foco[0], ult = foco[foco.length - 1];
-    if (ev.shiftKey && (doc.activeElement === pri || !raiz.contains(doc.activeElement))) { ev.preventDefault(); ult.focus(); }
-    else if (!ev.shiftKey && doc.activeElement === ult) { ev.preventDefault(); pri.focus(); }
-  }
-  function abrir(opcoes) {
-    if (raiz) return;
-    estilos();
-    fechaMenu();
-    quemAbriu = doc.activeElement;
-    raiz = doc.createElement('div');
-    raiz.id = 'fa-root';
-    raiz.setAttribute('role', 'dialog');
-    raiz.setAttribute('aria-modal', 'true');
-    raiz.setAttribute('aria-labelledby', 'fa-titulo');
-    doc.body.append(raiz);
-    doc.documentElement.classList.add('fa-aberta');
-    try { w.sessionStorage.removeItem(ORIGEM); } catch {}
-    desmonta = TELA.montar(raiz, Object.assign({}, opcoes, { fechar: () => fechar(), irPara: () => sair() }));
-    doc.addEventListener('keydown', teclas, true);
-    try { raiz.querySelector('#fa-titulo').focus({ preventScroll: true }); } catch {}
-  }
-  function fechar(restaurar = true) {
-    if (!raiz) return;
-    doc.removeEventListener('keydown', teclas, true);
-    try { desmonta && desmonta(); } catch {}
-    raiz.remove();
-    raiz = null; desmonta = null;
-    doc.documentElement.classList.remove('fa-aberta');
-    const q = quemAbriu; quemAbriu = null;
-    if (restaurar) {
-      voltaEmEstudos();
-      if (q && q.isConnected && typeof q.focus === 'function') { try { q.focus({ preventScroll: true }); } catch {} }
-    }
-  }
-  // Abrir uma disciplina: marca a origem e fecha depois que o roteador de Estudos tratou o clique.
-  function sair() {
-    try { w.sessionStorage.setItem(ORIGEM, '1'); } catch {}
-    w.setTimeout(() => { fechar(false); voltaEmEstudos(); }, 0);
-  }
-  function fechaMenu() {
-    const d = doc.getElementById('dt394-drawer');
-    if (d && !d.hidden) d.querySelector('[data-dt394-close]')?.click();
-  }
-
-  /* ---------- entrada no Diário e volta a partir de Estudos ---------- */
-  function botaoEntrada(base) {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    if (base && base.className) b.className = base.className.replace(/\b(active|on)\b/g, '').trim();
-    b.dataset.faAbrir = '1';
-    b.dataset.orgRota = 'academia';
-    b.title = 'Financial Academy';
-    b.setAttribute('aria-label', 'Financial Academy');
-    b.innerHTML = svg(ICONE) + '<span>Financial Academy</span>';
-    return b;
-  }
-  function entradas() {
-    const lado = doc.querySelector('#org-side [data-org-rota="term"]');
-    if (lado && !doc.querySelector('#org-side [data-fa-abrir]')) lado.after(botaoEntrada(lado));
-    const menu = doc.querySelector('#dt394-drawer [data-dt393-route="term"]');
-    if (menu && !doc.querySelector('#dt394-drawer [data-fa-abrir]')) menu.after(botaoEntrada(menu));
-  }
-  function voltaEmEstudos() {
-    let ativa = false;
-    try { ativa = w.sessionStorage.getItem(ORIGEM) === '1'; } catch {}
-    let t = '';
-    try { t = typeof tab !== 'undefined' ? tab : ''; } catch {}
-    if (ativa && t !== 'estudos') { try { w.sessionStorage.removeItem(ORIGEM); } catch {} ativa = false; }
-    const app = doc.querySelector('#app:not(.v503-fantasma)');
-    const ja = app && app.querySelector(':scope > .fa-entrada-volta');
-    if (!ativa || !app) { if (ja) ja.remove(); return; }
-    if (ja) return;
-    estilos();
-    const barra = doc.createElement('div');
-    barra.className = 'fa-entrada-volta';
-    barra.innerHTML = `<button type="button" data-fa-abrir="1">${svg('M15 18l-6-6 6-6', 16)} Voltar à Financial Academy</button>`;
-    app.prepend(barra);
-  }
-  doc.addEventListener('click', (ev) => {
-    const b = ev.target.closest && ev.target.closest('[data-fa-abrir]');
-    if (!b || (raiz && raiz.contains(b))) return;
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
-    abrir();
-  }, true);
-  const aoRender = () => { entradas(); if (!raiz) voltaEmEstudos(); };
-  w.addEventListener('diario:render', aoRender);
-  doc.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('[data-dt393-action="menu"]')) w.requestAnimationFrame(entradas); });
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
-
-  w.DiarioAcademiaTela = Object.freeze({ abrir, fechar: () => fechar(), aberta: () => !!raiz, resumo, VERSAO: 1659 });
+  w.DiarioAcademiaTela = Object.freeze({ painelHtml, resumo, tela: TELA, NOME: 'Financial Academy', VERSAO: 1660 });
+  estilos(); // o visual da aba vale em todas as telas de Estudos, não só no painel
+  // O pacote carrega depois das camadas: se a aba já está aberta, refaz a tela uma vez para o painel aparecer.
+  try { if (doc && typeof tab !== 'undefined' && tab === 'estudos' && typeof render === 'function') w.requestAnimationFrame(() => render()); } catch {}
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

@@ -25705,7 +25705,7 @@ const IC = (e) =>
         ["graf", "Gráficos", "TradingView e níveis"],
         ["painel", "Painel", "Mesa, metas e backup"],
         ["rev", "Revisão", "Calendário do mês"],
-        ["estudos", "Estudos", "Livros e padrões de candles"],
+        ["estudos", "Financial Academy", "Livros e padrões de candles"],
         ["ativos", "Ativos", "Margem, risco e lote"],
         ["contratos", "Contratos", "Lotes pelo capital e volatilidade"],
         ["carteiras", "Carteiras", "Brasil e EUA, evolução"],
@@ -34766,7 +34766,7 @@ var segM, segD;
         "Padrões do calendário e humor do mercado",
       ],
       ["dia", "moon", "Meu dia", "Rotina, diário e regras"],
-      ["estudos", "book", "Estudos", "Livros, resumos e simulados"],
+      ["estudos", "book", "Financial Academy", "Livros, resumos e simulados"],
       [
         "ferr",
         "grid",
@@ -50559,7 +50559,7 @@ const FER2 = [
       ["imposto", "receipt", "Imposto de renda", "Notas, custos e DARF"],
     ],
   ],
-  ["Estudo", [["estudos", "book", "Estudos", "Livros, resumos e simulados"]]],
+  ["Estudo", [["estudos", "book", "Financial Academy", "Livros, resumos e simulados"]]],
   [
     "Dados e conta",
     [
