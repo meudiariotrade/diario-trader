@@ -69,7 +69,12 @@ test('ponte somente leitura: devolve cópias, bloqueia escrita no Cérebro e nã
   assert.doesNotMatch(nomes, /salvar|gravar|registrar|criar|apagar|remover|enviar|ordem/i);
 });
 
-test('a Academia ainda não entra no app publicado (Fase 2 não cria tela)', () => {
+test('v1659: o app carrega um pacote só da Academia (núcleo, catálogo e tela), sem a ponte', () => {
+  // Fase 3: a tela própria entra no app num pacote separado; a ponte de leitura continua fora até ser usada.
+  const cfg = JSON.parse(F.ler('release.config.json'));
+  assert.deepEqual(cfg.sources['src/academia/academia-app.js'], ['src/academia/academia-core.js', 'src/academia/academia-catalogo.js', 'src/academia/academia-tela.js']);
+  assert.equal(cfg.bundles['financial-academy-v1659.js'], 'src/academia/academia-app.js');
+  assert.match(F.ler('src/index.html'), /<script defer src="financial-academy-v1659\.js\?v=__APP_VERSION__"><\/script>/);
+  assert.match(F.ler('src/service-worker.js'), /"financial-academy-v1659\.js"/);
   assert.doesNotMatch(F.ler('src/index.html'), /academia-(core|catalogo|ponte)/);
-  assert.doesNotMatch(F.ler('src/service-worker.js'), /academia-(core|catalogo|ponte)/);
 });

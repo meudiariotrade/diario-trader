@@ -1,5 +1,5 @@
 {
-  "version": 1658,
+  "version": 1659,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -108,7 +108,8 @@
     "itick-vivo-v1605.js": "src/market/itick-vivo-v1605.js",
     "cripto-ficha-v1607.js": "src/analysis/cripto-ficha-v1607.js",
     "osciladores-pro-v1611.js": "src/analysis/osciladores-pro-v1611.js",
-    "gex-vanna-charm-v1618.js": "src/market/gex-vanna-charm-v1618.js"
+    "gex-vanna-charm-v1618.js": "src/market/gex-vanna-charm-v1618.js",
+    "financial-academy-v1659.js": "src/academia/academia-app.js"
   },
   "templates": {
     "index.html": "src/index.html",
@@ -188,6 +189,11 @@
       "src/portfolio/gestao-rebalanceamento-v694.js",
       "src/plano/transicao-longo-prazo-v697.js",
       "src/navigation/config-abas-v1657.js"
+    ],
+    "src/academia/academia-app.js": [
+      "src/academia/academia-core.js",
+      "src/academia/academia-catalogo.js",
+      "src/academia/academia-tela.js"
     ]
   },
   "publicationManifest": "publication.manifest.json"

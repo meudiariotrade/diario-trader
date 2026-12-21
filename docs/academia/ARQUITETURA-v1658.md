@@ -12,7 +12,8 @@ continuam exatamente onde estão; a Academia só os descreve e os lê.
 | Ponte somente leitura | `src/academia/academia-ponte.js` → `window.DiarioAcademiaPonte` | consulta Research, Técnico, estudos estatísticos, relações, composição da carteira e Cérebro (só ações de leitura); devolve cópias congeladas |
 | Sincronização de estudo | `src/studies/sync-estudos-v1658.js` → `window.DiarioSyncEstudos` | junta progresso por item entre aparelhos (já ativo no app) |
 
-Os três arquivos de `src/academia/` não estão no `index.html` nem no service worker: entram na Fase 3.
+v1659 (Fase 3): núcleo, catálogo e `src/academia/academia-tela.js` entram no app no pacote `financial-academy-v1659.js`
+(agregado `src/academia/academia-app.js`). A ponte continua fora até alguma tela precisar dela.
 
 ## Regras de fronteira
 
@@ -29,7 +30,7 @@ Os três arquivos de `src/academia/` não estão no `index.html` nem no service 
 6. **Extração futura**: o núcleo não usa globais do Diário. Tudo que vem do Diário passa pela ponte, que é
    injetada (`DiarioAcademiaPonte.criar(globais)`). Trocar a ponte por chamadas HTTP permite um produto separado.
 
-## Tela própria (Fase 3, depende do seu ok)
+## Tela própria (Fase 3, autorizada em 21/12/2026, v1659)
 
 - **Entrada**: um item "Financial Academy" na navegação do Diário (barra lateral no PC, menu ☰ e atalho na
   Início no celular).

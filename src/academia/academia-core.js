@@ -1,5 +1,5 @@
-/* v1658 — Financial Academy · núcleo (Academy Core). Fase 2: só fronteiras técnicas, nenhuma tela.
- * Ainda NÃO é carregado pelo app (fora do index.html e do service worker): não muda nada em produção.
+/* v1658 — Financial Academy · núcleo (Academy Core). Fase 2: fronteiras técnicas.
+ * v1659 (Fase 3): carregado pelo app no pacote financial-academy-v1659.js, junto do catálogo e da tela própria.
  * Regras:
  *  - Não substitui os módulos de Estudos: cada disciplina aponta para o módulo que já existe (provedor).
  *  - Ids estáveis com namespace ("fin", "fin.valuation"); depois de publicados, nunca mudam.
