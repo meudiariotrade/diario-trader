@@ -140,7 +140,7 @@ ${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;-
 .fa-acad .fa-passo strong{display:block;font-size:14px;color:var(--fa-tx);line-height:1.3}
 .fa-acad .fa-passo .fa-mut{font-size:12px}
 /* academias como cartões de curso */
-.fa-acad .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.fa-acad .fa-acads{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 .fa-acad .fa-acad-item{background:var(--fa-card2);border:1px solid var(--fa-bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .fa-acad .fa-acad-item .fa-capa{width:100%;height:76px;justify-content:flex-start;padding:0 16px}
 .fa-acad .fa-acad-item strong{font-size:16px;color:var(--fa-tx)}
@@ -174,8 +174,8 @@ ${PC},html[data-v427-tema=claro] .fa-acad{--fa-card:#FFFFFF;--fa-card2:#F8FAFC;-
 #app#app .fa-acad .fa-hero h2{font-size:22px!important;margin:0 0 6px!important}
 #app#app .fa-acad .fa-hero small{font-size:14px!important;color:var(--fa-mut)!important;font-weight:600!important}
 #app#app .fa-acad .fa-ico svg,#app#app .fa-acad .fa-capa svg,#app#app .fa-acad .fa-pilula svg{position:static!important;margin:0!important;display:block!important}
-#app#app .fa-acad .fa-primario{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;border-radius:12px!important;font-weight:700!important;box-shadow:none!important}
-#app#app .fa-acad .fa-sec{background:var(--fa-card2)!important;color:var(--fa-tx)!important;border:1px solid var(--fa-bd)!important;border-radius:10px!important}
+html:root body #app#app#app .fa-acad .fa-primario{background:linear-gradient(180deg,#FBBF24,#F59E0B)!important;color:#1B1204!important;border:0!important;border-radius:12px!important;font-weight:700!important;box-shadow:none!important}
+html:root body #app#app#app .fa-acad .fa-sec{background:var(--fa-card2)!important;color:var(--fa-tx)!important;border:1px solid var(--fa-bd)!important;border-radius:10px!important}
 @media (max-width:520px){#app#app .fa-acad .fa-hero h2{font-size:19px!important}}
 /* Visual de todas as telas da aba (Financial Academy): só aparência; nenhum id, rota ou dado muda. */
 ${P} .dt397-panel{border-radius:16px!important;background:var(--fa-card)!important;border:1px solid var(--fa-bd)!important;border-top-color:var(--fa-bdt)!important;box-shadow:var(--fa-sombra)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
