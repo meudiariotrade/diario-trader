@@ -23,7 +23,9 @@
   const EDGE='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/profit-quotes';
   let edgePending=null,pontePending=null,projeto=null;
   let amostra=new Map();
-  const edgeInterval=()=>{try{const s=root.DiarioSessoes?.session?.('WIN');return s?.verified&&!s.tradable?30000:2000;}catch{return 2000}};
+  // v1683: B3 e Nova York fechadas, 5 min (o Profit não manda preço novo); perto da abertura volta a 2 s.
+  const parado=()=>(root.DiarioNuvem?.nivel?.()||0)>0;
+  const edgeInterval=()=>{try{if(parado())return 300000;const s=root.DiarioSessoes?.session?.('WIN');return s?.verified&&!s.tradable?30000:2000;}catch{return 2000}};
   // O wrapper nunca volta ao polling antigo do Supabase após falha local.
   async function atualizaPonte(force, edgeOnly) {
     try {
@@ -44,7 +46,7 @@
       let linhas = null, edge=false;
       // Apenas o canal privado Cloudflare é consultado em segundos. A sessão já existente é reutilizada.
       if (SESS.at && !root.DIARIO_DEMO && CQ.edgeOk && Date.now()-(CQ.edgeTs||0)<edgeInterval())return;
-      if (SESS.at && !root.DIARIO_DEMO && Date.now()-(CQ.edgeTs||0)>=(CQ.edgeOk?edgeInterval():30000)) {
+      if (SESS.at && !root.DIARIO_DEMO && Date.now()-(CQ.edgeTs||0)>=(CQ.edgeOk||parado()?edgeInterval():30000)) {
         if(edgePending) return;
         const controller=new AbortController();edgePending=controller;CQ.edgeTs=Date.now();
         try {

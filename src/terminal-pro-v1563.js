@@ -759,6 +759,9 @@
     const acc = state.cache.account;
     if (!acc || !acc.edgeAt) return false;
     if (acc.edgeExp && Date.now() >= acc.edgeExp - 30000) return false;
+    /* v1683: mercado fechado, o Profit não manda preço novo: 5 min em vez de 5 s. */
+    if ((window.DiarioNuvem?.nivel?.() || 0) > 0 && state.cache.liveProfitSaved && Date.now() - (state.cache.profitEm || 0) < 300000) return false;
+    state.cache.profitEm = Date.now();
     try {
       const res = await fetchJson(PROFIT_EDGE, {
         headers: { Authorization: 'Bearer ' + acc.edgeAt },

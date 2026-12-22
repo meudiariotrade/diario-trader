@@ -102,7 +102,10 @@
     try { const S = root.DiarioSessoes; if (S?.tradingDay) { const d = S.local(agora, 'America/Sao_Paulo').date; if (S.tradingDay('B3', d) === false && S.tradingDay('US', d) === false) return false; } } catch {}
     return !['Sat', 'Sun'].includes(p.weekday) && min >= 9 * 60 + 55 && min <= 22 * 60;
   };
-  const intervalo = (agora) => (aberta(agora) ? 30000 : 300000) * Math.min(8, 2 ** falhas);
+  /* v1683: B3 e Nova York fechadas = preço não muda; 15 min. Ativo novo na tela é buscado na hora, só ele. */
+  const parado = (agora) => (root.DiarioNuvem?.nivel?.(agora) || 0) > 0;
+  const tentou = {};
+  const intervalo = (agora) => (parado(agora) ? 900000 : aberta(agora) ? 30000 : 300000) * Math.min(8, 2 ** falhas);
 
   function pedidos(agora) {
     // v1634: o que está na tela vem primeiro, depois o pedido mais recente. Antes a lista ia em ordem alfabética
@@ -120,8 +123,12 @@
   function buscar(agora = Date.now(), forcar = false) {
     if (emVoo) return emVoo;
     if (root.DIARIO_DEMO || root.document?.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false)) return Promise.resolve(false);
-    if (!forcar && agora - ultima < intervalo(agora)) return Promise.resolve(false);
-    const { br, us } = pedidos(agora);
+    let { br, us } = pedidos(agora);
+    if (!forcar && agora - ultima < intervalo(agora)) {
+      if (!parado(agora) || agora - ultima < 5000) return Promise.resolve(false);
+      const falta = (m) => (t) => { const k = m + ':' + t; if (memo[k] || agora - (tentou[k] || 0) < 900000) return false; tentou[k] = agora; return true; };
+      br = br.filter(falta('BR')); us = us.filter(falta('US'));
+    }
     if (!br.length && !us.length) return Promise.resolve(false);
     ultima = agora;
     const url = ROTA + '?br=' + br.join(',') + '&us=' + us.join(',');

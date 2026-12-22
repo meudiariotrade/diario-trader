@@ -2415,8 +2415,12 @@ window.DiarioDiagnosticoSync = () => {
     };
   } catch (e) { return { erro: String(e?.message || e) }; }
 };
+let ultimoEnvio = 0;
 function syncSoon() {
-  (clearTimeout(sT), SESS && (sT = setTimeout(() => sync(), 3e3)));
+  // v1683: cada envio leva o diário inteiro em vários pedaços; edições seguidas viram um envio por minuto.
+  // O aparelho salva na hora. Ao sair da tela, ou na sincronização manual, vai sem esperar.
+  const espera = Math.max(3e3, Math.min(6e4, 6e4 - (Date.now() - ultimoEnvio)));
+  (clearTimeout(sT), SESS && (sT = setTimeout(() => sync(), espera)));
 }
 function uiSy() {
   const e = $("#sy");
@@ -2618,6 +2622,7 @@ async function up(e = null, revision = null) {
         })).json();
     assertSyncOwner(owner);
     if (result.saved) {
+      ultimoEnvio = Date.now();
       RQ_DIARIO_REVISOES.clear();
       S.st = data.mt;
       persist();
@@ -2785,7 +2790,8 @@ let remoteCloudTimer = null;
     }, 1200)));
 }),
   document.addEventListener("visibilitychange", () => {
-    !document.hidden && SESS && sync();
+    if (document.hidden) { if (SESS && S.mt > S.st && ultimoEnvio) { clearTimeout(sT); sync(); } return; }
+    SESS && sync();
   }),
   addEventListener("online", () => {
     SESS && sync();
