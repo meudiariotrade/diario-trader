@@ -601,7 +601,7 @@ export const ABAS                                                = {
     { s: 'FX:EURUSD', n: 'Euro / Dólar', dp: 5, c: 'EUR/USD' }, { s: 'FX:GBPUSD', n: 'Libra / Dólar', dp: 5, c: 'GBP/USD' }, { s: 'FX:USDJPY', n: 'Dólar / Iene', dp: 3, c: 'USD/JPY' },
     { s: 'FX:AUDUSD', n: 'Dólar australiano / Dólar', dp: 5, c: 'AUD/USD' }, { s: 'FX:USDCAD', n: 'Dólar / Dólar canadense', dp: 5, c: 'USD/CAD' }, { s: 'FX:USDCHF', n: 'Dólar / Franco suíço', dp: 5, c: 'USD/CHF' },
     { s: 'FX:NZDUSD', n: 'Dólar neozelandês / Dólar', dp: 5, c: 'NZD/USD' }, { s: 'FX:EURJPY', n: 'Euro / Iene', dp: 3, c: 'EUR/JPY' }, { s: 'FX:GBPJPY', n: 'Libra / Iene', dp: 3, c: 'GBP/JPY' },
-    { s: 'FX:EURGBP', n: 'Euro / Libra', dp: 5, c: 'EUR/GBP' }, { s: 'FX:USDMXN', n: 'Dólar / Peso mexicano', dp: 4, c: 'USD/MXN' }, { s: 'FX_IDC:USDCNY', n: 'Dólar / Yuan', dp: 4, c: 'USD/CNY' },
+    { s: 'FX:EURGBP', n: 'Euro / Libra', dp: 5, c: 'EUR/GBP' }, { s: 'FX_IDC:USDCLP', n: 'Dólar / Peso chileno', dp: 2, c: 'USD/CLP' }, { s: 'FX:USDMXN', n: 'Dólar / Peso mexicano', dp: 4, c: 'USD/MXN' }, { s: 'FX_IDC:USDCNY', n: 'Dólar / Yuan', dp: 4, c: 'USD/CNY' },
     { s: 'FX:AUDCAD', n: 'Dólar australiano / Dólar canadense', dp: 5, c: 'AUD/CAD' },
     { s: 'FX:AUDJPY', n: 'Dólar australiano / Iene', dp: 3, c: 'AUD/JPY' },
     { s: 'FX:CADJPY', n: 'Dólar canadense / Iene', dp: 3, c: 'CAD/JPY' },

@@ -116,17 +116,14 @@ w.refreshAfterDate=new Date(Date.now()+5*60000);Script.setWidget(w);if(!config.r
       : '<p class="sm mut">Cotações e manchetes na Tela de Início do iPhone. O iOS atualiza sozinho a cada 5 a 15 minutos; IBOV com até 15 min de atraso.</p><ol class="sm"><li>Instale o app gratuito <b>Scriptable</b> pela App Store.</li><li>Toque em "Copiar widget", abra o Scriptable, toque em <b>+</b> e cole.</li><li>Na Tela de Início, adicione o widget do Scriptable (médio ou grande) e escolha esse script.</li></ol><button type="button" class="btn" data-widget1681="copiar">Copiar widget</button>');
     const ref = d.getElementById('atl842') || host.querySelector('#dt414-settings'); ref ? ref.after(s) : host.append(s);
   }
-  function botao() {
-    if (!pc()) return; const t = d.querySelector('#app #cotbox .market-tools'); if (!t || t.querySelector('[data-widget1681]')) return;
-    const b = d.createElement('button'); b.type = 'button'; b.className = 'm624-b'; b.dataset.widget1681 = 'abrir'; b.title = 'Janelinha com cotações e notícias por cima dos outros programas'; b.textContent = 'Widget'; t.append(b);
-  }
   d.addEventListener('click', async (e) => {
     const b = e.target.closest?.('[data-widget1681]'); if (!b) return;
     if (b.dataset.widget1681 === 'abrir') return void abrir();
     try { await w.navigator.clipboard.writeText(IPHONE); b.textContent = 'Copiado'; } catch { const t = d.createElement('textarea'); t.value = IPHONE; t.rows = 6; t.readOnly = true; t.setAttribute('aria-label', 'Código do widget'); b.after(t); t.select(); b.textContent = 'Selecione e copie abaixo'; }
   });
-  const liga = () => { try { cartao(); botao(); } catch {} };
+  /* A lista de Cotações redesenha a barra sozinha a cada leitura: o botão entra junto no desenho (htmlBotao). */
+  const liga = () => { try { cartao(); } catch {} };
   w.addEventListener('diario:render', liga); d.addEventListener('diario:tela', liga);
   d.readyState === 'loading' ? d.addEventListener('DOMContentLoaded', liga) : liga();
-  w.DiarioWidget = Object.freeze({ abrir, fecha, linha, frescor, liga, IPHONE, LISTA, aberto: () => !!(jan && !jan.closed) });
+  w.DiarioWidget = Object.freeze({ htmlBotao: () => (pc() ? '<button type="button" class="m624-b" data-widget1681="abrir" title="Janelinha com cotações e notícias por cima dos outros programas">Widget</button>' : ''), abrir, fecha, linha, frescor, liga, IPHONE, LISTA, aberto: () => !!(jan && !jan.closed) });
 })(window);

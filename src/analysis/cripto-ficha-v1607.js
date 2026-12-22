@@ -35,7 +35,7 @@
   const ST = { open: false, coin: '', par: '', ticker: null, loading: false, err: '', timer: null, aba: 'visao' };
 
   const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+  const num = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 
   function normCoin(raw) {
     let s = String(raw || '').trim().toUpperCase().replace(/^BINANCE:/, '').replace(/-USD$/, '').replace(/USDT$/, '').replace(/USD$/, '');
@@ -72,40 +72,41 @@
     st.textContent = `
 #cf1607-ov{position:fixed;inset:0;z-index:9990;background:rgba(4,8,14,.86);backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-end;padding:0}
 @media(min-width:720px){#cf1607-ov{align-items:center;padding:20px}}
-.cf16-sheet{width:100%;max-width:680px;max-height:92vh;background:#0c121b;color:#e8edf5;border:1px solid #223045;border-radius:16px 16px 0 0;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.6);font-family:inherit}
+.cf16-sheet{width:100%;max-width:680px;max-height:92vh;background:var(--gf-l1,#0c121b);color:var(--gf-tx,#e8edf5);border:1px solid var(--gf-bd,#223045);border-radius:16px 16px 0 0;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.6);font-family:inherit}
 @media(min-width:720px){.cf16-sheet{border-radius:16px;max-height:88vh}}
-.cf16-hd{position:sticky;top:0;z-index:10;background:rgba(12,18,27,.97);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #1e293b}
+.cf16-hd{position:sticky;top:0;z-index:10;background:var(--gf-l1,rgba(12,18,27,.97));backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--gf-bd,#1e293b)}
 .cf16-hd-l{display:flex;align-items:center;gap:10px;min-width:0}
-.cf16-back{background:#121b28;border:1px solid #2a3950;color:#e2e8f0;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
+.cf16-back{background:var(--gf-l2,#121b28);border:1px solid var(--gf-bd,#2a3950);color:var(--gf-tx,#e2e8f0);border-radius:9px;padding:6px 12px;min-height:40px;min-width:40px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
 .cf16-tit{font-size:16px;font-weight:800;line-height:1.15;display:flex;align-items:center;gap:7px}
-.cf16-sub{font-size:11px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cf16-sub{font-size:11px;color:var(--gf-tx2,#94a3b8);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cf16-body{padding:14px}
-.cf16-hero{background:linear-gradient(135deg,#121b28 0%,#0f1722 100%);border:1px solid #223045;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.cf16-hero{background:linear-gradient(135deg,var(--gf-l2,#121b28) 0%,var(--gf-l2,#0f1722) 100%);border:1px solid var(--gf-bd,#223045);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .cf16-px-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cf16-px{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .cf16-chg{font-size:14px;font-weight:800;padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
 .cf16-chg.up{background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.32)}
 .cf16-chg.dn{background:rgba(239,68,68,.16);color:#f87171;border:1px solid rgba(239,68,68,.32)}
 .cf16-rng{margin-top:10px}
-.cf16-rng-bar{position:relative;height:6px;background:#1e293b;border-radius:999px;overflow:hidden}
+.cf16-rng-bar{position:relative;height:6px;background:var(--gf-bd,#1e293b);border-radius:999px;overflow:hidden}
 .cf16-rng-fill{position:absolute;top:0;bottom:0;left:0;background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e)}
-.cf16-rng-dot{position:absolute;top:50%;width:10px;height:10px;background:#f8fafc;border:2px solid #0c121b;border-radius:50%;transform:translate(-50%,-50%)}
-.cf16-rng-lbl{display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:4px;font-variant-numeric:tabular-nums}
+.cf16-rng-dot{position:absolute;top:50%;width:10px;height:10px;background:var(--gf-tx,#f8fafc);border:2px solid var(--gf-l1,#0c121b);border-radius:50%;transform:translate(-50%,-50%)}
+.cf16-rng-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--gf-tx2,#94a3b8);margin-top:4px;font-variant-numeric:tabular-nums}
 .cf16-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
 @media(min-width:520px){.cf16-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.cf16-kpi{background:#121b28;border:1px solid #1e293b;border-radius:10px;padding:8px 10px}
-.cf16-kpi small{display:block;font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.03em}
-.cf16-kpi b{display:block;font-size:13px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;color:#f1f5f9}
+.cf16-kpi{background:var(--gf-l2,#121b28);border:1px solid var(--gf-bd,#1e293b);border-radius:10px;padding:8px 10px}
+.cf16-kpi small{display:block;font-size:10px;color:var(--gf-tx2,#94a3b8);text-transform:uppercase;letter-spacing:.03em}
+.cf16-kpi b{display:block;font-size:13px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;color:var(--gf-tx,#f1f5f9)}
 .cf16-tabs{display:flex;gap:6px;margin-bottom:10px}
-.cf16-tabs button{flex:1;padding:7px 10px;border-radius:9px;border:1px solid #223045;background:#121b28;color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer}
-.cf16-tabs button.on{background:rgba(245,158,11,.14);border-color:#f59e0b;color:#fbbf24}
-.cf16-card{background:#121b28;border:1px solid #1e293b;border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px;line-height:1.45;color:#cbd5e1}
-.cf16-card b{color:#f8fafc}
-.cf16-tv{width:100%;height:340px;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#090d14}
+.cf16-tabs button{flex:1;min-height:40px;padding:7px 10px;border-radius:9px;border:1px solid var(--gf-bd,#223045);background:var(--gf-l2,#121b28);color:var(--gf-tx2,#94a3b8);font-size:12px;font-weight:700;cursor:pointer}
+.cf16-tabs button.on{background:var(--gf-ac,#f59e0b)!important;border-color:var(--gf-ac,#f59e0b)!important;color:var(--gf-ac-ink,#111)!important}
+.cf16-card{background:var(--gf-l2,#121b28);border:1px solid var(--gf-bd,#1e293b);border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px;line-height:1.45;color:var(--gf-tx2,#cbd5e1)}
+.cf16-card b{color:var(--gf-tx,#f8fafc)}
+.cf16-tv{width:100%;height:340px;border-radius:10px;overflow:hidden;border:1px solid var(--gf-bd,#1e293b);background:#090d14}
 .cf16-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.cf16-acts button{padding:9px 10px;border-radius:9px;border:1px solid #2a3950;background:#141e2e;color:#f1f5f9;font-size:12px;font-weight:700;cursor:pointer}
-.cf16-acts button.pri{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fbbf24}
-.cf16-src{font-size:10px;color:#64748b;margin-top:8px;text-align:center}
+.cf16-acts button{min-height:40px;padding:9px 10px;border-radius:9px;border:1px solid var(--gf-bd,#2a3950);background:var(--gf-l2,#141e2e);color:var(--gf-tx,#f1f5f9);font-size:12px;font-weight:700;cursor:pointer}
+.cf16-acts button.pri{background:var(--gf-ac,#f59e0b)!important;border-color:var(--gf-ac,#f59e0b)!important;color:var(--gf-ac-ink,#111)!important}
+.cf16-src{font-size:10px;color:var(--gf-tx2,#64748b);margin-top:8px;text-align:center}
+html[data-v427-tema=claro] .cf16-chg.up{color:#166534}html[data-v427-tema=claro] .cf16-chg.dn{color:#991b1b}
 `;
     document.head.appendChild(st);
   }
@@ -124,7 +125,7 @@
     if (!ST.par) return;
     ST.loading = true;
     try {
-      const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(ST.par)}`, {
+      const r = await fetch(`https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${encodeURIComponent(ST.par)}`, {
         credentials: 'omit',
         signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
       });
@@ -135,7 +136,7 @@
         ST.err = '';
       }
     } catch (e) {
-      ST.err = String(e?.message || e);
+      ST.err = 'sem conexão com a Binance agora; tentando de novo';
     } finally {
       ST.loading = false;
       if (ST.open) render();
@@ -143,7 +144,7 @@
   }
 
   function tvUrl(par) {
-    return `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:' + par)}&interval=D&hidesidetoolbar=1&symboledit=0&saveimage=0&theme=dark&style=1&timezone=America%2FSao_Paulo&locale=br`;
+    return `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:' + par)}&interval=D&hidesidetoolbar=1&symboledit=0&saveimage=0&theme=${document.documentElement.dataset.v427Tema === 'claro' ? 'light' : 'dark'}&style=1&timezone=America%2FSao_Paulo&locale=br`;
   }
 
   function render() {
@@ -195,12 +196,12 @@
     const chgCls = chg === null ? '' : chg >= 0 ? 'up' : 'dn';
     const corpo = ST.aba === 'grafico'
       ? `<div class="cf16-tv"><iframe title="Gráfico ${E(ST.par)}" src="${tvUrl(ST.par)}" style="width:100%;height:100%;border:0" loading="lazy" referrerpolicy="no-referrer"></iframe></div>`
-      : `<div class="cf16-card">
+      : `<div class="cf16-card" data-cf-visao>
           <div style="margin-bottom:6px"><b>Perfil:</b> ${E(meta.cat)}</div>
           <div style="margin-bottom:6px"><b>Rede:</b> ${E(meta.rede)} · <b>Oferta:</b> ${E(meta.supply)}</div>
-          <div style="color:#94a3b8">${E(meta.nota)}</div>
+          <div style="color:var(--gf-tx2,#94a3b8)">${E(meta.nota)}</div>
         </div>
-        <div class="cf16-card">
+        <div class="cf16-card" data-cf-leitura>
           <b>Leitura rápida 24h:</b>
           ${px !== null && vwap !== null
             ? ` Preço negociando <b>${px >= vwap ? 'acima' : 'abaixo'}</b> do VWAP de 24h (${fmtPx(vwap)}). `
@@ -208,7 +209,7 @@
           ${volat !== null ? `Amplitude intraday de <b>${volat.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%</b>.` : ''}
         </div>`;
 
-    ov.innerHTML = `<div class="cf16-sheet">
+    const tela = `<div class="cf16-sheet">
       <div class="cf16-hd">
         <div class="cf16-hd-l">
           <button type="button" class="cf16-back" data-cf-close>← Voltar</button>
@@ -245,6 +246,7 @@
           <button type="button" class="${ST.aba === 'grafico' ? 'on' : ''}" data-cf-tab="grafico">Gráfico ao Vivo</button>
         </div>
         ${corpo}
+        <div data-cf-extra></div>
         <div class="cf16-acts">
           <button type="button" class="pri" data-cf-motor>⚡ Ver no Motor Vivo</button>
           <button type="button" data-cf-cot>📊 Cotações Cripto</button>
@@ -252,6 +254,17 @@
         <div class="cf16-src">Fonte ao vivo: Binance Spot API (${E(ST.par)}) · Gráfico: TradingView${ST.err ? ' · ' + E(ST.err) : ''}</div>
       </div>
     </div>`;
+    /* v1683: a cada leitura troca só o que mudou. Refazer tudo perdia a rolagem e recarregava o gráfico a cada 15 s. */
+    const chave = coin + '|' + ST.aba;
+    if (ov.__chave === chave) {
+      const t2 = document.createElement('template'); t2.innerHTML = tela;
+      for (const q of ['.cf16-hero', '.cf16-kpis', '[data-cf-leitura]', '.cf16-src']) { const de = t2.content.querySelector(q), em = ov.querySelector(q); if (de && em && em.innerHTML !== de.innerHTML) em.innerHTML = de.innerHTML; }
+      return;
+    }
+    ov.innerHTML = tela; ov.__chave = chave;
+    const F = root.DiarioFichaExtras1593, ex = ov.querySelector('[data-cf-extra]');
+    if (ex && ST.aba === 'visao' && F?.htmlSlot) { ex.innerHTML = F.htmlSlot(coin, 'cripto'); F.hidratar?.(ex); }
+    ov.querySelector('[data-cf-tab].on')?.setAttribute('aria-pressed', 'true');
   }
 
   function abrir(rawTk) {
@@ -262,7 +275,9 @@
     ST.err = '';
     ST.aba = 'visao';
     ST.open = true;
+    ST.volta = typeof document !== 'undefined' ? document.activeElement : null;
     render();
+    try { document.querySelector('#cf1607-ov [data-cf-close]')?.focus({ preventScroll: true }); } catch (_) {}
     carregarBinance();
     if (ST.timer) clearInterval(ST.timer);
     ST.timer = setInterval(() => {
@@ -275,7 +290,12 @@
     ST.open = false;
     if (ST.timer) { clearInterval(ST.timer); ST.timer = null; }
     const ov = typeof document !== 'undefined' ? document.getElementById('cf1607-ov') : null;
-    if (ov) ov.remove();
+    if (ov) { ov.remove(); try { if (ST.volta?.isConnected) ST.volta.focus({ preventScroll: true }); } catch (_) {} }
+  }
+  /* v1683: fecha no Esc e ao trocar de tela (antes ficava por cima de tudo). */
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ST.open) { e.stopPropagation(); fechar(); } }, true);
+    document.addEventListener('diario:tela', () => { if (ST.open) fechar(); });
   }
 
   root.DiarioCriptoFicha = Object.freeze({ abrir, fechar, ehCripto: (tk) => !!META[normCoin(tk)], normCoin, META });
