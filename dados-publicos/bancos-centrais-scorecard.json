@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-22T03:18:38.313Z",
+  "atualizado_em": "2026-12-22T20:04:36.316Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -44,7 +44,38 @@
       "membros": 9
     }
   ],
-  "reunioes": [],
+  "reunioes": [
+    {
+      "id": "auto-COPOM-2027-01-27",
+      "auto": true,
+      "banco": "COPOM",
+      "dataReuniao": "2027-01-27",
+      "prev": {
+        "decisao": "manter",
+        "chance": 88,
+        "argumentos": "Inflação em 4,63% em 12 meses (10/2026), contra meta de 3%. Juro acima da inflação: 8,72% ao ano. Último movimento: corte de 25 pb em 09/2026",
+        "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
+        "tom": "neutro, à espera de dados",
+        "fonte": "Curva de DI da B3",
+        "travadoEm": "2026-12-22T20:04:36.314Z"
+      }
+    },
+    {
+      "id": "auto-FOMC-2027-01-27",
+      "auto": true,
+      "banco": "FOMC",
+      "dataReuniao": "2027-01-27",
+      "prev": {
+        "decisao": "alta de 25 pb",
+        "chance": 84.8,
+        "argumentos": "Inflação em 3,74% em 12 meses (09/2026), contra meta de 2%. Inflação subindo: era 3,40% na leitura anterior. Juro acima da inflação: 0,13% ao ano. Último movimento: alta de 25 pb em 09/2026",
+        "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
+        "tom": "duro com a inflação",
+        "fonte": "Futuros de fed funds (CBOT)",
+        "travadoEm": "2026-12-22T20:04:36.314Z"
+      }
+    }
+  ],
   "taxas_ref": {
     "COPOM": {
       "taxa": "13.75%",
@@ -53,7 +84,7 @@
     },
     "FOMC": {
       "taxa": "4.00%–4.25%",
-      "data": "2026-12-21",
+      "data": "2026-12-22",
       "fonte": "FRED DFEDTARL/DFEDTARU"
     }
   },
@@ -68,5 +99,202 @@
       "data": "2026-11-01",
       "fonte": "FRED IRLTLT01JPM156N"
     }
+  },
+  "historico": [
+    {
+      "banco": "BCE",
+      "data": "2026-12-17",
+      "antes": 2.5,
+      "esperado": 2.75,
+      "veio": 2.75,
+      "previsto": "alta de 25 pb",
+      "decisao": "alta de 25 pb",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-10-29",
+      "antes": 2.5,
+      "esperado": 2.5,
+      "veio": 2.5,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-09-10",
+      "antes": 2.25,
+      "esperado": 2.5,
+      "veio": 2.5,
+      "previsto": "alta de 25 pb",
+      "decisao": "alta de 25 pb",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-07-23",
+      "antes": 2.25,
+      "esperado": 2.25,
+      "veio": 2.25,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-06-11",
+      "antes": 2,
+      "esperado": 2.25,
+      "veio": 2.25,
+      "previsto": "alta de 25 pb",
+      "decisao": "alta de 25 pb",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-04-30",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-03-19",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2026-02-05",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2025-12-18",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2025-10-30",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2025-09-11",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "BCE",
+      "data": "2025-07-24",
+      "antes": 2,
+      "esperado": 2,
+      "veio": 2,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    }
+  ],
+  "proximas": {
+    "COPOM": {
+      "banco": "COPOM",
+      "data": "2027-01-27",
+      "em": null,
+      "taxa_atual": 13.75,
+      "decisao": "manter",
+      "mov_pb": 0,
+      "chance": 88,
+      "chances": [
+        {
+          "mov_pb": 0,
+          "prob": 88
+        },
+        {
+          "mov_pb": 25,
+          "prob": 12
+        }
+      ],
+      "consenso": null,
+      "focus": {
+        "taxa": 13.75,
+        "mov_pb": 0,
+        "data": "2026-12-18",
+        "fonte": "Focus, mediana dos economistas"
+      },
+      "fonte": "Curva de DI da B3",
+      "motivos": [
+        "Inflação em 4,63% em 12 meses (10/2026), contra meta de 3%",
+        "Juro acima da inflação: 8,72% ao ano",
+        "Último movimento: corte de 25 pb em 09/2026"
+      ],
+      "gatilhos": [
+        "Inflação abaixo de 4,5% abriria espaço para corte",
+        "Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação"
+      ],
+      "tom": "neutro, à espera de dados"
+    },
+    "FOMC": {
+      "banco": "FOMC",
+      "data": "2027-01-27",
+      "em": null,
+      "taxa_atual": 3.88,
+      "decisao": "alta de 25 pb",
+      "mov_pb": 25,
+      "chance": 84.8,
+      "chances": [
+        {
+          "mov_pb": 25,
+          "prob": 84.8
+        },
+        {
+          "mov_pb": 0,
+          "prob": 15.2
+        }
+      ],
+      "consenso": null,
+      "focus": null,
+      "fonte": "Futuros de fed funds (CBOT)",
+      "motivos": [
+        "Inflação em 3,74% em 12 meses (09/2026), contra meta de 2%",
+        "Inflação subindo: era 3,40% na leitura anterior",
+        "Juro acima da inflação: 0,13% ao ano",
+        "Último movimento: alta de 25 pb em 09/2026"
+      ],
+      "gatilhos": [
+        "Inflação abaixo de 2,5% abriria espaço para corte",
+        "Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação"
+      ],
+      "tom": "duro com a inflação"
+    },
+    "BCE": null,
+    "BOE": null,
+    "BOJ": null
   }
 }
