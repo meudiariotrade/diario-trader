@@ -56,6 +56,12 @@ function drawing(doc,P,font){
   }if(acc)lines.push(acc);
   for(const l of lines.slice(0,opt.maxLines||100)){write(l,x,t,opt);t+=lead}return t;
  }
+ // v1687: quantas linhas um texto ocupa (para dimensionar caixas antes de escrever).
+ function lines(s,maxW,opt={}){
+  const f=opt.font==='bold'?font.bold:opt.font==='serif'?font.serif:font.sans,sz=opt.size||9,words=text(s).split(' ').filter(Boolean);
+  let acc='',n=0;for(const word of words){if(acc&&f.widthOfTextAtSize(acc+' '+word,sz)>maxW){n++;acc=word}else acc=acc?acc+' '+word:word}
+  return Math.min(opt.maxLines||100,n+(acc?1:0));
+ }
  function page(title,subtitle,cover=false,kicker='ANÁLISES  /  RANKINGS'){
   pg=doc.addPage([W,H]);rectangle(0,0,W,cover?220:65,C.ink);
   write('DIÁRIO DE TRADER',M,19,{font:'bold',size:9,color:C.gold});
@@ -100,7 +106,7 @@ function drawing(doc,P,font){
   if(!img)return;
   pg.drawImage(img,{x,y:H-t-height,width,height});
  }
- return {W,H,M,C,CW,page,blankPage,footer,rectangle,write,wrap,bar,line,logo,logoBadge,drawImg,logos,get pg(){return pg},get y(){return y},set y(t){y=t}};
+ return {W,H,M,C,CW,page,blankPage,footer,rectangle,write,wrap,lines,bar,line,logo,logoBadge,drawImg,logos,get pg(){return pg},get y(){return y},set y(t){y=t}};
 }
 
 /* ==================== v1515: MOTOR VISUAL COMPARATIVO DE ATIVOS ==================== */
@@ -385,7 +391,7 @@ function desenharPaginaAberturaComparativa(L,m,rows,studies,comp,fotos){
   '2. Tabela Comparativa Lado a Lado — 13 indicadores-chave com coluna objetiva de vantagem por critério.',
   '3. Pontos Positivos e Negativos — vantagens competitivas, caixa e rentabilidade versus riscos e fragilidades de cada ativo.',
   '4. Veredito Comparativo ("Quem leva vantagem neste duelo?") — síntese equilibrada em 7 critérios, sem forçar vencedora absoluta.',
-  '5. Análises Completas Individuais — fundamentos, valuation, preço justo, metodologia e análises técnicas preservados integralmente.'
+  '5. Setor e Análises Completas Individuais — como ler o setor, fundamentos, valuation, preço justo, metodologia e análises técnicas.'
  ];
  let py=gTop+30;
  for(const st of passos){py=L.wrap(st,L.M+16,py,L.CW-28,{size:8.0,color:L.C.ink,leading:10.8,maxLines:2})+4}
@@ -508,6 +514,112 @@ function desenharPaginaVeredito(L,comp,studies){
  L.rectangle(L.M,sTop,L.CW,3,L.C.gold);
  L.write('SÍNTESE DO DUELO  •  DIFERENÇAS E DESTAQUES',L.M+16,sTop+14,{font:'bold',size:8.8,color:L.C.gold});
  L.wrap(ver.sintese,L.M+16,sTop+34,L.CW-32,{size:8.8,color:L.C.white,leading:13,maxLines:5});
+ L.footer();
+}
+
+/* ==================== v1687: O SETOR DE CADA EMPRESA (mesma conta e mesmo texto da aba Setor da ficha) ==================== */
+async function carregarSetorDuelo(m,rows){
+ const G=w.DiarioGuiaSetor,M=w.DiarioGuiaSetorMotor;
+ if(!M?.GUIAS||typeof G?.casoAtivo!=='function')return null;
+ const juro=fin(m==='US'?w.DiarioDados?.macro?.fed?.()?.v:w.DiarioDados?.macro?.selic?.()?.v);
+ const itens=[];
+ for(const row of rows){
+  const tk=String(row?.ticker||'').toUpperCase(),mm=multUnico1652(m,row);
+  const o={ticker:tk,mercado:m==='US'?'US':'BR',setor:row?.setor||row?.sector||'',segmento:(m==='BR'?w.DiarioFichasCompletas?.segmento?.(tk):'')||row?.segmento||'',sic:row?.sic||'',
+   preco:pxUnico1652(m,row),cap:mm?.cap??fin(row?.valor_mercado_brl??row?.market_cap_usd??row?.market_cap??row?.cap),
+   pl:mm&&fin(row?.pl)!=null?mm.pl:fin(row?.pl),dy:mm&&fin(row?.dividend_yield??row?.dy)!=null?mm.dy:fin(row?.dividend_yield??row?.dy),pvp:mm&&fin(row?.pvp)!=null?mm.pvp:fin(row?.pvp),juro:juro>0?juro:null};
+  let r=null;try{r=await G.casoAtivo(o)}catch(e){console.warn('PDF setor',tk,e)}
+  const id=r?.id||M.setorDe(o);
+  itens.push({tk,row,id,guia:M.GUIAS[id]||M.GUIAS.geral,c:r?.c||null,fonte:r?.fonte||'',falhou:!!r?.falhou});
+ }
+ return {M,itens};
+}
+function desenharPaginasSetor(L,comp,setor){
+ if(!setor?.itens?.length)return;
+ const kicker='O SETOR DE CADA EMPRESA  •  '+comp.tkA+' × '+comp.tkB,base=780;
+ const grupos=[];for(const it of setor.itens){const g=grupos.find(x=>x.id===it.id);if(g)g.tks.push(it.tk);else grupos.push({id:it.id,guia:it.guia,tks:[it.tk]})}
+ const abre=(titulo,sub)=>{L.blankPage(65,kicker);L.write(titulo,L.M,82,{font:'serif',size:17,color:L.C.ink});L.wrap(sub,L.M,105,L.CW,{size:8.6,color:L.C.muted,maxLines:2});L.y=132};
+ // Parte 1 — como ler o setor (uma página por setor; dois ativos do mesmo setor dividem a página)
+ grupos.forEach((g,gi)=>{
+  const G=g.guia;
+  abre(gi?'O setor de cada empresa (continuação)':'O setor de cada empresa','Como o ramo ganha dinheiro, o que olhar e onde a conta engana. Mesmo texto da aba Setor da ficha do ativo.');
+  L.rectangle(L.M,L.y,L.CW,38,L.C.inkDeep);
+  L.write('COMO LER: '+String(G.nome).toUpperCase(),L.M+12,L.y+9,{font:'bold',size:10.2,color:L.C.white});
+  L.write(g.tks.length>1?'Vale para '+g.tks.join(' e '):'Vale para '+g.tks[0],L.M+12,L.y+23,{size:7.6,color:L.C.gold});
+  L.y+=52;
+  for(const p of G.como)L.y=L.wrap(p,L.M,L.y,L.CW,{size:8.8,leading:12.6})+6;
+  L.y+=6;
+  const gap=12,colW=(L.CW-gap)/2,inW=colW-22,o8={size:8,leading:11.2};
+  const hV=30+L.lines(G.olhar,inW,{font:'bold',size:9})*12.6+8+L.lines('A conta: '+G.formula,inW,o8)*11.2+12;
+  const hE=30+L.lines(G.engana,inW,{font:'bold',size:9})*12.6+8+L.lines('A armadilha: '+G.armadilha,inW,o8)*11.2+12;
+  const bh=Math.max(hV,hE),rx=L.M+colW+gap;
+  L.rectangle(L.M,L.y,colW,bh,L.C.greenBg,L.C.greenBd);L.rectangle(L.M,L.y,colW,3.5,L.C.green);
+  L.write('O QUE OLHAR',L.M+11,L.y+12,{font:'bold',size:8.6,color:L.C.green});
+  let ty=L.wrap(G.olhar,L.M+11,L.y+30,inW,{font:'bold',size:9,leading:12.6})+8;L.wrap('A conta: '+G.formula,L.M+11,ty,inW,o8);
+  L.rectangle(rx,L.y,colW,bh,L.C.redBg,L.C.redBd);L.rectangle(rx,L.y,colW,3.5,L.C.red);
+  L.write('ONDE A CONTA ENGANA',rx+11,L.y+12,{font:'bold',size:8.6,color:L.C.red});
+  ty=L.wrap(G.engana,rx+11,L.y+30,inW,{font:'bold',size:9,leading:12.6})+8;L.wrap('A armadilha: '+G.armadilha,rx+11,ty,inW,o8);
+  L.y+=bh+20;
+  L.write('OS NÚMEROS QUE IMPORTAM',L.M,L.y,{font:'bold',size:9,color:L.C.gold});L.y+=18;
+  const cN=150,dW=L.CW-cN-10;
+  for(const [t,x] of G.ratios){
+   const h=Math.max(L.lines(t,cN-8,{font:'bold',size:8.2}),L.lines(x,dW,{size:8}))*11.2;
+   L.wrap(t,L.M,L.y,cN-8,{font:'bold',size:8.2,leading:11.2});L.wrap(x,L.M+cN,L.y,dW,{size:8,leading:11.2,color:L.C.ink});
+   L.y+=h+5;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=7;
+  }
+  L.y+=4;L.y=L.wrap('Onde encontrar: '+G.onde,L.M,L.y,L.CW,{size:7.8,leading:11,color:L.C.muted})+12;
+  const rh=L.lines(G.regra,L.CW-30,{font:'serif',size:11})*15+20;
+  L.rectangle(L.M,L.y,L.CW,rh,L.C.goldSoft,L.C.rule);L.rectangle(L.M,L.y,4,rh,L.C.gold);
+  L.wrap(G.regra,L.M+16,L.y+10,L.CW-30,{font:'serif',size:11,leading:15});
+  L.footer();
+ });
+ // Parte 2 — na prática: as contas do setor com o balanço de cada empresa
+ const R={sim:['SIM',L.C.green,L.C.greenBg,L.C.greenBd],nao:['ATENÇÃO',L.C.red,L.C.redBg,L.C.redBd],sem:['CONFERIR',L.C.muted,L.C.paper,L.C.rule]};
+ const gap=12,colW=(L.CW-gap)/2,inW=colW-22,qW=L.CW-96;
+ const alturaCaso=it=>{
+  const c=it.c;if(!c)return 38+16+L.lines('x',L.CW)*12+24;
+  const tx=Math.max(L.lines(c.leitura||'—',inW,{size:8.2}),L.lines(c.engana||'—',inW,{size:8.2}))*11.6+40;
+  const kp=Math.ceil(c.kpis.length/3)*46;
+  const qs=c.perguntas.reduce((a,q)=>a+L.lines(q.p,qW,{font:'bold',size:8.2})*11.2+L.lines(q.x,qW,{size:7.4})*10.2+12,0);
+  return 38+12+kp+8+tx+14+18+qs+10+L.lines(notaCaso(it),L.CW,{size:7.2})*10+8;
+ };
+ const notaCaso=it=>{const c=it.c;return (c?.seguir?.length?'Acompanhar: '+c.seguir.map(s=>{const t=String(s).replace(/\.$/,'');return t.charAt(0).toLowerCase()+t.slice(1)}).join('; ')+'. ':'')+(c?.falta?.length?'Sem base pública única para: '+c.falta.join(', ')+'. ':'')+(c?.nota?c.nota+' ':'')+'Fonte: '+(it.fonte||'CVM (DFP)')+'. Conta feita no aparelho, sem IA. Não é recomendação.'};
+ abre('O setor na prática','As mesmas contas da aba Setor com o balanço de cada empresa: onde o número ajuda e onde engana.');
+ for(const it of setor.itens){
+  const h=alturaCaso(it);
+  if(L.y+h>base){L.footer();abre('O setor na prática (continuação)','As mesmas contas da aba Setor com o balanço de cada empresa.')}
+  const c=it.c,top=L.y;
+  L.rectangle(L.M,top,L.CW,38,L.C.inkDeep);L.logoBadge(it.tk,L.M+8,top+5,28);
+  L.write(it.tk+'  —  '+String(it.guia.nome),L.M+44,top+9,{font:'bold',size:10.2,color:L.C.white});
+  L.write(c?.ano?(/-/.test(c.ano)?'Último informe: '+String(c.ano).split('-').reverse().join('/'):'Último balanço anual: '+c.ano):'Sem balanço anual na base',L.M+44,top+23,{size:7.6,color:L.C.gold});
+  L.y=top+50;
+  if(!c){L.y=L.wrap(it.falhou?'Não consegui buscar os balanços agora. A explicação do setor está na página anterior.':'Ainda não há balanço anual de '+it.tk+' na base. A explicação do setor está na página anterior.',L.M,L.y,L.CW,{size:8.6,leading:12,color:L.C.muted})+22;continue}
+  const kW=(L.CW-16)/3;
+  c.kpis.forEach((k,i)=>{const x=L.M+(i%3)*(kW+8),y=L.y+Math.floor(i/3)*46;
+   L.rectangle(x,y,kW,40,L.C.paper,L.C.rule);
+   L.wrap(String(k.t).toUpperCase(),x+8,y+6,kW-16,{font:'bold',size:6.6,color:L.C.muted,maxLines:1});
+   L.write(String(k.v),x+8,y+16,{font:'bold',size:10.2,color:L.C.ink});
+   L.wrap(String(k.s||''),x+8,y+29,kW-16,{size:6.3,color:L.C.muted,maxLines:1});
+  });
+  L.y+=Math.ceil(c.kpis.length/3)*46+8;
+  const th=Math.max(L.lines(c.leitura||'—',inW,{size:8.2}),L.lines(c.engana||'—',inW,{size:8.2}))*11.6+40,rx=L.M+colW+gap;
+  L.rectangle(L.M,L.y,colW,th,L.C.panel,L.C.rule);
+  L.write('O QUE OS NÚMEROS DIZEM',L.M+11,L.y+11,{font:'bold',size:8,color:L.C.ink});
+  L.wrap(c.leitura||'—',L.M+11,L.y+27,inW,{size:8.2,leading:11.6});
+  L.rectangle(rx,L.y,colW,th,L.C.redBg,L.C.redBd);L.rectangle(rx,L.y,colW,3.5,L.C.red);
+  L.write('ONDE ENGANA',rx+11,L.y+11,{font:'bold',size:8,color:L.C.red});
+  L.wrap(c.engana||'—',rx+11,L.y+27,inW,{size:8.2,leading:11.6});
+  L.y+=th+14;
+  L.write('TRÊS PERGUNTAS ANTES DE COMPRAR',L.M,L.y,{font:'bold',size:8.6,color:L.C.gold});L.y+=18;
+  for(const q of c.perguntas){
+   const [rot,cor,bg,bd]=R[q.r]||R.sem;
+   L.rectangle(L.W-L.M-66,L.y-1,66,16,bg,bd);L.write(rot,L.W-L.M-33,L.y+3,{font:'bold',size:7,color:cor,center:true});
+   L.y=L.wrap(q.p,L.M,L.y,qW,{font:'bold',size:8.2,leading:11.2});
+   L.y=L.wrap(q.x,L.M,L.y,qW,{size:7.4,leading:10.2,color:L.C.muted})+5;
+   L.line(L.M,L.y,L.W-L.M,L.y);L.y+=7;
+  }
+  L.y+=3;L.y=L.wrap(notaCaso(it),L.M,L.y,L.CW,{size:7.2,leading:10,color:L.C.muted})+22;
+ }
  L.footer();
 }
 
@@ -687,7 +799,8 @@ async function build(m,rows,opts={}){
    return study;
  });
  if(ehComparativo){
-  await renderizarBlocoComparativo(L,doc,m,rows,studies,opts);
+  const {comp}=await renderizarBlocoComparativo(L,doc,m,rows,studies,opts);
+  desenharPaginasSetor(L,comp,await carregarSetorDuelo(m,rows));
   rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));
   rows.forEach(r=>individualTecnica(L,r));
   if(m==='BR')valuationPage(L,rows,opts);

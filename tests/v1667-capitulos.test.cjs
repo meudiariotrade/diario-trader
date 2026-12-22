@@ -8,7 +8,7 @@ const M = require('../src/studies/academia-mercado.js');
 
 test('capítulos da trilha Gestão de risco existem para todas as 5 aulas, com ids iguais', () => {
   const risco = M.trilhas.find((t) => t.id === 'risco');
-  const idsRisco = risco.aulas.map((a) => a.id).filter((id) => !/sequencias|carteira|plano/.test(id)); /* v1688: capítulos novos só existem no curso completo */
+  const idsRisco = risco.aulas.map((a) => a.id).filter((id) => !/sequencias|carteira|plano/.test(id)); /* v1689: capítulos novos só existem no curso completo */
   const todos = C.lista();
   for (const id of idsRisco) {
     assert.ok(todos.includes(id), 'capítulo ausente em ' + id);

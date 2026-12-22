@@ -24554,7 +24554,7 @@ try {
         psicologia: ["#3b1d2e", "#9d174d", "PS"],
         universidade_commodities: ["#2b2110", "#ca8a04", "CM"],
       };
-      /* v1688: um cartão por curso (o curso pode cobrir duas trilhas); sobra só a trilha que ainda não é curso. */
+      /* v1689: um cartão por curso (o curso pode cobrir duas trilhas); sobra só a trilha que ainda não é curso. */
       const GRUPOS = [
         ["Gráfico e leitura de mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
         ["Empresas e investimentos", ["fundamentos", "setores", "investimentos", "universidade_commodities"]],
@@ -24682,8 +24682,8 @@ try {
         <div class="fa-bk-row">${cards}</div>
       </section>`;
     }
-    /* v1688: trilha ou curso aberto a partir de Aulas continua marcado em Aulas; o curso traz o próprio cabeçalho. */
-    const trilhaAberta1688 = () => { const s = window.CentralPratica?._estado; return s && !s.material && s.secao === "academia" && s.academia?.trilha && s.academia.trilha !== "todos" ? s.academia.trilha : ""; };
+    /* v1689: trilha ou curso aberto a partir de Aulas continua marcado em Aulas; o curso traz o próprio cabeçalho. */
+    const trilhaAberta1689 = () => { const s = window.CentralPratica?._estado; return s && !s.material && s.secao === "academia" && s.academia?.trilha && s.academia.trilha !== "todos" ? s.academia.trilha : ""; };
     function grupo596(v) {
       if (v === "estd" && trilhaAberta1688()) return "aul";
       return Object.keys(GRUPOS596).find((g) => GRUPOS596[g].includes(v)) || "est";
@@ -25123,7 +25123,7 @@ try {
         </section>` : ""}
       </section>`
           : "";
-      const tri1688 = w === "estd" ? trilhaAberta1688() : "";
+      const tri1689 = w === "estd" ? trilhaAberta1688() : "";
       const h2Est = w === "est" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
@@ -50383,7 +50383,7 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
     const troca = (h) => w.document?.querySelectorAll('[data-curso-espera="' + id + '"]').forEach((e) => { e.outerHTML = h; });
     carregar(c).then(() => troca(capitulo(c, id)), () => troca('<div class="cap1667" data-curso-espera="' + esc(id) + '"><section><p>Não consegui abrir o capítulo. Confira a internet e tente de novo.</p><button type="button" class="cg-bt" ' + BT + ' data-curso-tentar="' + esc(id) + '">Tentar de novo</button></section></div>'));
   }
-  /* ---------- telas do curso (v1688): índice por módulo e capítulo ---------- */
+  /* ---------- telas do curso (v1689): índice por módulo e capítulo ---------- */
   const CHU = () => 'diario-cursos-ult:' + encodeURIComponent(dono());
   const ultimos = () => { try { return JSON.parse(w.localStorage.getItem(CHU()) || '{}') || {}; } catch { return {}; } };
   const lembrar = (c, id) => { try { const u = ultimos(); if (u[c] !== id) { u[c] = id; w.localStorage.setItem(CHU(), JSON.stringify(u)); } } catch {} };
@@ -52342,7 +52342,7 @@ function paint(focus=false){const root=document.getElementById('tp-root');if(!ro
  const oldPlayer=root.querySelector('[data-tp-film-player]');
  const keepPlayer=oldPlayer&&film&&oldPlayer.getAttribute('src')===film;
  if(keepPlayer)oldPlayer.remove();
- /* v1688: o PDF já escolhido continua no campo quando a tela se refaz */
+ /* v1689: o PDF já escolhido continua no campo quando a tela se refaz */
  const oldPdf=root.querySelector('[data-tp-pdf-file]');
  root.outerHTML=markup();
  const novoPdf=oldPdf?.files?.length&&document.querySelector('#tp-root [data-tp-pdf-file]');if(novoPdf){oldPdf.disabled=novoPdf.disabled;novoPdf.replaceWith(oldPdf);}

@@ -25,7 +25,7 @@ test('25 capítulos completos registrados (risco, opcoes, fundamentos, valuation
   for (const tid of TRILHAS_CAPITULO) {
     const trilha = M.trilhas.find((t) => t.id === tid);
     assert.ok(trilha, 'trilha encontrada: ' + tid);
-    for (const a of trilha.aulas.filter((x) => todos.includes(x.id))) { /* v1688: os capítulos novos moram só no curso */
+    for (const a of trilha.aulas.filter((x) => todos.includes(x.id))) { /* v1689: os capítulos novos moram só no curso */
       esperados++;
       assert.ok(todos.includes(a.id), 'capítulo registrado para ' + a.id);
       const c = C.get(a.id);

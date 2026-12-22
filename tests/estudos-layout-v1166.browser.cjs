@@ -23,7 +23,7 @@ test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rola
    await root.locator('[data-ac-grafico="alta"]').click();await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.equal(await pm.locator('img').evaluate(im=>im.naturalWidth),1400);await pm.locator('button').first().click();
    await root.locator('[data-ac-colecao]').click();await pm.waitFor({state:'visible'});assert.match(await pm.innerText(),/4 imagens PNG/);await pm.locator('button').first().click();
    await root.locator('[data-ac-concluir="tecnica-medias"]').click();assert.match(await root.innerText(),/Capítulo concluído/);
-   /* v1688: o curso tem cabeçalho próprio; o Estúdio volta pela Biblioteca. */
+   /* v1689: o curso tem cabeçalho próprio; o Estúdio volta pela Biblioteca. */
    await p.evaluate(()=>{window.CentralPratica._estado.academia={trilha:'todos',aula:null};window.CentralPratica._repinta()});
    await root.locator('[data-cp-secao="editorial"]').click();await root.locator('[data-ce-planejar]').click();assert.equal(await root.locator('[data-ce-gerar]').count(),7);
    const pos=await p.evaluate(()=>{const b=document.querySelector('.de-secoes');b.scrollLeft=b.scrollWidth;const x=b.scrollLeft;window.CentralPratica._repinta();return [x,document.querySelector('.de-secoes').scrollLeft]});assert.equal(pos[0],pos[1]);

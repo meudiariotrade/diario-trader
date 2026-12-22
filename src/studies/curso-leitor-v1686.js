@@ -159,7 +159,7 @@
     const troca = (h) => w.document?.querySelectorAll('[data-curso-espera="' + id + '"]').forEach((e) => { e.outerHTML = h; });
     carregar(c).then(() => troca(capitulo(c, id)), () => troca('<div class="cap1667" data-curso-espera="' + esc(id) + '"><section><p>Não consegui abrir o capítulo. Confira a internet e tente de novo.</p><button type="button" class="cg-bt" ' + BT + ' data-curso-tentar="' + esc(id) + '">Tentar de novo</button></section></div>'));
   }
-  /* ---------- telas do curso (v1688): índice por módulo e capítulo ---------- */
+  /* ---------- telas do curso (v1689): índice por módulo e capítulo ---------- */
   const CHU = () => 'diario-cursos-ult:' + encodeURIComponent(dono());
   const ultimos = () => { try { return JSON.parse(w.localStorage.getItem(CHU()) || '{}') || {}; } catch { return {}; } };
   const lembrar = (c, id) => { try { const u = ultimos(); if (u[c] !== id) { u[c] = id; w.localStorage.setItem(CHU(), JSON.stringify(u)); } } catch {} };

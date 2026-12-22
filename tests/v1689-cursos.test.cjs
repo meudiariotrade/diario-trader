@@ -1,5 +1,5 @@
 'use strict';
-/* v1688 — os 10 cursos completos, a tela com índice e o curso aberto dentro de Aulas. */
+/* v1689 — os 10 cursos completos, a tela com índice e o curso aberto dentro de Aulas. */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const L = require('../src/studies/curso-leitor-v1686.js'), G = require('../scripts/gerar-cursos.cjs'), A = require('../src/studies/academia-mercado.js'), { withApp } = require('./helpers/app.cjs');
 const PUB = JSON.parse(fs.readFileSync('publication.manifest.json', 'utf8')).dynamic;
