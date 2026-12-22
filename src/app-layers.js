@@ -50267,7 +50267,7 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   }
   /** Texto com quebra: devolve altura e o desenho a partir do topo. */
   function texto(t, lim, s, p, cor, { ent = 1.32, meio = false } = {}) {
-    const l = quebra(t, lim, s, p), a = s * ent;
+    const l = quebra(t, lim, s, p), mx = Math.max(...l.map((q) => largura(q, s, p))); if (mx > lim) s *= lim / mx; /* palavra que não quebra: diminui a letra */ const a = s * ent;
     return { h: l.length * a, n: l.length, svg: (x, y) => '<text font-size="' + n1(s) + '" font-weight="' + p + '" fill="' + cor + '" style="fill:' + cor + '!important;-webkit-text-fill-color:' + cor + '"' + (meio ? ' text-anchor="middle"' : '') + '>' + l.map((q, i) => '<tspan x="' + n1(x) + '" y="' + n1(y + a * i + a / 2 + s * 0.35) + '">' + esc(q) + '</tspan>').join('') + '</text>' };
   }
   const caixa = (x, y, l, h, r, cor, bd) => '<rect x="' + n1(x) + '" y="' + n1(y) + '" width="' + n1(l) + '" height="' + n1(h) + '" rx="' + r + '" fill="' + cor + '"' + (bd ? ' stroke="' + bd + '"' : '') + '/>';

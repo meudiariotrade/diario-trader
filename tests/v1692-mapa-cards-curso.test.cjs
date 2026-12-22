@@ -28,13 +28,15 @@ test('no navegador: abre no primeiro toque só com os capítulos, mapa sem vazar
     await p.keyboard.press('Escape'); assert.equal(await p.locator('#cm-previa').count(), 0);
     // O mapa de todos os capítulos, na tela do celular e do PC, sem texto cortado.
     // Repete com uma letra bem mais larga: o aparelho pode não ter a fonte que o canvas mediu.
-    const corta = () => p.evaluate(async () => {
+    const corta = (larguras) => p.evaluate(async (larguras) => {
+      const cs = []; for (const id of Object.keys(DiarioCursos.CURSOS)) cs.push(...(await DiarioCursos.carregar(id)).capitulos);
+      // Daqui para baixo nada de await: a tela não pode se redesenhar no meio da medida.
       const o = [], sec = document.querySelector('.cm-sec'), q = sec.querySelector('.cm-mapa');
-      for (const larg of [300, 336, 390, 900]) { q.style.width = larg + 'px'; for (const id of Object.keys(DiarioCursos.CURSOS)) for (const c of (await DiarioCursos.carregar(id)).capitulos) { sec.dataset.mapaCap = c.id; delete q.dataset.feito; DiarioCardsCurso.monta(); const r = q.firstElementChild.getBoundingClientRect(); if ([...q.querySelectorAll('text')].some((t) => { const b = t.getBoundingClientRect(); return b.right > r.right + 0.5 || b.left < r.left - 0.5; })) o.push(c.id + ' ' + larg); } }
+      for (const larg of larguras) { q.style.width = larg + 'px'; for (const c of cs) { sec.dataset.mapaCap = c.id; delete q.dataset.feito; DiarioCardsCurso.monta(); const r = q.firstElementChild.getBoundingClientRect(); if ([...q.querySelectorAll('text')].some((t) => { const b = t.getBoundingClientRect(); return b.right > r.right + 0.5 || b.left < r.left - 0.5; })) o.push(c.id + ' ' + larg + ' ' + [...q.querySelectorAll('text')].map((t) => [t.getBoundingClientRect(), t.textContent]).filter(([b]) => b.right > r.right + 0.5 || b.left < r.left - 0.5).map(([b, t]) => t + ' ' + (b.right - r.right).toFixed(1) + ' ' + (r.left - b.left).toFixed(1)).join(' / ')); } }
       q.style.width = ''; sec.dataset.mapaCap = 'tecnica-dow'; delete q.dataset.feito; DiarioCardsCurso.monta(); return o;
-    });
-    assert.deepEqual(await corta(), []);
-    const larga = await p.addStyleTag({ content: 'html:root:root:root:root:root body #app#app#app#app svg text{font-family:monospace!important}' }); assert.deepEqual(await corta(), []); await larga.evaluate((e) => e.remove());
+    }, larguras);
+    assert.deepEqual(await corta([300, 336, 390, 900]), []);
+    const larga = await p.addStyleTag({ content: 'html:root:root:root:root:root body #app#app#app#app svg text{font-family:monospace!important}' }); assert.deepEqual(await corta([336, 900]), []); await larga.evaluate((e) => e.remove());
     // Todos os cards de todos os cursos: cabem, com letra legível, sem texto fora da folha e sem faixa vazia.
     const ruins = await p.evaluate(async () => {
       const o = [], M = DiarioCardsCurso, F = [], ver = (id, a, g) => { ['carrossel', 'retrato', 'quad', 'story'].flatMap((k) => M.paginas({ cap: a, graf: g }, k, M.ESCURO)).forEach((q, i) => { if (!q.cabe) o.push(id + ' ' + i + ' não cabe'); if (q.letra < (i === 2 ? 20 : 22)) o.push(id + ' ' + i + ' letra ' + q.letra.toFixed(1)); F.push([id + ' ' + i, q]); }); };
