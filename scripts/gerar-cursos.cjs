@@ -24,6 +24,7 @@ function real(g) {
   return { k, m, real: g.b3, mm: g.mm && Object.fromEntries(g.mm.map((n) => [n, corta(L.media(c, n))])), rsi: g.rsi && corta(L.rsi(c)), obv: g.obv && corta(L.obv(todos.map((x) => x))) };
 }
 function grafico(g) {
+  if (g.tipo) { for (const [n, v] of g.s) if (v.length !== g.x.length) throw new Error(g.t + ': série ' + n + ' com ' + v.length + ' valores e ' + g.x.length + ' rótulos'); return { ...g, s: g.s.map(([n, v]) => [n, v.map((q) => (q === null ? null : Math.round(q * 1e4) / 1e4))]) }; }
   const b = g.b3 ? real(g) : didatico(g), c = b.k.map((x) => x[4]);
   if (!g.b3) { if (g.mm) b.mm = Object.fromEntries(g.mm.map((n) => [n, L.media(c, n).map((v) => (v === null ? null : r2(v)))])); if (g.rsi) b.rsi = L.rsi(c).map((v) => (v === null ? null : r2(v))); if (g.obv) b.obv = L.obv(b.k); }
   const o = { t: g.t, n: g.n, z: g.z, ...b }; o.k = o.k.map((x) => x.slice(0, 5)); Object.keys(o).forEach((q) => o[q] === undefined && delete o[q]); return o;
@@ -60,7 +61,7 @@ function montar(id) {
   return { versao: 1, id, capitulos, provas: provas(fs.readFileSync(path.join(dir, 'provas.md'), 'utf8'), capitulos.length), graficos: Object.fromEntries([...usados].map((g) => [g, grafico(G[g])])) };
 }
 module.exports = { montar };
-if (require.main === module) for (const id of Object.keys(L.CURSOS)) {
+if (require.main === module) for (const id of process.argv.slice(2).filter((x) => x[0] !== '-').concat(process.argv.some((x) => L.CURSOS[x]) ? [] : Object.keys(L.CURSOS))) {
   const out = path.join(RAIZ, 'src/studies/cursos', id + '.json'), j = JSON.stringify(montar(id)); if (process.argv.includes('--check')) { if (fs.readFileSync(out, 'utf8') !== j) { console.error('Curso desatualizado: rode node scripts/gerar-cursos.cjs'); process.exit(1); } continue; }
   fs.writeFileSync(out, j); const c = JSON.parse(j); console.log(id, c.capitulos.length, 'capítulos', c.capitulos.reduce((a, x) => a + x.palavras, 0), 'palavras', Object.keys(c.graficos).length, 'gráficos', (j.length / 1024).toFixed(0) + ' KB', c.provas.map((p) => p.id + ':' + p.q.length + '@' + p.apos).join(' '));
 }

@@ -2380,7 +2380,6 @@ try {
     function cursosAcademia1670() {
       const A = tenta598(() => window.DiarioAcademiaMercado, null);
       if (!A || !Array.isArray(A.trilhas) || !A.trilhas.length) return "";
-      const CAPS = new Set(["tecnica", "risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action", "setores"]);
       const PAL = {
         tecnica: ["#0f2942", "#1d4ed8", "AT"],
         price_action: ["#1e1b4b", "#4f46e5", "PA"],
@@ -2397,30 +2396,30 @@ try {
         psicologia: ["#3b1d2e", "#9d174d", "PS"],
         universidade_commodities: ["#2b2110", "#ca8a04", "CM"],
       };
+      /* v1688: um cartão por curso (o curso pode cobrir duas trilhas); sobra só a trilha que ainda não é curso. */
       const GRUPOS = [
-        ["Cursos profissionais", ["tecnica"]],
-        ["Análise Técnica & Leitura de Mercado", ["price_action", "wyckoff", "mercado"]],
-        ["Fundamentos, Valuation & Alocação", ["fundamentos", "setores", "valuation", "investimentos", "intermercados"]],
-        ["Risco, Opções, Quant & Commodities", ["risco", "opcoes", "quant", "psicologia", "universidade_commodities"]],
+        ["Gráfico e leitura de mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
+        ["Empresas e investimentos", ["fundamentos", "setores", "investimentos", "universidade_commodities"]],
+        ["Risco, opções e números", ["risco", "opcoes", "quant"]],
       ];
       const owner = tenta598(() => (typeof SESS !== "undefined" && SESS?.uid) || "local", "local");
       const prog = tenta598(() => A.progresso(owner) || {}, {});
       const porId = new Map(A.trilhas.map((t) => [t.id, t]));
       const card = (t) => {
         const [c1, c2, sig] = PAL[t.id] || ["#1e293b", "#475569", "FA"];
-        const total = t.aulas.length;
-        const feitos = t.aulas.filter((a) => prog[a.id]).length;
+        const curso = window.DiarioCursos?.CURSOS[t.id], ids = curso ? curso.caps : t.aulas.map((a) => a.id), nome = curso?.nome || t.titulo;
+        const total = ids.length;
+        const feitos = ids.filter((id) => prog[id]).length;
         const pct = total ? Math.round((feitos / total) * 100) : 0;
-        const completo = CAPS.has(t.id);
-        return `<button type="button" class="fa-cv-card" data-fa-abrir-trilha="${c(t.id)}" aria-label="${c(t.titulo)} — ${total} aulas">
+        return `<button type="button" class="fa-cv-card" data-fa-abrir-trilha="${c(t.id)}" aria-label="${c(nome)}, ${total} capítulos, ${feitos} concluídos">
           <span class="fa-cv-cover" style="background:linear-gradient(135deg,${c1} 0%,${c2} 100%)">
             <span class="fa-cv-sig">${c(sig)}</span>
-            ${window.DiarioCursos?.CURSOS[t.id] ? '<span class="fa-cv-badge">CURSO COMPLETO</span>' : completo ? '<span class="fa-cv-badge">CAPÍTULOS</span>' : ""}
-            <span class="fa-cv-n">${total} aulas</span>
+            ${curso ? '<span class="fa-cv-badge">PROVA E PDF</span>' : ""}
+            <span class="fa-cv-n">${total} capítulos</span>
           </span>
           <span class="fa-cv-body">
-            <b>${c(t.titulo)}</b>
-            <small>${feitos} de ${total} concluídas</small>
+            <b>${c(nome)}</b>
+            <small>${feitos ? `${feitos} de ${total} concluídos` : "Não iniciado"}</small>
             <i class="fa-cv-bar"><em style="width:${pct}%"></em></i>
           </span>
         </button>`;
@@ -2444,7 +2443,7 @@ try {
           .fa-cv-cover{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:86px;padding:10px;color:#fff;overflow:hidden}
           .fa-cv-cover::after{content:"";position:absolute;right:-18px;bottom:-22px;width:72px;height:72px;border-radius:999px;border:10px solid rgba(255,255,255,.12);pointer-events:none}
           .fa-cv-sig{font-size:22px;font-weight:800;letter-spacing:.04em;opacity:.92;line-height:1}
-          .fa-cv-badge{position:absolute;top:8px;right:8px;font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(4px)}
+          .fa-cv-badge{position:absolute;top:8px;right:8px;font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(4px)}
           .fa-cv-n{font-size:11px;opacity:.9}
           .fa-cv-body{display:grid;gap:4px;padding:10px;min-width:0}
           .fa-cv-body b{font-size:13px;line-height:1.25;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -2452,7 +2451,7 @@ try {
           .fa-cv-bar{display:block;height:4px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden;margin-top:2px}
           .fa-cv-bar em{display:block;height:100%;background:linear-gradient(90deg,#d97706,#f59e0b);border-radius:999px}
         </style>
-        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 45 capítulos completos</small></div>
+        <div class="fa-cv-head"><h3>Cursos</h3><small>${GRUPOS.reduce((n, g) => n + g[1].length, 0)} cursos · ${A.aulas.length} capítulos</small></div>
         ${secs}
       </section>`;
     }
@@ -2525,7 +2524,10 @@ try {
         <div class="fa-bk-row">${cards}</div>
       </section>`;
     }
+    /* v1688: trilha ou curso aberto a partir de Aulas continua marcado em Aulas; o curso traz o próprio cabeçalho. */
+    const trilhaAberta1688 = () => { const s = window.CentralPratica?._estado; return s && !s.material && s.secao === "academia" && s.academia?.trilha && s.academia.trilha !== "todos" ? s.academia.trilha : ""; };
     function grupo596(v) {
+      if (v === "estd" && trilhaAberta1688()) return "aul";
       return Object.keys(GRUPOS596).find((g) => GRUPOS596[g].includes(v)) || "est";
     }
     function vistaEstudos() {
@@ -2963,7 +2965,8 @@ try {
         </section>` : ""}
       </section>`
           : "";
-      const h2Est = w === "est" ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="est" aria-label="Voltar para Hoje">← Hoje</button></header>`;
+      const tri1688 = w === "estd" ? trilhaAberta1688() : "";
+      const h2Est = w === "est" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
@@ -3119,6 +3122,7 @@ try {
             t.preventDefault();
             t.stopImmediatePropagation();
             const n = s.dataset.dt397View;
+            if (n === "estd" && trilhaAberta1688()) window.CentralPratica._estado.academia = { trilha: "todos", aula: null };
             w =
               n === "home"
                 ? ""
