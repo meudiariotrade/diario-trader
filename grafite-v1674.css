@@ -147,3 +147,9 @@ html:root body #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.d
 html:root body #dt393-global-head .dt393-topbar .dt393-title[data-ficha-title]::after{color:var(--gf-tx,#e8e6e1)!important;-webkit-text-fill-color:currentColor}
 html.gf1674 body #wf-demo-banner{background:var(--gf-l2)!important}
 @media (max-width:900px){html:root body:is([data-v4route=estudos],[data-v4route=imposto]) #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.dt393-title:not([data-ficha-title]){font-size:clamp(12px,3.25vw,17px)!important}}
+
+/* v1683: "Gráfico no Terminal" (.ui-cta) sumia no claro: texto branco sobre fundo claro. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app .ui-cta:not([disabled]){
+  background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:currentColor!important;border-color:var(--gf-ac)!important}
+/* v1683: avisos vermelhos no claro com contraste de leitura. */
+html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.mtv-pxbar.r,.mtv-pxbar.r *,#liq-sys-banner b){color:#9f1239!important}

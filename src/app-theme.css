@@ -8609,11 +8609,11 @@ html:root body #app .dt962-pill{
  html:root body #app .m623-term{
   gap:12px!important
  }
- /* Início PC: se a coluna direita só tiver um <details> fechado (ex.: Pontos de atenção), expande para largura cheia sem vazio de 1000px */
- html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))):not(:has(> .ui-aside > details[open])){
+ /* Início PC: se a coluna direita só tiver <details>, aberto ou fechado (ex.: Pontos de atenção), expande para largura cheia sem vazio de 1000px */
+ html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))){
   grid-template-columns:minmax(0,1fr)!important
  }
- html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))):not(:has(> .ui-aside > details[open])) > .ui-aside{
+ html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))) > .ui-aside{
   position:static!important;
   max-width:none!important;
   width:100%!important

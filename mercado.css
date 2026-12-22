@@ -182,7 +182,7 @@ html:root body #app#app .mtv-pxbar{margin:0 0 10px!important;padding:9px 12px!im
 html:root body #app#app .mtv-pxbar.r{background:rgba(244,63,94,.14)!important;border:1px solid rgba(244,63,94,.4)!important;color:#FECDD3!important}
 html:root body #app#app .mtv-pxbar.am{background:var(--gf-amb-veu,rgba(251,191,36,.14))!important;border:1px solid var(--gf-amb-bd,rgba(251,191,36,.4))!important;color:var(--gf-amb-tx,#FDE68A)!important}
 html:root body #app#app .mtv-pxbar-go{background:none!important;border:0!important;padding:0!important;color:inherit!important;font:inherit!important;text-align:left!important;cursor:pointer;flex:1 1 auto;min-width:0}
-html:root body #app#app .mtv-pxbar-x{min-width:28px!important;min-height:28px!important;border-radius:999px!important;border:0!important;background:rgba(255,255,255,.08)!important;color:inherit!important;font:700 12px system-ui!important;cursor:pointer;flex:0 0 auto}
+html:root body #app#app .mtv-pxbar-x{min-width:40px!important;min-height:40px!important;border-radius:999px!important;border:0!important;background:rgba(255,255,255,.08)!important;color:inherit!important;font:700 12px system-ui!important;cursor:pointer;flex:0 0 auto}
 @media (min-width:900px){
   html:root body #app#app .mtv-phero{padding:16px 20px!important}
   html:root body #app#app .mtv-phero-top{flex-wrap:nowrap}

@@ -282,12 +282,12 @@
         ${linePath('m50', '#38bdf8')}
         ${linePath('m20', '#f59e0b')}
         <line x1="${padL}" y1="${yLast.toFixed(1)}" x2="${W - padR}" y2="${yLast.toFixed(1)}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.75"/>
-        ${Math.abs(yLast - (padT + 9)) >= 14 ? `<text x="${W - padR + 5}" y="${padT + 9}" fill="#94a3b8" font-size="10">${E(N(hi, casas))}</text>` : ''}
-        ${Math.abs(yLast - (H - padB)) >= 14 ? `<text x="${W - padR + 5}" y="${H - padB}" fill="#94a3b8" font-size="10">${E(N(lo, casas))}</text>` : ''}
+        ${Math.abs(yLast - (padT + 9)) >= 14 ? `<text x="${W - padR + 5}" y="${padT + 9}" fill="var(--gf-tx2,#94a3b8)" font-size="10">${E(N(hi, casas))}</text>` : ''}
+        ${Math.abs(yLast - (H - padB)) >= 14 ? `<text x="${W - padR + 5}" y="${H - padB}" fill="var(--gf-tx2,#94a3b8)" font-size="10">${E(N(lo, casas))}</text>` : ''}
         <rect x="${W - padR + 2}" y="${(yLast - 8).toFixed(1)}" width="${padR - 4}" height="16" rx="4" fill="#fbbf24"/>
         <text x="${W - padR + 5}" y="${yLast.toFixed(1)}" fill="#0f172a" font-size="10" font-weight="800" dy="3.5">${E(N(last.c, casas))}</text>
-        <text x="${padL}" y="${H - 5}" fill="#64748b" font-size="10">${E(dtIni)}</text>
-        <text x="${W - padR - 4}" y="${H - 5}" fill="#64748b" font-size="10" text-anchor="end">${E(dtFim)}</text>
+        <text x="${padL}" y="${H - 5}" fill="var(--gf-mut,#64748b)" font-size="10">${E(dtIni)}</text>
+        <text x="${W - padR - 4}" y="${H - 5}" fill="var(--gf-mut,#64748b)" font-size="10" text-anchor="end">${E(dtFim)}</text>
       </svg>
       <div class="fe1593-leg">
         <span><i style="background:#f59e0b"></i>MM20</span>
@@ -536,6 +536,77 @@
       </div>`;
   }
 
+  /* ---------- v1683: Desempenho e risco (todas as classes) ----------
+   * Conta no aparelho, com 5 anos de candles diários do próprio ativo e 2 anos da referência (Ibovespa ou S&P 500).
+   * Preço sem proventos. Toda estatística sai com período e número de pregões. */
+  const REF = { br: ['IBOV', 'Ibovespa'], fii: ['IBOV', 'Ibovespa'], etf: ['IBOV', 'Ibovespa'], us: ['SPX', 'S&P 500'], adr: ['SPX', 'S&P 500'], cripto: ['SPX', 'S&P 500'], commodity: ['SPX', 'S&P 500'], moeda: ['IBOV', 'Ibovespa'] };
+  /* Candle do futuro da B3 vem do ativo de referência: a tela precisa dizer. */
+  const HIST_DE = { WIN: 'Ibovespa à vista', IND: 'Ibovespa à vista', WDO: 'dólar à vista', DOL: 'dólar à vista' };
+  const diaDe = (x) => new Date(x.t < 1e12 ? x.t * 1000 : x.t).toISOString().slice(0, 10);
+  const media = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  const desvio = (a) => { const m = media(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+  function desempenho(raw, ref, classe) {
+    const c = (raw || []).map(sanitizarCandle).filter(Boolean);
+    if (c.length < 30) return null;
+    const n = c.length, ult = c[n - 1], hoje = diaDe(ult), anoDias = classe === 'cripto' ? 365 : 252;
+    /* preço do último pregão até a data pedida; null se o histórico não chega lá */
+    const ate = (alvo) => { if (diaDe(c[0]) > alvo) return null; let r = null; for (const x of c) { if (diaDe(x) > alvo) break; r = x; } return r; };
+    const volta = (meses, dias = 0) => {
+      const d0 = new Date(hoje + 'T12:00:00Z'), dia = d0.getUTCDate();
+      if (dias) d0.setUTCDate(dia - dias);
+      else { d0.setUTCDate(1); d0.setUTCMonth(d0.getUTCMonth() - meses); d0.setUTCDate(Math.min(dia, new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 0)).getUTCDate())); }
+      return ate(d0.toISOString().slice(0, 10));
+    };
+    const ret = (b) => (b && b !== ult ? (ult.c / b.c - 1) * 100 : null);
+    const ini5 = c[0], anos = (Date.parse(hoje) - Date.parse(diaDe(ini5))) / 31557600000;
+    const retornos = { semana: ret(volta(0, 7)), mes: ret(volta(1)), tri: ret(volta(3)), sem: ret(volta(6)), ano: ret(ate(+hoje.slice(0, 4) - 1 + '-12-31')), m12: ret(volta(12)), a5: anos >= 4.8 ? ret(ini5) : null };
+    const a = c.slice(-anoDias - 1), d = [];
+    for (let i = 1; i < a.length; i++) d.push({ r: (a[i].c / a[i - 1].c - 1) * 100, dia: diaDe(a[i]) });
+    const rs = d.map((x) => x.r), anual = (l) => (l.length >= 15 ? desvio(l) * Math.sqrt(anoDias) : null);
+    const queda = (l) => { let p = l[0].c, q = 0; for (const x of l) { p = Math.max(p, x.c); q = Math.min(q, x.c / p - 1); } return q * 100; };
+    const ord = [...rs].sort((x, y) => x - y);
+    let seq = 0; for (let i = rs.length - 1; i >= 0; i--) { const s = Math.sign(rs[i]); if (!s || (seq && Math.sign(seq) !== s)) break; seq += s; }
+    const max5 = Math.max(...c.map((x) => x.h));
+    /* volume: só pregões completos (o de hoje pode estar pela metade) */
+    const comp = c.slice(0, -1).filter((x) => x.v > 0).slice(-20);
+    const vol = comp.length === 20 ? { med: media(comp.map((x) => x.v)), fin: media(comp.map((x) => x.v * x.c)), ult: comp[19].v / media(comp.map((x) => x.v)) } : null;
+    let beta = null, corr = null, nRef = 0;
+    if (ref?.length) {
+      const m = new Map(ref.map((x) => [diaDe(x), x.c])), p = a.filter((x) => m.has(diaDe(x))).map((x) => [x.c, m.get(diaDe(x))]), A = [], B = [];
+      for (let i = 1; i < p.length; i++) { A.push(p[i][0] / p[i - 1][0] - 1); B.push(p[i][1] / p[i - 1][1] - 1); }
+      nRef = A.length;
+      if (nRef >= 60) { const mA = media(A), mB = media(B); let cov = 0, vB = 0, vA = 0; A.forEach((x, i) => { cov += (x - mA) * (B[i] - mB); vB += (B[i] - mB) ** 2; vA += (x - mA) ** 2; }); if (vB > 0 && vA > 0) { beta = cov / vB; corr = cov / Math.sqrt(vA * vB); } }
+    }
+    /* mês corrente nos anos anteriores: fechamento do mês contra o fechamento do mês anterior */
+    const fim = new Map(); for (const x of c) fim.set(diaDe(x).slice(0, 7), x.c);
+    const mm = hoje.slice(5, 7), mesR = [];
+    for (const [k, v] of fim) { if (k.slice(5) !== mm || k === hoje.slice(0, 7)) continue; const y = +k.slice(0, 4), ant = fim.get(mm === '01' ? y - 1 + '-12' : y + '-' + String(+mm - 1).padStart(2, '0')); if (ant) mesR.push((v / ant - 1) * 100); }
+    return { retornos, pregoes: rs.length, anos: Math.round(anos * 10) / 10, volat21: anual(rs.slice(-21)), volat: rs.length >= 200 ? anual(rs) : null, queda12: queda(a), queda5: anos >= 4.8 ? queda(c) : null, distMax: (ult.c / max5 - 1) * 100,
+      altas: rs.filter((x) => x > 0).length / rs.length * 100, seq, melhor: d.reduce((x, y) => (y.r > x.r ? y : x)), pior: d.reduce((x, y) => (y.r < x.r ? y : x)), var95: rs.length >= 100 ? ord[Math.floor(ord.length * 0.05)] : null, vol, beta, corr, nRef, mes: mesR.length >= 3 ? { n: mesR.length, media: media(mesR), pos: mesR.filter((x) => x > 0).length } : null, em: hoje };
+  }
+  const cor = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
+  const mi = (v) => (v >= 1e9 ? N(v / 1e9, 2) + ' bi' : v >= 1e6 ? N(v / 1e6, 1) + ' mi' : v >= 1e3 ? N(v / 1e3, 0) + ' mil' : N(v, 0));
+  function htmlDesempenho(x, tk, classe, refNome) {
+    if (!x) return '';
+    const dm = (s) => s.slice(8) + '/' + s.slice(5, 7) + '/' + s.slice(2, 4), R = x.retornos;
+    const kv = (t, v, k = '', dica = '') => (v == null || v === '' ? '' : `<div${dica ? ` title="${E(dica)}"` : ''}><span>${E(t)}</span><b class="${k}">${E(v)}</b></div>`);
+    const p = (t, v, dica) => (v == null ? '' : kv(t, Sgn(v, Math.abs(v) >= 100 ? 0 : 1), cor(v), dica));
+    const mes = new Date(x.em + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' });
+    const finUn = classe === 'us' || classe === 'adr' || classe === 'cripto' ? 'US$ ' : 'R$ ', comFin = ['br', 'fii', 'us', 'adr', 'cripto'].includes(classe);
+    return `<div class="fe1593-hd"><h4>Desempenho e risco</h4><small class="ap-mut">até ${E(dm(x.em))} · preço, sem proventos</small></div>
+      <h5 class="fe1683-t">Quanto rendeu</h5><div class="fe1593-kpis">${p('1 semana', R.semana)}${p('1 mês', R.mes)}${p('3 meses', R.tri)}${p('6 meses', R.sem)}${p('No ano', R.ano)}${p('12 meses', R.m12)}${p('5 anos', R.a5)}</div>
+      <h5 class="fe1683-t">Quanto balança <small>(${x.pregoes} pregões)</small></h5><div class="fe1593-kpis">${kv('Volatilidade 12 meses', x.volat == null ? null : N(x.volat, 1) + '% a.a.')}${kv('Volatilidade 21 dias', x.volat21 == null ? null : N(x.volat21, 1) + '% a.a.')}${p('Maior queda em 12 meses', x.queda12, 'Do topo ao fundo, pelo fechamento')}${p('Maior queda em 5 anos', x.queda5, 'Do topo ao fundo, pelo fechamento')}${p('Do topo de ' + (x.anos >= 4.8 ? '5 anos' : N(x.anos, 1) + ' anos'), x.distMax)}${kv('Dia ruim (1 em cada 20)', x.var95 == null ? null : Sgn(x.var95, 1) + ' ou pior', 'neg', 'Em 5% dos pregões do período o ativo caiu isso ou mais. Passado, não garantia.')}${x.melhor ? kv('Melhor dia', Sgn(x.melhor.r, 1) + ' · ' + dm(x.melhor.dia), 'pos') : ''}${x.pior ? kv('Pior dia', Sgn(x.pior.r, 1) + ' · ' + dm(x.pior.dia), 'neg') : ''}</div>
+      <h5 class="fe1683-t">Ritmo e companhia</h5><div class="fe1593-kpis">${kv('Pregões em alta (12 m)', N(x.altas, 0) + '%')}${kv('Sequência', x.seq ? Math.abs(x.seq) + (Math.abs(x.seq) > 1 ? ' dias de ' : ' dia de ') + (x.seq > 0 ? 'alta' : 'queda') : null, cor(x.seq))}${x.beta == null ? '' : kv('Beta × ' + refNome, N(x.beta, 2), '', 'Quanto o ativo costuma andar quando a referência anda 1%. ' + x.nRef + ' pregões.')}${x.corr == null ? '' : kv('Correlação × ' + refNome, (x.corr > 0 ? '+' : '') + N(x.corr, 2), '', x.nRef + ' pregões em comum')}${x.vol && classe !== 'moeda' && classe !== 'futuro' ? kv('Volume médio (20 pregões)', mi(x.vol.med)) + (comFin ? kv('Giro médio por dia', finUn + mi(x.vol.fin)) : '') + kv('Último pregão completo', N(x.vol.ult, 1) + '× a média', '', 'Volume contra a média de 20 pregões') : ''}${x.mes ? kv(mes[0].toUpperCase() + mes.slice(1) + ' em outros anos', Sgn(x.mes.media, 1) + ' · subiu ' + x.mes.pos + ' de ' + x.mes.n, cor(x.mes.media), 'Média do mês. Só ' + x.mes.n + ' anos: amostra pequena, não é previsão.') : ''}</div>
+      ${x.mes ? `<p class="ap-mut">Mês em outros anos: só ${x.mes.n} casos, amostra pequena. Passado não garante futuro.</p>` : ''}`;
+  }
+  async function pintaDesempenho(tk, cls, box, sig) {
+    const [ref, nome] = cls === 'indice' ? (/^(IBOV|\^BVSP|SPX)$/.test(tk) ? [null, ''] : ['SPX', 'S&P 500']) : /^(WIN|IND)/.test(tk) ? ['SPX', 'S&P 500'] : REF[cls] || (/\d$/.test(tk) ? REF.br : ['IBOV', 'Ibovespa']);
+    const [c5, cr] = await Promise.all([fetchCandles(tk, '1d5a', sig).catch(() => null), ref && ref !== tk ? fetchCandles(ref, '1d', sig).catch(() => null) : null]);
+    if (sig.aborted || !box.isConnected) return;
+    const h = htmlDesempenho(desempenho(c5 || (await fetchCandles(tk, '1d', sig).catch(() => null)), cr, cls), tk, cls, nome);
+    if (h && box.__h !== h) { box.innerHTML = h; box.__h = h; }
+  }
+
   /* ---------- HTML principal do slot ---------- */
   function htmlSlot(tk, classe) {
     const k = norm(tk);
@@ -550,7 +621,9 @@
       </div>
       <div class="fe1593-chart"><p class="ap-mut">Carregando candles diários…</p></div>
       <div class="fe1593-regua"></div>
+      ${HIST_DE[k.slice(0, 3)] && classe === 'futuro' ? `<p class="ap-mut">Gráfico, 52 semanas e desempenho usam o ${HIST_DE[k.slice(0, 3)]}, que tem histórico contínuo. O preço do contrato está no topo.</p>` : ''}
       <div class="fe1593-cls-extra"></div>
+      <div class="fe1683-dr"></div>
     </section>${htmlNotas(tk)}`;
   }
 
@@ -568,7 +641,7 @@
     const chartBox = rootEl.querySelector('.fe1593-chart');
     const reguaBox = rootEl.querySelector('.fe1593-regua');
     const extraBox = rootEl.querySelector('.fe1593-cls-extra');
-    const casas = cls === 'moeda' ? 4 : 2;
+    const casas = cls === 'moeda' ? 4 : /^(WIN|IND|IBOV)/.test(tk) ? 0 : 2;
 
     if (chartBox) chartBox.innerHTML = `<p class="ap-mut">Carregando janela ${E(janela)}…</p>`;
     const candlesJan = await fetchCandlesJanela(tk, janela, sig).catch(() => null);
@@ -581,6 +654,8 @@
       const c1d = janela === '1A' || janela === '6M' ? candlesJan : await fetchCandles(tk, '1d', sig).catch(() => null);
       if (sig.aborted || !rootEl.isConnected) return;
       if (reguaBox && c1d?.length) reguaBox.innerHTML = renderRegua52(c1d, casas);
+      const drBox = rootEl.querySelector('.fe1683-dr');
+      if (drBox) void pintaDesempenho(tk, cls, drBox, sig).catch(() => {});
       if (extraBox) {
         if (cls === 'adr' || ADR_CONV[tk]) void renderArbitragemAdr(tk, extraBox, sig);
         else if (cls === 'us') void renderForcaRelativaUS(tk, c1d, extraBox, sig);
@@ -646,25 +721,27 @@
     .fe1593-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
     .fe1593-hd h3,.fe1593-hd h4{margin:0;font-size:13.5px;font-weight:700}
     .fe1593-jabs{display:flex;gap:4px}
-    .fe1593-jabs button{min-height:28px;padding:3px 9px;border-radius:8px;border:1px solid var(--bd,rgba(255,255,255,.12));background:transparent;color:var(--mut,#94a3b8);font-size:11.5px;font-weight:700;cursor:pointer}
+    .fe1593-jabs button{min-height:40px;min-width:40px;padding:3px 9px;border-radius:8px;border:1px solid var(--bd,rgba(255,255,255,.12));background:transparent;color:var(--mut,#94a3b8);font-size:11.5px;font-weight:700;cursor:pointer}
     .fe1593-jabs button[aria-selected="true"]{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.5);color:#fbbf24}
-    .fe1593-svg-wrap{background:rgba(2,6,23,.45);border:1px solid var(--bd,rgba(255,255,255,.07));border-radius:10px;padding:6px}
+    .fe1593-svg-wrap{background:var(--gf-l2,rgba(2,6,23,.45));border:1px solid var(--bd,rgba(255,255,255,.07));border-radius:10px;padding:6px}
     .fe1593-svg{width:100%;height:auto;display:block}
-    .fe1593-leg{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:#94a3b8;padding:4px 4px 0}
+    .fe1593-leg{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--gf-tx2,#94a3b8);padding:4px 4px 0}
     .fe1593-leg i{display:inline-block;width:10px;height:2px;margin-right:4px;vertical-align:middle}
     .fe1593-ret{margin-left:auto}
     .fe1593-regua-box{margin-top:10px;padding-top:10px;border-top:1px solid var(--bd,rgba(255,255,255,.07))}
-    .fe1593-regua-hd{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:#94a3b8;margin-bottom:6px;flex-wrap:wrap}
+    .fe1593-regua-hd{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--gf-tx2,#94a3b8);margin-bottom:6px;flex-wrap:wrap}
     .fe1593-bar{position:relative;height:7px;border-radius:999px;background:rgba(148,163,184,.18);overflow:visible;margin-bottom:10px}
     .fe1593-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ef4444,#f59e0b,#10b981)}
     .fe1593-pin{position:absolute;top:-3px;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid #f59e0b;transform:translateX(-50%)}
     .fe1593-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px 10px;margin-top:6px}
     .fe1593-kpis > div{background:rgba(255,255,255,.03);border:1px solid var(--bd,rgba(255,255,255,.06));border-radius:8px;padding:6px 8px}
-    .fe1593-kpis span{display:block;font-size:11px;color:#94a3b8}
+    .fe1593-kpis span{display:block;font-size:11px;color:var(--gf-tx2,#94a3b8)}
     .fe1593-kpis b{font-size:12.5px;font-variant-numeric:tabular-nums}
+    .fe1683-dr{margin-top:10px;padding-top:10px;border-top:1px solid var(--bd,rgba(255,255,255,.07))}.fe1683-dr:empty{display:none}
+    .fe1683-t{margin:10px 0 2px;font-size:12px;font-weight:700;color:var(--gf-tx2,#cbd5e1)}.fe1683-t small{font-weight:500}
     .fe1593-cls-extra{margin-top:10px;padding-top:10px;border-top:1px solid var(--bd,rgba(255,255,255,.07))}
     .fe1593-cls-extra:empty{display:none;margin:0;padding:0;border:0}
-    .fe1593-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,.15);color:#e2e8f0}
+    .fe1593-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,.15);color:var(--gf-tx,#e2e8f0)}
     .fe1593-badge.pos,.fe1593-badge.ok{background:rgba(16,185,129,.16);color:#34d399}
     .fe1593-badge.neg{background:rgba(239,68,68,.16);color:#f87171}
     .fe1593-card .pos{color:#34d399}.fe1593-card .neg{color:#f87171}
@@ -674,13 +751,14 @@
     .fe1593-notas summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:13px}
     .fe1593-nform{display:grid;gap:8px;margin-top:10px}
     .fe1593-n2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .fe1593-nform label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#94a3b8}
+    .fe1593-nform label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--gf-tx2,#94a3b8)}
     .fe1593-nform input,.fe1593-nform textarea{border-radius:8px;border:1px solid var(--bd,rgba(255,255,255,.12));background:rgba(2,6,23,.5);color:#e2e8f0;padding:7px 9px;font-size:13px}
     .fe1593-nacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   `;
   d.head.appendChild(st);
 
   w.DiarioFichaExtras1593 = Object.freeze({
+    desempenho, htmlDesempenho,
     htmlSlot,
     hidratar,
     ADR_CONV,

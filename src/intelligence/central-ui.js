@@ -150,7 +150,7 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
 .ct-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#94A3B8;margin:4px 0}.ct-conf{font-weight:600}.ct-c-alta{color:#86EFAC}.ct-c-media{color:#FDE68A}.ct-c-baixa{color:#FCA5A5}
 .ct-als{list-style:none;margin:6px 0;padding:0}.ct-al{border:1px solid #1E232E;border-left:3px solid #64748B;border-radius:8px;padding:8px 10px;margin:6px 0;background:#11141C;color:#E2E8F0;overflow-wrap:anywhere}
 .ct-al.ct-alto{border-left-color:#EF4444}.ct-al.ct-medio{border-left-color:#F59E0B}
-.ct-mut{color:#94A3B8;font-size:12px;margin:6px 0}.ct-det{margin:6px 0}.ct-det summary{cursor:pointer;min-height:40px;line-height:40px;color:#93C5FD}
+.ct-mut{color:#94A3B8;font-size:12px;margin:6px 0}.ct-det{margin:6px 0}.ct-det summary{cursor:pointer;min-height:40px;line-height:40px;color:var(--gf-tx2,#93C5FD)}
 .ct-qa{border-bottom:1px solid #1E232E;padding:6px 0}.ct-qa dt{color:#CBD5E1;font-weight:600}.ct-qa dd{margin:2px 0 0;color:#E2E8F0}.ct-qa small,.ct-esp small{display:block;color:#64748B;font-size:11px;margin-top:2px}
 .ct-esp{list-style:none;margin:0;padding:0}.ct-esp li{padding:6px 0;border-bottom:1px solid #1E232E}.ct-sit{font-size:12px;color:#94A3B8}.ct-confirma,.ct-mantem{color:#86EFAC}.ct-enfraquece{color:#FDE68A}.ct-invalida{color:#FCA5A5}
 .ct-ia{font-size:11px;color:#64748B}.ct-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

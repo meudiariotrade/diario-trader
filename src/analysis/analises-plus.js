@@ -1262,7 +1262,7 @@ function viewFiiAtivo(fii){
  if(st.sub==='visao'||st.sub==='raiox'||st.sub==='div')body+=faSlot(st.sub);
  return '<div class="ap-ativo">'+barraAtivoTopo(fii.ticker,'FII B3')+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(fii.ticker)+E(fii.ticker)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(fii.tipo)+'</span><span class="ap-tag">'+E(fii.segmento)+'</span><span class="ap-tag st-ativa">Score '+fii.score+'/100</span></div></div>'+
-  '<div class="ap-hk" style="margin-top:10px"><div><span>Cotação</span><b>'+brl(fii.cotacao)+'</b></div><div><span>VP estimado (P/VP '+fmt(fii.p_vp,2)+')</span><b>'+(vpEst?brl(vpEst)+' <small class="'+cor(uVp)+'">'+sinal(uVp,1)+'</small>':'—')+'</b></div><div><span>DY 12m</span><b class="'+(fii.dy>17.5?'ap-r':'ap-g')+'">'+pct(fii.dy)+'</b></div></div></div>'+
+  '<div class="ap-hk" style="margin-top:10px"><div><span>Cotação</span><b'+(w.DiarioPreco?.attrs?.(fii.ticker,'BR','px',{fmt:'brl'})||'')+'>'+brl(fii.cotacao)+'</b></div><div><span>VP estimado (P/VP '+fmt(fii.p_vp,2)+')</span><b>'+(vpEst?brl(vpEst)+' <small class="'+cor(uVp)+'">'+sinal(uVp,1)+'</small>':'—')+'</b></div><div><span>DY 12m</span><b class="'+(fii.dy>17.5?'ap-r':'ap-g')+'">'+pct(fii.dy)+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(fii.ticker)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s ap-btn-acc" data-ap-fii-conselho="'+E(fii.ticker)+'">✦ Parecer Graham + Munger</button><button type="button" class="btn s" data-ap-fiitese="'+E(fii.ticker)+'">+ Salvar Tese</button>'+faAcoes(fii.ticker)+'<button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+E(fii.ticker)+'" data-ap-cetico-tipo="fii">Testar com Munger</button></div></div></header>'+
   subsHtml(faSubs(subs))+fe1593Slot(fii.ticker,'fii')+body+'</div>';
 }
@@ -1879,7 +1879,7 @@ function pxProfit1633Reserva(tk){try{const now=Date.now(),P=ponteCache('live'),F
 function fcAjustarListaFii(){const f=FC();if(!f?.dados?.fii||!st.fiis?.rows?.length)return;st.fiis.rows=st.fiis.rows.map(x=>x.fonteCvm?x:f.ajustarFii(x,pxProfit1633(x.ticker)?.px))}
 /* Ativo fora dos Rankings (ETF, BDR, unit…): a mesma ficha, sem as abas do Screener. */
 function viewFichaGeral(tk){
- const br=/^[A-Z]{4}\d{1,2}$/.test(tk),cx=br&&w.DiarioCaixaReal?.htmlFicha;
+ const br=/^[A-Z][A-Z0-9]{3}\d{1,2}$/.test(tk),cx=br&&w.DiarioCaixaReal?.htmlFicha;
  /* v1633: ações B3 fora dos Rankings ganham resultados trimestrais, proventos e empresa (CVM e B3). */
  if(br){fcPreparar(['br','fundos'],tk);if(!w.DiarioFichasExtras)carregarFichasExtras()}
  const fcE=br?FC()?.empresaBr?.(tk):null,fx=br?fichaExtra(tk):null;
