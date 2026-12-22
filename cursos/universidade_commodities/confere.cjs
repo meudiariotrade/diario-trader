@@ -97,7 +97,27 @@ G['chicago-em-reais'].s[0][1].forEach((x, i) => eq([(CCM / (ZC / 100 * SC_MI * F
 eq(4050 / 450, 9, 0); eq(4 * SC_MI * 5.5, 51.97); eq(500 * 0.54 / 15, 18, 0); eq(250 * k, 330.69); eq((2 * 84 + 126 - 240) / 3, 18, 0); eq(1 / 0.7 * 100 - 100, 42.9, 1); eq(15 / 150 * 100, 10, 0);
 const perguntas = ler('provas.md').split(/^\? /m).slice(1); const pos = [0, 0, 0, 0]; let maisLonga = 0;
 for (const q of perguntas) { const o = q.split('\n').filter((l) => /^[*-] /.test(l)); n++; assert.equal(o.length, 4, q); assert.equal(o.filter((l) => l[0] === '*').length, 1, q); const c = o.findIndex((l) => l[0] === '*'); pos[c]++; if (o.every((l, i) => i === c || l.length < o[c].length)) maisLonga++; }
-assert.equal(perguntas.length, 36); assert.ok(Math.min(...pos) >= 6, 'posições ' + pos); assert.ok(maisLonga <= 18, 'certa mais longa em ' + maisLonga);
+assert.equal(perguntas.length, 36); assert.ok(Math.min(...pos) >= 6, 'posições ' + pos); assert.ok(maisLonga <= 9, 'certa mais longa em ' + maisLonga);
+
+/* revisão v1690: contas novas */
+const OURO = 3624.15, SOJA_SC = ZS / 100 * SC_SO;
+eq(9000 * 80, 720000, 0); eq(9000 * 10, 90000, 0); eq(630000 / 9000, 70, 0); eq(OURO * FX / 1000, 20.4, 1); eq(3600 * 5.6, 20160, 0);
+G.protecao.s[0][1].forEach((v, i) => { eq(9000 * [50, 60, 70, 80, 90][i] / 1000, v, 0); eq((9000 * [50, 60, 70, 80, 90][i] + 20 * 450 * (70 - [50, 60, 70, 80, 90][i])) / 1000, G.protecao.s[1][1][i], 0); });
+eq(5400 / 450, 12, 0); eq(8 * 450 * 10, 36000, 0); assert.ok(10 * 450 < 5400); eq(6750 / 450 - 4500 / 450, 5, 0);
+eq(200 * 20 / 330, 12.1, 1); eq(200 * 8 * 100 / 60, 2667, 0); eq(160000 / 60 / 450, 5.9, 1); eq(160000 / 60 * 10, 26667, 0); eq(6 * 450 * 10, 27000, 0);
+eq(0.9 * 8 / 9, 0.8); eq(3960 / 330, 12, 0); eq(3960 * 0.8 / 330, 9.6, 1); eq(0.9 * 0.9, 0.81); eq(0.8 * 9 / 12, 0.6);
+eq(SOJA_SC, 28.52); eq(SOJA_SC * 450, 12835, 0); eq(SOJA_SC * 450 * FX / 1000, 72.4, 1); eq(SOJA_SC * 9000, 256696, 0); eq((FX - 5.3619) * SOJA_SC * 9000, 71875, 0); eq(SOJA_SC * 9000 / 10000, 25.7, 1); eq((FX - 5.3619) * 1000, 280, 0); eq(280 * 10 * 25, 70000, 0); eq(0.4 * 450 * 2, 360, 0);
+eq(37500 / LB_SC, 283.5, 1); eq(2835 / 283.5, 10, 0); eq(2835 / 100, 28, 0); eq(4 * 283.5, 1134, 0); eq(ICF * 0.05, 17.85); eq(ICF * 5 * FX, 10070.79); eq(1785 / 800, 2.2, 1);
+eq((105 - 90) * 1000, 15000, 0); eq((51.2 / 58.68 - 1) * 100, -12.7, 1); eq((58.68 - 57) * 300, 504, 0); eq((58.68 - 51.2) * 300, 2244, 0); assert.ok(2244 / 504 > 4); assert.ok(12.7 / 3 > 4);
+eq(B3.PETR4.find((x) => x[0] === '20261023')[4], 58.68); eq(B3.PETR4.find((x) => x[0] === '20261026')[1], 51.2);
+eq(72.65 - CCM, 5.1); eq(5.1 / CCM * 100, 7.55); eq(CCM * 0.024 + 1.4, 3.02); eq(5.1 - 3.02, 2.08); eq(OURO * 1.02, 3696.63); eq((79.89 / 81.45 - 1) * 100, -1.9, 1); eq(2 * 450, 900, 0); eq(65 * 0.025 + 1.6, 3.225, 3); eq(69 - 68.225, 0.775, 3);
+eq(70 + 1, 71, 0); eq(71 - 68, 3, 0); eq(70 - 2 - 9, 59, 0); eq(70 - 9, 61, 0); eq(72 - 3, 69, 0);
+eq(3275 - 3175, 100, 0); eq(1858 - 1758, 100, 0); eq(2 / 100 * 365, 7, 0); eq(1 / 52 * 100, 1.9, 1);
+eq(186190 * 5000 / 1e6, 931, 0); eq(186190 * 5000 / 15.893e9 * 100, 5.9, 1); eq(186190 * 5000 * 4.47 / 1e9, 4.2, 1);
+eq(6000 - 1300, 4700, 0); assert.ok(4700 < 5000); eq(6000 - 4700, 1300, 0); eq(5000 - 4700, 300, 0); eq(2000 / 330, 6.06); eq(2000 / 330 / BGI * 100, 1.5, 1); eq(1800 / 900, 2, 0);
+eq(OURO / 31.1035 * FX, 657.39); eq((31.1035 / 28.35 - 1) * 100, 9.7, 1); eq(0.25 * FX, 1.41); eq(40 * 4.5, 180, 0); eq(40 * 16.5, 660, 0); eq(3110.35 / 31.1035 * 5.5, 550, 0);
+eq(60 * 1.02 + 1.3, 62.5, 1); eq(3300 / 660, 5, 0);
+for (const f of ['01.md', '02.md', '03.md', '04.md', '05.md', '06.md', '07.md', '08.md', '09.md', '10.md', '11.md', '12.md']) { const ns = [...ler(f).matchAll(/^## (\d+)\./gm)].map((m) => +m[1]); n++; assert.deepEqual(ns, ns.map((_, i) => i + 1), 'numeração em ' + f); }
 
 /* casos reais da B3 (sem ajuste de proventos) */
 const dia = (t, dt) => B3[t].find((x) => x[0] === dt);
@@ -112,7 +132,7 @@ for (const [t, a, b, var_] of [['VALE3', 71.96, 55.02, -23.5], ['GGBR4', 20.39, 
 G['tres-acoes'].s[0][1].forEach((x, i) => eq((dia(['VALE3', 'GGBR4', 'PETR4'][i], '20261218')[4] / dia(['VALE3', 'GGBR4', 'PETR4'][i], '20251230')[4] - 1) * 100, x, 1));
 const s = faixa('PETR4', '20251230', '20261218'); const pior = Math.min(...s.slice(1).map((x, i) => x[4] / s[i][4] - 1)) * 100;
 console.log('PETR4 pior fechamento a fechamento 2026:', pior.toFixed(2), '% =', (pior / 100 * 16276).toFixed(0));
-eq(-pior, 8.18, 2); eq(8.18 / 100 * 16276, 1331, 0); tem("8,18%"); tem("R$ 1.330");
+eq(-pior, 8.18, 2); { const i = s.findIndex((x) => x[0] === '20261026'); eq((s[i][4] / s[i - 1][4] - 1) * 100, -8.18); } eq(8.18 / 100 * 16276, 1331, 0); tem("8,18%"); tem("R$ 1.330");
 
 /* arquivos do app: só avisa se mudaram depois de 22/12/2026 */
 const T = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/commodities-terminal.json'), 'utf8'));

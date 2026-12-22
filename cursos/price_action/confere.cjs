@@ -12,59 +12,95 @@ const rs = (pontos, contratos) => Math.round(pontos * 0.2 * contratos * 100) / 1
 
 /* ---------- estatísticas ---------- */
 const T = {}, add = (n, c) => { T[n] = T[n] || [0, 0]; T[n][1]++; if (c) T[n][0]++; }, soma = {}, ac = (n, v) => { soma[n] = (soma[n] || 0) + v; };
-for (const todos of Object.values(B3)) {
-  const k = todos.filter((x) => x[0] <= FIM), H = (i) => k[i][2], L = (i) => k[i][3], O = (i) => k[i][1], C = (i) => k[i][4];
+/* Bonificação em ações não é queda: preços anteriores à data ex são divididos pelo fator. Dividendos ficam sem ajuste. */
+const EVENTOS = { GGBR4: [['20240418', 1.2]], ITUB4: [['20250318', 1.1], ['20251226', 1.03]] }, E = 1e-9;
+const lista = {}, guarda = (n, v) => { (lista[n] = lista[n] || []).push(v); };
+for (const [ativo, todos] of Object.entries(B3)) {
+  const k = todos.filter((x) => x[0] <= FIM).map(([d, o, h, l, c]) => { let f = 1; for (const [ex, q] of EVENTOS[ativo] || []) if (d < ex) f *= q; return [d, o / f, h / f, l / f, c / f]; }), H = (i) => k[i][2], L = (i) => k[i][3], O = (i) => k[i][1], C = (i) => k[i][4];
   const mm = (i, n) => { let s = 0; for (let j = i - n + 1; j <= i; j++) s += C(j); return s / n; };
   const amp = (i) => { let s = 0; for (let j = i - 20; j < i; j++) s += H(j) - L(j); return s / 20; };
   for (let i = 50; i < k.length; i++) {
-    const r = H(i) - L(i), forca = r > 0 && (C(i) - O(i)) / r >= 0.6 && (H(i) - C(i)) / r <= 0.2 && r > amp(i);
-    if (i + 1 < k.length) { add('baseSupera', H(i + 1) > H(i)); add('baseFecha', C(i + 1) > C(i)); if (forca) { add('forcaSupera', H(i + 1) > H(i)); add('forcaFecha', C(i + 1) > C(i)); } }
-    const gap = (O(i) - C(i - 1)) / C(i - 1); if (Math.abs(gap) >= 0.005) add(gap > 0 ? 'gapAlta' : 'gapBaixa', gap > 0 ? L(i) <= C(i - 1) : H(i) >= C(i - 1));
-    if (r > 0) { const po = (O(i) - L(i)) / r, pc = (C(i) - L(i)) / r; add('diaAlta', po <= 0.2 && pc >= 0.8); add('diaBaixa', po >= 0.8 && pc <= 0.2); add('abreExtremo', po <= 0.1 || po >= 0.9); }
+    const r = H(i) - L(i), alto = r > 0 && (H(i) - C(i)) / r <= 0.2 + E, forca = alto && (C(i) - O(i)) / r >= 0.6 - E && r > amp(i);
+    if (alto && !forca && i + 1 < k.length) add('altoSupera', H(i + 1) > H(i) + E);
+    if (i + 1 < k.length) { add('baseSupera', H(i + 1) > H(i) + E); add('baseFecha', C(i + 1) > C(i) + E); if (forca) { add('forcaSupera', H(i + 1) > H(i) + E); add('forcaFecha', C(i + 1) > C(i) + E); } }
+    const gap = (O(i) - C(i - 1)) / C(i - 1); if (Math.abs(gap) > E) { const g = Math.abs(gap) + E, fechou = gap > 0 ? L(i) <= C(i - 1) + E : H(i) >= C(i - 1) - E; add('gapTodos', fechou); add(g < 0.005 ? 'gapP' : g < 0.01 ? 'gapM' : 'gapG', fechou); if (g >= 0.005) add(gap > 0 ? 'gapAlta' : 'gapBaixa', fechou); }
+    if (r > 0) { const po = (O(i) - L(i)) / r, pc = (C(i) - L(i)) / r; add('diaAlta', po <= 0.2 + E && pc >= 0.8 - E); add('diaBaixa', po >= 0.8 - E && pc <= 0.2 + E); add('abreExtremo', po <= 0.1 + E || po >= 0.9 - E); }
+    if (i + 5 < k.length && C(i - 1) < C(i - 6) - E) { /* engolfo e martelo depois de queda de 5 pregões */
+      const corpo = Math.abs(C(i) - O(i)), baixo = Math.min(O(i), C(i)) - L(i), cima = H(i) - Math.max(O(i), C(i)), sobe = C(i + 5) > C(i) + E, ret = 100 * (C(i + 5) / C(i) - 1);
+      const engolfo = C(i - 1) < O(i - 1) - E && C(i) > O(i) + E && O(i) <= C(i - 1) + E && C(i) >= O(i - 1) - E && corpo > O(i - 1) - C(i - 1) + E;
+      const martelo = r > 0 && baixo >= 2 * corpo - E && cima <= 0.1 * r + E && corpo >= 0.05 * r - E;
+      add('queda5', sobe); guarda('queda5', ret); if (engolfo) { add('engolfo', sobe); guarda('engolfo', ret); } if (martelo) { add('martelo', sobe); guarda('martelo', ret); }
+    }
   }
   let ult = -99;
   for (let i = 50; i + 10 < k.length; i++) {
-    add('base10', C(i + 10) > C(i));
+    add('base10', C(i + 10) > C(i) + E);
     const nivel = Math.max(...k.slice(i - 20, i).map((x) => x[2]));
-    if (C(i) > nivel && i - ult > 10) {
-      ult = i; const prox = k.slice(i + 1, i + 6), volta = prox.some((x) => x[4] < nivel);
-      add('volta', volta); add('toca', prox.some((x) => x[3] <= nivel)); add('sobe10', C(i + 10) > C(i)); add((C(i) - L(i)) / (H(i) - L(i)) >= 0.75 ? 'forteVolta' : 'fracoVolta', volta);
+    if (C(i) > nivel + E && i - ult > 10) {
+      ult = i; const prox = k.slice(i + 1, i + 6), volta = prox.some((x) => x[4] < nivel - E);
+      add('volta', volta); add('toca', prox.some((x) => x[3] <= nivel + E)); add('sobe10', C(i + 10) > C(i) + E); add((C(i) - L(i)) / (H(i) - L(i)) >= 0.75 - E ? 'forteVolta' : 'fracoVolta', volta);
     }
   }
   const piv = [];
-  for (let i = 3; i < k.length - 3; i++) { let ok = true; for (let j = 1; j <= 3; j++) if (L(i - j) <= L(i) || L(i + j) < L(i)) ok = false; if (ok) piv.push(i); }
+  for (let i = 3; i < k.length - 3; i++) { let ok = true; for (let j = 1; j <= 3; j++) if (L(i - j) <= L(i) + E || L(i + j) < L(i) - E) ok = false; if (ok) piv.push(i); }
   for (let p = 1; p < piv.length; p++) {
-    const i = piv[p - 1], j = piv[p]; if (j - i < 5 || j - i > 40 || j < 50 || Math.abs(L(j) / L(i) - 1) > 0.015) continue;
-    const topo = Math.max(...k.slice(i, j + 1).map((x) => x[2])), fundo = Math.min(L(i), L(j)); if (topo / fundo - 1 < 0.03 || k.slice(j + 1, j + 4).some((x) => x[4] > topo)) continue;
+    const i = piv[p - 1], j = piv[p]; if (j - i < 5 || j - i > 40 || j < 50 || Math.abs(L(j) / L(i) - 1) > 0.015 + E) continue;
+    const topo = Math.max(...k.slice(i, j + 1).map((x) => x[2])), fundo = Math.min(L(i), L(j)); if (topo / fundo - 1 < 0.03 - E || k.slice(j + 1, j + 4).some((x) => x[4] > topo)) continue;
     let conf = -1, fim = null; for (let q = j + 4; q < Math.min(k.length, j + 41); q++) { if (C(q) > topo) { fim = 'topo'; conf = q; break; } if (C(q) < fundo) { fim = 'fundo'; break; } }
     if (!fim) continue; add('duploConfirma', fim === 'topo'); if (fim !== 'topo') continue;
-    const alvo = topo + (topo - fundo); let res = null; for (let q = conf + 1; q < k.length; q++) { if (L(q) < fundo) { res = false; break; } if (H(q) >= alvo) { res = true; break; } }
-    if (res !== null) { add('duploAlvo', res); ac('dRel', (alvo - C(conf)) / (C(conf) - fundo)); ac('dRes', ((res ? alvo : fundo) - C(conf)) / C(conf)); }
+    const alvo = topo + (topo - fundo); let res = null, sai = 0; for (let q = conf + 1; q < k.length; q++) { if (L(q) < fundo - E) { res = false; sai = Math.min(fundo, O(q)); break; } if (H(q) >= alvo - E) { res = true; sai = Math.max(alvo, O(q)); break; } }
+    if (res !== null) { add('duploAlvo', res); ac('dRel', (alvo - C(conf)) / (C(conf) - fundo)); ac('dRes', (sai - C(conf)) / C(conf)); }
   }
   let livre = 0;
   for (let i = 60; i < k.length; i++) {
-    if (i < livre || !(C(i - 1) > mm(i - 1, 50) && mm(i - 1, 20) > mm(i - 1, 50)) || !(H(i - 1) < H(i - 2) && H(i - 2) < H(i - 3) && H(i) > H(i - 1))) continue;
+    if (i < livre || !(C(i - 1) > mm(i - 1, 50) && mm(i - 1, 20) > mm(i - 1, 50)) || !(H(i - 1) < H(i - 2) - E && H(i - 2) < H(i - 3) - E && H(i) > H(i - 1) + E)) continue;
     const ent = Math.max(O(i), H(i - 1) + 0.01), alvo = Math.max(...k.slice(i - 15, i).map((x) => x[2])), stop = Math.min(...k.slice(i - 3, i).map((x) => x[3])) - 0.01;
     if (alvo <= ent) continue;
-    const roda = (noDia) => { for (let q = i; q < k.length; q++) { if ((noDia || q > i) && L(q) <= stop) return [false, q]; if (H(q) >= alvo) return [true, q]; } return null; };
+    const roda = (noDia) => { for (let q = i; q < k.length; q++) { if ((noDia || q > i) && L(q) <= stop + E) return [false, q, q > i ? Math.min(stop, O(q)) : stop]; if (H(q) >= alvo - E) return [true, q, q > i ? Math.max(alvo, O(q)) : alvo]; } return null; };
     const a = roda(false); if (!a) continue; const b = roda(true);
-    add('pull', a[0]); add('pullDia', b[0]); add('pullTocaDia', L(i) <= stop); ac('pRel', (alvo - ent) / (ent - stop)); ac('pA', ((a[0] ? alvo : stop) - ent) / ent); ac('pB', ((b[0] ? alvo : stop) - ent) / ent); livre = a[1] + 1;
+    add('pull', a[0]); add('pullDia', b[0]); add('pullTocaDia', L(i) <= stop + E); guarda(a[0] ? 'relGanha' : 'relPerde', (alvo - ent) / (ent - stop)); ac('pRel', (alvo - ent) / (ent - stop)); ac('pA', (a[2] - ent) / ent); ac('pB', (b[2] - ent) / ent); livre = a[1] + 1;
+  }
+  /* primeira (H1) e segunda (H2) entrada da mesma correção, com o topo dela como alvo */
+  const usado = new Set();
+  for (let i = 60; i < k.length; i++) {
+    if (!(C(i - 1) > mm(i - 1, 50) && mm(i - 1, 20) > mm(i - 1, 50))) continue;
+    let t = i - 15; for (let j = i - 14; j < i; j++) if (H(j) >= H(t)) t = j;
+    let num = 0, armado = false, desde = t + 1, agora = false;
+    for (let j = t + 1; j <= i; j++) { if (H(j) < H(j - 1) - E) armado = true; else if (H(j) > H(j - 1) + E && armado) { num++; armado = false; if (j === i) agora = true; else desde = j; } }
+    if (!agora || num > 2 || H(i - 1) >= H(t) - E || usado.has(t + '/' + num)) continue; usado.add(t + '/' + num);
+    const de = num === 2 ? desde : t + 1, ent = Math.max(O(i), H(i - 1) + 0.01), stop = Math.min(...k.slice(de, i).map((x) => x[3])) - 0.01, alvo = H(t); if (alvo <= ent) continue;
+    for (const noDia of [0, 1]) for (let q = i; q < k.length; q++) {
+      const bateu = (noDia || q > i) && L(q) <= stop + E, foi = !bateu && H(q) >= alvo - E; if (!bateu && !foi) continue;
+      const sai = q === i ? (bateu ? stop : alvo) : bateu ? Math.min(stop, O(q)) : Math.max(alvo, O(q));
+      add('H' + num + (noDia ? 'dia' : ''), foi); guarda('H' + num + (noDia ? 'dia' : ''), 100 * (sai / ent - 1)); if (!noDia) { guarda('risco' + num, 100 * (ent - stop) / ent); guarda('rel' + num, (alvo - ent) / (ent - stop)); } break;
+    }
   }
 }
 const pc = (n) => Math.round((1000 * T[n][0]) / T[n][1]) / 10;
 const bate = (n, casos, total, p) => { assert.deepEqual(T[n], [casos, total], n + ' ' + T[n]); assert.equal(pc(n), p, n); };
-bate('forcaSupera', 231, 297, 77.8); bate('forcaFecha', 148, 297, 49.8); bate('baseSupera', 2007, 4146, 48.4); bate('baseFecha', 2087, 4146, 50.3);
-bate('volta', 65, 117, 55.6); bate('toca', 88, 117, 75.2); bate('sobe10', 60, 117, 51.3); bate('base10', 2156, 4092, 52.7); bate('forteVolta', 43, 79, 54.4); bate('fracoVolta', 22, 38, 57.9);
-bate('gapAlta', 414, 931, 44.5); bate('gapBaixa', 393, 807, 48.7); bate('diaAlta', 354, 4152, 8.5); bate('diaBaixa', 386, 4152, 9.3); bate('abreExtremo', 1084, 4152, 26.1);
-bate('duploConfirma', 40, 66, 60.6); bate('duploAlvo', 29, 40, 72.5); perto(soma.dRel / 40, 0.66, 0.005); perto((100 * soma.dRes) / 40, 1.29, 0.006);
-bate('pull', 76, 158, 48.1); bate('pullDia', 65, 158, 41.1); assert.equal(T.pullTocaDia[0], 31); perto(soma.pRel / 158, 1.76, 0.005); perto((100 * soma.pA) / 158, 0.10, 0.006); perto((100 * soma.pB) / 158, -0.18, 0.006);
+bate('forcaSupera', 233, 298, 78.2); bate('forcaFecha', 149, 298, 50); bate('altoSupera', 369, 481, 76.7); bate('baseSupera', 2009, 4146, 48.5); bate('baseFecha', 2090, 4146, 50.4);
+bate('queda5', 960, 1936, 49.6); bate('engolfo', 35, 79, 44.3); bate('martelo', 13, 39, 33.3);
+bate('volta', 66, 118, 55.9); bate('toca', 89, 118, 75.4); bate('sobe10', 60, 118, 50.8); bate('base10', 2171, 4092, 53.1); bate('forteVolta', 43, 79, 54.4); bate('fracoVolta', 23, 39, 59);
+bate('gapTodos', 2577, 3906, 66); bate('gapP', 1766, 2166, 81.5); bate('gapM', 614, 1080, 56.9); bate('gapG', 197, 660, 29.8); bate('gapAlta', 416, 934, 44.5); bate('gapBaixa', 395, 806, 49);
+bate('diaAlta', 355, 4152, 8.6); bate('diaBaixa', 389, 4152, 9.4); bate('abreExtremo', 1084, 4152, 26.1);
+bate('duploConfirma', 38, 63, 60.3); bate('duploAlvo', 28, 38, 73.7); perto(soma.dRel / 38, 0.70, 0.005); perto((100 * soma.dRes) / 38, 1.92, 0.006);
+bate('pull', 79, 162, 48.8); bate('pullDia', 68, 162, 42); assert.equal(T.pullTocaDia[0], 31); perto(soma.pRel / 162, 1.75, 0.005); perto((100 * soma.pA) / 162, 0, 0.005); perto((100 * soma.pB) / 162, -0.25, 0.006);
+bate('H1', 121, 191, 63.4); bate('H1dia', 106, 191, 55.5); bate('H2', 34, 78, 43.6); bate('H2dia', 30, 78, 38.5);
+const md = (n) => lista[n].reduce((s, x) => s + x, 0) / lista[n].length;
+perto(md('queda5'), 0.03, 0.006); perto(md('engolfo'), 0.29, 0.006); perto(md('martelo'), -0.78, 0.006); perto(md('relGanha'), 1.25, 0.005); perto(md('relPerde'), 2.22, 0.006);
+perto(md('H1'), 0.08, 0.006); perto(md('H1dia'), -0.12, 0.006); perto(md('H2'), -0.25, 0.006); perto(md('H2dia'), -0.42, 0.006); assert.ok(md('rel2') > md('rel1'));
+/* faixa plausível do acerto (Wilson, 95%) */
+const wilson = (k, n) => { const z = 1.96, p = k / n, d = 1 + z * z / n, m = (p + z * z / 2 / n) / d, s = z * Math.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / d; return [Math.round(100 * (m - s)), Math.round(100 * (m + s))]; };
+assert.deepEqual(wilson(79, 162), [41, 56]); assert.deepEqual(wilson(28, 38), [58, 85]); assert.deepEqual(wilson(22, 50), [31, 58]);
 /* gráficos de barras usam os mesmos números */
 assert.deepEqual(G['candle-medida'].s, [['Candle de força', [pc('forcaSupera'), pc('forcaFecha')]], ['Todos os dias', [pc('baseSupera'), pc('baseFecha')]]]);
-assert.deepEqual(G['dia-tendencia'].s[0][1], [pc('diaAlta'), pc('diaBaixa'), Math.round((100 - pc('diaAlta') - pc('diaBaixa')) * 10) / 10]);
+assert.deepEqual(G['dia-tendencia'].s[0][1], [pc('diaAlta'), pc('diaBaixa'), Math.round(3408 / 4.152) / 10]);
 assert.deepEqual(G['pullback-medido'].s[0][1], [pc('pull'), pc('pullDia')]);
 assert.deepEqual(G['romp-medido'].s[0][1], [pc('toca'), pc('volta')]);
-assert.deepEqual(G['gap-medido'].s[0][1], [pc('gapAlta'), pc('gapBaixa')]);
-assert.equal(354 + 386, 740); assert.equal(4152 - 740, 3412); perto(3412 / 41.52, 82.2); assert.equal(297 - 231, 66); perto(66 / 2.97, 22.2); assert.equal(117 - 65, 52); perto(52 / 1.17, 44.4);
+assert.deepEqual(G['gap-medido'].s[0][1], [pc('gapP'), pc('gapM'), pc('gapG')]);
+assert.deepEqual(G['padroes-candle'].s[0][1], [pc('engolfo'), pc('martelo'), pc('queda5')]);
+assert.deepEqual(G['entradas-medidas'].s.map((x) => x[1]), [[pc('H1'), pc('H2')], [pc('H1dia'), pc('H2dia')]]);
+assert.equal(355 + 389, 744); assert.equal(4152 - 744, 3408); perto(3408 / 41.52, 82.1); perto(744 / 41.52, 17.9); assert.equal(298 - 233, 65); perto(65 / 2.98, 21.8); assert.equal(118 - 66, 52); perto(52 / 1.18, 44.1);
 
 /* ---------- casos reais ---------- */
 assert.equal(minima('PETR4', '20250801', '20260115'), 29.31); assert.equal(maxima('PETR4', '20250801', '20260115'), 33.44); perto(4.13 / 29.31 * 100, 14.1);
@@ -85,6 +121,16 @@ assert.equal(dia('BOVA11', '20260129').h, 183.14); assert.equal(dia('BOVA11', '2
 assert.equal(dia('PETR4', '20260618').l, 37.41); assert.equal(dia('PETR4', '20260701').l, 37.4); assert.equal(maxima('PETR4', '20260618', '20260701'), 39.57); assert.equal(dia('PETR4', '20260708').c, 39.65); assert.equal(faixa('PETR4', '20260709', '20261231').find((x) => x[2] >= 41.74)[0], '20260722'); perto(39.57 + 2.17, 41.74, 0.001); perto(39.65 - 37.39, 2.26, 0.001); perto(41.74 - 39.65, 2.09, 0.001);
 assert.equal(dia('WEGE3', '20250306').l, 46.28); assert.equal(dia('WEGE3', '20250314').l, 46.04); assert.equal(maxima('WEGE3', '20250306', '20250314'), 48.34); assert.equal(maxima('WEGE3', '20250317', '20250415'), 48.26); assert.equal(dia('WEGE3', '20250320').h, 48.26); assert.equal(dia('WEGE3', '20250407').l, 42.65);
 
+/* eficiência da PETR4, gatilho da ITUB4, H1 da BOVA11, salto de 26/10/2026 e bonificação da GGBR4 */
+const efic = (c) => { let s = 0; for (let i = 1; i < c.length; i++) s += Math.abs(c[i] - c[i - 1]); return [Math.abs(c[c.length - 1] - c[0]), s, 100 * Math.abs(c[c.length - 1] - c[0]) / s]; };
+const fe = (a, de, ate) => faixa(a, de, ate).map((x) => x[4]);
+efic(fe('PETR4', '20250801', '20260115')).forEach((x, i) => perto(x, [0.42, 33.08, 1.3][i], [0.001, 0.001, 0.05][i])); efic(fe('PETR4', '20260122', '20260330')).forEach((x, i) => perto(x, [16.09, 26.97, 59.7][i], [0.001, 0.001, 0.05][i]));
+perto(efic([100, 103, 101, 104, 102])[2], 20, 0.001); perto(efic([20, 21, 20, 22, 23])[2], 60, 0.001); perto(efic([50, 52, 51, 54])[2], 66.7);
+perto(36.43 + 0.01 - 35.88, 0.56, 0.001); perto(0.62 / 0.56, 1.107, 0.001); perto(38.27 - 36.85, 1.42, 0.001); assert.ok(1.42 / (36.85 - 35.88) < 1.5); assert.ok(dia('PETR4', '20251124').h < 32.74 + 0.03);
+assert.equal(minima('BOVA11', '20251211', '20260114'), 153.41);
+assert.equal(minima('BOVA11', '20261005', '20261023'), 199.89); assert.equal(dia('BOVA11', '20261023').c, 201.69); assert.equal(dia('BOVA11', '20261026').a, 169);
+assert.equal(dia('GGBR4', '20240417').c, 22.51); assert.equal(dia('GGBR4', '20240418').a, 18.93); perto(100 * (1 - 18.93 / 22.51), 15.9); perto(22.51 / 1.2, 18.76, 0.005); perto(100 * (18.93 / (22.51 / 1.2) - 1), 0.9);
+
 /* ---------- exemplos, exercícios e provas ---------- */
 const eq = [
   [(130600 - 130300), 300], [rs(300, 3), 180], [rs(200, 3), 120], [500 / 250, 2],
@@ -99,11 +145,21 @@ const eq = [
   [21.5 + 1.5, 23], [21.6 - 19.99, 1.61], [Math.round(1.4 / 1.61 * 100) / 100, 0.87], [2.09 * 200, 418], [2.26 * 200, 452], [48 + 3, 51], [130405 - 130295, 110], [130600 - 130405, 195], [Math.round(195 / 110 * 10) / 10, 1.8], [130600 + 400, 131000],
   [Math.round(910 / 130000 * 1000) / 10, 0.7], [130455 - 130200, 255], [rs(255, 4), 204], [240 / rs(400, 1), 3], [rs(250, 5), 250], [rs(100, 3), 60], [rs(100, 6), 120],
   [0.4 * 200 - 0.6 * 100, 20], [22 * 180, 3960], [28 * 100, 2800], [1160 / 50, 23.2], [100 / 250, 0.4], [rs(150, 6), 180], [rs(200, 3), 120], [rs(400, 3), 240], [0.45 * 160 - 0.55 * 100, 17], [1 / 4, 0.25], [120 * 3, 360], [150 * 3, 450], [150 * 5, 750], [Math.round(0.6 ** 5 * 1000) / 10, 7.8],
+  /* acréscimos da revisão */
+  [0.488 * 1.75 - 0.512, 0.342], [0.488 * 1.25 - 0.512, 0.098], [0.5 * 1.1 - 0.5, 0.05], [0.5 * 2 - 0.5, 0.5], [24.95 - 24.44, 0.51], [24.81 - 24.44, 0.37], [Math.round(51 / 37 * 100), 138],
+  [rs(200, 2), 80], [rs(400, 2) + rs(200, 2), 240], [rs(300, 3), 180], [(195 - 190) * 100, 500], [(169 - 190) * 100, -2100], [2 * 200, 400], [5 * 200, 1000], [131005 - 130945, 60],
+  [130150 - 129920, 230], [130750 - 130150, 600], [Math.round(230 / 830 * 1000) / 10, 27.7], [130450 - 129920, 530], [130750 - 130450, 300], [Math.round(530 / 830 * 1000) / 10, 63.9], [Math.round(400 / 600 * 1000) / 10, 66.7], [500 / 800, 0.625],
+  [(104 - 100) / 10, 0.4], [(112 - 104) / 10, 0.8], [0.35 * 150 - 65, -12.5], [0.35 * 250 - 65, 22.5], [Math.round(1000 / 1.7) / 10, 58.8], [600 / 30 * 5, 100], [30 / 5 * 30, 180], [450 / 25 * 5, 90],
+  [rs(200, 5), 200], [rs(500, 5), 500], [rs(150, 6), rs(300, 3)], [33 / 1.1, 30], [Math.round((30.1 / 30 - 1) * 1000) / 10, 0.3], [0.62 * 80 - 0.38 * 150, -7.4], [Math.round(1000 * 100 / 280) / 10, 35.7], [0.7 * 60 - 0.3 * 160, -6],
   /* provas */
   [Math.round(5 / 7 * 100), 71], [130505 - 130295, 210], [Math.floor(180 / rs(250, 1)), 3], [Math.round((28.9 - 27.41) / (27.41 - 26.89) * 10) / 10, 2.9], [(49 - 40) / 3, 3], [32.5 + 2.5, 35], [0.4 * 250 - 0.6 * 100, 40], [(46.37 - 45.11) / (45.11 - 44.69), 3],
 ];
 eq.forEach(([a, b], i) => assert.ok(Math.abs(a - b) < 0.006, 'conta ' + i + ': ' + a + ' != ' + b));
 /* expectativa desenhada */
 G.expectativa.s.forEach(([, v], j) => v.forEach((y, i) => perto(y, [0.3, 0.4, 0.5, 0.6][i] * 100 * (j + 1) - (1 - [0.3, 0.4, 0.5, 0.6][i]) * 100, 0.001)));
+/* provas: uma certa por questão e no máximo 9 certas estritamente mais longas */
+const quest = fs.readFileSync(path.join(__dirname, 'provas.md'), 'utf8').split(/\n(?=\? )/).slice(1).map((q) => [...q.matchAll(/^([-*]) (.*)$/gm)].map((m) => [m[1], m[2].length]));
+assert.equal(quest.length, 36); quest.forEach((q) => { assert.equal(q.length, 4); assert.equal(q.filter((x) => x[0] === '*').length, 1); });
+assert.ok(quest.filter((q) => q.find((x) => x[0] === '*')[1] > Math.max(...q.filter((x) => x[0] === '-').map((x) => x[1]))).length <= 9, 'certa quase sempre a mais longa');
 assert.ok(!/[+−-]\d+(,\d+)?R\b/.test(TXT), 'notação em R');
 console.log('price_action: contas e casos conferidos (' + eq.length + ' contas)');

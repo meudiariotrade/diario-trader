@@ -11,14 +11,14 @@
 - 86%
 * 71%
 ! Corpo de 5 sobre amplitude de 7.
-? Na amostra do curso, o que aconteceu no pregão seguinte a um candle de força de alta?
-* A máxima foi muito superada, mas o fechamento mais alto foi meio a meio
-- O fechamento subiu em quase 8 de cada 10 casos
-- A máxima raramente foi superada
-- O preço sempre abriu em gap de alta
-! Máxima superada em 77,8% e fechamento acima em 49,8%.
+? A máxima foi superada em 78,2% dos dias após candle de força e em 76,7% após outros candles que fecharam no alto. O que isso mostra?
+* Que o fechamento perto da máxima explica quase tudo
+- Que o corpo grande é o que faz a máxima seguinte ser superada
+- Que comprar toda força acerta 78,2% das operações
+- Que o candle de força prevê o fechamento do dia seguinte
+! A diferença entre os grupos é mínima. E o fechamento do dia seguinte foi mais alto em 50,0% dos casos, como num dia qualquer.
 ? Quando um candle vira candle de sinal?
-- Quando tem corpo grande
+- Quando tem corpo grande e fecha no extremo do período
 - Quando fecha na máxima
 * Quando a ordem além do extremo dele é acionada
 - Quando aparece perto da média de 20
@@ -37,15 +37,15 @@
 ! 250 × 0,20 = R$ 50 por contrato. 180 ÷ 50 = 3,6, e se arredonda para baixo.
 
 ## m2 | Prova do módulo 2 | Tendência, pullback e contagem (capítulos 4 a 6)
-? Qual conjunto indica tendência forte?
-- Um único candle enorme depois de uma faixa longa
-- Pavios longos dos dois lados e média de 20 reta
-* Pouca sobreposição, fechamentos no extremo e correções curtas
-- Alternância de candles de alta e de baixa
-! Força é um conjunto de sinais em vários candles.
+? Você tem 2 contratos de WIN em 130.000, com stop em 129.800. Soma 2 em 130.200 e sobe o stop de todos para 130.000. Quanto perde no stop, sem custos?
+- R$ 240
+- R$ 160
+* R$ 80
+- Nada, porque o stop está na entrada
+! Os dois primeiros saem no zero. Os dois novos perdem 200 × 0,20 × 2 = R$ 80, o mesmo risco do começo.
 ? Neste curso, o que é o pullback na compra?
 * O candle superar a máxima do candle anterior
-- Qualquer queda dentro de uma alta
+- Qualquer queda de um ou mais candles dentro de uma alta
 - O preço tocar a média de 20
 - O fechamento abaixo do último fundo
 ! A queda é a correção. O pullback é o gatilho.
@@ -56,7 +56,7 @@
 * 2,9
 ! Entrada 27,41, stop 26,89: risco 0,52 e espaço 1,49.
 ? Por que o teste mecânico do pullback teve dois resultados?
-- Porque foram usados dois conjuntos de ativos
+- Porque foram usados dois conjuntos de ativos, um de ações e outro de fundos de índice
 * Porque o gráfico diário não mostra a ordem entre entrada e stop no mesmo dia
 - Porque um incluiu custos e o outro não
 - Porque um era de compra e o outro de venda
@@ -81,12 +81,12 @@
 - O alvo, a parcial e o imposto
 - O horário, o ativo e a corretora
 ! Sem definição, o nome sai do resultado.
-? Nos 117 rompimentos de 20 dias, qual frase está certa?
+? Nos 118 rompimentos de 20 dias, qual frase está certa?
 - Quase nenhum voltou a tocar o nível
 - O candle forte eliminou as voltas
 - Subir em 10 dias foi muito mais comum que em um dia qualquer
 * Mais da metade fechou abaixo do nível em 5 pregões
-! Foram 65 casos, 55,6%, e em 10 dias não houve vantagem.
+! Foram 66 casos, 55,9%, e em 10 dias não houve vantagem.
 ? Faixa de 40 a 49. Onde ficam as zonas de operação por terços?
 * Compra abaixo de 43 e venda acima de 46
 - Compra abaixo de 44,50 e venda acima de 44,50
@@ -94,27 +94,27 @@
 - Compra acima de 46 e venda abaixo de 43
 ! A altura é 9 e o terço é 3.
 ? Por que um candle forte chegando no teto da faixa merece desconfiança?
-- Porque candle forte nunca tem continuação
+- Porque candle forte nunca tem continuação depois de fechar
 - Porque o volume some perto do teto
 * Porque os vendedores costumam esperar o preço chegar ali
 - Porque a média de 200 sempre está no teto
 ! Sem oferta no caminho o preço sobe depressa, e no nível ela aparece.
 ? Três empurrões de alta renderam 12, 7 e 3 pontos. O que se diz?
 - É reversão confirmada
-- É uma faixa estreita
+- É uma faixa estreita, a ser operada só pelas bordas
 - É uma arrancada
 * É uma possível cunha, que ainda pede gatilho
 ! O avanço encolhe, mas a venda só vem com candle contrário e disparo.
-? Qual é o primeiro alvo de referência numa venda de cunha de topo?
-* O fundo do recuo entre o primeiro e o segundo empurrão
-- O topo do terceiro empurrão
-- A média de 9
-- O dobro da altura do padrão
-! É o começo do padrão.
+? Você está comprado a 190,00, com stop a mercado em 195,00. O preço fecha a 201,69 e abre no dia seguinte a 169,00. O que acontece com o stop?
+* Executa perto de 169,00, com prejuízo
+- Executa a 195,00, com ganho de 5,00 por cota
+- É cancelado, porque o preço pulou o nível dele
+- Executa a 201,69, o último fechamento
+! O stop vira ordem quando o preço o atinge ou ultrapassa, e só encontra negócio na abertura.
 
 ## m4 | Prova do módulo 4 | Reversão, pregão e plano (capítulos 10 a 12)
 ? Qual sequência descreve a reversão principal?
-- Gap, candle forte e volume
+- Gap de abertura, candle forte e volume acima da média
 * Quebra de ritmo, teste do extremo e confirmação
 - Toque na média, martelo e alvo
 - Três candles contrários seguidos
@@ -131,12 +131,12 @@
 * 9h00 às 18h25
 - 10h00 às 18h25
 ! As ações à vista vão das 10h00 às 17h55.
-? Nos gaps de 0,5% ou mais da amostra diária, o que se viu?
-* Menos da metade fechou no mesmo dia
-- Quase todos fecharam no mesmo dia
-- Só os de baixa fecharam
-- Nenhum fechou antes de uma semana
-! 44,5% nos de alta e 48,7% nos de baixa.
+? Na amostra diária, o que se viu sobre o fechamento do gap no mesmo dia?
+* Quanto maior o gap, menos ele fechou
+- Quanto maior o gap, mais ele fechou
+- O tamanho não fez diferença
+- Quase todos fecharam, de qualquer tamanho
+! Fecharam 81,5% dos menores que 0,5%, 56,9% dos de 0,5% a 1% e 29,8% dos de 1% ou mais.
 ? Acerto de 40%, ganho médio de R$ 250 e perda média de R$ 100. Qual a expectativa?
 - R$ 150
 * R$ 40
@@ -151,16 +151,16 @@
 ! O dinheiro premia o que deveria ser corrigido.
 
 ## final | Prova final | Todo o curso
-? Qual é a primeira pergunta da leitura de price action?
-- Qual é o nome do último candle
-- Onde está o RSI
-* Em que estado o mercado está
-- Quantos contratos usar
-! O candle só ganha sentido depois do lugar.
+? Fechamentos em 50, 52, 51 e 54. Qual é a eficiência do trecho?
+- 33%
+- 50%
+* 67%
+- 100%
+! Avanço líquido de 4 e caminho de 2 + 1 + 3 = 6. 4 ÷ 6 = 67%.
 ? Um candle tem corpo pequeno e pavios longos no meio de uma faixa. O que ele informa?
 - Que a reversão começou
 * Que nenhum lado controlou o período
-- Que haverá rompimento para cima
+- Que haverá rompimento para cima no candle seguinte
 - Que os vendedores desistiram
 ! É empate num lugar sem decisão.
 ? O que a ordem stop de entrada exige?
@@ -171,7 +171,7 @@
 ! Se o preço não for até lá, não há posição.
 ? Seu lado de referência é comprado e surge um candle grande de baixa. Qual é a atitude?
 * Manter o lado até haver continuação ou perda de fundo relevante
-- Vender a mercado no mesmo instante
+- Vender a mercado no mesmo instante, porque o candle já mudou o lado
 - Dobrar a compra no fechamento dele
 - Trocar para um gráfico menor até aparecer compra
 ! A referência muda com fatos.
@@ -193,24 +193,24 @@
 - Vender sem stop, porque a armadilha não falha
 * Tratar como possível armadilha e exigir gatilho com stop acima da ponta
 ! A falha se opera com confirmação e proteção.
-? Em qual parte da faixa a regra do curso é não fazer nada?
-* No meio
-- No terço de baixo
-- No terço de cima
-- Logo abaixo do piso, após a falha
-! No meio o alvo e o stop se equivalem e não há direção.
+? No meio de uma faixa, a compra arriscaria 500 pontos para buscar 300. Qual é o acerto mínimo para empatar, sem custos?
+* 62,5%
+- 37,5%
+- 50,0%
+- 60,0%
+! 500 ÷ (500 + 300) = 62,5%. Por isso a regra é não operar o meio.
 ? A linha de tendência de alta foi cortada. O que se pode afirmar?
 - A tendência virou para baixo
 * O ritmo mudou, sem garantir que o lado mudou
-- O preço vai voltar à média de 200
+- O preço vai voltar à média de 200 antes de subir
 - Há uma cunha formada
 ! Corte de linha é o primeiro aviso.
-? Nos 40 fundos duplos confirmados da amostra, por que o alvo atingido em 72,5% não encerra a análise?
+? Nos 38 fundos duplos confirmados da amostra, por que o alvo atingido em 73,7% não encerra a análise?
 - Porque o alvo nunca foi medido
 - Porque todos os casos deram prejuízo
 * Porque o alvo valia menos de 1 vez o risco e a amostra é pequena
 - Porque a amostra era de WIN em 5 minutos
-! O alvo médio era 0,66 vez o risco.
+! O alvo médio era 0,70 vez o risco, e o empate já pedia 58,8% de acerto.
 ? O dia está em faixa estreita depois do almoço, com candles sobrepostos. O que fazer?
 - Aumentar a mão para compensar o alvo curto
 - Operar todos os rompimentos pequenos

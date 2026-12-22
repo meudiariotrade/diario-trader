@@ -17,12 +17,12 @@
 - R$ 94,48
 * R$ 51,97
 ! 4,00 × 2,3621 × 5,50 = R$ 51,97.
-? Na projeção da Conab de 15/12/2026, qual safra de milho é a maior?
-- A primeira, plantada no verão
-* A segunda, plantada depois da soja
-- A terceira, do Norte e Nordeste
-- As três têm tamanho parecido
-! A segunda responde por cerca de 77% do total projetado.
+? Um produtor vendeu 20 CCM esperando 9.000 sacas. A seca deixou só 5.400, e o preço subiu R$ 10. O que os contratos sem milho por trás custaram?
+- Nada, porque a proteção cobre qualquer colheita
+- R$ 54.000, a alta sobre o milho colhido
+* R$ 36.000, em 8 contratos descobertos
+- R$ 90.000, porque todos os contratos ficaram descobertos
+! 5.400 ÷ 450 = 12 contratos com milho. Sobram 8: 8 × 450 × 10 = R$ 36.000.
 ? Um boi de 500 kg rende 54%. Quantas arrobas tem?
 * 18
 - 33,3
@@ -37,12 +37,12 @@
 ! A fêmea abatida aumenta a oferta hoje e deixa de produzir bezerros.
 
 ## m2 | Prova do módulo 2 | Soja, café e petróleo (capítulos 4 a 6)
-? Quantos bushels há em uma saca de soja?
-- 2,3621
-- 1,3228
-- 36,744
-* 2,2046
-! 60 kg ÷ 27,216 kg = 2,2046.
+? Um produtor vendeu 20 contratos SJC para cobrir 9.000 sacas de soja. Que risco continua aberto?
+* O do dólar, além do prêmio e do frete
+- O de Chicago, porque o SJC é cotado em reais
+- Nenhum, porque 20 × 450 dá exatamente 9.000 sacas
+- O de entregar a soja física na bolsa no vencimento
+! O SJC é cotado em dólar por saca e tem liquidação financeira. Ele trava Chicago, não o câmbio.
 ? Farelo dá US$ 7,00 e óleo US$ 6,00 por bushel. O grão custa US$ 11,80. Qual é a margem?
 * US$ 1,20
 - US$ 13,00
@@ -69,23 +69,23 @@
 ! Gasolina 84, diesel 126. (2 × 84 + 126 − 240) ÷ 3 = 18.
 ? Por que PETR4 pode não acompanhar uma alta do Brent?
 * Política de preços, governo, dividendos e custos também pesam
-- O Brent não tem relação com petroleiras
+- O preço do Brent não tem nenhuma relação com a receita de petroleiras
 - A ação é cotada em barris
 - O WTI é a única referência da empresa
 ! O barril é uma parte do resultado da empresa.
 
 ## m3 | Prova do módulo 3 | Curva, basis e clima (capítulos 7 a 9)
-? M1 a 80, M2 a 78 e M3 a 76. Como se chama o formato?
-- Contango
-- Plana
-- Convergência
-* Backwardation
-! O próximo vale mais que o distante.
+? Milho à vista a R$ 60, juro de 2% e armazenagem de R$ 1,30 no período. Qual futuro paga o carrego?
+- R$ 61,20
+- R$ 61,30
+* R$ 62,50
+- R$ 63,30
+! 60 × 0,02 = 1,20. Somando 1,30 de armazém: 60 + 2,50 = R$ 62,50.
 ? Você está comprado em contango e o à vista fica parado. O que tende a acontecer com o contrato distante até vencer?
 - Sobe até o dobro do carrego
 * Cai em direção ao à vista, com perda para o comprado
 - Não muda, porque a curva é uma previsão
-- Sobe, porque contango favorece o comprado
+- Sobe até o preço em que foi comprado, porque contango favorece quem compra
 ! O distante converge para o físico parado.
 ? Futuro travado em R$ 75 e basis de −9 na saída. Qual é o preço final?
 * R$ 66
@@ -95,7 +95,7 @@
 ! 75 − 9 = 66.
 ? Um mês subiu em 6 de 10 anos, com mediana positiva e média negativa. A explicação provável é:
 - Erro obrigatório no cálculo
-- Todos os anos tiveram alta pequena
+- Todos os anos tiveram altas pequenas e parecidas entre si
 * Poucas quedas muito fortes puxaram a média
 - A mediana sempre fica acima da média
 ! A média é sensível a extremos.
@@ -106,19 +106,19 @@
 * Mais chuva, com exceções
 ! É uma tendência histórica, sem garantia.
 ? Saiu estoque de 1,858 e o mercado esperava 1,95 bilhão de bushels. A pressão inicial é:
-- De baixa, porque o estoque subiu no mês
+- De baixa, porque o estoque subiu em relação ao mês anterior
 * De alta, porque veio menos que o esperado
 - Nenhuma, porque relatório não move preço
 - De baixa, porque o número é grande
 ! O preço reage à surpresa.
 
 ## m4 | Prova do módulo 4 | Posição, risco e conversões (capítulos 10 a 12)
-? Fundos com 40.000 comprados e 100.000 vendidos. A posição líquida é:
-- +60.000
-- 140.000
-* −60.000
-- −40.000
-! 40.000 − 100.000.
+? Com R$ 3.300 de caixa livre e 2 contratos BGI, quanto o preço pode andar contra você antes de o caixa acabar?
+- R$ 10,00 por arroba
+* R$ 5,00 por arroba
+- R$ 1,65 por arroba
+- R$ 3,30 por arroba
+! 3.300 ÷ (330 × 2) = R$ 5,00.
 ? Faixa de −20 a +80 mil, atual +5 mil. Qual é o índice COT?
 * 25
 - 5
@@ -138,7 +138,7 @@
 - 16
 ! 600 ÷ 450 = 1,33, arredondado para baixo.
 ? A margem depositada representa:
-- A perda máxima possível
+- A perda máxima possível, já que a bolsa encerra tudo antes
 - O preço do contrato inteiro
 - A taxa cobrada pela bolsa
 * Uma garantia, que pode ser insuficiente
@@ -165,13 +165,13 @@
 ! 0,05 × 330.
 ? Paridade de exportação no interior é obtida:
 * Do preço no porto, descontando frete e despesas
-- Somando o frete ao preço de Chicago
+- Do preço de Chicago, somando o frete até o interior
 - Pela média dos preços do interior
 - Multiplicando o CCM pelo dólar
 ! O caminho até o navio é descontado.
 ? Na comparação entre boi da CME e da B3, o principal cuidado é:
 - Os dois são cotados em reais
-- A CME negocia só fêmeas
+- A CME negocia só fêmeas, enquanto a B3 aceita machos e fêmeas
 - A arroba americana tem 20 kg
 * Um é peso vivo em libras, outro é carcaça em arrobas
 ! Bases de peso diferentes.
@@ -185,16 +185,16 @@
 - Pagar dividendos
 - A posição virar milho
 * Ter de entregar ou receber café
-- Não haver resultado em dólar
+- Ficar sem resultado em dólar no último dia
 ! O contrato é de entrega física.
-? O Brent está a 88 e o WTI a 80. O spread é:
-- 84
-- −8
-- 1,1
-* 8
-! 88 − 80.
+? Uma granja comprou futuro de milho a R$ 70 esperando basis de −2. Na compra do grão, o basis está em +1. Quanto ela paga por saca?
+- R$ 68, o preço planejado
+- R$ 69, porque o basis subiu 1
+* R$ 71, porque basis forte pesa para quem compra
+- R$ 67, porque basis que sobe favorece qualquer lado da proteção
+! Preço final = futuro travado + basis na saída = 70 + 1 = 71.
 ? Curva em contango significa que:
-- O preço vai subir com certeza
+- O mercado prevê que o preço vai subir até o vencimento
 * O vencimento distante está acima do próximo
 - Falta produto imediato
 - O basis é positivo
@@ -202,7 +202,7 @@
 ? A proteção com futuro elimina o risco de preço e deixa:
 - Nenhum risco
 - Só o risco de ajuste
-- Só o risco de liquidação
+- Só o risco de liquidação no vencimento
 * O risco de basis, entre outros
 ! O físico local pode se afastar do futuro.
 ? Estoque 15, consumo 90 e exportação 60. O estoque sobre uso é:
@@ -212,7 +212,7 @@
 - 15%
 ! 15 ÷ 150.
 ? Posição no percentil 2 de 52 semanas indica:
-- Que o preço vai virar nesta semana
+- Que o preço deve virar de direção já na próxima semana
 - Que 2% dos fundos estão vendidos
 * Um extremo do ano, que ainda pode se alongar
 - Que os contratos em aberto caíram 2%
