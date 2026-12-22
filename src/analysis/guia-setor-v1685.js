@@ -43,15 +43,23 @@
       '<h4>O que acompanhar</h4><ul class="gs-ac">' + c.seguir.map((s) => '<li>' + E(s) + '</li>').join('') + '</ul>' +
       '<p class="ap-mut">' + (c.falta.length ? 'Sem base pública única para: ' + E(c.falta.join(', ')) + '. ' : '') + (c.nota ? E(c.nota) + ' ' : '') + 'Fonte: ' + E(fonte) + '. Conta feita no aparelho, sem IA. Não é recomendação.</p></section>';
   }
-  /** Aba completa. o = { ticker, mercado:'BR'|'US', classe, setor, segmento, preco, cap (reais/dólares), pl, dy, pvp, banco, fii, juro, sic } */
-  function html(o, pronto) {
+  /** Caso do ativo com os dados já carregados: { tk, id, c, fonte, falhou }. A aba Setor e o PDF do duelo usam esta mesma conta. */
+  function montar(o) {
     const us = o.mercado === 'US', fii = o.classe === 'fii', k = us ? 'eua' : 'br', tk = String(o.ticker || '').toUpperCase(), D = fii ? { versao: 1 } : dados[k];
-    if (!D && !dados[k + ':falha']) { void carregar(k).then(() => pronto && pronto()); return '<section class="ap-card gs" aria-busy="true"><p class="ap-mut">Buscando dez anos de balanço…</p></section>'; }
     const emp = fii ? null : us ? D?.tickers?.[tk] : D?.empresas?.[D?.tickers?.[tk]], id = emp?.g || M.setorDe({ ticker: tk, mercado: o.mercado, setor: o.setor, segmento: o.segmento, sic: o.sic, classe: o.classe });
     const moeda = emp?.moeda && emp.moeda !== 'USD' ? emp.moeda : us ? 'US$' : 'R$', mesma = !us || !emp?.moeda || emp.moeda === 'USD';
     let c = null; try { c = M.caso(id, emp, { ...o, moeda, cap: mesma && o.cap > 0 ? o.cap / 1e6 : null, banco: { ...(o.banco || {}), ...(emp?.bacen || {}) } }); } catch (e) { console.warn('guia-setor', tk, e); }
     const fonte = fii ? 'informes da CVM e rendimentos da B3' : us ? 'SEC EDGAR (10-K ou 20-F)' : 'CVM (DFP)' + (emp?.bacen ? ', Bacen (IF.data)' : '') + (emp?.susep ? ', SUSEP' : '');
-    return '<div class="gs-tudo">' + (c ? htmlCaso(tk, id, c, fonte) : '<section class="ap-card gs"><p>' + (dados[k + ':falha'] && !dados[k] ? 'Não consegui buscar os balanços agora. A explicação do setor está abaixo.' : 'Ainda não há balanço anual de ' + E(tk) + ' na base. A explicação do setor está abaixo.') + '</p></section>') + htmlTeoria(id) + '</div>';
+    return { tk, id, c, fonte, falhou: !!(dados[k + ':falha'] && !dados[k]) };
+  }
+  /** Para o PDF: espera a base (uma vez por sessão) e devolve o mesmo caso da aba. */
+  async function casoAtivo(o) { if (o?.classe !== 'fii') await carregar(o?.mercado === 'US' ? 'eua' : 'br'); return montar(o || {}); }
+  /** Aba completa. o = { ticker, mercado:'BR'|'US', classe, setor, segmento, preco, cap (reais/dólares), pl, dy, pvp, banco, fii, juro, sic } */
+  function html(o, pronto) {
+    const k = o.mercado === 'US' ? 'eua' : 'br', D = o.classe === 'fii' ? { versao: 1 } : dados[k];
+    if (!D && !dados[k + ':falha']) { void carregar(k).then(() => pronto && pronto()); return '<section class="ap-card gs" aria-busy="true"><p class="ap-mut">Buscando dez anos de balanço…</p></section>'; }
+    const { tk, id, c, fonte, falhou } = montar(o);
+    return '<div class="gs-tudo">' + (c ? htmlCaso(tk, id, c, fonte) : '<section class="ap-card gs"><p>' + (falhou ? 'Não consegui buscar os balanços agora. A explicação do setor está abaixo.' : 'Ainda não há balanço anual de ' + E(tk) + ' na base. A explicação do setor está abaixo.') + '</p></section>') + htmlTeoria(id) + '</div>';
   }
   /** Selo pequeno ao lado do P/L nos Rankings. Texto completo no título e na aba Setor. */
   function selo(tk, mercado) {
@@ -73,5 +81,5 @@
 #ap-root button.gs-selo{position:relative!important;display:inline-flex!important;align-items:center;width:auto!important;min-width:0!important;min-height:0!important;height:auto!important;margin:5px 0 0!important;justify-self:start;align-self:flex-start;padding:3px 9px!important;border:1px solid var(--gf-bd,#34363c)!important;border-radius:999px!important;background:var(--gf-l2,#22242a)!important;color:var(--gf-tx,#f3f2ee)!important;font-size:12px!important;font-weight:600!important;line-height:1.4!important;white-space:nowrap;box-shadow:none!important;cursor:pointer}#ap-root button.gs-selo::before{content:"!";flex:none;width:14px;height:14px;margin-right:6px;border-radius:50%;background:var(--gf-ac,#f3f2ee);color:var(--gf-ac-ink,#17181b)!important;-webkit-text-fill-color:var(--gf-ac-ink,#17181b);text-align:center;font-weight:800;line-height:14px;font-size:10px}#ap-root button.gs-selo::after{content:"";position:absolute;inset:-9px -4px}`;
     d.head.append(st);
   }
-  w.DiarioGuiaSetor = Object.freeze({ html, selo, carregar, htmlTeoria, svg, pronto: (k) => !!dados[k], dados });
+  w.DiarioGuiaSetor = Object.freeze({ html, selo, carregar, htmlTeoria, svg, montar, casoAtivo, pronto: (k) => !!dados[k], dados });
 })(window, document);
