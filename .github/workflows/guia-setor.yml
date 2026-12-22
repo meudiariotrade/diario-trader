@@ -1,0 +1,19 @@
+name: Guia por setor (CVM, Bacen, SUSEP e SEC)
+on:
+  push:
+    paths:
+      - scripts/sonda-setor.cjs
+      - scripts/guia-setor.cjs
+      - .github/workflows/guia-setor.yml
+permissions:
+  contents: read
+jobs:
+  guia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/sonda-setor.cjs
