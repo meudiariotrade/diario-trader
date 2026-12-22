@@ -1,8 +1,9 @@
-name: Placar dos Bancos Centrais (v1678)
+name: Placar dos Bancos Centrais (v1693)
 
 on:
   schedule:
     - cron: '15 22 * * 1-5'
+    - cron: '40 10 * * 1-5' # v1693: retrato da manhã, antes das decisões do dia
   workflow_dispatch:
 
 permissions:
