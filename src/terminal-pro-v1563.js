@@ -454,6 +454,36 @@
     return d;
   }
 
+  /** Projeção cilíndrica de Miller recortada entre 84°N e 57°S; pontos a menos de `tol` px do anterior são descartados. */
+  function topoParaPaths(topo, W = 1000, tol = 0.7) {
+    const tr = topo?.transform, arcsQ = Array.isArray(topo?.arcs) ? topo.arcs : [];
+    const geoms = topo?.objects?.countries?.geometries || [];
+    if (!arcsQ.length || !geoms.length) throw new Error('Mapa vazio.');
+    const miller = (lat) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * Math.PI / 180));
+    const yN = miller(84), yS = miller(-57), H = Math.round(W * (yN - yS) / (2 * Math.PI));
+    const px = (lon, lat) => [((lon + 180) / 360) * W, ((yN - miller(Math.max(-57, Math.min(84, lat)))) / (yN - yS)) * H];
+    const arcs = arcsQ.map((a) => { let x = 0, y = 0; return a.map((p) => { if (tr) { x += p[0]; y += p[1]; return px(x * tr.scale[0] + tr.translate[0], y * tr.scale[1] + tr.translate[1]); } return px(p[0], p[1]); }); });
+    const arco = (i) => (i >= 0 ? arcs[i] : arcs[~i].slice().reverse());
+    const anel = (idx) => { const pts = []; idx.forEach((i, k) => { const a = arco(i); pts.push(...(k ? a.slice(1) : a)); }); return pts; };
+    const dAnel = (pts) => {
+      if (pts.length < 3) return '';
+      let s = '', lx = NaN, ly = NaN, n = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x, y] = pts[i];
+        if (i && i < pts.length - 1 && Math.abs(x - lx) < tol && Math.abs(y - ly) < tol) continue;
+        if (i && Math.abs(x - lx) > W / 2) { s += 'M'; } else s += i ? 'L' : 'M'; // atravessa a linha de data: começa outro trecho
+        s += Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10; lx = x; ly = y; n++;
+      }
+      return n >= 3 ? s + 'Z' : '';
+    };
+    const paises = geoms.map((g) => {
+      const polys = g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : [];
+      const d = polys.map((p) => p.map((r) => dAnel(anel(r))).join('')).join('');
+      return { id: String(g.id ?? ''), n: String(g.properties?.name || ''), d };
+    }).filter((p) => p.d && p.n !== 'Antarctica');
+    return { w: W, h: H, paises };
+  }
+
   async function ensureMapaSvg() {
     if (state.cache.mapaSvg) return state.cache.mapaSvg;
     try {
@@ -463,8 +493,14 @@
         return cached;
       }
     } catch {}
-    const fresh = await cfTerminal('mapa', {});
-    if (fresh && Array.isArray(fresh.paises)) {
+    /* v1684: o desenho vem direto do atlas público (Natural Earth). A rota do Worker exige login e o Terminal pede
+       sem login: sem cópia salva no aparelho, o mapa virava uma grade de quadradinhos. */
+    let fresh = null;
+    for (const u of ['https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json', 'https://unpkg.com/world-atlas@2.0.2/countries-110m.json']) {
+      try { fresh = topoParaPaths(await fetchJson(u, { cache: 'force-cache' }, 15000)); break; } catch {}
+    }
+    if (!fresh) fresh = await cfTerminal('mapa', {});
+    if (fresh && Array.isArray(fresh.paises) && fresh.paises.length) {
       state.cache.mapaSvg = fresh;
       try { localStorage.setItem(MAP_CACHE_KEY, JSON.stringify(fresh)); } catch {}
       return fresh;
