@@ -121,7 +121,37 @@ function comCDI(s) {
 }
 const cdiPeriodo = () => D.PETR4.slice(INICIO + 1).reduce((v, x) => v * (1 + cdiDia(x.d)), 1) - 1;
 
-module.exports = { conferir: () => conferir(), cdiDia, comCDI, cdiPeriodo, reamostra, bootstrap, entradasSorteadas, sorteadas, walkforward, GRADE, JANELAS, embaralha, maiorSequencia, monteCarlo, D, N, ATIVOS, EVENTOS, INICIO, soma, media, desvio, erroPadrao, curtose, correl, beta, mediana, percentil, sorte, ret, mm, maxAnt, minAnt, tendencia, volta, rompe, testar, sistema, segurar, carteira, curva, quedaMax, sharpe, metricas };
+/* ---------- acréscimos da revisão v1690 ---------- */
+const produto = (v) => v.reduce((q, r) => q * (1 + r), 1) - 1;
+/** Intervalo de Wilson para uma taxa: mais exato que a fórmula simples em amostra pequena. */
+const wilson = (k, n, z = 1.96) => { const p = k / n, d = 1 + z * z / n, c = (p + z * z / 2 / n) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / d; return [c - h, c + h]; };
+/** Chance de aparecer ao menos uma sequência de k perdas em n operações independentes, com chance q de perder. */
+function chanceSequencia(n, q, k) { let st = new Array(k).fill(0), ja = 0; st[0] = 1; for (let t = 0; t < n; t++) { const ns = new Array(k).fill(0); ns[0] = soma(st) * (1 - q); for (let i = 0; i < k - 1; i++) ns[i + 1] = st[i] * q; ja += st[k - 1] * q; st = ns; } return ja; }
+/** Volatilidade que dá mais peso ao recente: 94% do valor de ontem e 6% do quadrado do último retorno. Devolve o desvio conhecido ANTES de cada pregão. */
+function volRecente(a, w = 0.94) { const r = ret(a), v = []; let q = soma(r.slice(0, 63).map((x) => x * x)) / 63; for (const x of r) { v.push(Math.sqrt(q)); q = w * q + (1 - w) * x * x; } v.push(Math.sqrt(q)); return v; }
+/** Saída impossível: vende na maior máxima da operação. Média e acerto. */
+function saidaPerfeita(ops, custo = 0.001) { const r = ops.map((o) => { let m = 0; for (let t = o.i; t < Math.max(o.j, o.i + 1); t++) m = Math.max(m, D[o.a][t].h); return m / o.e - 1 - custo; }); return { media: media(r), acerto: r.filter((x) => x > 0).length / r.length }; }
+/** Um sexto para cada ativo no primeiro dia, sem reequilibrar nunca mais. */
+const semRebalancear = (s) => media(s.porAtivo.map((t) => produto(t.dia)));
+/** Todas as entradas empurradas pelo mesmo número de pregões (mantém as entradas agrupadas). Fração das posições em que a média iguala ou supera a real. */
+function deslocadas(ops, custo = 0.001) {
+  const real = media(ops.map((o) => o.r)), n = N - INICIO - 1, m = [];
+  for (let d = 1; d < n; d++) { const v = []; for (const o of ops) { const i = INICIO + 1 + (o.i - INICIO - 1 + d) % n, k = D[o.a]; if (i + o.dias > N - 1) continue; v.push((o.dias ? k[i + o.dias].o : k[i].c) / k[i].o - 1 - custo); } m.push(media(v)); }
+  return { media: media(m), p: m.filter((x) => x >= real).length / m.length };
+}
+/** Reamostra blocos de 21 pregões do resultado diário da carteira: mantém as posições simultâneas e os dias ruins em fila. */
+function blocos(dia, n = 10000, tam = 21, semente = SEMENTE) {
+  const rnd = sorte(semente), fim = [], queda = [];
+  for (let q = 0; q < n; q++) { const s = []; while (s.length < dia.length) { const p = Math.floor(rnd() * dia.length); for (let h = 0; h < tam && s.length < dia.length; h++) s.push(dia[(p + h) % dia.length]); } const c = curva(s); fim.push(c.at(-1) - 1); queda.push(quedaMax(c)); }
+  return { fim, queda };
+}
+const abertas = (s) => s.dia.map((_, k) => { const i = INICIO + 1 + k; return s.ops.filter((o) => i >= o.i && (i < o.j || (o.aberta && i === o.j))).length; });
+/** Retorno diário acima do CDI, com o caixa parado rendendo CDI. */
+const excesso = (s) => { const u = abertas(s); return s.dia.map((r, k) => r - u[k] / ATIVOS.length * cdiDia(D.PETR4[INICIO + 1 + k].d)); };
+/** Volatilidade anual esperada com n ações iguais, usando a variância média e a covariância média das cinco. */
+function volN(n) { const r = ATIVOS.slice(0, 5).map(ret), v = media(r.map((x) => desvio(x) ** 2)), c = []; for (let i = 0; i < 5; i++) for (let j = 0; j < i; j++) c.push(correl(r[i], r[j]) * desvio(r[i]) * desvio(r[j])); return Math.sqrt((v / n + (1 - 1 / n) * media(c)) * 252); }
+
+module.exports = { produto, wilson, chanceSequencia, volRecente, saidaPerfeita, semRebalancear, deslocadas, blocos, abertas, excesso, volN, conferir: () => conferir(), cdiDia, comCDI, cdiPeriodo, reamostra, bootstrap, entradasSorteadas, sorteadas, walkforward, GRADE, JANELAS, embaralha, maiorSequencia, monteCarlo, D, N, ATIVOS, EVENTOS, INICIO, soma, media, desvio, erroPadrao, curtose, correl, beta, mediana, percentil, sorte, ret, mm, maxAnt, minAnt, tendencia, volta, rompe, testar, sistema, segurar, carteira, curva, quedaMax, sharpe, metricas };
 
 /* ====================================================================== conferência do texto */
 function conferir() {
@@ -310,6 +340,39 @@ function conferir() {
   perto(400 / (300 * 0.2), 6.67, 5e-3); const kelly = media(ops) / desvio(ops) ** 2; assert.equal(br(kelly, 2), '1,23'); tem('10', br(media(ops), 5), br(desvio(ops), 5));
   assert.ok(sistema(volta(3)).total < 0); assert.ok(sistema(tendencia(50), { custo: 0.002 }).total > 0 && sistema(rompe(20, 10), { custo: 0.002 }).total > 0 && sistema(volta(3), { custo: 0.002 }).total < 0);
   perto(0.99 ** 12, 0.886, 5e-4); perto(250 / 60, 4.17, 5e-3); perto(0.55 ** 8, 0.0084, 5e-5); perto(180 / 40, 4.5); perto(1600 * 1.25, 2000); perto(2500 * 0.8, 2000);
+
+  /* revisão v1690 */
+  const pw = (a, n) => { const [x, y] = wilson(a, n); return `${br(100 * x)}% a ${br(100 * y)}%`; };
+  tem('01', `de ${pw(12, 20)}`, `de ${pw(8, 10)}`, `de ${br(100 * chanceSequencia(50, 0.6, 5), 0)}% em 50 operações e de ${br(100 * chanceSequencia(100, 0.6, 5), 0)}% em 100`);
+  assert.deepEqual(wilson(7, 10).map((x) => Math.round(100 * x)), [40, 89]); assert.ok(0.8 + margem(0.8, 10) > 1);
+  perto(30 / 150, 0.2); perto(300 / 150, 2); perto(3 * 250 * 0.2, 150); perto(180 / 150, 1.2); perto(6 * 300 * 0.2, 360); perto(252 / 360, 0.7);
+  const grandes = ATIVOS.flatMap((a, i) => rets[i].map((x, k) => [a, D[a][k + 1].d, x])).filter((x) => Math.abs(x[2]) > 0.1);
+  assert.equal(grandes.length, 7); assert.equal(grandes.filter((x) => ['20261005', '20261026'].includes(x[1])).length, 3); assert.ok(grandes.filter((x) => x[1] < '20261001').every((x) => ['PETR4', 'WEGE3'].includes(x[0])));
+  perto(1 - 1 / 1.1, 0.09, 1e-3); assert.equal(br(20 / Math.sqrt(42)), '3,1'); assert.equal(br(20 / Math.sqrt(252)), '1,3'); perto(20 - 1.96 * 20 / Math.sqrt(42), 14, 0.1); perto(20 + 1.96 * 20 / Math.sqrt(42), 26, 0.1); perto(20 / Math.sqrt(100), 2);
+  const vRec = volRecente('BOVA11'), ate = (d) => vRec[D.BOVA11.findIndex((x) => x.d === d) - 1], q252 = Math.sqrt(252);
+  tem('02', `dava ${p(ate('20261026'), 2)} ao dia, ou ${br(100 * ate('20261026') * q252, 0)}% ao ano`, `pulou para ${p(ate('20261027'), 2)}, ou ${br(100 * ate('20261027') * q252, 0)}%`, `voltado a ${br(100 * ate('20261218') * q252, 0)}%`);
+  tem('02', `curtose do BOVA11 cai para ${br(curtose(sem2.map((k) => rets[5][k])))}`);
+  { const k = D.BOVA11.findIndex((x) => x.d === '20261026'); tem('02', `abriu ${p(1 - D.BOVA11[k].o / D.BOVA11[k - 1].c)} abaixo`); assert.ok((1 - D.BOVA11[k].o / D.BOVA11[k - 1].c) / 0.03 > 5); }
+  const nota = (v) => media(v) / erroPadrao(v); tem('03', `dá ${br(nota(op[2]), 2)}. Para a tendência, ${br(nota(op[0]), 2)}. Para a volta à média, ${br(nota(op[1]), 2)}`, `11,88 = ${br(media(op[2]) / desvio(op[2]), 3)}`);
+  perto(0.15 * Math.sqrt(200), 2.1, 0.05); perto(0.3 * Math.sqrt(10), 0.9, 0.06);
+  { const dt = (d) => Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6)), sem = new Set(R.r.ops.map((x) => Math.floor((dt(D.PETR4[x.i].d) / 864e5 + 3) / 7))); tem('03', `em ${sem.size} semanas diferentes`); }
+  const des = K.map((k) => deslocadas(R[k].ops)); tem('03', `o rompimento em ${br(100 * des[2].p, 0)}% delas, a tendência em ${br(100 * des[0].p, 0)}% e a volta à média em ${br(100 * des[1].p, 0)}%`); assert.equal(N - INICIO - 2, 690);
+  [['Só segurar', R.bh], ['Tendência', R.t], ['Volta à média', R.v], ['Rompimento', R.r]].forEach(([n, x]) => tem('04', `| ${n} | ${ps(x.total)} | ${ps(semRebalancear(x))} |`)); perto(0.5 * 2 + 0.5 * 0.5, 1.25);
+  perto(0.005 + 0.0224 + 0.0026, 0.03); perto(0.005 + 0.018, 0.023); perto(10 / (50 * 0.2 * 4), 0.25); perto(10 / (200 * 0.2 * 4), 0.06, 3e-3); perto(0.2 - 10 / 160, 0.14, 3e-3); perto(12 / 60, 0.2);
+  K.forEach((k, i) => { const x = saidaPerfeita(R[k].ops); tem('06', `| ${nomes[i]} | ${ps(R[k].media, 2)} | ${ps(x.media, 2)} |`); assert.ok(x.acerto > 0.94); }); perto(0.6 * 0.65, 0.39);
+  for (const a of ['ITUB4', 'VALE3', 'PETR4', 'GGBR4', 'WEGE3']) { const q = correl(rets[ix(a)], rets[5]) ** 2; tem('07', `| ${a} | ${br(100 * q, 0)}% | ${br(100 - 100 * q, 0)}% |`); }
+  { const bA = (i, y) => { const idx = todos.filter((k) => D.PETR4[k + 1].d.startsWith(y)); return beta(idx.map((k) => rets[i][k]), idx.map((k) => rets[5][k])); }; let melhor = 0;
+    for (let i = 0; i < 5; i++) for (const [a, b] of [['2024', '2025'], ['2025', '2026']]) if (Math.abs(bA(i, a) * 2 / 3 + 1 / 3 - bA(i, b)) < Math.abs(bA(i, a) - bA(i, b))) melhor++; assert.equal(melhor, 2); }
+  for (const [n, v] of [['1', 1], ['2', 2], ['5', 5], ['10', 10], ['20', 20], ['Infinitas', 1e9]]) tem('07', `| ${n} | ${p(volN(v))} |`);
+  const anos = R.r.dia.length / 252, epS = Math.sqrt(1 / anos); assert.equal(R.r.dia.length, 691); assert.equal(br(anos, 2), '2,74'); assert.equal(br(epS, 2), '0,60'); assert.equal(br(1.96 * epS, 2), '1,18'); assert.equal(br(R.r.sharpe - 1.96 * epS, 2), '−0,53'); assert.equal(br(R.r.sharpe + 1.96 * epS, 2), '1,83'); perto((1.96 / 0.65) ** 2, 9, 0.2);
+  [['Tendência', R.t], ['Volta à média', R.v], ['Rompimento', R.r], ['Só segurar', R.bh]].forEach(([n, x]) => tem('08', `| ${n} | ${br(x.sharpe, 2)} | ${br(sharpe(excesso(x)), 2)} |`));
+  { const falta = (1 + cdiPeriodo()) / (1 + semRebalancear(R.bh)); perto(falta - 1, 0.17, 5e-3); perto(falta ** (1 / anos) - 1, 0.06, 3e-3); }
+  { const df = fx.dia.map((x, i) => x - wf.dia[i]); assert.equal(br(media(df) / erroPadrao(df), 2), '0,80'); perto(media(df) * 252, 0.03, 2e-3); tem('09', `seriam ${p(semRebalancear(bh2))}`); }
+  const u = abertas(R.r); tem('10', `em ${u.filter((x) => x >= 3).length} dos 691 pregões`);
+  const bl = blocos(R.r.dia); tem('10', `| Operações embaralhadas | ${p(percentil(emb[0].queda, 0.5))} | ${p(percentil(emb[0].queda, 0.05))} |`, `| Operações reamostradas | ${p(percentil(bo[0].queda, 0.5))} | ${p(percentil(bo[0].queda, 0.05))} |`, `| Blocos de 21 pregões | ${p(percentil(bl.queda, 0.5))} | ${p(percentil(bl.queda, 0.05))} |`);
+  tem('10', `queda ruim fica em ${p(-percentil(blocos(R.r.dia.map((x) => x * 0.6)).queda, 0.05))}`);
+  for (const [n, f] of [['1/6', 1 / 6], ['1/3', 1 / 3], ['Metade', 0.5], ['Tudo', 1]]) { const x = monteCarlo(ops, f); tem('10', `| ${n} | ${br(100 * frac(x.fim, (q) => q >= 0.5), 0)}% | ${br(100 * frac(x.queda, (q) => q <= -0.3), 0)}% |`); }
+  perto(20000 * 0.02 / 5, 80);
 
   /* provas e exercícios finais */
   perto(margem(0.6, 50), 0.136, 5e-4); perto(1.25 * 0.8, 1); perto(1 - 1.96, -0.96); perto(21 / 20 - 1 - 0.001, 0.049); perto(104 / 130 - 1, -0.2); perto(900 / 600, 1.5); perto(300 / (250 * 0.2), 6); perto(50 / 1.25, 40); perto(0.05 / 20, 0.0025);

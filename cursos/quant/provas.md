@@ -17,12 +17,12 @@
 - −5%
 - +2,5%
 ! 1,25 × 0,80 = 1,00.
-? Nos seis ativos do curso, quantos dias além de 3 desvios foram observados em cada um?
-- Nenhum em nenhum ativo
-- Exatamente 2 em cada
-* De 5 a 10
-- Mais de 50
-! A curva normal esperava cerca de 2.
+? Você mediu volatilidade de 20% ao ano com 50 pregões. O erro padrão dessa medida é de cerca de:
+- 0,4 ponto
+- 20 pontos
+* 2 pontos
+- Zero, porque é medida, não estimativa
+! 20 ÷ raiz de (2 × 50) = 20 ÷ 10 = 2.
 ? Média de 1% por operação, desvio de 10% e 100 operações. Qual é o intervalo de 95%?
 - De 0,8% a 1,2%
 - De −9% a 11%
@@ -67,12 +67,12 @@
 - R$ 90
 - R$ 10
 ! 100 × 0,20 × 4 = 80, menos 10.
-? O que aconteceu com o sistema de tendência ao custo de 0,50% por operação?
-- Passou a ganhar mais
-- Não mudou
-- Perdeu mais de um quinto do capital
-* Ficou praticamente no zero
-! O resultado caiu de 13,0% sem custo para 0,2%.
+? A mesma carteira rendeu 26,6% numa conta e 20,3% em outra, sem trocar de ativos. O que mudou?
+- O imposto pago em cada venda feita no período
+- O número de ações da carteira
+- O preço de fechamento usado
+* O reequilíbrio diário dos pesos
+! Refazer os pesos todo dia vende o que subiu e compra o que caiu. O teste não cobrou por isso.
 
 ## m3 | Prova do módulo 3 | Vieses, correlação e sistemas (capítulos 6 a 8)
 ? Comprar na abertura de hoje usando o fechamento de hoje é:
@@ -99,12 +99,12 @@
 - 300
 * 1,5
 ! 900 ÷ 600.
-? O sistema de maior acerto no curso:
-- Teve o melhor resultado dos três
-* Perdeu dinheiro
-- Superou o CDI sem caixa remunerado
-- Teve a menor queda máxima
-! A volta à média acertou 60,6% e rendeu −11,2%.
+? Uma tabela de padrões mede o ganho até a maior máxima depois do rompimento. Qual é o problema?
+- O ganho médio fica menor do que o real
+* A saída usa um topo que só se conhece depois
+- Ela só vale para padrões de queda e nunca para os de alta
+- Falta somar o CDI
+! É antecipação na saída. Nos três sistemas do curso, a saída perfeita deu mais de 94% de acerto.
 ? O capital foi de 100 a 130 e depois a 104. Qual é a queda?
 - 4%
 - 26%
@@ -125,12 +125,12 @@
 * Um pico, provável ajuste ao passado
 - Excesso de amostra
 ! O que se quer é um platô.
-? No curso, o bloco com treino de Sharpe 2,55 teve teste de:
-- 2,55
-- 1,89
-- −2,55
-* 0,15
-! O treino mais bonito deu o teste mais fraco.
+? Por que sortear operações uma a uma pode subestimar a queda de uma carteira?
+- Porque o sorteio usa operações demais
+- Porque o custo é descontado duas vezes em cada rodada
+- Porque a média muda com a ordem
+* Porque ignora posições abertas ao mesmo tempo
+! Em blocos de 21 pregões, a queda ruim do rompimento foi de 19,9%, contra 14,8% por operação.
 ? Embaralhar a ordem das mesmas operações, com fração fixa, muda:
 - O resultado final
 * A queda máxima
@@ -181,12 +181,12 @@
 - A que guarda a data
 - A máxima que exclui o dia atual
 ! A posição precisa ler o sinal da linha anterior.
-? Uma média bruta de 1,84% por operação com custo de 0,10% tem folga:
-- Pequena
-- Negativa
-* Grande, o custo leva cerca de um vigésimo
-- Impossível de calcular
-! 0,10 ÷ 1,84 é pouco mais de 5%.
+? Um Sharpe anual de 0,65 medido em 2,7 anos, com erro padrão de 0,60:
+- Prova que o método supera o CDI
+- Mostra que o método perde dinheiro
+* Não se separa do zero
+- Vale mais que um de 0,60 medido em dez anos de operação
+! A margem de 95% é de 1,18 para cada lado: de −0,53 a 1,83.
 ? Um teste só com empresas que existem hoje tende a:
 - Subestimar bastante o ganho de quem compra
 - Não sofrer nenhum efeito
@@ -200,11 +200,11 @@
 - 16,2% para 0%
 ! A baixa correlação reduziu a oscilação conjunta.
 ? Sobre o CDI e os três sistemas, o curso mostrou que:
-- Os três ficaram muito acima dele no período
+- Os três ficaram acima dele
 - O CDI não importa para quem opera
 - Só a volta à média superou
 * Sem caixa remunerado, os três ficaram abaixo
-! O CDI acumulou cerca de 40,6% no período.
+! O CDI acumulou cerca de 40,6% no período. Os preços do teste não incluem dividendos.
 ? Você testou 20 versões. Pela correção de Bonferroni, o corte de 5% vira:
 * 0,25%
 - 1%

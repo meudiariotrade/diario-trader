@@ -76,7 +76,7 @@ ok((180 + 620 - 250) / (200 + 75), 2); ok(550 / (275 * 0.6), 3.3); ok(90 / (500 
 const tri = F['33611500000119'].tri, T = (d) => tri.find((x) => x.t === d);
 const datas = ['2025-03-31', '2025-06-30', '2025-09-30', '2025-12-31', '2026-03-31', '2026-06-30', '2026-09-30'];
 serie('ggbr-trimestres', 0, datas.map((d) => bi(T(d).luc))); serie('ggbr-trimestres', 1, datas.map((d) => bi(T(d).ebit)));
-ok(bi(T('2025-12-31').ebit), -0.8); ok(bi(T('2025-12-31').luc), -1.3); ok(bi(T('2025-12-31').rec), 17, 0); ok(bi(g.luc) + 2, 3.4, 1, 'ajustado');
+ok(bi(T('2025-12-31').ebit), -0.8); ok(bi(T('2025-12-31').luc), -1.3); ok(bi(T('2025-12-31').rec), 17, 0); ok(bi(g.luc) + 2, 3.4, 1, 'ajustado'); ok(2000 / 10, 200, 0); [[140, -40], [90, 10], [70, 30]].forEach(([a, b], i) => { ok(a + b, 100, 0); ok(a, G['lucro-alisado'].s[0][1][i], 0); ok(100, G['lucro-alisado'].s[1][1][i], 0); });
 [['WEGE3', 26.9, 24.6, 92], ['ABEV3', 73.8, 118.8, 161], ['RADL3', 5.4, 10.2, 190]].forEach(([t, l, f, c], i) => { const sl = soma(anos.map((y) => A(t)[y].luc)), sf = soma(anos.map((y) => A(t)[y].fco)); ok(bi(sl), l, 1, t); ok(bi(sf), f, 1, t); ok(sf / sl * 100, c, 0, t); ok(c, G.conversao.s[0][1][i], 0); });
 const m = A('MGLU3')['2025']; ok(bi(m.fco), 15.7); ok(bi(m.luc), 0.2); ok(bi(m.vgiro), 13.1);
 [[800, 110, 50], [880, 125, 52], [970, 186, 70]].forEach(([r, c, p]) => ok(c / r * 365, p, 0));
@@ -134,7 +134,7 @@ ok(0.3 * 9 + 0.5 * 16 + 0.2 * 24, 15.5); serie('cenarios', 0, [9, 16, 24, 15.5])
 const dps = (t) => anos.map((y) => A(t)[y].dvd / A(t)[y].acoes), dw = dps('WEGE3'), dg = dps('GGBR4'), med = (v) => soma(v) / v.length;
 serie('dividendos', 0, dw, 2); serie('dividendos', 1, dg, 2); ok(med(dw), 0.68, 2); ok(med(dg), 1.93, 2); ok(med(dw) / 0.06, 11, 0); ok(med(dg) / 0.06, 32, 0); ok(med(dg.slice(2)) / 0.06, 17, 0);
 const graham = (l, v) => Math.sqrt(22.5 * l * v), vpaW = w.pl / w.acoes, vpaG = g.pl / g.acoes;
-ok(R.lpa, 1.52, 2); ok(vpaW, 4.42, 2); ok(graham(R.lpa, vpaW), 12.3); ok(g.luc / g.acoes, 0.72, 2); ok(vpaG, 27.24, 2); ok(graham(g.luc / g.acoes, vpaG), 21.0); ok(3.38e9 / g.acoes, 1.71, 2); ok(graham(3.38e9 / g.acoes, vpaG), 32.4);
+ok(R.lpa, 1.52, 2); ok(vpaW, 4.42, 2); ok(graham(R.lpa, vpaW), 12.3); ok(g.luc / g.acoes, 0.72, 2); ok(vpaG, 27.24, 2); ok(graham(g.luc / g.acoes, vpaG), 21.0); ok(3.4e9 / g.acoes, 1.72, 2); ok(graham(3.4e9 / g.acoes, vpaG), 32.5);
 ok(3 * 0.6 / 0.09, 20, 0); ok(20 * 0.75, 15, 0); ok(40 * 0.7, 28, 0); ok((40 - 28) / 28 * 100, 42.9); ok(5 + 17 + 12.5, 34.5); ok((34.5 - 30) / 34.5 * 100, 13, 0); ok(10 / 30 * 100, 33, 0);
 ok((1.1 + 0.9 + 2.6 + 1 + 0.9) / 5 / 0.06, 21.67, 2); ok(1 / 0.06, 16.67, 2); ok((21.67 / 16.67 - 1) * 100, 30, 0); ok(15 / 60 * 100, 25, 0); ok(50 / 0.10, 500, 0); ok(2.1 / 0.06, 35, 0); ok(graham(4, 10), 30, 0); ok(5 * 0.4 / 0.08, 25, 0);
 
@@ -148,25 +148,47 @@ const roic = anos.map((y) => W[y].ebit * 0.66 / cap(W[y]) * 100); serie('weg-roi
 ok(R.capex25 * 1e3 / w.da, 2.7); ok(vmW / F['84429695000111'].tri[0].pl, 9.4); ok(bi(F['84429695000111'].tri[0].pl), 21.4);
 const nop0 = ltmW.ebit * 0.83 / 1e6, caixaLiq = (dW.cx - dW.curto - dW.longo) / 1e6, minor = R.minor / (w.luc / 1e3);
 ok(nop0 / 1e3, 6.54, 2); ok(caixaLiq / 1e3, 2.59, 2); ok(minor * 100, 5.9);
+const aPagar = soma(F['84429695000111'].prov.filter((p) => p.com <= '2026-12-21' && p.pag > '2026-12-21').map((p) => p.v)); ok(aPagar, 1.22, 2); ok(aPagar * bi(acW), 5.1); ok(bi(evW) + aPagar * bi(acW), 202.4); ok((evW + aPagar * acW) / (ltmW.ebit + w.da), 22.8);
 function weg(wacc, cres) {
   let x = nop0, p = 0; for (let t = 1; t <= 10; t++) { x *= 1 + cres; p += vp(x * (1 - cres / 0.30), wacc, t); }
   const term = vp(x * 1.06 * (1 - 0.06 / 0.20) / (wacc - 0.06), wacc, 10);
-  return { preco: (p + term + caixaLiq) * (1 - minor) / (acW / 1e6), parte: term / (p + term), nop10: x };
+  return { preco: (p + term + caixaLiq) * (1 - minor) / (acW / 1e6) - aPagar, parte: term / (p + term), nop10: x };
 }
-[[0.08, 20.38, 56], [0.12, 25.20, 65], [0.20, 39.62, 82]].forEach(([c, p, s], i) => { const r = weg(0.125, c); ok(r.preco, p, 2); ok(r.parte * 100, s, 0); ok(r.preco, G['weg-cenarios'].s[0][1][i], 2); });
-[[0.12, 30.31, 25.20, 21.48], [0.16, 38.56, 31.48, 26.37], [0.20, 49.35, 39.62, 32.65]].forEach(([c, ...v]) => [0.115, 0.125, 0.135].forEach((wc, i) => ok(weg(wc, c).preco, v[i], 2)));
-serie('weg-exigido', 0, [0.16, 0.18, 0.20, 0.22, 0.24].map((c) => weg(0.125, c).preco), 2);
-assert(weg(0.125, 0.23).preco < pW + 0.5 && weg(0.125, 0.235).preco > pW - 0.5); assert(weg(0.115, 0.20).preco > pW); assert(weg(0.125, 0.23).nop10 > 50000);
-ok(weg(0.125, 0.12).nop10 / 1e3, 20.3); ok(1.12 ** 10, 3.106, 3); ok(6.544 * 1.12 * 0.6, 4.40, 2); ok((25.20 - pW) / pW * 100, -47, 0); ok((1 - 0.80 / 0.83) * 100, 3.6);
+[[0.08, 19.15, 56], [0.12, 23.97, 65], [0.20, 38.40, 82]].forEach(([c, p, s], i) => { const r = weg(0.125, c); ok(r.preco, p, 2); ok(r.parte * 100, s, 0); ok(r.preco, G['weg-cenarios'].s[0][1][i], 2); });
+const tresT = [0.125, 0.145, 0.17];
+[[0.08, 19.15, 14.41, 10.92], [0.12, 23.97, 17.44, 12.73], [0.16, 30.25, 21.31, 14.98], [0.20, 38.40, 26.23, 17.75]].forEach(([c, ...v]) => tresT.forEach((wc, i) => { ok(weg(wc, c).preco, v[i], 2); assert(weg(wc, c).preco < pW); }));
+tresT.forEach((wc, i) => { serie('weg-exigido', i, [0.16, 0.18, 0.20, 0.22, 0.24].map((c) => weg(wc, c).preco), 2); serie('weg-cenarios', i, [0.08, 0.12, 0.20].map((c) => weg(wc, c).preco), 2); });
+const exige = (wc) => { let c = 0.1; while (weg(wc, c).preco < pW) c += 0.0005; return c; }; ok(exige(0.125) * 100, 24, 0); ok(exige(0.145) * 100, 31, 0); ok(exige(0.115) * 100, 20, 0); assert(exige(0.17) > 0.40); ok(weg(0.125, exige(0.125)).nop10 / 1e3, 54, 0);
+ok(weg(0.125, 0.12).nop10 / 1e3, 20.3); ok(1.12 ** 10, 3.106, 3); ok(6.544 * 1.12 * 0.6, 4.40, 2); ok((23.97 - pW) / pW * 100, -50, 0); ok(23.97 - pW, -23.67, 2); ok((1 - 0.80 / 0.83) * 100, 3.6);
 ok(bi(ltmG.rec), 70.3); const dlG = (tri[0].div - tri[0].cx) / 1e6; ok(dlG / 1e3, 7.7); ok(tri[0].ebit / tri[0].rec * 100, 14.5);
 const ggbr = (mg, wc) => (mg * (ltmG.rec / 1e6) * 0.7 * 1.05 * (1 - 0.05 / 0.12) / (wc - 0.05) - dlG) / (acG / 1e6);
-[0.12, 0.14].forEach((wc, i) => serie('ggbr-faixa', i, [0.08, media / 100, 0.14].map((mg) => ggbr(mg, wc)), 2));
+[0.12, 0.14, 0.17].forEach((wc, i) => serie('ggbr-faixa', i, [0.08, media / 100, 0.14].map((mg) => ggbr(mg, wc)), 2));
+
+/* Revisão v1690: contas acrescentadas */
+ok(100 * 0.5, 50, 0); ok(1.045 ** 5, 1.246, 3); ok(100 * 1.045 ** 5 - 100, 24.6);
+ok(500 - 200 - 120, 180, 0); ok(300 - 180 + 50 * 0.66, 153, 0);
+const dvA = 1.2384 * w.acoes, capA = cap(w) + dvA; ok(bi(capA), 21.06, 2); ok(w.ebit * (1 - efetiva) / capA * 100, 31.6); ok(w.ebit * 0.66 / capA * 100, 25.1); ok(bi(w.rec) * 0.02, 0.82, 2); ok(w.ebit * (1 - efetiva) / (cap(w) + 0.02 * w.rec) * 100, 39.9);
+ok(bi((w.ebit - W['2021'].ebit) * 0.66), 2.53, 2); ok(bi(capA - cap(W['2021'])), 8.48, 2); ok((w.ebit - W['2021'].ebit) * 0.66 / (capA - cap(W['2021'])) * 100, 30, 0); ok(160 / 800, 0.2); ok(160 / 1000 * 100, 16, 0);
+ok(300 + 400 - 150, 550, 0); ok(550 - 250, 300, 0); ok(40.8 * 0.045 * 0.367, 0.67, 2); ok(((100 / 98) ** (365 / 30) - 1) * 100, 27.9);
+ok(540 / 200, 2.7); ok(300 / 140, 2.1); ok(300 / 200, 1.5); ok(bi(dvA) - bi(w.cx - w.div), 2.5); ok(bi(dl(g)) / 10.1, 0.8);
+const US = ler('us10y-historia.json').atual; assert(US.us10y === 4.98 && US.us10y_data === '2026-12-18'); const emReais = (u) => ((1 + u / 100) * 1.045 / 1.025 - 1) * 100;
+ok(4.98 + 7.47, 12.45, 2); ok(4.23 + 3.24, 7.47, 2); ok(emReais(12.45), 14.6); ok(4.98 + 4.23 + 0.4 * 3.24, 10.5); ok(emReais(4.98 + 4.23 + 0.4 * 3.24), 12.7); serie('ke-rotas', 0, [emReais(4.98 + 4.23 + 0.4 * 3.24), emReais(12.45), nom(0.124, 0.045)], 1);
+const bd = 1.1 / (1 + 0.66 * 0.25); ok(bd, 0.94, 2); ok(bd * (1 + 0.66 * 0.6), 1.32, 2); ok((bd * (1 + 0.66 * 0.6) - 1.1) * 5, 1.1); ok(0.6 * 17 + 0.4 * 9.24, 13.9); ok(16 * 0.66, 10.56, 2); ok(0.6 * 19 + 0.4 * 10.56, 15.6);
+ok(n6 / 0.14, 1594, 0); ok(vp(n6 / 0.14, 0.14, 5), 828, 0); const evP = soma(pv) + vp(n6 / 0.14, 0.14, 5); ok(evP, 1184, 0); ok((1 - evP / ev) * 100, 8, 0); ok(150 / 0.12, 1250, 0);
+const plR = (b, r) => (1 - b) / (0.16 - r * b); [[0.12, 5.8, 5.0], [0.16, 6.3, 6.3], [0.20, 6.8, 8.3]].forEach(([r, a, b]) => { ok(plR(0.25, r), a); ok(plR(0.5, r), b); }); [0.25, 0.5].forEach((b, i) => serie('pl-roe', i, [0.12, 0.14, 0.16, 0.18, 0.20].map((r) => plR(b, r)), 2));
+ok(1 / 0.15, 6.7); ok((10 / (1 / 0.15) - 1) * 100, 50, 0); ok((800 - 200) / 100, 6, 0);
+ok((1 - 50 / 55) * 100, 9, 0); ok(20 * 50 / 55, 18.2); ok(pvp(20 * 50 / 55, 8, 17), 1.13, 2); ok(12 * 0.95, 11.4);
+ok((g.ebit + 2e9) / g.rec * 100, 8.2); ok(media + 2e9 / g.rec * 10, 11.0); ok(90 - 60 - 27, 3, 0); ok(90 - 20 - 63, 7, 0);
+[[0.04, 1222], [0.05, 1250], [0.06, 1286]].forEach(([x, v], i) => { ok(150 * (1 - x / 0.15) / (0.13 - x), v, 0); ok(v, G['sens-reinveste'].s[1][1][i], 0); }); serie('sens-reinveste', 0, [0.04, 0.05, 0.06].map((x) => 100 / (0.13 - x)), 0); ok((1429 / 1111 - 1) * 100, 29, 0); ok((1286 / 1222 - 1) * 100, 5, 0);
+ok(1 - 0.175, 0.825, 3); ok(0.825 / 0.06, 13.75, 2);
 
 /* Provas */
-[[700 - 420, 280], [40 + 10 - 15, 35], [120 - 140, -20], [4 * 2 * 2.5, 20], [66 / 600 * 100, 11], [50 + 40 - 60, 30], [80 / 730 * 365, 40], [(900 - 300) / 200, 3], [100 - 30, 70], [vp(121, 0.1, 2), 100], [nom(0.07, 0.05), 12.35], [0.5 * 16, 8], [60 / 0.10, 600], [(400 + 200) / 100, 6], [pvp(18, 6, 14), 1.5], [(40 - 30) / 40 * 100, 25], [1.5 / 0.06, 25], [24 / 1.5, 16], [24 / 6, 4], [(2000 - 500 - 100) / 70, 20], [120 / 1, 120]].forEach(([a, b]) => ok(a, b, 2, 'prova'));
+[[90 - 50 - 25, 15], [40 + 10 - 15, 35], [120 - 140, -20], [4 * 2 * 2.5, 20], [66 / 600 * 100, 11], [50 + 40 - 60, 30], [80 / 730 * 365, 40], [(900 - 300) / 200, 3], [100 - 30, 70], [vp(121, 0.1, 2), 100], [nom(0.07, 0.05), 12.35], [0.5 * 16, 8], [(400 + 200) / 100, 6], [pvp(18, 6, 14), 1.5], [(40 - 30) / 40 * 100, 25], [1.5 / 0.06, 25], [24 / 1.5, 16], [24 / 6, 4], [(2000 - 500 - 100) / 70, 20], [120 / 1, 120]].forEach(([a, b]) => ok(a, b, 2, 'prova'));
 const provas = fs.readFileSync(path.join(__dirname, 'provas.md'), 'utf8').split(/^## /m).filter(Boolean);
 assert.deepStrictEqual(provas.map((p) => (p.match(/^\? /gm) || []).length), [6, 6, 6, 6, 12]);
-for (const q of provas.join('\n').split(/^\? /m).slice(1)) { const o = q.split('\n').filter((l) => /^[*-] /.test(l)); assert(o.length === 4 && o.filter((l) => l[0] === '*').length === 1, q); }
+let longas = 0;
+for (const q of provas.join('\n').split(/^\? /m).slice(1)) { const o = q.split('\n').filter((l) => /^[*-] /.test(l)); const tam = (l) => l.length; if (o.every((l) => l[0] === '*' || tam(l) < tam(o.find((x) => x[0] === '*')))) longas++; assert(o.length === 4 && o.filter((l) => l[0] === '*').length === 1, q); }
+assert(longas <= 9, 'certas mais longas: ' + longas);
 const L = require(path.join(RAIZ, 'src/studies/curso-leitor-v1686.js'));
 const ids = fs.readdirSync(__dirname).filter((f) => /^\d\d\.md$/.test(f)).sort().map((f) => /^# (\S+) /.exec(fs.readFileSync(path.join(__dirname, f), 'utf8'))[1]);
 assert.deepStrictEqual(ids, L.CURSOS.fundamentos.caps);

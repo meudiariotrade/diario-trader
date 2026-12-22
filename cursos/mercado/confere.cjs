@@ -93,9 +93,28 @@ let prej = 0; const imp = [-1000, 600, 2000].map((v) => { const b = v - prej; if
 eq(3000 * 0.2 - 30, 570); eq(800 - 500, 300); eq((1000 - 250) * 0.2, 150); eq(12 * 9 * 20, 2160);
 const sem = G['amp-semana'].s[0][1]; eq(sem[0], 1.15); eq(sem[3], 1.3); eq(sem[4], 1.3);
 
+/* v1690: contas acrescentadas na revisão */
+eq((40 - 36) * 300, 1200); eq(0.8 * 300, 240); eq(0.4 * 500, 200);
+eq(0.5 / 50 * 100, 1); eq(0.5 * 400, 200); eq(100031 - 2500 * 39.99, 56); eq(2500 * 39.99 - 99931, 44); eq((10.05 - 10.02) * 1000, 30);
+eq(0.1 / 39.4 * 100, 0.25); eq(48 * 0.13, 6.24); eq(Math.floor(1200 / 6.24), 192, 0); eq(500 / 2.5, 200);
+const fechou = 30769.7 / 0.1543; eq(30949.34 / fechou * 100, 15.5, 1); eq(20000 * WIN * 3, 12000); eq(200000 * 0.155 * WIN * 3, 18600); eq(180000 * 0.12 * WIN * 2, 8640);
+eq(6000 * (1 + 0.027 * 0.25), 6040.5, 1); eq(6000 * 1.01, 6060); eq(160000 * 1.12, 179200); eq(160000 * 1.17, 187200); eq(187200 - 179200, 8000); eq(4000 - 500, 3500); eq(2 * 1800, 3600); eq(3000 - 400, 2600);
+eq((160200 - 159000) * WIN * 3, 720); eq((159600 - 159000) * WIN * 3, 360); eq(5 * 0.1 ** 2 + 50 * 0.01 ** 2, 0.055, 3); eq(1 / 0.055, 18, 0); eq((160700 - 161000) * WIN * 2, -120);
+eq((5410 - 5400) * WDO * 2, 200); eq((5425 - 5400) * WDO * 2, 500); const cup = (j, f, s) => (j / (f / s) - 1) * 1200; eq(1.00949 / (5425 / 5400), 1.00484, 5); eq(cup(1.12 ** (21 / 252), 5425, 5400), 5.8); eq(cup(1.12 ** (21 / 252), 5425, 5402), 6.25); eq(1.01 / (5450 / 5420), 1.00444, 5); eq(cup(1.01, 5450, 5420), 5.3, 1);
+const sens = (i, a) => pu(i, a) * a / (1 + i) * 1e-4; eq(sens(0.12, 5), 25.33); eq(sens(0.12, 1), 7.97); eq(sens(0.12, 5) / sens(0.12, 1), 3.2, 1); eq(50000 * 3 * 1e-4, 15); eq(15 / 7.97, 1.88); eq(sens(0.12, 5) * 100, 2533, 0); eq(pu(0.12, 5) - pu(0.13, 5), 2467, 0);
+eq(pu(0.12, 1) * 1.11, 99107, 0); eq(pu(0.12, 1) * 1.13, 100893, 0); assert.deepStrictEqual(G['di-carrego'].s[0][1], [-1786, -893, 0, 893, 1786]); n++; eq(pu(0.13, 1), 88495.58); eq(pu(0.13, 1) * 1.12, 99115, 0); eq(100000 - pu(0.13, 1) * 1.12, 885, 0);
+const datas = per('BOVA11').map((x) => x.d), sub = (f) => datas.map((d, i) => i).filter((i) => f(datas[i])), bw = (I) => { const x = I.map((i) => cart[i]), y = I.map((i) => rb[i]), a = med(x), b = med(y); return x.reduce((s, v, i) => s + (v - a) * (y[i] - b), 0) / y.reduce((s, v) => s + (v - b) ** 2, 0); };
+const i25 = sub((d) => d < '20260101'), i26 = sub((d) => d >= '20260101'), b25 = bw(i25), b2 = bw(sub((d) => !['20261005', '20261026'].includes(d)));
+eq(b25, 0.78); eq(b2, 0.79); eq(i26.length, 241, 0); eq(bw(i26), 0.56); assert.deepStrictEqual(G['beta-janela'].s[0][1], [0.78, 0.56, 0.62, 0.79]); n++;
+eq(dp(i26.map((i) => cart[i])) * 100, 1.19); eq(dp(i26.map((i) => cart[i] - b25 * rb[i])) * 100, 0.85); eq(dp(i26.map((i) => cart[i] - bw(i26) * rb[i])) * 100, 0.76); eq((1 - dp(i26.map((i) => cart[i] - b25 * rb[i])) / dp(i26.map((i) => cart[i]))) * 100, 29, 0);
+eq(cart[datas.indexOf('20261026')] * 100, -2.54); for (const k of ['VALE3', 'WEGE3', 'GGBR4']) { n++; assert.ok(dia(k, '20261026').c > dia(k, '20261026').p); } eq(0.79 * 100000 / 32000, 2.5, 1); eq(0.62 * 100000 / 32000, 1.9, 1); eq(ec.corr ** 2, 0.58); eq(ec.corr * dp(cart) / dp(rb), 0.62);
+eq((5450 + 5600 - 5620) * 20, 108600); eq(20000 * 5.6 - (5620 - 5450) * WDO * 2, 108600); eq((5450 + 5600 - 5610) * 20, 108800); eq(0.5 * 200000 / 32000, 3.1, 1); eq(0.8 * 1.5 / 1.2, 1); eq(0.8 ** 2, 0.64);
+eq(150 / 375 * 100, 40); eq(162.5 / 375 * 100, 43.3, 1); eq((42 * 225 - 58 * 150) * WIN * 4, 600); eq((42 * 212.5 - 58 * 162.5) * WIN * 4, -400); eq(62.5 / 125 * 100, 50); eq(115 / 300 * 100, 38.3, 1);
+
 /* provas */
 eq(2 * 160000 * WIN, 64000); eq(0.02 * 1000, 20); eq(800 * WIN * 3, 480); eq(10.5 * WDO * 2, 210); eq((2000 - 400) * 0.2, 320);
 const pr = fs.readFileSync(path.join(__dirname, 'provas.md'), 'utf8').split(/^\? /m).slice(1);
 const pos = [0, 0, 0, 0]; for (const q of pr) { const o = q.split('\n').filter((l) => /^[*-] /.test(l)); assert.strictEqual(o.length, 4, q); assert.strictEqual(o.filter((l) => l[0] === '*').length, 1, q); pos[o.findIndex((l) => l[0] === '*')]++; }
 assert.strictEqual(pr.length, 36); n++;
+const longas = pr.filter((q) => { const o = q.split('\n').filter((l) => /^[*-] /.test(l)), c = o.find((l) => l[0] === '*').length; return o.every((l) => l[0] === '*' || l.length < c); }).length; assert.ok(longas <= 9, `certa mais longa em ${longas}`); n++;
 console.log('ok:', n, 'conferências; posição da certa', pos.join('/'));
