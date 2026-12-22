@@ -166,6 +166,17 @@ export function cicloJuros(pts) {
   };
 }
 
+/** v1694 — O BIS sai uma vez por mês: em dezembro ele ainda mostrava o juro de novembro. Aqui entra a decisão mais nova:
+ *  Fed pela faixa-alvo do FRED (diária); BCE, Inglaterra, Japão e Brasil pelo resultado no calendário (placar dos bancos centrais). */
+export function completarJuros(juros = {}, { fred = null, taxas = null } = {}) {
+  const novos = {}, u = fred?.DFEDTARU?.at?.(-1), l = fred?.DFEDTARL?.at?.(-1);
+  if (u && l && u[1] > l[1]) novos.US = { per: u[0].slice(0, 7), v: (u[1] + l[1]) / 2, fonte: 'Fed (FRED)' };
+  for (const [banco, iso] of [['COPOM', 'BR'], ['BCE', 'XM'], ['BOE', 'GB'], ['BOJ', 'JP']]) { const t = taxas?.[banco]; if (Number.isFinite(t?.v) && t.em) novos[iso] = { per: t.em.slice(0, 7), v: t.v, fonte: 'decisão no calendário' }; }
+  const out = { ...juros }, fontes = {};
+  for (const [iso, x] of Object.entries(novos)) { const s = juros[iso], z = s?.at(-1); if (!z || x.per <= z[0]) continue; const pts = [...s]; for (let [a, m] = z[0].split('-').map(Number); ;) { m++; if (m > 12) { m = 1; a++; } const per = `${a}-${String(m).padStart(2, '0')}`; if (per >= x.per) break; pts.push([per, z[1]]); } pts.push([x.per, x.v]); out[iso] = pts; fontes[iso] = 'BIS + ' + x.fonte; }
+  return { juros: out, fontes };
+}
+
 /** Junta tudo por país, escolhendo a primeira fonte que tiver dado. Função pura (entrada = séries já lidas). */
 export function montarMacroGlobal(src, agora = new Date()) {
   const paises = {};
@@ -175,7 +186,7 @@ export function montarMacroGlobal(src, agora = new Date()) {
     const jurosPts = p.euro ? xm : src.juros?.[p.iso2];
     if (jurosPts?.length) {
       const atual = recente(jurosPts[jurosPts.length - 1][0], agora, 4);
-      o.juros = indicador(jurosPts, p.euro ? 'BIS (BCE)' : 'BIS', { serie: jurosPts.slice(-25), ...(atual ? {} : { antigo: true }) });
+      o.juros = indicador(jurosPts, src.jurosFonte?.[p.euro ? 'XM' : p.iso2] || (p.euro ? 'BIS (BCE)' : 'BIS'), { serie: jurosPts.slice(-25), ...(atual ? {} : { antigo: true }) });
       // v1648: o BIS publica o juro do Fed como PONTO MÉDIO da faixa-alvo (ex.: 3,875 = 3,75–4,00), em série mensal.
       if (p.iso2 === 'US') Object.assign(o.juros, { tipo: 'ponto médio', faixa_pp: 0.25, periodicidade: 'mensal', nota: 'Fed: ponto médio da faixa-alvo (BIS WS_CBPOL, mensal); per = mês de referência' });
       // série parada há mais de 4 meses (ex.: país que deixou de reportar) não entra no ciclo nem no juro real
@@ -260,7 +271,8 @@ async function coletar() {
 }
 
 async function main() {
-  const src = await coletar();
+  const src = await coletar(), lerJson = (f) => { try { return JSON.parse(fs.readFileSync(path.resolve('dados-publicos', f), 'utf8')); } catch { return null; } };
+  const c = completarJuros(src.juros, { fred: lerJson('fred-eua.json')?.series, taxas: lerJson('bancos-centrais-scorecard.json')?.taxas_hoje }); src.juros = c.juros; src.jurosFonte = c.fontes; console.log('Juros mais novos que o BIS:', JSON.stringify(c.fontes));
   const out = montarMacroGlobal(src);
   const n = Object.values(out.paises).filter((p) => p.juros || p.infl || p.des || p.pib).length;
   console.log('Fontes:', JSON.stringify(out.fontes));

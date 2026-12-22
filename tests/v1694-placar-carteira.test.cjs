@@ -46,3 +46,13 @@ test('Bancos centrais: aceita os dois nomes do evento, a faixa de cima do Fed e 
   const f = B.proximaReuniao('FOMC', { juros: { fed_prob: { faixa: [3.75, 4], reunioes: [] } }, pais: { juros: { v: 3.88 } }, agora, datas: ['2027-01-27'] }); assert.equal(f.taxa_atual, 4);
   for (const [b, d] of [['BCE', '2027-02-04'], ['BOE', '2027-02-04'], ['BOJ', '2027-01-22']]) { const p = B.proximaReuniao(b, { agora, datas: B.DATAS_OFICIAIS[b] }); assert.equal(p.data, d); assert.equal(p.decisao, null); assert.equal(B.DATAS_OFICIAIS[b].length, 8); }
 });
+
+test('Juro do Fed: vale a faixa de hoje (4,00 a 4,25%), não a do mês passado', async () => {
+  const B = await import('../scripts/atualizar-bc-scorecard.mjs'), G = await import('../scripts/atualizar-macro-global.mjs');
+  const series = { DFEDTARU: [['2026-10-28', 4], ['2026-12-09', 4], ['2026-12-10', 4.25], ['2026-12-22', 4.25]], DFEDTARL: [['2026-12-22', 4]] }, fed = B.fedOficial(series);
+  assert.equal(fed.v, 4.25); assert.deepEqual(fed.mov, { pb: 25, per: '2026-12' });
+  const p = B.proximaReuniao('FOMC', { fed, agora: new Date('2026-12-22T20:00:00Z'), datas: ['2027-01-27'], pais: { juros: { v: 3.88 }, infl: { v: 3.74, per: '2026-09' }, ciclo: { ultima_decisao: { pb: 25, per: '2026-09' }, meses_sem_alteracao: 2 } }, juros: { fed_prob: { faixa: [3.75, 4], reunioes: [] } } });
+  assert.equal(p.taxa_atual, 4.25); assert.ok(p.motivos.includes('Último movimento: alta de 25 pb em 12/2026')); assert.ok(p.motivos.includes('Juro acima da inflação: 0,37% ao ano'), p.motivos.join('|'));
+  const c = G.completarJuros({ US: [['2026-10', 3.875], ['2026-11', 3.875]], XM: [['2026-10', 2.5]] }, { fred: series, taxas: { BCE: { v: 2.75, em: '2026-12-17' } } });
+  assert.deepEqual(c.juros.US.at(-1), ['2026-12', 4.125]); assert.deepEqual(c.juros.XM, [['2026-10', 2.5], ['2026-11', 2.5], ['2026-12', 2.75]]);
+});
