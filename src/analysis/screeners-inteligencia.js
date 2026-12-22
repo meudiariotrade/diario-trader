@@ -313,7 +313,7 @@
    concerns.push('Payout estimado por Dividend Yield × P/L: confirmar proventos e lucro distribuível na DFP/ITR.');
   if(row?.dados_status==='catalogado')concerns.push('Ativo apenas catalogado: não há auditoria completa dos fundamentos.');
   for(const p of parts){
-    if(p.score!==null&&p.score>=67&&p.covered>=1)supports.push(p.name+': '+p.points.toFixed(1)+' de '+p.weight+' pontos.');
+    if(p.score!==null&&p.score>=67&&p.covered>=1)supports.push(p.name+': '+p.points.toFixed(1).replace('.',',')+' de '+p.weight+' pontos.');
     if(p.score!==null&&p.score<=35)concerns.push(p.name+' abaixo do centro da escala interna ('+Math.round(p.score)+'/100).');
   }
   const subtype=financialSubtype(row);

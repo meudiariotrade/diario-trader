@@ -194,7 +194,7 @@ export function sintesePesquisa(cmd:any,p:any,c:any){
   const partes:string[]=[];
   if(cmd.modo!=='TECNICO'&&Number.isFinite(f.preco)){
    const v=x?.valuation,refs=[['Graham',v?.graham],['Bazin',v?.bazin],['DCF',v?.dcf?.preco]].filter(a=>Number.isFinite(a[1])&&Number(a[1])>0);
-   if(refs.length)partes.push('A cotação está '+refs.map(a=>a[0]+': '+(f.preco<Number(a[1])?'abaixo da referência':f.preco>Number(a[1])?'acima da referência':'na referência')).join('; ')+'. Valores estimados dependem das premissas e não garantem retorno.');
+   if(refs.length)partes.push('A cotação está '+refs.map(a=>(f.preco<Number(a[1])?'abaixo':f.preco>Number(a[1])?'acima':'em linha com o valor')+(f.preco===Number(a[1])?' de ':' do valor de ')+a[0]).join(' e ')+'. Valores estimados dependem das premissas e não garantem retorno.');
    else partes.push('Não há referências de valuation suficientes para concluir sobre margem de segurança.');
   }
   if(cmd.modo!=='RESULTADO'){

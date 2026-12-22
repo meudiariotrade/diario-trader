@@ -283,7 +283,7 @@ function derivarProsContras(row,study,ind){
  if(ind.mgLiq!=null&&ind.mgLiq<10)cons.push('Pressão sobre margens: margem líquida de '+num(ind.mgLiq,1)+'% deixa menor folga frente a choques operacionais.');
  if(ind.margemSeg!=null&&ind.margemSeg<0)cons.push('Preço acima do justo estimado: margem de segurança de '+num(ind.margemSeg,1)+'%.');
  if(ind.pl!=null&&ind.pl>18)cons.push('Múltiplo exigente: P/L de '+num(ind.pl,1)+'x embute expectativas elevadas de crescimento futuro.');
- if(ind.cresc!=null&&ind.cresc<0)cons.push(ind.cur==='US$'?'Lucro por ação menor que o de um ano atrás ('+num(ind.cresc,1)+'%).':'Lucro menor que o de 3 anos atrás: média de '+num(ind.cresc,1)+'% ao ano.');
+ if(ind.cresc!=null&&ind.cresc<0&&!cons.some(x=>/3 anos atrás/.test(x)))cons.push(ind.cur==='US$'?'Lucro por ação menor que o de um ano atrás ('+num(ind.cresc,1)+'%).':'Lucro menor que o de 3 anos atrás: média de '+num(ind.cresc,1)+'% ao ano.');
  if(!cons.length)cons.push('Validar riscos operacionais, regulatórios, ciclo do setor e demonstrações financeiras completas na fonte original.');
 
  return {pros:pros.slice(0,5),cons:cons.slice(0,5)};
@@ -690,7 +690,7 @@ function individual(L,m,row,st,i,total,opts={}){
  L.y+=6;L.write('ALERTAS / LACUNAS PARA CONFERIR',L.M,L.y,{font:'bold',size:9,color:L.C.red});L.y+=16;
  for(const v of (st.risks.length?st.risks:['Validar preço, demonstrações, riscos e premissas do setor.']).slice(0,3)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.3,leading:12,maxLines:2})+4}
  L.y+=10;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=8;
- const confEv=row.evidencia_confianca||(st.coverage>=75?'alta':st.coverage>=45?'media':'baixa');const avisoEv=(st.coverage<50||confEv==='baixa')?' — Cobertura parcial: leitura nao conclusiva.':'';L.y=L.wrap('FONTES: '+st.sources.join(', ')+'. Competência do balanço: '+date(st.competence)+'. Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'% (Confiança: '+String(confEv).toUpperCase()+')'+avisoEv,L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
+ const confEv=row.evidencia_confianca||(st.coverage>=75?'alta':st.coverage>=45?'media':'baixa');const avisoEv=(st.coverage<50||confEv==='baixa')?' — Cobertura parcial: leitura nao conclusiva.':'';L.y=L.wrap((st.sources.length?'FONTES: '+st.sources.join(', ')+'. ':'')+'Competência do balanço: '+date(st.competence)+'. Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'% (Confiança: '+String(confEv).toUpperCase()+')'+avisoEv,L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
 }
 function individualTecnica(L,row){
  const tec=row?.tecnico||row?.livermore;
