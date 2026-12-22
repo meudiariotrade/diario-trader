@@ -18,11 +18,13 @@ test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rola
     }
    }
    await root.locator('[data-cp-secao="academia"]').click();await root.locator('[data-ac-trilha="tecnica"]').first().click();await root.locator('[data-ac-aula="tecnica-medias"]').click();assert.match(await root.innerText(),/Médias móveis/);
-   assert.equal(await root.locator('.pa-bloco').count(),3);assert.equal(await root.locator('[data-ac-professor]').count(),4);assert.equal(await root.locator('.pa-capa svg').count(),1);
+   await root.locator('.cg-cap[data-capitulo="tecnica-medias"]').waitFor({state:'visible'});assert.equal(await root.locator('.cg-cap .cg svg').count(),2);/* v1686: capítulo completo no lugar da aula curta */assert.equal(await root.locator('[data-ac-professor]').count(),4);assert.equal(await root.locator('.pa-capa svg').count(),1);
    await root.locator('[data-ac-card="retrato"]').click();let pm=p.locator('#de-png-preview');await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.deepEqual(await pm.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),[1080,1350]);await pm.locator('button').first().click();
    await root.locator('[data-ac-grafico="alta"]').click();await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.equal(await pm.locator('img').evaluate(im=>im.naturalWidth),1400);await pm.locator('button').first().click();
    await root.locator('[data-ac-colecao]').click();await pm.waitFor({state:'visible'});assert.match(await pm.innerText(),/4 imagens PNG/);await pm.locator('button').first().click();
    await root.locator('[data-ac-concluir="tecnica-medias"]').click();assert.match(await root.innerText(),/Marcar como não concluída/);
+   await root.locator('[data-ac-voltar]').click();await root.locator('[data-ac-trilha="todos"]').click();/* o curso aberto esconde as seções do Estúdio; "Todas as trilhas" traz de volta */
+   await root.locator('[data-ac-trilha="mercado"]').first().click();await root.locator('[data-ac-aula^="mercado-"]:not(.ca-continuar)').first().click();assert.equal(await root.locator('.pa-bloco').count(),3);
    await root.locator('[data-cp-secao="editorial"]').click();await root.locator('[data-ce-planejar]').click();assert.equal(await root.locator('[data-ce-gerar]').count(),7);
    const pos=await p.evaluate(()=>{const b=document.querySelector('.de-secoes');b.scrollLeft=b.scrollWidth;const x=b.scrollLeft;window.CentralPratica._repinta();return [x,document.querySelector('.de-secoes').scrollLeft]});assert.equal(pos[0],pos[1]);
    await p.evaluate(()=>{window.DiarioIdentidadeEditorial.previewPNG('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=')});

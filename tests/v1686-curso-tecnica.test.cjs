@@ -43,3 +43,17 @@ test('todo gráfico desenha sem número inválido e diz se é real ou didático'
 test('leve: o curso não entra no pacote principal e há PDF', () => {
   assert.doesNotMatch(fs.readFileSync('src/service-worker.js', 'utf8'), /cursos\/tecnica\.json/); assert.ok(!fs.readFileSync('nucleo-v560.js', 'utf8').includes('Quase todo erro de quem opera gráfico')); assert.ok(fs.statSync('src/studies/cursos/analise-tecnica.pdf').size > 3e5);
 });
+
+test('demonstração: o arquivo do curso (do próprio app) abre e o resto dos dados continua bloqueado', { timeout: 90000 }, async () => {
+  const { withApp } = require('./helpers/app.cjs');
+  await withApp(async (browser, base) => {
+    const p = await browser.newPage({ serviceWorkers: 'block' });
+    await p.goto(base + '/?demo=1');
+    await p.waitForFunction(() => window.DIARIO_PRONTO === true);
+    const r = await p.evaluate(async () => [
+      (await DiarioCursos.carregar('tecnica')).capitulos.length,
+      await fetch('./dados-publicos/curso-casos-b3.json').then(() => 'abriu', () => 'bloqueado'),
+    ]);
+    assert.deepEqual(r, [12, 'bloqueado']);
+  });
+});
