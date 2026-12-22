@@ -44,6 +44,12 @@ test('Placar: a previsão automática é travada antes da reunião e só depois 
   assert.equal(t2[0].prev.decisao, 'corte de 25 pb'); assert.equal(t2[0].real.decisao, 'manter');
 });
 
+test('China: o dado divulgado no meio do mês pertence ao mês anterior', async () => {
+  const { eventosMensal: f } = await imp('scripts/atualizar-ciclo-economico.mjs'), e = (t, d, a) => ({ title: t, date: d + 'T02:00:00Z', actual: a });
+  assert.deepEqual(f([e('X', '2026-10-15', 1), e('X', '2026-12-15', 3)], /^X$/), [['2026-09', 1], ['2026-10', 1], ['2026-11', 3]]);
+  assert.deepEqual(f([e('P', '2026-11-30', 50)], /^P$/), [['2026-11', 50]]);
+});
+
 test('Caixa operacional: receita gravada em milhões de reais', () => {
   const s = ler('scripts/atualizar-marcos-historicos.mjs'); assert.match(s, /receita_mi: Math\.round\(d\.rec \/ 1e6\)/); assert.match(ler('src/market/extremos-ui-v1329.js'), /cxMi/);
 });

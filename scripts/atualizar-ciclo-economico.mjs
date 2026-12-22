@@ -96,7 +96,6 @@ export const SERIES_PRING = Object.freeze({
       { id: 'cn_pmis', nome: 'PMI de serviços e construção (NBS)', fonte: 'tv', pais: 'CN', rx: /^NBS Non.?Manufacturing PMI$/i, tipo: 'nivel', sinal: 1 },
     ],
     antecedentes: [
-      { id: 'cn_pmip', nome: 'PMI da indústria (privado)', fonte: 'tv', pais: 'CN', rx: /^(Caixin|RatingDog|S&P Global).*Manufacturing PMI( Final)?$/i, tipo: 'nivel', sinal: 1 },
       { id: 'cn_casas', nome: 'Preço de imóveis em 12 meses', fonte: 'tv', pais: 'CN', rx: /^House Price Index YoY$/i, tipo: 'nivel', sinal: 1 },
       { id: 'cn_m2', nome: 'Dinheiro em circulação (M2) em 12 meses', fonte: 'tv', pais: 'CN', rx: /^M2 Money Supply YoY$/i, tipo: 'nivel', sinal: 1 },
       { id: '000300.SS', nome: 'CSI 300 em 12 meses', fonte: 'yahoo', tipo: 'g12', sinal: 1 },
@@ -412,15 +411,19 @@ async function eventosTv(pais, anos = 12) {
   return cacheTv.get(pais);
 }
 /* O mês é o da divulgação, que é quando o investidor soube. Mês sem divulgação (fevereiro na China) repete o anterior. */
+/** Mês de referência, não o da divulgação: saiu até o dia 27, é do mês anterior; do dia 28 em diante (PMI oficial), é do próprio mês. */
 export function eventosMensal(evs, rx) {
-  const m = new Map(); for (const e of evs || []) { const t = String(e?.title || '').trim(), v = e?.actual == null ? NaN : Number(e.actual), d = String(e?.date || '').slice(0, 10); if (rx.test(t) && Number.isFinite(v) && /^\d{4}-\d{2}/.test(d)) { const k = d.slice(0, 7), a = m.get(k); if (!a || d >= a[0]) m.set(k, [d, v]); } }
+  const m = new Map(); for (const e of evs || []) { const t = String(e?.title || '').trim(), v = e?.actual == null ? NaN : Number(e.actual), d = String(e?.date || '').slice(0, 10); if (rx.test(t) && Number.isFinite(v) && /^\d{4}-\d{2}/.test(d)) { const k = +d.slice(8, 10) >= 28 ? d.slice(0, 7) : ymMais(d.slice(0, 7), -1), a = m.get(k); if (!a || d >= a[0]) m.set(k, [d, v]); } }
   const ks = [...m.keys()].sort(); if (!ks.length) return []; const out = []; for (let k = ks[0], ant = null; k <= ks.at(-1); k = ymMais(k, 1)) { if (m.has(k)) ant = m.get(k)[1]; out.push([k, ant]); } return out;
 }
+/** Série mensal sem buraco, com o preço de agora no mês corrente. O Yahoo às vezes pula meses no intervalo mensal: aí vai pelo semanal ou diário. */
+const semBuraco = (m) => { const [a, b] = [m[0][0], m.at(-1)[0]], n = (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5) - +a.slice(5) + 1; return m.length >= n - 2; };
 async function yahooHoje(ids) {
-  let erro = null; for (const sym of ids) for (const h of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) try {
-    const res = (await pegar(`https://${h}/v8/finance/chart/${encodeURIComponent(sym)}?period1=473385600&period2=${Math.floor(Date.now() / 1000)}&interval=1mo`))?.chart?.result?.[0], c = res?.indicators?.quote?.[0]?.close || [], pts = (res?.timestamp || []).map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter((x) => Number.isFinite(x[1]) && x[1] > 0);
+  let erro = null; for (const sym of ids) for (const iv of ['1mo', '1wk', '1d']) for (const h of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) try {
+    const res = (await pegar(`https://${h}/v8/finance/chart/${encodeURIComponent(sym)}?period1=473385600&period2=${Math.floor(Date.now() / 1000)}&interval=${iv}`))?.chart?.result?.[0], c = res?.indicators?.quote?.[0]?.close || [], pts = (res?.timestamp || []).map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter((x) => Number.isFinite(x[1]) && x[1] > 0);
     const px = Number(res?.meta?.regularMarketPrice), mes = new Date().toISOString().slice(0, 7), m = mensal(pts); if (px > 0 && m.length && Math.abs(px / m.at(-1)[1] - 1) < 0.35) { if (m.at(-1)[0] === mes) m.at(-1)[1] = px; else m.push([mes, px]); }
-    if (m.length >= 36) return { sym, serie: m };
+    if (m.length >= 36 && semBuraco(m)) return { sym, serie: m };
+    erro = new Error(`${sym} ${iv}: ${m.length} meses, com buraco`); break;
   } catch (e) { erro = e; }
   throw erro || new Error('Yahoo sem dados para ' + ids.join(', '));
 }
@@ -509,7 +512,7 @@ async function dadosMonetarios(reg, mh, global, tentar) {
   if (reg === 'eua') { const nf = ult(await fr('NFCI', 'media')); return itensMonetarios({ juro: await fr('FEDFUNDS'), infl: g12(await fr('CPIAUCSL')), meta, credito: g12(await fr('BUSLOANS')), creditoNome: 'Empréstimos às empresas', condicoes: nf ? { nome: 'Condições financeiras (NFCI)', voto: nf[1] / 0.5, txt: `${vg(nf[1])}; acima de zero é aperto`, mes: nf[0] } : null }); }
   if (reg === 'brasil') return itensMonetarios({ juro: await tentar('432', () => sgs('432')), infl: await tentar('13522', () => sgs('13522')), meta, credito: await tentar('20542', async () => transformar(await sgs('20542'), 'g12')), creditoNome: 'Crédito livre' });
   if (reg === 'europa') return itensMonetarios({ juro: (await fr('ECBDFR')) || g, infl: g12(await fr('CP0000EZ19M086NEST')), meta });
-  return itensMonetarios({ juro: g, infl: await tentar('cn_cpi', async () => eventosMensal(await eventosTv('CN'), /^Inflation Rate YoY$/i)), meta, credito: await tentar('cn_cred', async () => eventosMensal(await eventosTv('CN'), /^Outstanding Loan Growth YoY$/i)), creditoNome: 'Crescimento dos empréstimos' });
+  return itensMonetarios({ juro: g, infl: await tentar('cn_cpi', async () => eventosMensal(await eventosTv('CN'), /^Inflation Rate YoY$/i)), meta, credito: await tentar('cn_cred', async () => eventosMensal(await eventosTv('CN'), /^(Outstanding )?Loan Growth YoY$/i)), creditoNome: 'Crescimento dos empréstimos' });
 }
 export async function montarPring(mercados, mh, prev = {}) {
   const erros = {}, regioes = {}; let global = null; try { global = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/macro-global.json'), 'utf8')).paises; } catch { erros.global = 'macro-global.json ausente'; }
@@ -524,7 +527,7 @@ export async function montarPring(mercados, mh, prev = {}) {
     const sb = def.b.fonte === 'yahoo' ? (await lerY(def.b.ids, 'titulos'))?.serie : await tentar('titulos', () => (def.b.fonte === 'eurostat' ? eurostat(def.b.q) : def.b.fonte === 'fred' ? fred(def.b.id) : Promise.resolve(mh[def.b.id])));
     const ss = await lerY(def.s.ids, 'acoes'); if (ss && ss.sym === '000001.SS') ns = 'Bolsa de Xangai';
     const tb = Pring.tendencia(sb, def.b.modo), ts = Pring.tendencia(ss?.serie), hist = tb && ts && tc ? Pring.historico(tb, ts, tc) : [];
-    const faixa = (x) => (x?.length ? `${x[0][0]}..${x.at(-1)[0]} (${x.length})` : 'vazio'); console.log(`[pring] ${reg} séries: títulos ${faixa(sb)}, ações ${faixa(ss?.serie)}, commodities ${faixa(com?.serie)}`);
+    const faixa = (x) => (x?.length ? `${x[0][0]}..${x.at(-1)[0]} (${x.length})` : 'vazio'); console.log(`[pring] ${reg} séries: títulos ${faixa(sb)}, ações ${faixa(ss?.serie)}, commodities ${faixa(com?.serie)} | 13 meses: ações ${JSON.stringify(ss?.serie.slice(-13).map((x) => Math.round(x[1])))}, ${com?.sym} ${JSON.stringify(com?.serie.slice(-13).map((x) => Math.round(x[1])))}`);
     const semHist = (t, nome, vivo) => { if (!t) return null; const { hist: _h, ...o } = t; return { ...o, nome, ...(vivo ? { simbolo: vivo } : {}) }; };
     const mon = Pring.monetario(await dadosMonetarios(reg, mh, global, tentar)), bloco = {
       nome: def.nome, economia: Pring.economia(m), monetario: mon,
