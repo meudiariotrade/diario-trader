@@ -3,6 +3,8 @@ test('Jornal no celular e desktop captura Profit uma vez, separa edição e isol
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:900}});
   await page.goto(base+'/?demo=1');await page.locator('#splash').waitFor({state:'hidden'});
+  /* v1684: espera o app terminar de abrir; antes a abertura redesenhava a tela por cima da edição do teste. */
+  await page.waitForFunction(()=>window.DIARIO_PRONTO,null,{timeout:30000});
   await page.evaluate(()=>{
    SESS={uid:'jornal-fixture',at:'teste',exp:Date.now()+3600000,projectUrl:cfg()?.url};
    window.__jornalRequests=0;window.__jornalDay=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
