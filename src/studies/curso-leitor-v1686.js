@@ -196,7 +196,7 @@
   const nomePdf = (c) => (c.pdf.split('/').pop() || 'curso.pdf');
   function prepararPdf(id) {
     const c = CURSOS[id]; if (!c || !instalado() || PDF[id] || typeof w.fetch !== 'function') return PDF[id];
-    PDF[id] = w.fetch(c.pdf).then((r) => { if (!r.ok || !/pdf/i.test(r.headers.get('content-type') || '')) throw Error('pdf'); return r.blob(); }).then((b) => new w.File([b], nomePdf(c), { type: 'application/pdf' })).catch((e) => { delete PDF[id]; throw e; });
+    PDF[id] = w.fetch(c.pdf).then((r) => { if (!r.ok || /text\/html/i.test(r.headers.get('content-type') || '')) throw Error('pdf'); return r.blob(); }).then((b) => new w.File([b], nomePdf(c), { type: 'application/pdf' })).catch((e) => { delete PDF[id]; throw e; });
     PDF[id].catch(() => {});
     return PDF[id];
   }
