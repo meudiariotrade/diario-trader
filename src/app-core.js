@@ -22366,8 +22366,12 @@ window.DiarioDiagnosticoSync = () => {
     };
   } catch (e) { return { erro: String(e?.message || e) }; }
 };
+let ultimoEnvio = 0;
 function syncSoon() {
-  (clearTimeout(sT), SESS && (sT = setTimeout(() => sync(), 3e3)));
+  // v1683: cada envio leva o diário inteiro em vários pedaços; edições seguidas viram um envio por minuto.
+  // O aparelho salva na hora. Ao sair da tela, ou na sincronização manual, vai sem esperar.
+  const espera = Math.max(3e3, Math.min(6e4, 6e4 - (Date.now() - ultimoEnvio)));
+  (clearTimeout(sT), SESS && (sT = setTimeout(() => sync(), espera)));
 }
 function uiSy() {
   const e = $("#sy");
@@ -22569,6 +22573,7 @@ async function up(e = null, revision = null) {
         })).json();
     assertSyncOwner(owner);
     if (result.saved) {
+      ultimoEnvio = Date.now();
       RQ_DIARIO_REVISOES.clear();
       S.st = data.mt;
       persist();
@@ -22736,7 +22741,8 @@ let remoteCloudTimer = null;
     }, 1200)));
 }),
   document.addEventListener("visibilitychange", () => {
-    !document.hidden && SESS && sync();
+    if (document.hidden) { if (SESS && S.mt > S.st && ultimoEnvio) { clearTimeout(sT); sync(); } return; }
+    SESS && sync();
   }),
   addEventListener("online", () => {
     SESS && sync();
@@ -72777,6 +72783,8 @@ function cqIntervaloV1022(aba,agora=Date.now()){
     const s=sess.session(bolsa,agora);
     if(s.verified&&["fechado","post"].includes(s.state))return 900000;
   }
+  const piso=window.DiarioNuvem?.pisoLista?.(aba)||0; // v1683: B3 e NY fechadas = 2 min (15 min no fim de semana)
+  if(piso>10000)return piso;
   return 10000; // v1673: 10 s com mercado aberto (e 24h para futuros, moedas, cripto e índices)
 }
 const cqControllersV1022=new Map(),cqPedidosV1030=new Map();
@@ -73723,7 +73731,7 @@ function cqItens(category) {
   const summary606 = mapa606 ? `12 termômetros${M606.busy ? ' · atualizando…' : ''}` : busy && !total ? 'Atualizando…' : total+' ativos';
   return `<div id="cotbox" class="market-quotes${term623 ? ' m624-t' : ''}" data-category="${esc(category)}">
     <div class="market-categories" role="group" aria-label="Categorias de ativos">${CQ_ABAS.map(([key,label])=>`<button type="button" data-cqa="${key}" class="${!mapa606 && category===key?'on':''}" aria-pressed="${!mapa606 && category===key}">${esc(label.replace('★ ',''))}</button>`).join('')}</div>
-    <div class="market-tools"><label class="market-search"><span class="market-sr">Buscar ativo</span><input type="search" data-market-search placeholder="Buscar ativo" value="${esc(CQ.search || '')}" autocomplete="off"></label><button type="button" data-cqr="1" aria-label="Atualizar preços" ${busy?'disabled':''}>↻</button><label class="market-order"><span class="market-sr">Ordenar ativos</span><select data-market-order>${[['lista','Ordem padrão'],['alta','Maiores altas'],['baixa','Maiores quedas']].map(([key,label])=>`<option value="${key}" ${CQ.ord===key?'selected':''}>${label}</option>`).join('')}</select></label><button type="button" data-cqv="${CQ.vis==='mapa'?'lista':'mapa'}" aria-label="${CQ.vis==='mapa'?'Ver lista':'Ver mapa de calor'}">${CQ.vis==='mapa'?'Lista':'Mapa'}</button>${desk624 ? `<button type="button" class="m624-b" data-imgger="1" title="Gerar a imagem Panorama do mercado">Panorama</button>${term623 ? '<button type="button" class="m624-b" data-m624-mon aria-pressed="false" title="Tela limpa só com a grade (Esc para sair)">Modo Monitor</button>' : ''}` : ''}</div>
+    <div class="market-tools"><label class="market-search"><span class="market-sr">Buscar ativo</span><input type="search" data-market-search placeholder="Buscar ativo" value="${esc(CQ.search || '')}" autocomplete="off"></label><button type="button" data-cqr="1" aria-label="Atualizar preços" ${busy?'disabled':''}>↻</button><label class="market-order"><span class="market-sr">Ordenar ativos</span><select data-market-order>${[['lista','Ordem padrão'],['alta','Maiores altas'],['baixa','Maiores quedas']].map(([key,label])=>`<option value="${key}" ${CQ.ord===key?'selected':''}>${label}</option>`).join('')}</select></label><button type="button" data-cqv="${CQ.vis==='mapa'?'lista':'mapa'}" aria-label="${CQ.vis==='mapa'?'Ver lista':'Ver mapa de calor'}">${CQ.vis==='mapa'?'Lista':'Mapa'}</button>${desk624 ? `<button type="button" class="m624-b" data-imgger="1" title="Gerar a imagem Panorama do mercado">Panorama</button>${window.DiarioWidget?.htmlBotao?.() || ''}${term623 ? '<button type="button" class="m624-b" data-m624-mon aria-pressed="false" title="Tela limpa só com a grade (Esc para sair)">Modo Monitor</button>' : ''}` : (window.DiarioWidget?.htmlBotao?.() || '')}</div>
     ${cqCryptoPeriodoHtml(category)}
     ${term623 ? m623Html() : `<div class="market-summary" role="status">${summary606}${!mapa606 && data?.em ? ' · Consulta '+esc(new Date(data.em).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}))+' BRT' : ''}</div>
     ${error ? `<p class="market-error" role="status">${esc(/Failed to fetch|NetworkError|Load failed|network/i.test(String(error))?'Sem conexão com a fonte agora.':error)}${items.length?' Mantendo a consulta anterior.':''}</p>` : ''}

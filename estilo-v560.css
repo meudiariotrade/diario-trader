@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 e8b4af3bc8b60d081f50da833a502ce605a2e9d2e2f7ff64e292a27fdfc0b0aa */
+/* Gerado de src/app-theme.css · SHA256 24893ed357af6be9676bf2c209ea2a3be51351e19d7e88d92418f650e5686564 */
 :root{--ui-bg:rgb(var(--gf-nv0,8 9 13)/1);--ui-chrome:#0C0E14;--ui-card:rgb(var(--gf-nv2,18 21 30)/1);--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:var(--gf-amb-ac,#F59E0B);--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:var(--gf-cz,#94A3B8);--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:var(--gf-amb-ac,#B45309);--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -8610,11 +8610,11 @@ html:root body #app .dt962-pill{
  html:root body #app .m623-term{
   gap:12px!important
  }
- /* Início PC: se a coluna direita só tiver um <details> fechado (ex.: Pontos de atenção), expande para largura cheia sem vazio de 1000px */
- html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))):not(:has(> .ui-aside > details[open])){
+ /* Início PC: se a coluna direita só tiver <details>, aberto ou fechado (ex.: Pontos de atenção), expande para largura cheia sem vazio de 1000px */
+ html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))){
   grid-template-columns:minmax(0,1fr)!important
  }
- html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))):not(:has(> .ui-aside > details[open])) > .ui-aside{
+ html:root body:not([data-v4route=term]) #app .v829-home .v829-split:not(:has(> .ui-aside > :not(details))) > .ui-aside{
   position:static!important;
   max-width:none!important;
   width:100%!important

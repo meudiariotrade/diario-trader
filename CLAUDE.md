@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1682)
+# CLAUDE.md — Diário de Trader (v1683)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -72,6 +72,8 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - Antes de criar ou acelerar uma consulta, some: pedidos/min × minutos × aparelhos, **mais** o Terminal e a ponte do PC. Meta: < 60 mil/dia.
 - Pedido servido do cache da Cloudflare também conta. Economia vem de pedir menos, não de cachear mais.
 - Ponte do Profit: 2,5 s no pregão, 30 s fora dele. Mudou a ponte, suba `PONTE_VERSAO` e `PONTE_ATUAL` juntos.
+- **Mercado fechado (v1683):** com B3 e Nova York fechadas, `DiarioNuvem` aplica um intervalo mínimo por rota (`LISTA_PISO`, `ROTA_PISO`, `LONGAS`): 2 min em futuros, índices, moedas e commodities; 5 min em cripto e ADRs; 15 min em ações, candles e painéis; fim de semana, até 15 min. Rota nova de leitura pública entra numa dessas listas. Botão de atualizar fura o piso; 3× mais espaçado se ninguém mexe há 10 min. Pregão aberto não muda.
+- Diário inteiro sobe em pedaços: no máximo um envio automático por minuto (`syncSoon`).
 - `DiarioNuvem.uso()` no console mostra pedidos feitos, economizados e segurados.
 
 ### 8.3 Sem polling no Supabase
