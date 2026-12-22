@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-22T21:02:44.484Z",
+  "atualizado_em": "2026-12-22T22:34:43.774Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -57,7 +57,7 @@
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "neutro, à espera de dados",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2026-12-22T21:02:44.481Z"
+        "travadoEm": "2026-12-22T22:34:43.771Z"
       }
     },
     {
@@ -72,7 +72,7 @@
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2026-12-22T21:02:44.481Z"
+        "travadoEm": "2026-12-22T22:34:43.771Z"
       }
     }
   ],
@@ -132,6 +132,16 @@
       "acertou": false
     },
     {
+      "banco": "COPOM",
+      "data": "2026-12-09",
+      "antes": 13.75,
+      "esperado": 13.75,
+      "veio": 13.75,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
       "banco": "FOMC",
       "data": "2026-12-09",
       "antes": 4,
@@ -149,6 +159,16 @@
       "veio": 4,
       "previsto": "alta de 25 pb",
       "decisao": "alta de 25 pb",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-11-04",
+      "antes": 13.75,
+      "esperado": 13.75,
+      "veio": 13.75,
+      "previsto": "manter",
+      "decisao": "manter",
       "acertou": true
     },
     {
@@ -182,6 +202,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2026-09-16",
+      "antes": 14,
+      "esperado": 13.75,
+      "veio": 13.75,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
+      "acertou": true
+    },
+    {
       "banco": "BCE",
       "data": "2026-09-10",
       "antes": 2.25,
@@ -189,6 +219,16 @@
       "veio": 2.5,
       "previsto": "alta de 25 pb",
       "decisao": "alta de 25 pb",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-08-05",
+      "antes": 14.25,
+      "esperado": 14,
+      "veio": 14,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
       "acertou": true
     },
     {
@@ -232,6 +272,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2026-06-17",
+      "antes": 14.5,
+      "esperado": 14.25,
+      "veio": 14.25,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
+      "acertou": true
+    },
+    {
       "banco": "BCE",
       "data": "2026-06-11",
       "antes": 2,
@@ -259,6 +309,16 @@
       "veio": 3.75,
       "previsto": "manter",
       "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-04-29",
+      "antes": 14.75,
+      "esperado": 14.5,
+      "veio": 14.5,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
       "acertou": true
     },
     {
@@ -302,6 +362,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2026-03-18",
+      "antes": 15,
+      "esperado": 14.5,
+      "veio": 14.75,
+      "previsto": "corte de 50 pb",
+      "decisao": "corte de 25 pb",
+      "acertou": false
+    },
+    {
       "banco": "BCE",
       "data": "2026-02-05",
       "antes": 2,
@@ -317,6 +387,16 @@
       "antes": 3.75,
       "esperado": 3.75,
       "veio": 3.75,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-01-28",
+      "antes": 15,
+      "esperado": 15,
+      "veio": 15,
       "previsto": "manter",
       "decisao": "manter",
       "acertou": true
@@ -342,11 +422,31 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2025-12-10",
+      "antes": 15,
+      "esperado": 15,
+      "veio": 15,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
       "banco": "BOE",
       "data": "2025-11-06",
       "antes": 4,
       "esperado": 4,
       "veio": 4,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2025-11-05",
+      "antes": 15,
+      "esperado": 15,
+      "veio": 15,
       "previsto": "manter",
       "decisao": "manter",
       "acertou": true
@@ -392,6 +492,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2025-09-17",
+      "antes": 15,
+      "esperado": 15,
+      "veio": 15,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
       "banco": "BCE",
       "data": "2025-09-11",
       "antes": 2,
@@ -422,6 +532,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2025-07-30",
+      "antes": 15,
+      "esperado": 15,
+      "veio": 15,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
       "banco": "BCE",
       "data": "2025-07-24",
       "antes": 2,
@@ -440,6 +560,16 @@
       "previsto": "manter",
       "decisao": "manter",
       "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2025-06-18",
+      "antes": 14.75,
+      "esperado": 14.75,
+      "veio": 15,
+      "previsto": "manter",
+      "decisao": "alta de 25 pb",
+      "acertou": false
     },
     {
       "banco": "BOJ",
@@ -612,6 +742,10 @@
     "BOJ": {
       "v": 1.5,
       "em": "2026-12-18"
+    },
+    "COPOM": {
+      "v": 13.75,
+      "em": "2026-12-09"
     }
   }
 }
