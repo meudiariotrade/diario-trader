@@ -111,8 +111,8 @@ function monteCarlo(rs, f, modo = 'sorteio', n = 10000, semente = SEMENTE) {
   return { fim, queda, seq };
 }
 
-/* ---------- CDI (Banco Central, via dados-publicos/rf-series.json) ---------- */
-const CDI = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/rf-series.json'), 'utf8')).cdi;
+/* ---------- CDI (Banco Central, via cursos/dados-base.json) ---------- */
+const CDI = require('../dados-base.json')['rf-series.json'].cdi;
 function cdiDia(d) { const t = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6)) / 1000 + 43200; let v = CDI[0][1]; for (const [ts, r] of CDI) { if (ts <= t) v = r; else break; } return (1 + v / 100) ** (1 / 252) - 1; }
 /** Resultado do sistema se a parte parada do capital rendesse CDI (aproximação, sem imposto). */
 function comCDI(s) {

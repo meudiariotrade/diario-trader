@@ -121,7 +121,9 @@ test('v1648 TRA: base do período é o fechamento anterior e não há "com prove
   assert.match(tra, /Período Só preço Com proventos Proventos por ação Ibovespa CDI Contra o índice/);
   // 3 e 5 anos começam antes de 19/12/2025 (primeira data com da base): sem o retorno com proventos.
   assert.match(tra, /3A [+-−]?\d+,\d\d% — — /);
-  assert.match(tra, /A base de proventos começa em 19\/12/);
+  // v1692: a janela de proventos da B3 anda todo dia; a data esperada sai do próprio arquivo.
+  const desde = Object.values(ler('fichas-completas-br.json').empresas).flatMap((e) => (e.prov || []).map((p) => p.com)).filter(Boolean).sort()[0];
+  assert.ok(tra.includes('A base de proventos começa em ' + desde.slice(8, 10) + '/' + desde.slice(5, 7)), desde);
   // 6 meses têm proventos de unit só (0,401 + 0,5347 da unit; nada de ON+PN somado).
   const l6 = tra.match(/6M [^%]+% [^%]+% R\$ (\d+,\d\d)/);
   assert.ok(l6, '6M com proventos');

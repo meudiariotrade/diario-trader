@@ -2,7 +2,7 @@
 /* Recalcula as contas do curso Fundamentalista e Valuation: node cursos/fundamentos/confere.cjs */
 const assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
 const RAIZ = path.join(__dirname, '../..'), ler = (f) => JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos', f), 'utf8'));
-const G = require('./graficos.cjs'), CVM = ler('cvm-historico.json'), F = ler('fichas-completas-br.json').empresas, X = ler('fichas-extras-br.json').empresas, B3 = ler('curso-casos-b3.json').ativos, TES = ler('ntnb-tesouro.json');
+const G = require('./graficos.cjs'), BASE = require('../dados-base.json'), CVM = BASE['cvm-historico.json'], F = BASE['fichas-completas-br.json'].empresas, X = BASE['fichas-extras-br.json'].empresas, B3 = ler('curso-casos-b3.json').ativos, TES = BASE['ntnb-tesouro.json'];
 let n = 0;
 const ok = (v, esperado, casas = 1, msg = '') => { n++; const tol = 0.5 * 10 ** -casas + 1e-9; assert(Math.abs(v - esperado) <= tol, `${msg} calculado ${v}, texto ${esperado}`); };
 const A = (t) => CVM.empresas[CVM.tickers[t]].a, anos = ['2021', '2022', '2023', '2024', '2025'], dez = ['2016', '2017', '2018', '2019', '2020', ...anos];
