@@ -107,8 +107,18 @@
   function capitulo(curso, id) {
     const c = dados[curso], a = c?.capitulos.find((q) => q.id === id); if (!a) return '';
     css();
-    return '<div class="cap1667 cg-cap" data-capitulo="' + esc(id) + '"><p class="cu-meta">' + a.paginas + ' páginas · ' + esc(a.horas) + ' de estudo</p><details class="cu-idx"><summary>' + IC.lista + 'Neste capítulo</summary><ol>' + a.secoes.map((q, k) => '<li><button type="button" data-curso-sec="' + k + '">' + esc(q.t.replace(/^\d+\. /, '')) + '</button></li>').join('') + '</ol></details><div class="cap-box"><h4>Ao terminar, você vai saber</h4><ul>' + a.obj.map((o) => '<li>' + rico(o) + '</li>').join('') + '</ul><h4>Antes deste capítulo</h4><p>' + rico(a.pre) + '</p></div>' +
-      a.secoes.map((s, k) => '<section data-sec="' + k + '"><h3 tabindex="-1">' + esc(s.t) + '</h3>' + s.b.map((b) => bloco(b, c)).join('') + '</section>').join('') + provas(curso, a.n) + '</div>';
+    return '<div class="cap1667 cg-cap" data-capitulo="' + esc(id) + '"><p class="cu-meta">' + a.paginas + ' páginas · ' + esc(a.horas) + ' de estudo</p><details class="cu-idx"><summary>' + IC.lista + 'Neste capítulo</summary><ol>' + a.secoes.map((q, k) => '<li><button type="button" data-curso-sec="' + k + '">' + esc(q.t.replace(/^\d+\. /, '')) + '</button></li>').join('') + (a.card && w.DiarioCardsCurso ? '<li><button type="button" data-curso-sec="mapa">Mapa mental e cards</button></li>' : '') + '</ol></details><div class="cap-box"><h4>Ao terminar, você vai saber</h4><ul>' + a.obj.map((o) => '<li>' + rico(o) + '</li>').join('') + '</ul><h4>Antes deste capítulo</h4><p>' + rico(a.pre) + '</p></div>' +
+      a.secoes.map((s, k) => '<section data-sec="' + k + '"><h3 tabindex="-1">' + esc(s.t) + '</h3>' + s.b.map((b) => bloco(b, c)).join('') + '</section>').join('') + (a.card && w.DiarioCardsCurso ? w.DiarioCardsCurso.secao(id) : '') + provas(curso, a.n) + '</div>';
+  }
+  /* v1692: conteúdo do mapa mental e dos cards. As aulas por setor não são curso: têm um arquivo só com os cards. */
+  const SETORES = './src/studies/cursos/setores.json'; let setores = null;
+  function paraCard(id) {
+    const c = tem(id), a = c ? dados[c]?.capitulos.find((q) => q.id === id) : setores?.[id]; if (!a?.card) return null;
+    return c ? { cap: { titulo: a.titulo, n: a.n, card: a.card, curso: CURSOS[c].nome }, graf: dados[c].graficos[a.card.graf] } : { cap: { ...a, curso: 'Análise por setor' }, graf: null };
+  }
+  function secaoSetor(id) {
+    if (!w.DiarioCardsCurso) return ''; if (!setores) w.fetch(SETORES + '?v=' + encodeURIComponent(w.APP_VERSION || '1692')).then((r) => r.ok ? r.json() : null).then((j) => { if (j) { setores = j; w.DiarioCardsCurso.monta(); } }).catch(() => {});
+    return w.DiarioCardsCurso.secao(id);
   }
 
   /* ---------- provas ---------- */
@@ -182,7 +192,7 @@
     const i = c.caps.indexOf(aid), t = c.caps.length, j = modDe(c, i), ok = !!feitas[aid], nome = (k) => aula(k)?.titulo || k, ant = c.caps[i - 1], pro = c.caps[i + 1];
     return '<div class="cu cu-cap" data-curso-cap="' + aid + '"><button type="button" class="cu-volta" data-ac-voltar="1">' + IC.volta + 'Índice do curso</button><header class="cu-topo"><p class="cu-onde">' + esc(c.nome) + ' · Módulo ' + (j + 1) + ': ' + esc(c.mods[j]) + '</p><p class="cu-num">Capítulo ' + (i + 1) + ' <span>de ' + t + '</span></p><h2>' + esc(nome(aid)) + '</h2><div class="cu-passos" aria-hidden="true">' + c.caps.map((k, q) => '<i class="' + (q === i ? 'aqui' : feitas[k] ? 'ok' : '') + '"></i>').join('') + '</div></header>' +
       html(aid) + '<div class="cu-fim"><button type="button" class="cu-ir' + (ok ? ' feito' : '') + '" data-ac-concluir="' + aid + '">' + (ok ? 'Capítulo concluído. Desmarcar' : 'Marcar como concluído') + '</button><div class="cu-nav">' + (ant ? '<button type="button" data-ac-aula="' + ant + '"><small>Capítulo ' + i + '</small><b>' + esc(nome(ant)) + '</b></button>' : '') + (pro ? '<button type="button" class="pro" data-ac-aula="' + pro + '"><small>Próximo · Capítulo ' + (i + 2) + '</small><b>' + esc(nome(pro)) + '</b></button>' : '<button type="button" class="pro" data-ac-voltar="1"><small>Fim dos capítulos</small><b>Voltar ao índice</b></button>') + '</div></div>' +
-      (ferramentas ? '<details class="cu-ferr"><summary>Tirar dúvida com a Áurea, gerar card ou material</summary>' + ferramentas + '</details>' : '') + '</div>';
+      (ferramentas ? '<details class="cu-ferr"><summary>Tirar dúvida com a Áurea ou gerar material</summary>' + ferramentas + '</details>' : '') + '</div>';
   }
   /** Troca de tela dentro do curso: começa do alto; com prova, desce até ela. */
   function noTopo(prova) {
@@ -243,8 +253,8 @@ html:root:root:root body #app#app .cu-raiz .cu .cu-ferr .ca-chips{flex-wrap:wrap
 `;
   if (w.document) {
     w.document.addEventListener('click', (e) => { const p = e.target.closest?.('[data-curso-pdf]'); if (!p || !instalado()) return; e.preventDefault(); abrirPdf(p.dataset.cursoPdf, p); });
-    w.document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-prova-abrir],[data-curso-tentar],[data-curso-sec]'); if (!b) return; if (b.dataset.cursoSec) { const h = b.closest('.cg-cap')?.querySelector('[data-sec="' + b.dataset.cursoSec + '"] h3'); if (h) { b.closest('details').open = false; h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); } return; } if (b.dataset.cursoTentar) { const id = b.dataset.cursoTentar; pedir(tem(id), id); return; } e.preventDefault(); abrirProva(b.closest('[data-prova]')); });
+    w.document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-prova-abrir],[data-curso-tentar],[data-curso-sec]'); if (!b) return; if (b.dataset.cursoSec) { const h = b.closest('.cg-cap')?.querySelector(b.dataset.cursoSec === 'mapa' ? '.cm-sec h3' : '[data-sec="' + b.dataset.cursoSec + '"] h3'); if (h) { b.closest('details').open = false; h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); } return; } if (b.dataset.cursoTentar) { const id = b.dataset.cursoTentar; pedir(tem(id), id); return; } e.preventDefault(); abrirProva(b.closest('[data-prova]')); });
     w.document.addEventListener('submit', (e) => { if (e.target.closest?.('[data-prova]')) { e.preventDefault(); enviarProva(e.target); } });
   }
-  return Object.freeze({ tem, daTrilha, html, indice, tela, noTopo, fimMod, carregar, svg, bloco, corrigir, notas, gravar, capitulo, media, rsi, obv, dados, ESTILO, MINIMO, CURSOS, dec });
+  return Object.freeze({ tem, daTrilha, paraCard, secaoSetor, html, indice, tela, noTopo, fimMod, carregar, svg, bloco, corrigir, notas, gravar, capitulo, media, rsi, obv, dados, ESTILO, MINIMO, CURSOS, dec });
 });
