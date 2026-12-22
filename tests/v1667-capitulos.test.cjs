@@ -72,14 +72,17 @@ test('celular e PC: a aula abre como capítulo legível, sem rolagem lateral, no
       assert.equal(tabelas, 0, 'tabelas inteiras, sem texto cortado ' + nome);
       assert.equal(await p.locator(raiz + ' .pa-exercicio').count(), 0, 'sem o exercício antigo repetido ' + nome);
       // Capa legível: título com contraste contra o fundo (claro e escuro).
-      const contraste = await p.locator(raiz + ' .pa-capa h2').first().evaluate((h) => {
+      await expect(p.locator(raiz + ' .pa-capa h2').first()).toBeVisible();
+      // Acha e mede no mesmo passo: a tela pode se redesenhar entre um e outro.
+      const contraste = await p.evaluate((sel) => {
+        const h = document.querySelector(sel);
         const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         let el = h.closest('.pa-capa'), bg = getComputedStyle(el).backgroundImage, cor;
         const grad = bg && bg !== 'none' ? (bg.match(/rgba?\([^)]+\)/) || [])[0] : null;
         cor = grad || getComputedStyle(el).backgroundColor;
         const a = lum(getComputedStyle(h).color), b = lum(cor);
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      });
+      }, raiz + ' .pa-capa h2');
       assert.ok(contraste >= 4.5, 'capa legível ' + nome + ': ' + contraste.toFixed(2));
       await p.locator(raiz + ' .cap1667 details').first().locator('summary').click();
       await foto(p, nome);

@@ -107,7 +107,7 @@ export const SERIES_PRING = Object.freeze({
 export const MERCADOS_PRING = Object.freeze({
   eua: { nome: 'Estados Unidos', meta: 2, b: { id: 'DGS10', nome: 'Treasury de 10 anos', fonte: 'fred', modo: 'taxa', vivo: '^TNX' }, s: { ids: ['^GSPC'], nome: 'S&P 500', vivo: '^GSPC' } },
   brasil: { nome: 'Brasil', meta: 3, b: { id: 'preLongo', nome: 'Prefixado de 5 anos', fonte: 'macro-historica', modo: 'taxa' }, s: { ids: ['^BVSP'], nome: 'Ibovespa', vivo: '^BVSP' } },
-  europa: { nome: 'Zona do euro', meta: 2, b: { id: 'IRLTLT01EZM156N', nome: 'Título de 10 anos da zona do euro', fonte: 'fred', modo: 'taxa' }, s: { ids: ['^STOXX50E', '^STOXX'], nome: 'Euro Stoxx 50', vivo: '^STOXX50E' } },
+  europa: { nome: 'Zona do euro', meta: 2, b: { q: 'irt_lt_mcby_m?int_rt=MCBY', nome: 'Título de 10 anos da zona do euro', fonte: 'eurostat', modo: 'taxa' }, s: { ids: ['^STOXX50E', '^STOXX'], nome: 'Euro Stoxx 50', vivo: '^STOXX50E' } },
   china: { nome: 'China', meta: 2, b: { ids: ['511010.SS'], nome: 'Fundo de títulos do governo (5 anos)', fonte: 'yahoo', modo: 'preco' }, s: { ids: ['000300.SS', '000001.SS'], nome: 'CSI 300', vivo: null } },
 });
 export const COMMODITIES_PRING = Object.freeze({ ids: ['^SPGSCI', 'DBC', 'GSG'], nomes: { '^SPGSCI': 'S&P GSCI (cesta de 24 commodities)', DBC: 'Cesta de commodities (DBC)', GSG: 'Cesta de commodities (GSG)' } });
@@ -418,7 +418,7 @@ export function eventosMensal(evs, rx) {
 }
 async function yahooHoje(ids) {
   let erro = null; for (const sym of ids) for (const h of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) try {
-    const res = (await pegar(`https://${h}/v8/finance/chart/${encodeURIComponent(sym)}?range=max&interval=1mo`))?.chart?.result?.[0], c = res?.indicators?.quote?.[0]?.close || [], pts = (res?.timestamp || []).map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter((x) => Number.isFinite(x[1]) && x[1] > 0);
+    const res = (await pegar(`https://${h}/v8/finance/chart/${encodeURIComponent(sym)}?period1=473385600&period2=${Math.floor(Date.now() / 1000)}&interval=1mo`))?.chart?.result?.[0], c = res?.indicators?.quote?.[0]?.close || [], pts = (res?.timestamp || []).map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), c[i]]).filter((x) => Number.isFinite(x[1]) && x[1] > 0);
     const px = Number(res?.meta?.regularMarketPrice), mes = new Date().toISOString().slice(0, 7), m = mensal(pts); if (px > 0 && m.length && Math.abs(px / m.at(-1)[1] - 1) < 0.35) { if (m.at(-1)[0] === mes) m.at(-1)[1] = px; else m.push([mes, px]); }
     if (m.length >= 36) return { sym, serie: m };
   } catch (e) { erro = e; }
@@ -493,7 +493,7 @@ export function montarMercado(defs, brutas) {
 /* ---------- v1693: ciclo monetário de cada região. Voto de −1 (frouxo) a +1 (apertado) ---------- */
 const ult = (s) => (s?.length ? s.at(-1) : null), haMeses = (s, n) => (s?.length ? new Map(s).get(ymMais(s.at(-1)[0], -n)) : null);
 const zUlt = (s) => { const z = zMovel(s || []); return z.length ? z.at(-1)[1] : null; };
-const vg = (v, c = 2) => Number(v).toFixed(c).replace('.', ',');
+const vg = (v, c = 2) => Number(v).toFixed(c).replace('.', ',').replace('-', '−');
 export function itensMonetarios({ juro, infl, meta, credito = null, creditoNome = 'Crédito', condicoes = null }) {
   const o = [], j = ult(juro), i = ult(infl);
   if (j) { const a = haMeses(juro, 6); if (Number.isFinite(a)) o.push({ nome: 'Juros em 6 meses', voto: (j[1] - a) / 0.75, txt: `${vg(j[1])}%, ${j[1] === a ? 'sem mudança' : (j[1] > a ? '+' : '−') + vg(Math.abs(j[1] - a)) + ' ponto'}`, mes: j[0] }); }
@@ -514,16 +514,17 @@ async function dadosMonetarios(reg, mh, global, tentar) {
 export async function montarPring(mercados, mh, prev = {}) {
   const erros = {}, regioes = {}; let global = null; try { global = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/macro-global.json'), 'utf8')).paises; } catch { erros.global = 'macro-global.json ausente'; }
   const com = await yahooHoje(COMMODITIES_PRING.ids).catch((e) => { erros.commodities = String(e?.message || e).slice(0, 160); return null; }), tc = com && Pring.tendencia(com.serie);
-  const commodities = []; for (const [id, nome] of LISTA_COMMODITIES) try { const t = Pring.tendencia((await yahooHoje([id])).serie); if (t) commodities.push({ id, nome, valor: t.valor, dist: t.dist, dir: t.dir, mes: t.mes }); } catch (e) { erros['commodity.' + id] = String(e?.message || e).slice(0, 160); }
+  const commodities = []; for (const [id, nome] of LISTA_COMMODITIES) try { const t = Pring.tendencia((await yahooHoje([id])).serie); if (t) commodities.push({ id, nome, valor: t.valor, mm12: t.mm12, dist: t.dist, dir: t.dir, mes: t.mes }); } catch (e) { erros['commodity.' + id] = String(e?.message || e).slice(0, 160); }
   console.log('[pring] commodities:', JSON.stringify(commodities));
   for (const [reg, def] of Object.entries(MERCADOS_PRING)) {
     const tentar = async (id, f) => { try { const v = await f(); if (!v?.length) throw new Error('sem dados'); return v; } catch (e) { erros[`${reg}.${id}`] = String(e?.message || e).slice(0, 160); return null; } };
     let m = mercados[reg] || null;
     if (!m && SERIES_PRING[reg]) { const defs = SERIES_PRING[reg], br = {}; for (const d of [...defs.coincidentes, ...defs.antecedentes]) br[d.id] = await tentar(d.id, () => serieBruta(d, mh)); m = montarMercado(defs, br); }
     let nb = def.b.nome, ns = def.s.nome; const lerY = async (ids, onde) => { try { return await yahooHoje(ids); } catch (e) { erros[`${reg}.${onde}`] = String(e?.message || e).slice(0, 160); return null; } };
-    const sb = def.b.fonte === 'yahoo' ? (await lerY(def.b.ids, 'titulos'))?.serie : await tentar('titulos', () => (def.b.fonte === 'fred' ? fred(def.b.id) : Promise.resolve(mh[def.b.id])));
+    const sb = def.b.fonte === 'yahoo' ? (await lerY(def.b.ids, 'titulos'))?.serie : await tentar('titulos', () => (def.b.fonte === 'eurostat' ? eurostat(def.b.q) : def.b.fonte === 'fred' ? fred(def.b.id) : Promise.resolve(mh[def.b.id])));
     const ss = await lerY(def.s.ids, 'acoes'); if (ss && ss.sym === '000001.SS') ns = 'Bolsa de Xangai';
     const tb = Pring.tendencia(sb, def.b.modo), ts = Pring.tendencia(ss?.serie), hist = tb && ts && tc ? Pring.historico(tb, ts, tc) : [];
+    const faixa = (x) => (x?.length ? `${x[0][0]}..${x.at(-1)[0]} (${x.length})` : 'vazio'); console.log(`[pring] ${reg} séries: títulos ${faixa(sb)}, ações ${faixa(ss?.serie)}, commodities ${faixa(com?.serie)}`);
     const semHist = (t, nome, vivo) => { if (!t) return null; const { hist: _h, ...o } = t; return { ...o, nome, ...(vivo ? { simbolo: vivo } : {}) }; };
     const mon = Pring.monetario(await dadosMonetarios(reg, mh, global, tentar)), bloco = {
       nome: def.nome, economia: Pring.economia(m), monetario: mon,
@@ -534,6 +535,7 @@ export async function montarPring(mercados, mh, prev = {}) {
     const l = Pring.ler(bloco); if (!l && prev?.regioes?.[reg]) { regioes[reg] = { ...prev.regioes[reg], anterior: true }; erros[reg] = 'mantida a coleta anterior'; continue; }
     regioes[reg] = bloco; console.log(`[pring] ${reg}: ${l ? `Estágio ${l.estagio} (${l.nome}), ${l.firmeza}, pesos ${l.pesos.join('/')}, votos ${Object.entries(l.votos).map(([k, v]) => k + '=' + v.estagio).join(' ')}` : 'sem leitura'} | eco ${JSON.stringify(bloco.economia)} | mon ${JSON.stringify(mon)} | tend ${['b', 's', 'c'].map((k) => k + ':' + JSON.stringify(bloco.tendencias[k] && { p: bloco.tendencias[k].p, dist: bloco.tendencias[k].dist, mes: bloco.tendencias[k].mes })).join(' ')} | freq ${JSON.stringify(l?.freq)} desde ${bloco.historico_desde}`);
   }
+  if (cacheTv.has('CN')) { const t = new Map(); for (const e of await cacheTv.get('CN').catch(() => [])) if (/PMI|Loan|House|M2/i.test(e?.title || '')) t.set(e.title, (t.get(e.title) || 0) + 1); console.log('[pring] calendário da China:', JSON.stringify([...t])); }
   if (Object.keys(erros).length) console.log('[pring] erros:', JSON.stringify(erros));
   return { versao: 1693, gerado_em: new Date().toISOString(), tamanhos: TAMANHO_PRING, regioes, commodities: commodities.length ? commodities : prev?.commodities || [], erros };
 }

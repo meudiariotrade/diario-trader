@@ -20,7 +20,7 @@ test('Ciclo: cada estágio é reconhecido quando as três verificações apontam
   for (let n = 1; n <= 6; n++) { const l = P.ler(bloco(n)); assert.equal(l.estagio, n); assert.equal(l.a_favor, 3); assert.ok(Math.abs(l.pesos.reduce((a, b) => a + b, 0) - 1) < 0.02); }
 });
 test('Ciclo: verificações em desacordo nunca saem como leitura firme', () => {
-  const a = bloco(4); a.tendencias = bloco(1).tendencias; a.monetario = bloco(2).monetario; const l = P.ler(a); assert.ok(l.a_favor < 2 ? l.firmeza === 'dividida' : l.firmeza !== 'firme');
+  const a = bloco(4); a.tendencias = bloco(1).tendencias; a.monetario = bloco(2).monetario; const l = P.ler(a); assert.ok(l.a_favor < 3); assert.notEqual(l.firmeza, 'firme');
 });
 test('Ciclo: o global é a média pesada pelo tamanho, sem regiões inventadas', () => {
   const g = P.consolidar({ eua: P.ler(bloco(4)), china: P.ler(bloco(1)), brasil: null }, { eua: 30.6, china: 19.4, brasil: 2.3 }); assert.equal(g.estagio, 4); assert.equal(g.regioes.length, 2);

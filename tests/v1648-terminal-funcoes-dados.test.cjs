@@ -181,6 +181,8 @@ test('v1648 HDS e MGMT: recompra separada, FRE pelo ano, assembleia passada e ca
 
 test('v1648 SI: histórico de 1 dia fica dito', async () => {
   const m = await montar({ velasExtra: { PETR4: Array.from({ length: 30 }, (_, i) => ({ t: Math.floor(Date.now() / 1000) - (29 - i) * DIA, o: 40, h: 41, l: 39, c: 40, v: 2e7 })) } });
+  // O arquivo da B3 ganha um dia por pregão: aqui ele fica preso no primeiro.
+  const al = m.st.cache.x1644.aluguel.ativos.PETR4; al.hist = al.hist.slice(-1);
   const si = await abrir(m, 'PETR4 SI');
   assert.match(si, /Variação no período — só 1 dia na base/);
   assert.match(si, /Histórico de aluguel com 1 dia na base/);

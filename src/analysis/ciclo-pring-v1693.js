@@ -61,12 +61,14 @@
   function monetario(itens) { const v = (itens || []).filter((x) => Number.isFinite(x?.voto)); return v.length < 2 ? null : { aperto: r(media(v.map((x) => lim(x.voto)))), itens: v.map((x) => ({ ...x, voto: r(lim(x.voto), 2) })) }; }
 
   const topo = (p) => { let k = 0; p.forEach((x, i) => { if (x > p[k]) k = i; }); return k + 1; };
+  /** Estágio que a verificação aponta sozinha; empate técnico (menos de 5 pontos) não aponta nenhum. */
+  const aponta = (p) => { const o = [...p].sort((a, b) => b - a); return o[0] - o[1] < 0.05 ? null : topo(p); };
   /** Junta as três leituras. Cada uma vota sozinha; o peso final é o produto delas. Falta uma: segue com as outras e avisa. */
   function juntar({ eco = null, mon = null, mercado = null }) {
     const v = []; if (eco) v.push(['economia', porEconomia(eco.nivel, eco.dir)]); if (mon) v.push(['monetario', porMonetario(mon.aperto)]); if (mercado) v.push(['mercado', porMercado(mercado.b, mercado.s, mercado.c).pesos]);
-    if (!v.length) return null; const pesos = norma(ESTAGIOS.map((_, i) => v.reduce((a, [, p]) => a * p[i], 1))), n = topo(pesos), votos = Object.fromEntries(v.map(([k, p]) => [k, { estagio: topo(p), peso: r(p[n - 1]), pesos: p.map((x) => r(x)) }]));
-    const seg = [...pesos.keys()].sort((a, b) => pesos[b] - pesos[a])[1] + 1, aFavor = Object.values(votos).filter((x) => x.estagio === n).length;
-    return { estagio: n, nome: ESTAGIOS[n - 1].nome, pesos: pesos.map((x) => r(x)), segundo: seg, votos, a_favor: aFavor, de: v.length, firmeza: aFavor < 2 ? 'dividida' : pesos[n - 1] >= 0.6 ? 'firme' : pesos[n - 1] >= 0.4 ? 'provável' : 'indefinida' };
+    if (!v.length) return null; const pesos = norma(ESTAGIOS.map((_, i) => v.reduce((a, [, p]) => a * p[i], 1))), n = topo(pesos), votos = Object.fromEntries(v.map(([k, p]) => [k, { estagio: aponta(p), combina: p[n - 1] >= 0.75 * Math.max(...p), peso: r(p[n - 1]), pesos: p.map((x) => r(x)) }]));
+    const seg = [...pesos.keys()].sort((a, b) => pesos[b] - pesos[a])[1] + 1, aFavor = Object.values(votos).filter((x) => x.combina).length;
+    return { estagio: n, nome: ESTAGIOS[n - 1].nome, pesos: pesos.map((x) => r(x)), segundo: seg, votos, a_favor: aFavor, de: v.length, firmeza: aFavor < 2 ? 'dividida' : pesos[n - 1] >= 0.6 && aFavor === v.length ? 'firme' : pesos[n - 1] >= 0.4 ? 'provável' : 'indefinida' };
   }
 
   /* ---------- 4. transição ---------- */
