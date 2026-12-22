@@ -2376,7 +2376,7 @@ try {
       const feitos = temas.filter((x) => prog[x.id]).length;
       return `<section class="fa-curso" aria-label="Curso Economia do Zero"><div><small>Curso</small><b>Economia do Zero</b><p>Juros, inflação, câmbio e fundamentos em linguagem direta${temas.length ? ` · ${feitos} de ${temas.length} temas` : ""}.</p></div><button type="button" class="fa-curso-btn" data-dt397-view="econ">Abrir curso</button></section>`;
     }
-    /* v1670: Vitrine de todos os 14 cursos (77 aulas) direto em Aulas, com capas editoriais e progresso real. */
+    /* v1670: Vitrine de todos os cursos direto em Aulas, com capas editoriais e progresso real. */
     function cursosAcademia1670() {
       const A = tenta598(() => window.DiarioAcademiaMercado, null);
       if (!A || !Array.isArray(A.trilhas) || !A.trilhas.length) return "";

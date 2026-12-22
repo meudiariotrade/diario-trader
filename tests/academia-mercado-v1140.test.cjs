@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const A=require('../src/studies/academia-mercado.js');
-test('Academia tem 14 trilhas e 77 aulas completas, IDs únicos e ordem estável',()=>{
- assert.equal(A.trilhas.length,14);assert.equal(A.aulas.length,77);
- assert.equal(new Set(A.aulas.map(x=>x.id)).size,77);
+test('Academia tem 14 trilhas e 122 aulas completas, IDs únicos e ordem estável',()=>{
+ assert.equal(A.trilhas.length,14);assert.equal(A.aulas.length,122);
+ assert.equal(new Set(A.aulas.map(x=>x.id)).size,122);
  for(const t of A.trilhas)for(const [i,a] of t.aulas.entries()){
   assert.equal(a.ordem,i+1);assert.equal(a.trilha,t.id);
   for(const key of ['titulo','conceito','exemplo','erro','pergunta','resposta'])assert.ok(a[key].length>5,key+' '+a.id);

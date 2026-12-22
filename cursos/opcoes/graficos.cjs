@@ -9,7 +9,7 @@ const br = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const passo = (a, b, p) => { const o = []; for (let v = a; v <= b + 1e-9; v += p) o.push(Math.round(v * 100) / 100); return o; };
 /* perna: [tipo C|P|A (ativo), strike ou preço de compra, prêmio, quantidade (negativa = vendida)] */
 const res = (S, pernas) => pernas.reduce((t, [tp, K, p, q]) => t + q * (tp === 'A' ? S - K : (tp === 'C' ? Math.max(0, S - K) : Math.max(0, K - S)) - p), 0);
-const curva = (t, x, series, extra = {}) => ({ tipo: 'linhas', t, x: x.map(br), s: series.map(([n, pernas]) => [n, x.map((S) => res(S, pernas))]), un: 'R$ por unid.', zero: 1, ...extra });
+const curva = (t, x, series, extra = {}) => ({ tipo: 'linhas', t, x: x.map(br), s: series.map(([n, pernas]) => [n, x.map((S) => res(S, pernas))]), un: 'R$ por unid.', zero: 1, nota: 'Prêmios da B3 em 21/12/2026; resultado no vencimento calculado, sem custos', ...extra });
 const BOVA = passo(153, 177, 1), B = passo(145, 185, 1);
 
 module.exports = {
@@ -49,10 +49,10 @@ module.exports = {
 
   'put-protetora': curva('A put coloca um piso na posição', passo(35.98, 47.98, 1), [['Só a ação', [['A', 41.57, 0, 1]]], ['Com put', [['A', 41.57, 0, 1], ['P', 39.98, 0.54, 1]]]]),
   'colar': curva('Colar: piso e teto ao mesmo tempo', passo(35.98, 47.98, 1), [['Colar', [['A', 41.57, 0, 1], ['P', 39.98, 0.54, 1], ['C', 43.98, 0.37, -1]]], ['Só a ação', [['A', 41.57, 0, 1]]]]),
-  'hedge-bova': { tipo: 'barras', t: 'Carteira de R$ 49.500 com e sem 300 puts de BOVA11', x: ['−15%', '−10%', '−5%', '0%', '+5%'], s: [['Sem proteção', [-7425, -4950, -2475, 0, 2475]], ['Com puts 160', [-1791, -1791, -1791, -291, 2184]]], un: 'R$', zero: 1 },
+  'hedge-bova': { tipo: 'barras', t: 'Carteira de R$ 49.500 com e sem 300 puts de BOVA11', x: ['−15%', '−10%', '−5%', '0%', '+5%'], s: [['Sem proteção', [-7425, -4950, -2475, 0, 2475]], ['Com puts 160', [-1791, -1791, -1791, -291, 2184]]], un: 'R$', nota: 'Prêmio da B3 em 21/12/2026; carteira de exemplo', zero: 1 },
 
   'gamma-fim': { tipo: 'linhas', t: 'A dois pregões do fim, R$ 1 no ativo muda tudo', x: passo(161, 169, 1).map(br), s: [['2 pregões', passo(161, 169, 1).map((S) => bs(S, 165, 2 / 252, 0.17, 'C'))], ['15 pregões', passo(161, 169, 1).map((S) => bs(S, 165, 15 / 252, 0.19, 'C'))], ['Vencimento', passo(161, 169, 1).map((S) => Math.max(0, S - 165))]], un: 'R$', zero: 1 },
-  'rolagem': curva('Rolar para cima e para frente muda o teto', passo(155, 185, 5), [['Call 165', [['A', 165, 0, 1], ['C', 165, 3.77, -1]]], ['Depois de rolar', [['A', 165, 0, 1], ['C', 170, 3.77 - 6 + 3.6, -1]]]]),
+  'rolagem': curva('Rolar para cima e para frente muda o teto', passo(155, 185, 5), [['Call 165', [['A', 165, 0, 1], ['C', 165, 3.77, -1]]], ['Depois de rolar', [['A', 165, 0, 1], ['C', 170, 3.77 - 6 + 3.6, -1]]]], { nota: 'Números do exemplo, não são dados reais' }),
 
   'perdas-seguidas': { tipo: 'linhas', t: 'Arriscar 1% por operação aguenta uma sequência ruim', x: ['0', '2', '4', '6', '8', '10'], s: [['1% por vez', 0.01], ['5% por vez', 0.05], ['20% por vez', 0.2]].map(([n, f]) => [n, [0, 2, 4, 6, 8, 10].map((k) => 10000 * (1 - f) ** k)]), un: 'R$', zero: 1 },
   'custo-premio': { tipo: 'barras', t: 'A distância entre compra e venda pesa mais no prêmio pequeno', x: ['165', '170', '175', '180'], s: [['Perda na ida e volta', [0.01 / 3.78, 0.02 / 1.59, 0.12 / 0.6, 0.04 / 0.2].map((v) => v * 100)]], un: '% do prêmio', fonte: 'B3, ofertas de fechamento das calls de BOVA11 de 15/01/2027 em 21/12/2026' },

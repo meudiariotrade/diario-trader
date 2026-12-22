@@ -41,3 +41,5 @@ module.exports = {
   'ggbr-faixa': bar('Gerdau: a margem escolhida decide o resultado', ['Margem 8%', '10,7%', '14%'], [['WACC 12%', [13.63, 19.63, 26.79]], ['WACC 14%', [9.73, 14.4, 19.97]]], { un: 'R$', n: [[24.49, 'Preço atual']] }),
   'lucros-comparados': lin('Lucro em dez anos: tendência na WEG, ciclo na Gerdau', A10, [['WEG', [1.13, 1.14, 1.34, 1.63, 2.4, 3.66, 4.27, 5.87, 6.32, 6.78]], ['Gerdau', [-2.89, -0.34, 2.33, 1.22, 2.39, 15.56, 11.48, 7.54, 4.6, 1.42]]], { un: 'R$ bi', fonte: 'CVM', zero: 1 }),
 };
+
+for (const k of ['weg-cenarios', 'weg-exigido', 'ggbr-faixa']) module.exports[k].nota = 'Estimativa com as premissas do texto. Não é recomendação';
