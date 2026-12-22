@@ -1,15 +1,15 @@
 ## m1 | Prova do módulo 1 | Fundamentos e prêmio (capítulos 1 a 3)
-? Quem assume a obrigação numa opção?
-- O titular, porque pagou o prêmio
-* O lançador, quando a opção é exercida
-- Os dois, na mesma medida
-- A corretora
-! O titular tem o direito. O lançador recebe o prêmio e fica obrigado.
+? O valor no tempo de uma call dentro do dinheiro, sem proventos, é formado por:
+- Juros do prêmio pago e nada mais
+* Juros sobre o exercício mais o preço da put
+- Corretagem mais a distância entre as ofertas
+- O dobro do preço da put de mesmo exercício
+! Sai da paridade. É o que se joga fora ao exercer antes da hora.
 ? O que o código PETRM45 indica?
 - Call de janeiro com exercício 45
 - Put de dezembro com exercício 45
 * Put de PETR4 com vencimento em janeiro
-- Call semanal de PETR4
+- Call semanal de PETR4, da quarta semana do mês
 ! M é put de janeiro. O número não é necessariamente o exercício.
 ? Uma put de exercício 50 custa 2 e o ativo termina a 45. Qual é o resultado do comprador?
 * Ganho de 3 por unidade
@@ -33,7 +33,7 @@
 - O prêmio médio das duas
 - O exercício menos o preço do ativo
 * O preço do ativo menos o valor presente do exercício
-- Zero quando os juros são positivos
+- Zero, sempre que os juros forem positivos e o prazo curto
 ! C − P = S − E × fator de desconto.
 ## m2 | Prova do módulo 2 | Volatilidade, modelo e gregas (capítulos 4 a 6)
 ? Desvio diário de 2% corresponde a que volatilidade anual, com 252 pregões?
@@ -42,12 +42,12 @@
 - Cerca de 8%
 - Cerca de 2%
 ! 2% × 15,87 = 31,7%.
-? O que é a volatilidade implícita?
-- A média dos retornos passados
-- A garantia de quanto o ativo vai andar
-- O desvio das opções em um dia
-* A volatilidade que faz o modelo devolver o preço da tela
-! É o prêmio escrito em outra unidade.
+? Call e put europeias, mesmo exercício e vencimento, mostram implícitas bem diferentes. O que checar primeiro?
+- Se a ação vai subir ou cair até o vencimento
+- Qual das duas teve mais negócios no mês passado
+- Se a histórica de 252 pregões ficou acima das duas
+* Se o preço do ativo e os juros da conta estão certos
+! A paridade obriga as duas a ter a mesma implícita. Diferença grande costuma ser entrada errada.
 ? Numa árvore com ação a 40, finais 44 e 36 e call de exercício 41, qual é o delta?
 - 0,55
 * 0,375
@@ -103,12 +103,12 @@
 - 160 e 170
 - 161,70 e 168,30
 ! Exercício menos e mais o custo total.
-? O que mais ajuda uma borboleta comprada?
-- Disparada do ativo
-- Queda forte do ativo
-* Preço perto do exercício do meio no vencimento
-- Grande alta da volatilidade perto do fim
-! O ganho máximo está no exercício do meio.
+? Boi: vende 1 call 165 e compra 2 calls 170. Qual é o pior preço final?
+- 160
+- 165
+* 170
+- 185
+! Em 170 a vendida custa 5 e as compradas ainda não valem nada.
 ## m4 | Prova do módulo 4 | Proteção, gestão e regras (capítulos 10 a 12)
 ? Ação a 41,57, put 39,98 comprada a 0,54. Qual é a perda máxima por ação?
 - 0,54
@@ -116,17 +116,17 @@
 - 39,44
 * 2,13
 ! 41,57 − 39,98 + 0,54.
-? No colar, o que se entrega para baratear a put?
-* A alta acima do exercício da call
-- A queda até o exercício da put
-- Os proventos da ação
-- O direito de vender as ações
-! A call vendida cria o teto.
+? Carteira com beta 1,25 e perda aceita de 5%. A proteção deve começar em que queda do índice?
+* 4%
+- 5%
+- 6,25%
+- 1,25%
+! 5% ÷ 1,25. A carteira cai mais que o índice, então o seguro começa antes.
 ? Ao rolar uma call vendida que subiu de preço:
 - O prejuízo desaparece
 - Só a posição nova entra no imposto
 * A perda da primeira é realizada e nasce uma obrigação nova
-- O exercício da antiga continua valendo
+- O exercício da antiga continua valendo até o vencimento original
 ! São duas operações separadas.
 ? O que a B3 faz no vencimento com uma opção dentro do dinheiro, sem pedido do titular?
 - Cancela e devolve o prêmio
@@ -207,12 +207,12 @@
 * Deixar você com ações compradas ou vendidas
 - Devolver o prêmio
 ! Uma perna é exercida e a outra não.
-? Qual série é mais arriscada para entrar e sair?
-- A de muitos negócios e ofertas próximas
-- A call no dinheiro mais negociada
-- A put de exercício redondo com livro cheio
-* A que tem poucos negócios e compra longe da venda
-! A distância entre ofertas é custo certo.
+? Você vendeu a put 53,39 a 0,52 e foi exercido. Qual é o custo de cada ação comprada?
+- 53,91
+- 53,39
+- 0,52
+* 52,87
+! O prêmio recebido abate o preço de exercício.
 ? No plano para começar, o que vem antes de usar dinheiro?
 * Vinte operações anotadas no papel
 - Vender puts para juntar capital
