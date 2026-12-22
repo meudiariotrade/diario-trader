@@ -206,8 +206,12 @@ async function cenario(tipo, nome, opcoes, t) {
     /* Recarregar o app: as duas análises continuam salvas no aparelho e voltam por agente. */
     await abrirTecnico(page, base);
     await page.evaluate(() => document.querySelector('[data-mv-modo="classico"]')?.click());
-    await page.locator('#tech-tv-bar [data-aia-abrir]').click();
-    await page.locator('#aia-menu [data-aia-agente="aurea"]').click();
+    /* v1684: logo após recarregar, a barra do Técnico ainda pode ser redesenhada e engolir o clique. */
+    const opcao = page.locator('#aia-menu [data-aia-agente="aurea"]');
+    await expect(async () => {
+      if (!(await opcao.isVisible())) await page.locator('#tech-tv-bar [data-aia-abrir]').click({ timeout: 3000 });
+      await opcao.click({ timeout: 2000 });
+    }).toPass({ timeout: 30000 });
     await expect.poll(() => page.evaluate(() => window.DiarioAnalistaIA._st.analise?.agente + ':' + window.DiarioAnalistaIA._st.analise?.marcas.map((m) => m.id).join(',')), { timeout: 20000 }).toBe('aurea:' + idsAur);
     assert.equal(await page.evaluate(() => window.DiarioAnalistaIA._st.analises.livermore?.marcas.map((m) => m.id).join(',')), idsLiv, 'a análise do Livermore também volta depois de recarregar');
     const hist = await page.evaluate(() => window.DiarioAnalistaIA._st.historico.map((r) => r.agente).sort().join(','));
