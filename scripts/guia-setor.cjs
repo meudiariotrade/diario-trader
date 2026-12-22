@@ -115,7 +115,8 @@ function empresaSec(f, id) {
   return Object.keys(a).length >= 2 ? { moeda, fim: usados[anos.at(-1)], a } : null;
 }
 async function eua(adv, antigo) {
-  const sec = ler('sec-fundamentos.json')?.tickers || {}, out = {}; let borda = false, falhas = 0;
+  /* Exxon trocou de registro em 2026: os balanços anteriores seguem no código antigo. */
+  const sec = { XOM: { cik: '0000034088', sic: '2911' }, ...(ler('sec-fundamentos.json')?.tickers || {}) }, out = {}; let borda = false, falhas = 0;
   for (const [tk, x] of Object.entries(sec)) { if (!x.cik) continue; const id = M.setorDe({ ticker: tk, mercado: 'US', sic: x.sic });
     try { let f; if (!borda) { try { f = (await json('https://data.sec.gov/api/xbrl/companyfacts/CIK' + x.cik + '.json', UA, 2))?.facts; } catch (e) { if (e.status === 403) { borda = true; adv.push('SEC direta recusou; usando a borda'); } else throw e; } }
       if (borda) f = (await json('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/sec-xbrl?cik=' + x.cik, UA, 2))?.facts;
@@ -145,7 +146,7 @@ async function main() {
   const br = await brasil(adv, br0), us = await eua(adv, us0?.tickers);
   if (Object.keys(br.empresas).length < 150) throw Error('Brasil incompleto'); if (Object.keys(us).length < 300) throw Error('EUA incompleto: ' + Object.keys(us).length);
   grava('guia-setor-br.json', { versao: 1, gerado_em: agora, fontes, unidade: 'milhões de reais', advertencias: adv, ...br }); grava('guia-setor-eua.json', { versao: 1, gerado_em: agora, fontes: 'SEC EDGAR XBRL (10-K e 20-F)', unidade: 'milhões da moeda do balanço', tickers: us });
-  const sb = {}, su = {}; for (const [t, c] of Object.entries(br.tickers)) { const e = br.empresas[c]; if (!e) continue; const s = M.selo(e.g, e); sb[t] = { g: e.g, ...(s ? { s } : {}) }; } for (const [t, e] of Object.entries(us)) { const s = M.selo(e.g, e); su[t] = { g: e.g, ...(s ? { s } : {}) }; }
+  const sb = {}, su = {}; for (const [t, c] of Object.entries(br.tickers)) { const e = br.empresas[c]; if (!e) continue; const s = M.selo(e.g, e, t); sb[t] = { g: e.g, ...(s ? { s } : {}) }; } for (const [t, e] of Object.entries(us)) { const s = M.selo(e.g, e, t); su[t] = { g: e.g, ...(s ? { s } : {}) }; }
   grava('guia-setor-selos.json', { versao: 1, gerado_em: agora, br: sb, us: su });
   const con = (o) => { const r = {}; for (const x of Object.values(o)) { const k = x.g + ':' + (x.s?.t || '-'); r[k] = (r[k] || 0) + 1; } return JSON.stringify(r); }; console.log('selos BR', con(sb)); console.log('selos EUA', con(su)); console.log('avisos', JSON.stringify(adv));
   if (process.env.GUIA_LOG) for (const [t, e] of [['ITUB4', br.empresas[br.tickers.ITUB4]], ['PSSA3', br.empresas[br.tickers.PSSA3]], ['BBSE3', br.empresas[br.tickers.BBSE3]], ['JPM', us.JPM], ['CB', us.CB], ['O', us.O]]) { const u = Object.keys(e?.a || {}).at(-1); console.log(t, u, JSON.stringify(e?.a[u]), JSON.stringify(e?.bacen), JSON.stringify(e?.susep)); }

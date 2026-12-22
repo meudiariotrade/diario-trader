@@ -2376,11 +2376,11 @@ try {
       const feitos = temas.filter((x) => prog[x.id]).length;
       return `<section class="fa-curso" aria-label="Curso Economia do Zero"><div><small>Curso</small><b>Economia do Zero</b><p>Juros, inflação, câmbio e fundamentos em linguagem direta${temas.length ? ` · ${feitos} de ${temas.length} temas` : ""}.</p></div><button type="button" class="fa-curso-btn" data-dt397-view="econ">Abrir curso</button></section>`;
     }
-    /* v1670: Vitrine de todos os 13 cursos (69 aulas) direto em Aulas, com capas editoriais e progresso real. */
+    /* v1670: Vitrine de todos os 14 cursos (77 aulas) direto em Aulas, com capas editoriais e progresso real. */
     function cursosAcademia1670() {
       const A = tenta598(() => window.DiarioAcademiaMercado, null);
       if (!A || !Array.isArray(A.trilhas) || !A.trilhas.length) return "";
-      const CAPS = new Set(["risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action"]);
+      const CAPS = new Set(["risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action", "setores"]);
       const PAL = {
         tecnica: ["#0f2942", "#1d4ed8", "AT"],
         price_action: ["#1e1b4b", "#4f46e5", "PA"],
@@ -2388,6 +2388,7 @@ try {
         mercado: ["#1f2937", "#475569", "MF"],
         fundamentos: ["#1c1917", "#b45309", "AF"],
         valuation: ["#2c1810", "#d97706", "VL"],
+        setores: ["#14342b", "#15803d", "SE"],
         investimentos: ["#0d3b38", "#0f766e", "IN"],
         intermercados: ["#172554", "#0284c7", "IM"],
         risco: ["#3b0f1c", "#be123c", "GR"],
@@ -2398,7 +2399,7 @@ try {
       };
       const GRUPOS = [
         ["Análise Técnica & Leitura de Mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
-        ["Fundamentos, Valuation & Alocação", ["fundamentos", "valuation", "investimentos", "intermercados"]],
+        ["Fundamentos, Valuation & Alocação", ["fundamentos", "setores", "valuation", "investimentos", "intermercados"]],
         ["Risco, Opções, Quant & Commodities", ["risco", "opcoes", "quant", "psicologia", "universidade_commodities"]],
       ];
       const owner = tenta598(() => (typeof SESS !== "undefined" && SESS?.uid) || "local", "local");
@@ -2450,7 +2451,7 @@ try {
           .fa-cv-bar{display:block;height:4px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden;margin-top:2px}
           .fa-cv-bar em{display:block;height:100%;background:linear-gradient(90deg,#d97706,#f59e0b);border-radius:999px}
         </style>
-        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 25 capítulos completos</small></div>
+        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 33 capítulos completos</small></div>
         ${secs}
       </section>`;
     }
