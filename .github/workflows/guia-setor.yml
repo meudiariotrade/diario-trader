@@ -2,18 +2,39 @@ name: Guia por setor (CVM, Bacen, SUSEP e SEC)
 on:
   push:
     paths:
-      - scripts/sonda-setor.cjs
       - scripts/guia-setor.cjs
+      - src/analysis/guia-setor-motor-v1685.js
       - .github/workflows/guia-setor.yml
+  schedule:
+    - cron: '20 7 * * 0'
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: guia-setor-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   guia:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node scripts/sonda-setor.cjs
+      - name: Coletar dados públicos por setor, sem Supabase
+        run: node --max-old-space-size=6000 scripts/guia-setor.cjs
+        env:
+          GUIA_LOG: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
+      - name: Versionar somente dados públicos
+        shell: bash
+        run: |
+          git add dados-publicos/guia-setor-*.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados(guia por setor): 10 anos por empresa, calote, sinistros e selos"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
