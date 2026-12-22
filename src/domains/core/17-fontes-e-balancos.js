@@ -17063,6 +17063,8 @@ Validação do app: atenção a ` +
                   v: Q === "US" ? R.q * R.pa : R.v,
                   lu: Q === "US" ? R.q * R.pa - R.c : R.lu,
                   pc: R.pc,
+                  peso: R.peso, // v1696: % da carteira inteira, em reais
+                  setor: R.setor,
                 })),
               ie = h()
                 .filter((R) => R.tp === "P" && (R.mk === "US") == (Q === "US"))

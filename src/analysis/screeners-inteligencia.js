@@ -567,6 +567,9 @@
    /\b(petroleo|gas|biocombust|mineracao|siderurgia|metalurgia|papel e celulose|celulose|quimico|petroquim|frigorifico|carnes|acucar|etanol|agronegocio|materiais basicos|basic materials|energy|oil|mining|steel)\b/i.test(txt))
    return SECTOR_PROFILES.commodities_ciclicas;
 
+  // v1696: Taurus vem da fonte como "Electronic Technology", mas fabrica armas.
+  if(/^tasa/i.test(tk))return SECTOR_PROFILES.industria_bens_capital;
+
   if(/^(tots|lwsa|pos|posi|intb|cash|mosa|meli|stne|pags|aapl|msft|nvda|goog|googl|meta|crm|orcl|adbe|now|snow|pltr|amd|avgo|intc|tsm)/i.test(tk)||
    /\b(tecnologia|software|saas|semicondutor|semiconductor|tecnologia da informacao|information technology|technology|cloud|internet|fintech|meios de pagamento)\b/i.test(txt))
    return SECTOR_PROFILES.tech_software;
@@ -585,6 +588,7 @@
  function lerMacro(m){try{const o=typeof m==='function'?m():m;return o&&typeof o==='object'?o:{}}catch{return {}}}
  function sectorRiskAssessment(row={},macro={}){
   const prof=sectorProfile(row);
+  const n1=v=>{const t=v.toFixed(1);return (t==='-0.0'?'0.0':t).replace('.',',')},n0=v=>v.toFixed(0);
   const num=k=>{
    const raw=row?.[k];
    return raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw))?Number(raw):null;
@@ -606,46 +610,48 @@
 
   // 1) Trava de alavancagem por setor (régua dura)
   if(prof.limiteDivida!==null&&dl!==null&&dl>prof.limiteDivida){
-   flags.push('Alavancagem acima do limite do setor '+prof.nome+' (DL/EBITDA '+dl.toFixed(1)+'x > '+prof.limiteDivida.toFixed(1)+'x).');
+   flags.push('Alavancagem acima do limite do setor '+prof.nome+' (DL/EBITDA '+n1(dl)+'x > '+n1(prof.limiteDivida)+'x).');
    trapScore+=prof.riscoNivel>=3?28:18;
-   trapMotivos.push('dívida acima do teto setorial ('+dl.toFixed(1)+'x)');
+   trapMotivos.push('dívida acima do teto setorial ('+n1(dl)+'x)');
   }
 
   // 2) Exigência de geração de caixa real
   if(prof.exigeFcfPositivo&&fcf!==null&&fcf<=0){
-   flags.push('Fluxo de caixa livre não positivo ('+fcf.toFixed(1)+'%) em setor que exige geração de caixa real.');
+   flags.push('Fluxo de caixa livre não positivo ('+n1(fcf)+'%) em setor que exige geração de caixa real.');
    trapScore+=22;
-   trapMotivos.push('FCF negativo/zerado ('+fcf.toFixed(1)+'%)');
+   trapMotivos.push('FCF negativo/zerado ('+n1(fcf)+'%)');
   }
 
   // 3) Margem comprimida em setor de alto risco
   if(prof.riscoNivel>=4&&ml!==null&&ml<5){
-   flags.push('Margem líquida apertada ('+ml.toFixed(1)+'%) em setor de '+prof.riscoRotulo.toLowerCase()+'.');
+   flags.push('Margem líquida apertada ('+n1(ml)+'%) em setor de '+prof.riscoRotulo.toLowerCase()+'.');
    trapScore+=18;
-   trapMotivos.push('margem comprimida ('+ml.toFixed(1)+'%)');
+   trapMotivos.push('margem comprimida ('+n1(ml)+'%)');
   }
 
   // 4) Alerta de ciclo em commodities
   if(prof.alertaCiclo&&prof.id==='commodities_ciclicas'&&pl!==null&&pl>0&&pl<6){
-   flags.push('Atenção ao ciclo: P/L muito comprimido ('+pl.toFixed(1)+'x) em commodity pode sinalizar topo de lucros.');
+   flags.push('Atenção ao ciclo: P/L muito comprimido ('+n1(pl)+'x) em commodity pode sinalizar topo de lucros.');
    trapScore+=14;
-   trapMotivos.push('possível pico de ciclo em commodity (P/L '+pl.toFixed(1)+'x)');
+   trapMotivos.push('possível pico de ciclo em commodity (P/L '+n1(pl)+'x)');
   }
 
   // 5) Deterioração operacional + múltiplo baixo = clássico Value Trap
   const lucroCaindo=(g1!==null&&g1<-10)||(cagr3!==null&&cagr3<-5);
   if(lucroCaindo){
-   flags.push('Deterioração de lucros detectada ('+(g1!==null?'1A '+g1.toFixed(0)+'%':'CAGR 3A '+cagr3.toFixed(0)+'%')+').');
+   // v1696: mostra o número que disparou o aviso (antes saía "1A 199%" quando quem caía era a média de 3 anos).
+   const caiu1=g1!==null&&g1<-10;
+   flags.push(caiu1?'Lucro caiu '+n0(-g1)+'% no último ano.':'Lucro abaixo do de 3 anos atrás (média de '+n0(cagr3)+'% ao ano)'+(g1!==null&&g1>0?', apesar da alta de '+n0(g1)+'% no último ano':'')+'.');
    trapScore+=22;
-   trapMotivos.push('lucro em contração');
+   trapMotivos.push(caiu1?'lucro em queda':'lucro menor que o de 3 anos atrás');
   }
   if(pl!==null&&pl>0&&pl<9&&(lucroCaindo||(mm200!==null&&mm200<-10))){
    trapScore+=16;
-   trapMotivos.push('múltiplo barato (P/L '+pl.toFixed(1)+'x) com tendência/lucro fracos');
+   trapMotivos.push('múltiplo barato (P/L '+n1(pl)+'x) com tendência/lucro fracos');
   }
   if(mm200!==null&&mm200<-12&&(mom===null||mom<-10)){
    trapScore+=14;
-   trapMotivos.push('preço '+mm200.toFixed(0)+'% abaixo da MM200');
+   trapMotivos.push('preço '+n0(mm200)+'% abaixo da MM200');
   }
   if(prof.riscoNivel>=4)trapScore+=12;
 

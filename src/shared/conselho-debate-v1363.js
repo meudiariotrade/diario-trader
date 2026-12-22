@@ -217,7 +217,8 @@
     let carteiraPos = [];
     try {
       const calc = typeof w.carCalc === 'function' ? w.carCalc() : null;
-      carteiraPos = [...(calc?.BR?.pos || []), ...(calc?.US?.pos || [])];
+      // v1696: com o setor da mesma base do Research; antes o limite por setor nunca disparava.
+      carteiraPos = w.DiarioAnalisesPlus?.carteiraSetores?.(calc) || [...(calc?.BR?.pos || []), ...(calc?.US?.pos || [])];
     } catch (_) {}
     let trades = [];
     try {

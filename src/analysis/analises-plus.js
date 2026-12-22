@@ -427,7 +427,7 @@ function aplicaProfit(){
  let vivos=0,fechados=0;
  for(const r of st.rows.rows){
   // Restaurar sempre o preço do snapshot em vez de perpetuar um overlay antigo.
-  if(!r._base1651)r._base1651={pl:r.pl,pvp:r.pvp,dy:r.dy,cap:r.cap,ev:r.ev_ebitda};
+  if(!r._base1651)r._base1651={pl:r.pl,pvp:r.pvp,dy:r.dy,cap:r.cap,ev:r.ev_ebitda,mm200:r.mm200};
   r.preco=N(r.raw?.preco_referencia);
   r.d1=null;r.profit=0;r.profitFechado=0;r.precoEm=null;r.precoFonte='Screener';
   if(D?.preco){
@@ -456,6 +456,8 @@ function aplicaProfit(){
   }
   // v1652: múltiplos refeitos pela regra central (DiarioDados.multiplos, com os mesmos LIMITES de todas as telas).
   const p0=N(r.raw?.preco_referencia),b=r._base1651;
+  // v1696: a distância da média de 200 também anda com o preço; a média da coleta não muda durante o dia.
+  r.mm200=b.mm200!=null&&p0>0&&r.preco>0?((1+b.mm200/100)*(r.preco/p0)-1)*100:b.mm200;
   const m=D?.multiplos?D.multiplos({preco_base1652:p0,pl:b.pl,pvp:b.pvp,dividend_yield:b.dy,valor_mercado_brl:b.cap,ev_ebitda:b.ev},r.preco):null;
   if(m){r.pl=m.pl;r.pvp=m.pvp;r.dy=m.dy;r.cap=m.cap;r.ev_ebitda=m.ev_ebitda}
   else if(p0>0&&r.preco>0){const f=r.preco/p0;r.pl=b.pl!=null?b.pl*f:b.pl;r.pvp=b.pvp!=null?b.pvp*f:b.pvp;r.dy=b.dy!=null?b.dy/f:b.dy;r.cap=b.cap!=null?b.cap*f:b.cap;r.ev_ebitda=b.ev}
@@ -2790,17 +2792,21 @@ function avaliarAtivo(tk){
    const SI=w.DiarioScreenersInteligencia,macro=w.DiarioMacroFiscal||{};
    const rg=SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,macro):(r.reguaDura||null);
    const prof=rg?.profile||r.setorPerfil||null;
-   const mg=r.justo&&r.preco?(r.justo/r.preco-1)*100:null;
+   const mg=r.justo&&r.preco?(r.justo/r.preco-1)*100:null; // potencial: só para os pontos
+   const ms=r.justo>0&&r.preco>0?(r.justo-r.preco)/r.justo*100:null; // v1696: margem de segurança, a mesma conta do PDF
+   const acima=ms!=null&&ms<0?(r.preco/r.justo-1)*100:null;
+   // v1696: com prejuízo (ROE negativo) o P/L da coleta é de outro período e não vale.
+   const pl=r.roe!=null&&r.roe<0?null:r.pl;
    const minMg=prof?.margemSegurancaMin??15;
    const limDiv=prof?prof.limiteDivida:3.5;
    let gPts=0;const gFatos=[];
    if(prof)gFatos.push(prof.nome+' · '+prof.riscoRotulo);
    if(r.nota!=null){gFatos.push('Nota '+fmt(r.nota,2)+'/4'+(r.notaSetor!=null?' (Setor '+fmt(r.notaSetor,1)+'/4)':''));gPts+=r.nota>=2.6?2:r.nota>=1.8?1:-1}
-   if(r.pl>0){gFatos.push('P/L '+fmt(r.pl,1)+'x'+(r.descontoPLSetorPct!=null?' ('+(r.descontoPLSetorPct<=0?'':'+')+fmt(r.descontoPLSetorPct,0)+'% vs setor)':''));gPts+=r.pl<=12?1:r.pl>25?-1:0}
+   if(pl>0){gFatos.push('P/L '+fmt(pl,1)+'x'+(r.descontoPLSetorPct!=null?' ('+(r.descontoPLSetorPct<=0?'':'+')+fmt(r.descontoPLSetorPct,0)+'% vs setor)':''));gPts+=pl<=12?1:pl>25?-1:0}
    if(r.justifiedPB!=null){gFatos.push('P/VP justo '+fmt(r.justifiedPB,2)+'x (Ke '+fmt(r.keNominalPct||17,1)+'%)');if(r.pvp>0&&r.pvp<=r.justifiedPB)gPts+=1}
    if(r.roe!=null){gFatos.push('ROE '+pct(r.roe));gPts+=r.roe>=15?1:r.roe<8?-1:0}
    if(r.dy>0){gFatos.push('DY '+pct(r.dy));if(r.dy>=6)gPts+=1}
-   if(mg!=null){gFatos.push((mg>=0?'Margem +':'Acima do justo ')+fmt(Math.abs(mg),0)+'%');gPts+=mg>=minMg?1:mg<-20?-1:0}
+   if(mg!=null){gFatos.push(ms>=0?'Margem de segurança '+fmt(ms,1)+'%':'Preço '+fmt(acima,0)+'% acima do justo');gPts+=mg>=minMg?1:mg<-20?-1:0}
    if(r.div_liq_ebitda!=null&&limDiv!=null){gFatos.push('DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x (teto '+fmt(limDiv,1)+'x)');if(r.div_liq_ebitda>limDiv)gPts-=2}
    const ins=w.DiarioInsidersCache?.porTicker?.[r.ticker]||null;
    if(ins&&Math.abs(ins.liquido)>=1e6){
@@ -2812,7 +2818,8 @@ function avaliarAtivo(tk){
    if(r.mm200!=null){lFatos.push('MM200 '+sinal(r.mm200,1));lPts+=r.mm200>0&&r.mm200<25?1:r.mm200<=-8||r.mm200>=30?-1:0}
    if(r.momentum!=null){lFatos.push('Momentum '+sinal(r.momentum,1));lPts+=r.momentum>2?1:r.momentum<-10?-1:0}
    if(r.rsi!=null){lFatos.push('RSI '+fmt(r.rsi,0));lPts+=r.rsi>=45&&r.rsi<=68?1:r.rsi>=72||r.rsi<=30?-1:0}
-   const lVer=lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro';
+   // v1696: abaixo da média de 200 a tendência longa ainda é de baixa; o máximo é Neutro.
+   const lVer=lPts>=2&&!(r.mm200<0)?'Favorável':lPts<=-1?'Cautela':'Neutro';
    const riscos=[];
    if(ins&&ins.liquido<=-2e6)riscos.push('Venda líquida relevante de insiders (CVM 44 · '+ins.mes+'): '+cmp(Math.abs(ins.liquido))+' — checar motivação.');
    const vtMot=(rg?.valueTrap?.motivos||rg?.valueTrap?.sinais||[]).slice(0,2);
@@ -2820,7 +2827,7 @@ function avaliarAtivo(tk){
    else if(rg?.valueTrap?.risco==='moderado')riscos.push('Atenção Value Trap'+(vtMot.length?': '+vtMot.join('; '):'')+'.');
    if(rg?.flags?.length)for(const fl of rg.flags.slice(0,2))riscos.push(fl);
    if(limDiv!=null&&r.div_liq_ebitda!=null&&r.div_liq_ebitda>limDiv&&!riscos.some(x=>/DL\/EBITDA|alavancagem/i.test(x)))riscos.push('Alavancagem alta (DL/EBITDA '+fmt(r.div_liq_ebitda,1)+'x > teto '+fmt(limDiv,1)+'x) pressiona em juros elevados.');
-   if(mg!=null&&mg<-15)riscos.push('Negocia '+fmt(Math.abs(mg),0)+'% acima do justo médio — margem de segurança comprimida.');
+   if(mg!=null&&mg<-15)riscos.push('Negocia '+fmt(acima,0)+'% acima do justo médio — margem de segurança comprimida.');
    if(r.momentum!=null&&r.momentum<-10)riscos.push('Queda recente ('+sinal(r.momentum,0)+') pode esconder deterioração operacional ("faca caindo").');
    if(r.rsi!=null&&r.rsi>=70)riscos.push('RSI esticado ('+fmt(r.rsi,0)+') aumenta risco de realização no curto prazo.');
    if(r.liquidez!=null&&r.liquidez<5e5)riscos.push('Liquidez diária reduzida pode dificultar saída sem spread.');
@@ -2834,7 +2841,7 @@ function avaliarAtivo(tk){
     definir:riscos[0],
     prevenir:r.mm200!=null&&r.mm200<0?'Aguardar retomada da tendência ou entrar com posição fracionada e stop técnico definido.':'Definir stop/invalidação antes da entrada e limitar o peso na carteira.',
     reparar:'Se a tese ou suporte quebrar, encerrar sem fazer preço médio para trás e revisar o diário antes do próximo aporte.',
-    inacao:mg!=null&&mg>15?'Custo da inação: ficar paralisado pode fazer perder uma margem de segurança de '+fmt(mg,0)+'% — se o risco é temporário e limitado, teste com mão pequena.':'Evitar negação otimista: só aja com assimetria clara entre ganho provável e perda limitada.'
+    inacao:mg!=null&&mg>15?'Custo da inação: ficar paralisado pode fazer perder uma margem de segurança de '+fmt(ms,0)+'% — se o risco é temporário e limitado, teste com mão pequena.':'Evitar negação otimista: só aja com assimetria clara entre ganho provável e perda limitada.'
    };
    const rawPdf={
     ...(r.raw||{}),
@@ -2842,14 +2849,16 @@ function avaliarAtivo(tk){
     setor:r.setor||r.raw?.setor||r.raw?.sector||'',
     preco_referencia:r.preco??r.raw?.preco_referencia??null,
     // v1652: múltiplos já refeitos pelo preço único; null (além dos LIMITES) não volta para o valor bruto do retrato.
-    pl:r.pl!==undefined?r.pl:r.raw?.pl??null,pvp:r.pvp!==undefined?r.pvp:r.raw?.pvp??null,ev_ebitda:r.ev_ebitda!==undefined?r.ev_ebitda:r.raw?.ev_ebitda??null,
+    pl:r.roe!=null&&r.roe<0?null:r.pl!==undefined?r.pl:r.raw?.pl??null,pvp:r.pvp!==undefined?r.pvp:r.raw?.pvp??null,ev_ebitda:r.ev_ebitda!==undefined?r.ev_ebitda:r.raw?.ev_ebitda??null,
     roe:r.roe??r.raw?.roe??null,roic:r.roic??r.raw?.roic??null,
     margem_liquida:r.margem_liquida??r.raw?.margem_liquida??null,
     dividend_yield:r.dy!==undefined?r.dy:r.raw?.dividend_yield??null,dy:r.dy!==undefined?r.dy:r.raw?.dy??null,
     div_liq_ebitda:r.div_liq_ebitda??r.raw?.div_liq_ebitda??r.raw?.divida_liquida_ebitda??null,
     fcf_yield:r.fcf_yield??r.raw?.fcf_yield??null,
     payout_implicito:r.payout??r.raw?.payout_implicito??null,
-    crescimento_receita_5a:r.raw?.crescimento_receita_5a??r.cagr3??r.g1??null,
+    crescimento_lucro_3a:r.cagr3??null, // v1696: nome certo; sem 3 anos comparáveis fica sem dado (antes caía no de 1 ano)
+    dist_mm200_pct:r.mm200??null,preco_em:r.precoEm||r.raw?.updated_at||null,preco_fonte:r.precoFonte||null,tecnicos_em:r.raw?.tecnicos_em||r.raw?.updated_at||null,
+    graham_pts:gPts,graham_veredito:gVer,livermore_pts:lPts,
     data_competencia_balanco:r.raw?.data_competencia_balanco||r.balanco||null,
     preco_justo:r.justo??r.raw?.preco_justo??null
    };
@@ -2874,7 +2883,7 @@ function avaliarAtivo(tk){
     rawPdf.evidencia_limitacoes=evidencia.limitacoes;
    }
    return {
-    raw:rawPdf,evidencia,ticker:r.ticker,empresa:r.empresa,setor:r.setor,setorPerfil:prof,reguaDura:rg,preco:r.preco,nota:r.nota,notaSetor:r.notaSetor,margem:mg,dy:r.dy,
+    raw:rawPdf,evidencia,ticker:r.ticker,empresa:r.empresa,setor:r.setor,setorPerfil:prof,reguaDura:rg,preco:r.preco,precoEm:r.precoEm||r.raw?.updated_at||null,precoFonte:r.precoFonte||null,tecnicoEm:r.raw?.tecnicos_em||null,nota:r.nota,notaSetor:r.notaSetor,margem:mg,dy:r.dy,
     graham:{veredito:gVer,pts:gPts,fatos:gFatos},
     livermore:{veredito:lVer,pts:lPts,fatos:lFatos},
     munger:{veredito:mVer,riscos:riscos.slice(0,4)},
@@ -2913,19 +2922,28 @@ function avaliarTecnico(tk){
  if(t.rsi!=null){lFatos.push('RSI '+fmt(t.rsi,0));lPts+=t.rsi>=45&&t.rsi<=68?1:t.rsi>=72||t.rsi<=30?-1:0}
  return {ticker:k,empresa:'',setor:'',preco:t.preco,moeda:t.moeda,soTecnico:true,
   graham:{veredito:'Sem dados',pts:null,fatos:['Fora da base de fundamentos dos Rankings: sem P/L, ROE e margem para comparar']},
-  livermore:{veredito:lPts>=2?'Favorável':lPts<=-1?'Cautela':'Neutro',pts:lPts,fatos:lFatos},munger:{veredito:'Sem dados',riscos:[]}};
+  livermore:{veredito:lPts>=2&&!(t.mm200<0)?'Favorável':lPts<=-1?'Cautela':'Neutro',pts:lPts,fatos:lFatos},munger:{veredito:'Sem dados',riscos:[]}};
 }
 function tickersBase(){return (st.rows?.rows||[]).map(r=>String(r.ticker||'').toUpperCase()).filter(Boolean).sort()}
 function estadoDuelo(tk){const k=String(tk||'').trim().toUpperCase(),t=tecCache.get(k);return t?t.estado:'carregando'}
+/* v1696: posições com peso (em % da carteira) e com o setor da mesma base do Duelo, para comparar maçã com maçã. */
+function carteiraSetores(calc){
+ let c=calc;try{c=c||(typeof w.carCalc==='function'?w.carCalc():null)}catch(_){c=null}
+ return [...(c?.BR?.pos||[]),...(c?.US?.pos||[])].map(p=>{const tk=String(p.tk||'').toUpperCase(),s=st.rows?.map?.get?.(tk)?.setor||st.usRows?.find?.(x=>String(x.ticker||'').toUpperCase()===tk)?.sector||p.setor||'';return {...p,setor:s}});
+}
+/** v1696: preço de agora dos ativos do Conselho, antes de mostrar ou de gerar o PDF. */
+function precosAgora(tks){const D=dd1652(),l=[...new Set((tks||[]).map(t=>String(t||'').trim().toUpperCase()).filter(Boolean))];if(!D?.garantirPrecos||!l.length||w.DIARIO_DEMO)return Promise.resolve(false);return Promise.resolve(D.garantirPrecos(l)).catch(()=>false)}
 function dueloAtivos(t1,t2){
  const a=avaliarAtivo(t1)||avaliarTecnico(t1),b=avaliarAtivo(t2)||avaliarTecnico(t2);
  if(!a||!b){const falta=[[t1,a],[t2,b]].filter(x=>!x[1]).map(([t])=>{const k=String(t||'').trim().toUpperCase(),h=tecCache.get(k);return {ticker:k,estado:h?h.estado:'carregando',motivo:h&&h.motivo||''}});return {pendente:falta}}
- const win=(x,y)=>x==null||y==null?'Sem comparação (falta fundamento)':x>y?a.ticker:y>x?b.ticker:'Empate';
+ // v1696: quem está em Cautela não leva vantagem; com os dois em Cautela não há vencedor.
+ const win=(x,y)=>{if(x?.pts==null||y?.pts==null)return 'Sem comparação (falta fundamento)';if(x.pts===y.pts)return 'Empate';const v=x.pts>y.pts?x:y;return v.veredito==='Cautela'?'Nenhum (os dois em cautela)':v===x?a.ticker:b.ticker};
  let mkNota='Compare peso setorial na sua Carteira antes de escolher.';
  try{
   const calc=typeof w.carCalc==='function'?w.carCalc():null;
-  const pos=[...(calc?.BR?.pos||[]),...(calc?.US?.pos||[])];
-  if(pos.length){
+  const pos=carteiraSetores(calc);
+  if(!pos.length)mkNota='Sua Carteira está vazia: cadastre as posições para comparar o peso por setor.';
+  else{
    const pesoSetor=sec=>pos.filter(p=>String(p.setor||'').toLowerCase()===String(sec||'').toLowerCase()).reduce((s,p)=>s+(Number(p.peso)||0),0);
    const pa=pesoSetor(a.setor),pb=pesoSetor(b.setor);
    const jaA=pos.some(p=>String(p.tk||'').toUpperCase()===a.ticker),jaB=pos.some(p=>String(p.tk||'').toUpperCase()===b.ticker);
@@ -2934,7 +2952,7 @@ function dueloAtivos(t1,t2){
    else mkNota='Ambos têm exposição parecida na sua carteira atual ('+fmt(pa,1)+'%).';
   }
  }catch(_){}
- return {a,b,vencedorGraham:win(a.graham.pts,b.graham.pts),vencedorLivermore:win(a.livermore.pts,b.livermore.pts),markowitz:mkNota};
+ return {a,b,vencedorGraham:win(a.graham,b.graham),vencedorLivermore:win(a.livermore,b.livermore),markowitz:mkNota};
 }
 async function garantirDados(){await carregar();return briefing()}
 
@@ -2996,7 +3014,7 @@ function precoJustoAtivo(tk){const r=st.rows?.map?.get(String(tk||'').toUpperCas
  const margemSeguranca=r.justo>0&&r.preco>0?((r.justo-r.preco)/r.justo)*100:null;
  return {graham:r.graham,bazin:r.bazin,gordon:r.gordon,proprio:r.proprio,precoJustoPB:r.precoJustoPB,justo:r.justo,preco:r.preco,
   upside,margemSeguranca,margem:margemSeguranca,motivoIndisponivel:r.motivoIndisponivel||null,periodo:r.valDin?.periodo||SI?.periodoIndicador?.(r,'justo')||'12M (TTM)',metodo:r.valDin?.metodoLabel||null}}
-w.DiarioAnalisesPlus={ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
+w.DiarioAnalisesPlus={ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,precosAgora,carteiraSetores,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
 /* v1525 — trazidos do Screener antigo (sem botão desde a v1520) para os Rankings, sem duplicar o que já existe aqui:
  * Top 10 auditado (só entra empresa com documento CVM/SEC, datas e linhagem conferidos) com PDF,
  * seleção de até 10 ativos para o PDF comparativo, lista de observação (★) e filtro de custódia.
