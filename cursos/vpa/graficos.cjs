@@ -37,7 +37,7 @@ module.exports = {
 
   'tend-didatica': { t: 'Ondas a favor e correções', p: [[0, 100], [8, 112], [13, 107], [23, 121], [28, 115], [38, 128], [43, 119], [50, 124], [58, 110]], m: [[8, 112, 'Onda 1', 1], [23, 121, 'Onda 2', 1], [38, 128, 'Onda 3', 1], [43, 119, 'Mudou'], [58, 110, 'Queda']] },
   'tend-itub': { b3: 'ITUB4', de: '20260102', ate: '20260331', t: 'ITUB4 em 2026: volume forte na alta não impediu a queda', m: [['20260129', 47.05, '29/01', 1], ['20260320', 41.2, '41,20']] },
-  'tend-estat': { tipo: 'barras', t: 'Em alta de 20 pregões: fechou mais alto depois, em %', x: ['5 pregões', '10 pregões'], s: [['Volume pró-alta', [56, 58]], ['Volume pró-queda', [56, 55]], ['Dia comum em alta', [50, 50]]], un: '%', fonte: 'B3, seis ativos, 2024 a 18/12/2026' },
+  'tend-estat': { tipo: 'barras', t: 'Em alta de 20 pregões: fechou mais alto depois, em %', x: ['5 pregões', '10 pregões'], s: [['Volume pró-alta', [56, 58]], ['Volume pró-queda', [56, 55]], ['Dia comum', [50, 50]]], un: '%', fonte: 'B3, seis ativos, 2024 a 18/12/2026' },
 
   'perfil-didatico': { tipo: 'barras', t: 'Perfil de volume: contratos por faixa de preço', x: ['10', '11', '12', '13', '14', '15', '16'], s: [['Volume', [40, 90, 180, 300, 210, 120, 60]]], un: 'mil' },
   'perfil-itub': { b3: 'ITUB4', de: '20260501', ate: '20260630', t: 'ITUB4 em maio e junho de 2026', n: [[41.35, 'Topo da área'], [40.13, 'Maior volume'], [38.92, 'Base da área']] },
