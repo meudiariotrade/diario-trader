@@ -21,6 +21,7 @@ Os números das seções são citados em comentários do código. Não renumere.
 | Servidos direto | `mercado.css`, `analises.css`, `tema-claro-v427.css`, `grafite-v1674.css`, `src/shared/*` | — |
 
 - Script novo entra em `src/index.html` **e** na lista `CORE` de `src/service-worker.js`. Depois: `node scripts/generate-bundles.cjs`.
+- **Dados públicos (v1687):** `dados-publicos/` não vai para o site. Peça pelo caminho relativo ou pelo GitHub; `DiarioNuvem.dadoPublico` troca o relativo. Arquivo novo em `src/` aberto só com `fetch` entra em `publication.manifest.json` (`tests/v1687-site-publicado.test.cjs` simula o site).
 - Ordem do CSS: `estilo-v560` → `mercado` → `analises` → `grafite-v1674` (o último vence). Estilo de Research/Teses se edita em `analises.css`.
 - Rotas: `DiarioRotas.navigate('home' | 'dia' | 'ops' | 'mercado' | 'analises' | 'carteiras' | 'estudos' | 'imposto' | 'mais' | 'term')`.
 
