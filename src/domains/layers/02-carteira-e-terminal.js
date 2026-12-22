@@ -2525,7 +2525,7 @@ try {
       </section>`;
     }
     /* v1689: trilha ou curso aberto a partir de Aulas continua marcado em Aulas; o curso traz o próprio cabeçalho. */
-    const trilhaAberta1689 = () => { const s = window.CentralPratica?._estado; return s && !s.material && s.secao === "academia" && s.academia?.trilha && s.academia.trilha !== "todos" ? s.academia.trilha : ""; };
+    const trilhaAberta1688 = () => { const s = window.CentralPratica?._estado; return s && !s.material && s.secao === "academia" && s.academia?.trilha && s.academia.trilha !== "todos" ? s.academia.trilha : ""; };
     function grupo596(v) {
       if (v === "estd" && trilhaAberta1688()) return "aul";
       return Object.keys(GRUPOS596).find((g) => GRUPOS596[g].includes(v)) || "est";
@@ -2965,7 +2965,7 @@ try {
         </section>` : ""}
       </section>`
           : "";
-      const tri1689 = w === "estd" ? trilhaAberta1688() : "";
+      const tri1688 = w === "estd" ? trilhaAberta1688() : "";
       const h2Est = w === "est" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
