@@ -9,11 +9,17 @@ const JSON_PATH = path.resolve(__dirname, '../dados-publicos/bancos-centrais-sco
 const TV_HDR = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' };
 /* Nome do evento no calendário. O BCE usa a taxa de depósito, a que vale para o mercado. */
 export const BCS = Object.freeze({
-  COPOM: { pais: 'BR', iso: '076', meta: 3, tol: 1.5, rx: /^(BCB )?Interest Rate Decision$/i },
-  FOMC: { pais: 'US', iso: '840', meta: 2, tol: 0.5, rx: /^(Fed )?Interest Rate Decision$/i },
-  BCE: { pais: 'EU', iso: 'XM', meta: 2, tol: 0.5, rx: /^(ECB )?Deposit Facility Rate$/i, rx2: /^(ECB )?Interest Rate Decision$/i },
-  BOE: { pais: 'GB', iso: '826', meta: 2, tol: 1, rx: /^(BoE )?Interest Rate Decision$/i },
-  BOJ: { pais: 'JP', iso: '392', meta: 2, tol: 0.5, rx: /^(BoJ )?Interest Rate Decision$/i },
+  COPOM: { pais: 'BR', iso: '076', meta: 3, tol: 1.5, rx: /^(BCB )?Interest Rate( Decision)?$/i },
+  FOMC: { pais: 'US', iso: '840', meta: 2, tol: 0.5, rx: /^(Fed )?Interest Rate( Decision)?$/i },
+  BCE: { pais: 'EU', iso: 'XM', meta: 2, tol: 0.5, rx: /^(ECB )?Deposit Facility Rate$/i, rx2: /^(ECB )?Interest Rate( Decision)?$/i },
+  BOE: { pais: 'GB', iso: '826', meta: 2, tol: 1, rx: /^(BoE )?Interest Rate( Decision)?$/i },
+  BOJ: { pais: 'JP', iso: '392', meta: 2, tol: 0.5, rx: /^(BoJ )?Interest Rate( Decision)?$/i },
+});
+/* Datas oficiais de 2027, para quando o calendário ainda não listou a reunião (BCE, Banco da Inglaterra e Banco do Japão). */
+export const DATAS_OFICIAIS = Object.freeze({
+  BCE: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-10', '2027-07-22', '2027-09-09', '2027-10-28', '2027-12-16'],
+  BOE: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-17', '2027-07-29', '2027-09-16', '2027-11-04', '2027-12-16'],
+  BOJ: ['2027-01-22', '2027-03-18', '2027-04-28', '2027-06-11', '2027-07-22', '2027-09-22', '2027-10-29', '2027-12-17'],
 });
 const nBr = (v, c = 2) => Number(v).toFixed(c).replace('.', ',').replace('-', '−'), perBr = (p) => (/^\d{4}-\d{2}$/.test(p || '') ? p.slice(5) + '/' + p.slice(0, 4) : p || '');
 const fin = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -45,7 +51,7 @@ export function leituraBanco(def, p, movPb = null) {
 /** Junta tudo para a próxima reunião de cada banco. */
 export function proximaReuniao(banco, { l = [], pais = null, juros = null, agora = new Date(), datas = [] }) {
   const def = BCS[banco], hj = agora.toISOString().slice(0, 10), ev = l.find((x) => x.veio == null && Date.parse(x.em) > agora.getTime() - 6 * 36e5), data = ev?.em.slice(0, 10) || datas.find((d) => d >= hj) || null; if (!data) return null;
-  const ultima = [...l].reverse().find((x) => x.veio != null), atual = ultima?.veio ?? ev?.antes ?? fin(pais?.juros?.v); let chances = null, mov = null, fonte = null;
+  const ultima = [...l].reverse().find((x) => x.veio != null), atual = ultima?.veio ?? ev?.antes ?? (banco === 'FOMC' ? fin(juros?.fed_prob?.faixa?.[1]) : null) ?? fin(pais?.juros?.v); let chances = null, mov = null, fonte = null;
   const pr = banco === 'COPOM' ? juros?.copom_prob?.reunioes?.find((r) => r.decisao === data) : banco === 'FOMC' ? juros?.fed_prob?.reunioes?.find((r) => r.decisao === data) : null;
   if (pr) { chances = (pr.cenarios || pr.chances || []).map((c) => ({ mov_pb: c.mov_pb, prob: c.prob })); mov = chances[0]?.mov_pb ?? null; fonte = banco === 'COPOM' ? 'Curva de DI da B3' : 'Futuros de fed funds (CBOT)'; }
   const cons = ev?.esperado != null && atual != null ? { taxa: ev.esperado, mov_pb: Math.round((ev.esperado - atual) * 100), fonte: 'Consenso de economistas (calendário do TradingView)' } : null;
@@ -171,9 +177,10 @@ async function main() {
     const { coletarJuros } = await import('../cloudflare/diario-noticias/juros.mjs'), { COPOM } = await import('../cloudflare/diario-noticias/juros.mjs'), { FOMC_DATAS } = await import('../cloudflare/diario-noticias/juros-decisoes-v1456.mjs');
     const [evs, juros] = await Promise.all([calendarioBcs(), coletarJuros().catch((e) => { console.log('juros:', e?.message || e); return null; })]);
     let paises = {}; try { paises = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../dados-publicos/macro-global.json'), 'utf8')).paises; } catch { /* segue sem os motivos */ }
-    const agora = new Date(), porBanco = {}, prox = {}; for (const [b, def] of Object.entries(BCS)) { porBanco[b] = evs ? decisoesDoBanco(evs, def) : []; prox[b] = proximaReuniao(b, { l: porBanco[b], pais: paises[def.iso], juros, agora, datas: b === 'COPOM' ? COPOM.map((r) => r[1]) : b === 'FOMC' ? FOMC_DATAS : [] }) || doc.proximas?.[b] || null; }
+    const agora = new Date(), porBanco = {}, prox = {}; for (const [b, def] of Object.entries(BCS)) { porBanco[b] = evs ? decisoesDoBanco(evs, def) : []; prox[b] = proximaReuniao(b, { l: porBanco[b], pais: paises[def.iso], juros, agora, datas: b === 'COPOM' ? COPOM.map((r) => r[1]) : b === 'FOMC' ? FOMC_DATAS : DATAS_OFICIAIS[b] || [] }) || doc.proximas?.[b] || null; }
     const h = Object.entries(porBanco).flatMap(([b, l]) => historicoConsenso(b, l)); if (h.length) doc.historico = h.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 80);
     doc.proximas = prox; doc.reunioes = travarAutomatico(doc.reunioes, prox, porBanco, agora);
+    for (const [b, def] of Object.entries(BCS)) if (evs && !porBanco[b].length) console.log(`[bc] ${b} sem evento. Títulos parecidos:`, [...new Set(evs.filter((e) => e.country === def.pais && /rate|selic|taxa/i.test(e.title || '')).map((e) => e.title))].slice(0, 12).join(' | '));
     for (const [b, p] of Object.entries(prox)) console.log(`[bc] ${b}: ${p ? `${p.data} · hoje ${p.taxa_atual}% · ${p.decisao || 'sem projeção ainda'} ${p.chance ?? ''} · ${p.fonte || ''}` : 'sem data'} · histórico ${(doc.historico || []).filter((x) => x.banco === b).length}`);
   } catch (e) { console.log('[bc] automático falhou:', e?.message || e); }
 

@@ -40,3 +40,9 @@ test('o placar publicado tem a carteira registrada em 11/12 e se mexe', () => {
 test('Fórmula Mágica só tira quem é banco ou seguradora de verdade', () => {
   assert.match(fs.readFileSync('src/analysis/analises-plus.js', 'utf8'), /typeof r\.isBanco==='boolean'\?r\.isBanco:\(?\/banc/);
 });
+test('Bancos centrais: aceita os dois nomes do evento, a faixa de cima do Fed e as datas oficiais', async () => {
+  const B = await import('../scripts/atualizar-bc-scorecard.mjs'), agora = new Date('2026-12-22T20:00:00Z');
+  const l = B.decisoesDoBanco([{ country: 'US', title: 'Interest Rate', date: '2026-12-09T19:00:00Z', actual: 4, forecast: 4, previous: 4 }], B.BCS.FOMC); assert.equal(l.length, 1); assert.equal(B.historicoConsenso('FOMC', l)[0].acertou, true);
+  const f = B.proximaReuniao('FOMC', { juros: { fed_prob: { faixa: [3.75, 4], reunioes: [] } }, pais: { juros: { v: 3.88 } }, agora, datas: ['2027-01-27'] }); assert.equal(f.taxa_atual, 4);
+  for (const [b, d] of [['BCE', '2027-02-04'], ['BOE', '2027-02-04'], ['BOJ', '2027-01-22']]) { const p = B.proximaReuniao(b, { agora, datas: B.DATAS_OFICIAIS[b] }); assert.equal(p.data, d); assert.equal(p.decisao, null); assert.equal(B.DATAS_OFICIAIS[b].length, 8); }
+});
