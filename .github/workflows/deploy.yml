@@ -127,7 +127,12 @@ jobs:
   quality:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
+    # v1696: a mesma suíte em 4 partes ao mesmo tempo (22 min viram perto de 7). Todas precisam passar.
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     permissions:
       contents: read
     steps:
@@ -140,7 +145,7 @@ jobs:
       - name: Preparar bundles para testes integrados
         run: npm run build
       - name: Testes integrados (suíte completa — bloqueia a publicação)
-        run: npm test
+        run: node --test --test-concurrency=1 --test-shard=${{ matrix.parte }}/4 tests/*.test.cjs test-*.cjs
   verify-edge:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
