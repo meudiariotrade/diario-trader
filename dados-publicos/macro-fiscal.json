@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-22T03:27:59.306Z",
+  "gerado_em": "2026-12-22T20:04:25.008Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -36,9 +36,9 @@
       "data": "01/11/2026"
     },
     "dolar_ptax": {
-      "valor": 5.6759,
-      "anterior": 5.6807,
-      "data": "21/12/2026"
+      "valor": 5.6635,
+      "anterior": 5.6759,
+      "data": "22/12/2026"
     },
     "ntnb_real": null,
     "juro_real_expost": 8.52,
@@ -407,19 +407,19 @@
       ],
       [
         "2026-12",
-        0.71
+        0.76
       ]
     ],
     "cdi_mensal_parcial": "2026-12"
   },
   "mundo": {
     "us_10y": {
-      "valor": 5.01,
-      "var_pct": 3.53
+      "valor": 5.02,
+      "var_pct": 2.47
     },
     "dxy": {
-      "valor": 106.27,
-      "var_pct": -0.33
+      "valor": 106.1,
+      "var_pct": 0.05
     },
     "divida_pib_ref": [
       {
@@ -445,22 +445,22 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-22T03:27:59.306Z",
+    "atualizado_em": "2026-12-22T20:04:25.008Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
         "id": "fed_rrp",
         "nivel": "estresse",
         "titulo": "Reverse Repo do Fed secou para US$ 0.3 bi",
-        "data": "2026-12-21",
+        "data": "2026-12-22",
         "detalhe": "Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco."
       }
     ],
     "itens": {
       "fed_repo": {
         "valor": 0.002,
-        "anterior": 0.001,
-        "data": "2026-12-21",
+        "anterior": 0.002,
+        "data": "2026-12-22",
         "hist": [
           [
             "2025-12-17",
@@ -799,15 +799,15 @@
             0
           ],
           [
-            "2026-12-21",
+            "2026-12-22",
             0.002
           ]
         ]
       },
       "fed_rrp": {
-        "valor": 0.296,
-        "anterior": 0.468,
-        "data": "2026-12-21",
+        "valor": 0.262,
+        "anterior": 0.296,
+        "data": "2026-12-22",
         "hist": [
           [
             "2025-12-17",
@@ -1146,16 +1146,16 @@
             19.502
           ],
           [
-            "2026-12-21",
-            0.296
+            "2026-12-22",
+            0.262
           ]
         ]
       },
       "sofr_iorb": {
-        "valor": 3,
-        "anterior": 2,
-        "data": "2026-12-18",
-        "sofr": 4.18,
+        "valor": 2,
+        "anterior": 3,
+        "data": "2026-12-21",
+        "sofr": 4.17,
         "iorb": 4.15,
         "hist": [
           [
@@ -1403,15 +1403,15 @@
             27
           ],
           [
-            "2026-12-18",
-            28
+            "2026-12-21",
+            27
           ]
         ]
       },
       "hy_oas": {
-        "valor": 3.65,
-        "anterior": 3.71,
-        "data": "2026-12-18",
+        "valor": 3.57,
+        "anterior": 3.65,
+        "data": "2026-12-21",
         "hist": [
           [
             "2025-12-17",
@@ -1766,8 +1766,8 @@
             3.89
           ],
           [
-            "2026-12-18",
-            3.65
+            "2026-12-21",
+            3.57
           ]
         ]
       },
