@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1686)
+# CLAUDE.md — Diário de Trader (v1688)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -82,7 +82,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 ## 9. Evidência antes de adjetivo
 **Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhum cenário sem confirmação e invalidação. Nenhuma estatística sem amostra e período.**
 - **Código calcula, IA interpreta:** `src/analysis/evidencias-engine.js` e `cloudflare/diario-screeners/aurea-qualidade-v1048.mjs`.
-- **Aba Setor (v1685):** texto e contas em `src/analysis/guia-setor-motor-v1685.js` (também alimenta a Academy); dados semanais por `scripts/guia-setor.cjs` (CVM, Bacen, SUSEP, SEC). Dado ausente aparece como "Conferir", nunca estimado.
+- **Aba Setor (v1685):** texto e contas em `src/analysis/guia-setor-motor-v1685.js` (também alimenta a Academy e, pelo `DiarioGuiaSetor.casoAtivo`, as páginas de setor do PDF do duelo, v1688); dados semanais por `scripts/guia-setor.cjs` (CVM, Bacen, SUSEP, SEC). Dado ausente aparece como "Conferir", nunca estimado.
 - **Cursos completos (v1686):** texto em `cursos/<id>/*.md`, gráficos em `graficos.cjs`, provas em `provas.md`. Depois: `node scripts/gerar-cursos.cjs` e `gerar-curso-pdf.cjs`. Texto próprio, com fontes no fim do capítulo; nada copiado de livro. Número de caso real é conferido por teste contra o pregão da B3.
 - Textos de IA das carteiras passam por `research-motores-v1292.mjs` (4 motores, JSON fechado; derivativos sem stop/alvo/parcial). Não misture campos entre motores.
 - Separe fato, cálculo, estatística, método e cenário. Amostra pequena é avisada. Frequência passada não é probabilidade garantida.
