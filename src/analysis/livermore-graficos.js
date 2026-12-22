@@ -776,8 +776,8 @@
   const s=bundle.synthesis;
   const chartsHtml=bundle.charts.map(c=>
    '<article class="liv-chart-card" data-liv-chart="'+esc(c.id)+'" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-bottom:12px">'+
-   '<header style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px"><b style="color:#F59E0B;font-size:13px">'+esc(c.title)+'</b><small style="color:#94A3B8;font-size:11px">'+esc(c.subtitle)+'</small></header>'+
-   (c.png?'<div style="position:relative"><img src="'+c.png+'" alt="'+esc(c.title)+'" data-liv-zoom="1" data-liv-title="'+esc(c.title)+'" title="Toque ou clique para ampliar" style="width:100%;height:auto;border-radius:8px;display:block;border:1px solid rgba(255,255,255,.08);cursor:zoom-in"><button type="button" data-liv-zoom-btn="1" aria-label="Ampliar '+esc(c.title)+'" style="position:absolute;right:8px;bottom:8px;height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(245,158,11,.55);background:rgba(13,17,23,.82);color:#FDE68A;font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)">Ampliar</button></div>':'<p style="color:#94A3B8;font-size:12px">Gráfico disponível com histórico mínimo de 20 candles fechados.</p>')+
+   '<header style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px"><b style="color:var(--gf-amb-tx,#F59E0B);font-size:13px">'+esc(c.title)+'</b><small style="color:#94A3B8;font-size:11px">'+esc(c.subtitle)+'</small></header>'+
+   (c.png?'<div style="position:relative"><img src="'+c.png+'" alt="'+esc(c.title)+'" data-liv-zoom="1" data-liv-title="'+esc(c.title)+'" title="Toque ou clique para ampliar" style="width:100%;height:auto;border-radius:8px;display:block;border:1px solid rgba(255,255,255,.08);cursor:zoom-in"><button type="button" data-liv-zoom-btn="1" aria-label="Ampliar '+esc(c.title)+'" style="position:absolute;right:8px;bottom:8px;height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(245,158,11,.55);background:rgb(var(--gf-nv1,13 17 23)/0.82);color:var(--gf-amb-tx,#FDE68A);font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)">Ampliar</button></div>':'<p style="color:#94A3B8;font-size:12px">Gráfico disponível com histórico mínimo de 20 candles fechados.</p>')+
    '<p style="margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#E2E8F0">'+esc(c.reading)+'</p>'+
    '</article>'
   ).join('');
@@ -793,12 +793,12 @@
   const ultima=bundle.charts?.[0]?.lastDate||'';
   return '<section class="liv-suite" data-liv-suite="'+esc(bundle.ticker)+'" style="margin-top:14px;font-variant-numeric:tabular-nums">'+
    '<header style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px"><h4 style="margin:0;color:#E2E8F0;font-size:15px">'+esc(bundle.ticker)+' · análise técnica Livermore</h4>'+
-   '<span style="color:#FFFFFF;font-weight:700;font-size:15px">'+fmt(s.price)+' <small style="color:#64748B;font-weight:500;font-size:11px">'+esc(String(s.tf||'1d').toUpperCase())+(ultima?' · '+esc(ultima):'')+'</small></span></header>'+
+   '<span style="color:#FFFFFF;font-weight:700;font-size:15px">'+fmt(s.price)+' <small style="color:var(--gf-mut,#64748B);font-weight:500;font-size:11px">'+esc(String(s.tf||'1d').toUpperCase())+(ultima?' · '+esc(ultima):'')+'</small></span></header>'+
    '<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#E2E8F0">'+esc(s.fechamento)+'</p>'+
    (bundle.central?.orquestrador?'<p style="margin:0 0 12px;font-size:12.5px;line-height:1.55;color:#CBD5E1;border-left:2px solid #F59E0B;padding-left:10px">'+esc(bundle.central.orquestrador.texto)+'</p>':'')+
    chartsHtml+
    '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;margin-top:12px">'+
-   '<h5 style="margin:0 0 8px;color:#F59E0B;font-size:12.5px;text-transform:uppercase">Conclusão técnica · os dois lados</h5>'+
+   '<h5 style="margin:0 0 8px;color:var(--gf-amb-tx,#F59E0B);font-size:12.5px;text-transform:uppercase">Conclusão técnica · os dois lados</h5>'+
    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px">'+side('comprador')+side('vendedor')+'</div>'+
    '</div></section>';
  }
@@ -832,7 +832,7 @@
    overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(7,10,16,.96);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
    overlay.innerHTML=
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex:0 0 auto;flex-wrap:wrap">'+
-     '<b data-liv-lb-title style="color:#F59E0B;font-size:13.5px;min-width:0;flex:1 1 auto"></b>'+
+     '<b data-liv-lb-title style="color:var(--gf-amb-tx,#F59E0B);font-size:13.5px;min-width:0;flex:1 1 auto"></b>'+
      '<div style="display:inline-flex;align-items:center;gap:6px;flex:0 0 auto">'+
       '<span data-liv-lb-nav style="display:inline-flex;gap:4px">'+
        '<button type="button" data-liv-lb-act="prev" aria-label="Gráfico anterior" style="height:34px;min-width:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#F8FAFC;font-size:16px;font-weight:700;cursor:pointer">‹</button>'+
@@ -841,7 +841,7 @@
       '<button type="button" data-liv-lb-act="out" aria-label="Diminuir zoom" style="height:34px;min-width:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#F8FAFC;font-size:16px;font-weight:700;cursor:pointer">−</button>'+
       '<button type="button" data-liv-lb-act="reset" data-liv-lb-pct style="height:34px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#F8FAFC;font-size:12px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums">100%</button>'+
       '<button type="button" data-liv-lb-act="in" aria-label="Aumentar zoom" style="height:34px;min-width:34px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#F8FAFC;font-size:16px;font-weight:700;cursor:pointer">+</button>'+
-      '<button type="button" data-liv-lb-act="close" aria-label="Fechar" style="height:34px;min-width:34px;border-radius:8px;border:1px solid rgba(245,158,11,.55);background:rgba(245,158,11,.18);color:#FDE68A;font-size:18px;font-weight:700;cursor:pointer">✕</button>'+
+      '<button type="button" data-liv-lb-act="close" aria-label="Fechar" style="height:34px;min-width:34px;border-radius:8px;border:1px solid rgba(245,158,11,.55);background:rgba(245,158,11,.18);color:var(--gf-amb-tx,#FDE68A);font-size:18px;font-weight:700;cursor:pointer">✕</button>'+
      '</div>'+
     '</div>'+
     '<div data-liv-lb-stage style="flex:1 1 auto;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch;touch-action:pinch-zoom pan-x pan-y">'+

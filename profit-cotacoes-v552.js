@@ -101,6 +101,8 @@
         }
         const n = { px: +o.ult, d1: o.var != null && isFinite(+o.var) ? +o.var : null,
           tk: s, em: negociadoEm, recebidoEm: o.updated_at };
+        // v1675: abertura, máxima, mínima, fechamento anterior e negócios do Profit (caixinha ao passar o mouse).
+        for (const [k, de] of [["abe","abe"],["max","max"],["min","min"],["fec","fec"],["neg","neg"]]) { const v = +o[de]; if (o[de] != null && isFinite(v) && v > 0) n[k] = v; }
         const older = saved[s];
         if (!older || Date.parse(n.em) > Date.parse(older.em)) saved[s] = n;
         const stale = Date.now() - Date.parse(n.em) > 3 * 6e4;

@@ -95,13 +95,13 @@
   painel.open=posicaoTrade.aberto;
   painel.style.cssText='background:#11141B;border:1px solid #1E232E;border-radius:4px;padding:0 12px;margin:0 0 12px;min-width:0';
   const campo='width:100%;box-sizing:border-box;min-height:44px;font-size:16px;font-variant-numeric:tabular-nums;background:#181C26;color:#E6E8EE;border:1px solid #1E232E;border-radius:4px;padding:8px 10px;margin-top:5px';
-  painel.innerHTML='<summary style="cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 0;color:#D4A017;font-weight:600">Calculadora de Tamanho de Posição <span class="sm mut" style="font-weight:400">· risco por trade</span></summary>'
-   +'<div style="border-top:1px solid #1E232E;padding:10px 0">'
+  painel.innerHTML='<summary style="cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 0;color:var(--gf-amb-tx,#D4A017);font-weight:600">Calculadora de Tamanho de Posição <span class="sm mut" style="font-weight:400">· risco por trade</span></summary>'
+   +'<div style="border-top:1px solid rgb(var(--gf-nvb,30 35 46)/1);padding:10px 0">'
    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">'
    +'<label style="display:block;min-width:0;color:#C9CDD6;font-size:12px">Ativo<select data-posicao-campo="ativo" style="'+campo+'"><option value="WDO">WDO · Mini dólar</option><option value="WIN">WIN · Mini índice</option><option value="ACOES">Ações</option></select></label>'
    +'<label style="display:block;min-width:0;color:#C9CDD6;font-size:12px">Risco Máximo por Trade (R$)<input data-posicao-campo="risco" type="number" min="0" step="any" inputmode="decimal" placeholder="Ex.: 200,00" style="'+campo+'"></label>'
    +'<label style="display:block;min-width:0;color:#C9CDD6;font-size:12px"><span data-posicao-stop-label>Tamanho do Stop (pontos)</span><input data-posicao-campo="stop" type="number" min="0" step="any" inputmode="decimal" placeholder="Ex.: 10" style="'+campo+'"></label></div>'
-   +'<div style="display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:6px;border-top:1px solid #1E232E;margin-top:10px;padding-top:9px">'
+   +'<div style="display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:6px;border-top:1px solid rgb(var(--gf-nvb,30 35 46)/1);margin-top:10px;padding-top:9px">'
    +'<span style="font-size:12px;color:#C9CDD6">Quantidade máxima <span class="mut">· <span data-posicao-valor-ponto>R$ 10,00/ponto</span></span></span>'
    +'<strong style="font-size:23px;font-variant-numeric:tabular-nums;color:#10B981"><output data-posicao-resultado aria-live="polite">—</output> <small data-posicao-unidade style="font-size:12px;color:#C9CDD6">contratos</small></strong></div>'
    +'<p class="sm mut" style="margin:6px 0 0;font-size:11px">Cálculo pelo stop informado; não inclui custos, derrapagem nem limites de margem.</p></div>';

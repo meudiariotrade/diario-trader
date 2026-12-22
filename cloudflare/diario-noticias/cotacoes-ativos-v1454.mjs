@@ -6,10 +6,10 @@
  * Dado público, cache de borda curto (15 s com bolsa aberta, 120 s fechada). Sem Supabase, sem chave.
  * Cada item leva preço, variação do dia, fechamento anterior, horário do negócio e fonte.
  */
-export const VERSAO_COTACOES_ATIVOS = 1673; // v1673: horário real do preço atrasado do TradingView
+export const VERSAO_COTACOES_ATIVOS = 1675; // v1673: horário real do preço atrasado do TradingView
 const FINNHUB_MAX = 25;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
-const COLS = ['close', 'change', 'change_abs', 'update_time', 'update_mode', 'description', 'currency'];
+const COLS = ['close', 'change', 'change_abs', 'update_time', 'update_mode', 'description', 'currency', 'open', 'high', 'low', 'volume']; // v1675: o dia completo
 const BOLSAS_US = ['NASDAQ', 'NYSE', 'AMEX'];
 const MAX = 60;
 
@@ -62,6 +62,7 @@ export function linhaTv(row, agora = Date.now()) {
     fonte: 'TradingView',
     simbolo: row.s,
     divergente: calc !== null && chg !== null && Math.abs(calc - chg) > 0.08,
+    abe: fin(get('open')), max: fin(get('high')), min: fin(get('low')), vol: fin(get('volume')),
   };
 }
 

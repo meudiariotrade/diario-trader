@@ -2611,7 +2611,7 @@ async function rpPrevia(e) {
       }
     } catch {
       t.innerHTML =
-        '<div style="padding:30px 10px;text-align:center;color:#6d737e;font-size:14px">PDF pronto. A prévia não abriu aqui, mas o arquivo está certo: toque em "Salvar / compartilhar".</div>';
+        '<div style="padding:30px 10px;text-align:center;color:var(--gf-mut,#6d737e);font-size:14px">PDF pronto. A prévia não abriu aqui, mas o arquivo está certo: toque em "Salvar / compartilhar".</div>';
     }
 }
 {

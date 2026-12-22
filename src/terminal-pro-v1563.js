@@ -934,7 +934,8 @@
       const deveProfit = b3AbertaTerm1681() || Date.now() - lastProfitClosedPoll >= 900000;
       if (deveProfit && !b3AbertaTerm1681()) lastProfitClosedPoll = Date.now();
       const [cot, edgeOk, localOk] = await Promise.all([
-        ensureCotacoes(true),
+        // v1681: listas públicas a cada 10 s (é o tempo de vida delas na nuvem); Profit e Binance seguem no ritmo rápido.
+        Date.now() - (state.cache.cotacoesUpdatedAt || 0) >= 9500 ? ensureCotacoes(true) : state.cache.cotacoes,
         deveProfit ? pollProfitEdge() : Promise.resolve(false),
         fetch('http://127.0.0.1:8766/health', { signal: AbortSignal.timeout(800) }).then((r) => r.ok).catch(() => false)
       ]);
@@ -2187,7 +2188,7 @@
     const rows = src.map((it) => {
       const fRow = tickRowCls(it.tk, it.px);
       const fCell = tickCellCls(it.tk, it.px);
-      return `<tr class="clickable ${fRow}" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num ${fCell}">${it.px !== null ? fmtN(it.px, it.dp) + (it.un ? ' ' + E(it.un) : '') : '—'}</td><td class="num ${clsChg(it.d1)} ${fCell}">${fmtPct(it.d1)}</td></tr>`;
+      return `<tr class="clickable ${fRow}" data-open-tk="${E(it.tk)}"><td class="tk">${E(it.tk)}</td><td class="nm">${E(it.nome)}</td><td class="num ${fCell}">${it.px !== null ? fmtN(it.px, it.dp) + (it.un ? ' <span class="un-1681">' + E(it.un) + '</span>' : '') : '—'}</td><td class="num ${clsChg(it.d1)} ${fCell}">${fmtPct(it.d1)}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Commodity</th><th class="num">Preço</th><th class="num">Var%</th></tr></thead><tbody>${rows}</tbody></table>`;
   }

@@ -3442,7 +3442,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         const pl=window.DiarioPlacarAurea?.resumo?.(M?.por),plTxt=pl&&pl.acertos+pl.erros>0?'Placar desta lente: '+pl.acertos+' acerto(s), '+pl.erros+' erro(s)'+(pl.abertos?', '+pl.abertos+' em aberto':''):'';
         const rot={favoravel:["Favorável","#067647"],desfavoravel:["Desfavorável","#b91c1c"],aguardar:["Aguardar","#b45309"],inconclusivo:["Inconclusivo","#475569"]}[v.decisao]||["Leitura","#475569"];
         const f=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:2});
-        return '<section class="wf-chat-parecer" data-aurea-veredito style="border-left:3px solid '+rot[1]+';padding-left:10px"><b style="color:'+rot[1]+'">Veredito · '+rot[0]+(v.direcao?' · viés de '+s(v.direcao):'')+'</b><p>'+s(v.texto)+'</p>'+((v.gatilho_preco||v.invalidacao_preco)?'<p style="font-variant-numeric:tabular-nums">'+(v.gatilho_preco?'Gatilho R$ '+f(v.gatilho_preco):'')+(v.gatilho_preco&&v.invalidacao_preco?' · ':'')+(v.invalidacao_preco?'Invalida em R$ '+f(v.invalidacao_preco):'')+'</p>':'')+(v.aviso?'<p style="color:#b45309">'+s(v.aviso)+'</p>':'')+(plTxt?'<small>'+s(plTxt)+'</small>':'')+'</section>';
+        return '<section class="wf-chat-parecer" data-aurea-veredito style="border-left:3px solid '+rot[1]+';padding-left:10px"><b style="color:'+rot[1]+'">Veredito · '+rot[0]+(v.direcao?' · viés de '+s(v.direcao):'')+'</b><p>'+s(v.texto)+'</p>'+((v.gatilho_preco||v.invalidacao_preco)?'<p style="font-variant-numeric:tabular-nums">'+(v.gatilho_preco?'Gatilho R$ '+f(v.gatilho_preco):'')+(v.gatilho_preco&&v.invalidacao_preco?' · ':'')+(v.invalidacao_preco?'Invalida em R$ '+f(v.invalidacao_preco):'')+'</p>':'')+(v.aviso?'<p style="color:var(--gf-amb-tx,#b45309)">'+s(v.aviso)+'</p>':'')+(plTxt?'<small>'+s(plTxt)+'</small>':'')+'</section>';
       }
       function dossieAureaV1048(){
         // Card expansível de Raio-X removido da interface (v1061); cálculos preservados em E.dossie_v1048.
@@ -29584,7 +29584,7 @@ try {
           } catch {}
           return n;
         };
-      return ((e.__v419 = 1), (window.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v419 = 1)), (window.render0 = e), !0);
     }
     let q = null;
     function W() {
@@ -29978,6 +29978,18 @@ try {
         }
       } catch {}
       const pick = (keys, label) => {
+        // v1674: mesma cotação da lista e do Início (Profit ao vivo → Yahoo em tempo real → TradingView).
+        const md = w.DiarioMarketData;
+        if (md && !w.DIARIO_DEMO) {
+          for (const k of keys) {
+            try {
+              if (!md.has(k)) continue;
+              const v = md.get(k);
+              const pct = v && v.d1 != null && v.d1 !== "" ? Number(v.d1) : null;
+              if (pct != null && Number.isFinite(pct)) return { label, pct };
+            } catch {}
+          }
+        }
         for (const k of keys) {
           const it = q[k];
           if (it && (it.p != null || it.c != null || it.pct != null)) {
@@ -30182,7 +30194,11 @@ try {
       syncing = true;
       try {
         const sub = subAtiva();
-        if (sub === "cq" || sub === "cot") mountCotacoes(app);
+        if (sub === "cq" || sub === "cot") {
+          mountCotacoes(app);
+          /* v1674: a barra de cotações (2 s) repinta só os números do Pulso, sem render da tela. */
+          w.__dt962Pulso = () => { const a = d.getElementById("app"); if (a && active() && d.getElementById("dt962-pulso")) mountCotacoes(a); };
+        }
         else if (sub === "nt") mountNoticias(app);
         else if (sub === "ag") mountAgenda(app);
         else if (sub === "lab" || sub === "sazus") mountAnalises(app);
@@ -30231,7 +30247,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const svgIco = (p) => `<svg class="dt966-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
     const CAM_ICO = svgIco('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>');
@@ -30476,7 +30492,7 @@ try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -31196,7 +31212,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -31403,7 +31419,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -32941,8 +32957,8 @@ try {
           '" style="min-height:44px" data-v789-mode="' + key + '" aria-pressed="' + ((p.mods||[]).includes(key)) + '">' + label + '</button>').join("") + '</div>';
       return '<details id="v789-plano" data-v789-day="' + esc789(data) + '" class="v789-plano" ' +
         (planoAberto789 ? 'open ' : '') +
-        'style="background:var(--dt-s1);border-top:1px solid #1E232E;border-bottom:1px solid #1E232E;padding:12px 14px;color:inherit">' +
-        '<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;color:#D4A017;font-weight:700">Editar preparação do dia <span>' +
+        'style="background:var(--dt-s1);border-top:1px solid rgb(var(--gf-nvb,30 35 46)/1);border-bottom:1px solid rgb(var(--gf-nvb,30 35 46)/1);padding:12px 14px;color:inherit">' +
+        '<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;color:var(--gf-amb-tx,#D4A017);font-weight:700">Editar preparação do dia <span>' +
         (dia.ckok ? 'Concluída' : lack.length ? lack.length + ' pendência(s)' : 'Pronto para concluir') + '</span></summary>' +
         '<div class="g2" style="margin-top:10px;gap:8px">' +
         field("metaDia","Meta diária (R$)",dv("metaDia",dia.metaDia)) +
@@ -33350,7 +33366,7 @@ try {
           const isC = !!g.crit;
           const controls = chkOrg932
             ? `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0"><button type="button" data-chk932-crit="${b(g.id)}" title="Marcar como crítica (trava)" style="min-height:40px;padding:2px 7px;border-radius:6px;border:1px solid ${isC ? "rgba(201,166,107,.65)" : "var(--bd)"};background:${isC ? "rgba(201,166,107,.16)" : "transparent"};color:${isC ? "var(--gold,#C9A66B)" : "var(--mut)"};font-size:12px;cursor:pointer">★</button><select class="v1458-fase" data-dt393-rule-phase="${b(g.id)}" aria-label="Fase da regra"><option value="pre" ${at(g) === "pre" ? "selected" : ""}>Pré</option><option value="during" ${at(g) === "during" ? "selected" : ""}>Durante</option><option value="post" ${at(g) === "post" ? "selected" : ""}>Pós</option></select><button type="button" data-chk932-del="${b(g.id)}" aria-label="Apagar regra" style="min-height:28px;padding:2px 7px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--mut);font-size:12px;cursor:pointer">✕</button></div>`
-            : (isC ? `<span title="Regra crítica (trava)" style="color:var(--gold,#C9A66B);font-size:12px;flex-shrink:0">★</span>` : "");
+            : (isC ? `<span title="Regra crítica (trava)" style="color:var(--gold,var(--gf-amb-tx,#C9A66B));font-size:12px;flex-shrink:0">★</span>` : "");
           return `<div class="dt393-checkitem v4-check" data-rule-phase="${at(g)}" ${at(g) !== H ? "hidden" : ""} style="gap:8px"><label style="flex:1"><input type="checkbox" data-chk="${b(g.id)}" ${A[g.id] ? "checked" : ""}/><span>${b(g.t)}</span></label>${controls}</div>`;
         }).join(""),
         orgBar932 = chkOrg932
@@ -33360,7 +33376,7 @@ try {
                 <label style="display:flex;align-items:center;gap:4px;font-size:12px;margin:0;cursor:pointer"><input type="checkbox" data-chk932-ncrit> ★ Crítica</label>
                 <button type="button" class="btn s" data-chk932-add="${H}" style="min-height:36px">+ Adicionar</button>
               </div>
-              <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold,#C9A66B);font-weight:600">Modelos prontos por estilo (1 clique)</summary>
+              <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gold,var(--gf-amb-tx,#C9A66B));font-weight:600">Modelos prontos por estilo (1 clique)</summary>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${Object.entries(CHK_MOD932).map(([k, m]) => `<button type="button" class="btn s" data-chk932-mod="${k}" style="min-height:40px;font-size:12px">+ ${b(m.nome)}</button>`).join("")}</div>
                 <p class="sm mut" style="margin:6px 0 0;font-size:11.5px">Adiciona apenas itens que você ainda não tem (não apaga suas regras atuais).</p>
               </details>
@@ -33912,7 +33928,7 @@ try {
         ].filter(Boolean).join("\n");
         window.__dt950RxPrompt = "Analise este Raio-X de execução de trades no Profit, aponte exatamente onde o dinheiro está vazando e proponha 3 regras curtas e objetivas para colocar no Checklist (sem citar livros nem clichês):\n" + resumoIA950;
         const btnIA = `<div style="margin-top:10px"><button type="button" class="btn s" data-dt978-ia="rx" style="font-size:12.5px;min-height:40px">✦ Diagnosticar sangramento com Munger</button></div>`;
-        return `<details class="v4-card" style="margin-top:12px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,#C9A66B)">🩸 Raio-X de Sangramento (${todos.length} trades)</summary><div style="margin-top:10px">${alertaFx}${fxAtivas.length ? `<div class="sm mut" style="margin-bottom:4px">Por faixa de horário</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Horário</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${fxAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${ordAtivas.length ? `<div class="sm mut" style="margin:10px 0 4px">Por ordem no dia (overtrading)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Sequência</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${ordAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${custoErro}${btnIA}</div></details>`;
+        return `<details class="v4-card" style="margin-top:12px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,var(--gf-amb-tx,#C9A66B))">🩸 Raio-X de Sangramento (${todos.length} trades)</summary><div style="margin-top:10px">${alertaFx}${fxAtivas.length ? `<div class="sm mut" style="margin-bottom:4px">Por faixa de horário</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Horário</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${fxAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${ordAtivas.length ? `<div class="sm mut" style="margin:10px 0 4px">Por ordem no dia (overtrading)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Sequência</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${ordAtivas.map(linhaTab).join("")}</tbody></table></div>` : ""}${custoErro}${btnIA}</div></details>`;
       })();
       /* v959: Matriz Humor × Dinheiro + Placar de Disciplina (Seguir Plano vs Quebrar Regra) + Revisão Semanal com a Áurea. */
       const psico959 = (() => {
@@ -33974,7 +33990,7 @@ try {
         ].filter(Boolean).join("\n");
         window.__dt959SemPrompt = "Faça o fechamento semanal executivo deste trader em 4 blocos curtos e diretos (1. Onde ganhou dinheiro · 2. Onde sangrou · 3. Impacto real do emocional e da disciplina · 4. 1 regra prática de ouro para segunda-feira), usando apenas estes números, sem citar livros nem frases genéricas:\n" + resumoSem;
         const btnSem = `<div style="margin-top:10px"><button type="button" class="btn s" data-dt978-ia="sem" style="font-size:12.5px;min-height:40px">✦ Fechar Semana com a Áurea (${sem.n} trades / 7d)</button></div>`;
-        return `<details class="v4-card" style="margin-top:10px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,#C9A66B)">🧠 Disciplina, Humor × Dinheiro &amp; Revisão Semanal</summary><div style="margin-top:10px">${hAtivos.length ? `<div class="sm mut" style="margin-bottom:4px">Humor do Checklist × Resultado (R$)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Estado emocional</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${hAtivos.map(ln).join("")}</tbody></table></div>` : '<p class="sm mut" style="margin:0 0 8px">Conclua o checklist matinal com sua nota emocional (1–5) para cruzar seu humor com o resultado financeiro.</p>'}${dAtivos.length ? `<div class="sm mut" style="margin:10px 0 4px">Seguir o Plano × Quebrar Regra</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Disciplina</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${dAtivos.map(ln).join("")}</tbody></table></div>` : ""}${topSetups.length ? `<div class="sm mut" style="margin:10px 0 4px">Placar por Setup (Playbook)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Setup</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${topSetups.map(ln).join("")}</tbody></table></div>` : ""}${btnSem}</div></details>`;
+        return `<details class="v4-card" style="margin-top:10px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:var(--gold,var(--gf-amb-tx,#C9A66B))">🧠 Disciplina, Humor × Dinheiro &amp; Revisão Semanal</summary><div style="margin-top:10px">${hAtivos.length ? `<div class="sm mut" style="margin-bottom:4px">Humor do Checklist × Resultado (R$)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Estado emocional</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${hAtivos.map(ln).join("")}</tbody></table></div>` : '<p class="sm mut" style="margin:0 0 8px">Conclua o checklist matinal com sua nota emocional (1–5) para cruzar seu humor com o resultado financeiro.</p>'}${dAtivos.length ? `<div class="sm mut" style="margin:10px 0 4px">Seguir o Plano × Quebrar Regra</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Disciplina</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${dAtivos.map(ln).join("")}</tbody></table></div>` : ""}${topSetups.length ? `<div class="sm mut" style="margin:10px 0 4px">Placar por Setup (Playbook)</div><div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Setup</th><th>Trades</th><th>Acerto</th><th>P&amp;L</th></tr></thead><tbody>${topSetups.map(ln).join("")}</tbody></table></div>` : ""}${btnSem}</div></details>`;
       })();
       /* v978: Radar de Gatilhos / Níveis do Dia (distância ao vivo para níveis planejados). */
       const radar978 = (() => {
@@ -34773,13 +34789,21 @@ try {
          acendem mais "Início"/"Research" por engano; acendem "Mais", que abre o menu. */
       /* v1458: o Histórico de Trades usa a tela "dia" por baixo; o menu continua em Trades. */
       const e = et() === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : Vt[et()] || "";
-      t.innerHTML = me
+      const nav1681 = me
         .map(
           ([a, r, n]) =>
             `<button type="button" data-dt393-route="${a}" class="${e === a ? "on" : ""}" ${e === a ? 'aria-current="page"' : ""}>${p(n, 24)}<span>${r}</span></button>`,
         )
         .join("") +
         `<button type="button" data-dt393-action="menu" class="${e ? "" : "on"}" ${e ? "" : 'aria-current="page"'} aria-label="Mais telas">${p("list", 24)}<span>Mais</span></button>`;
+      /* v1681: a barra só é refeita quando muda (antes piscava a cada redesenho). */
+      if (t.__h1681 !== nav1681 || !t.firstElementChild) { t.innerHTML = nav1681; t.__h1681 = nav1681; }
+      else for (const b of t.children) {
+        // Outro módulo pode ter mexido na aba acesa: confere sem refazer a barra.
+        const on = b.dataset.dt393Action === "menu" ? !e : b.dataset.dt393Route === e;
+        if (b.classList.contains("on") !== on) b.classList.toggle("on", on);
+        if (on !== b.hasAttribute("aria-current")) on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+      }
     }
     function Ht() {
       (v.body.classList.remove("v4-own-ticker"),
@@ -35121,6 +35145,8 @@ try {
         u > 0 && o.remove();
       });
       let l = e.querySelector(".v4-panel");
+      /* v1681: mesmo conteúdo já na tela → não desmonta e remonta (era o pisca do Início e da Rotina). */
+      if (l && l.__h1681 === n && l.__r1681 === t && l.querySelector(".v4-page")) return;
       if (l && (t === "home" ? !!l.querySelector(".v810-home") : t === "dia" ? !!l.querySelector(".v810-day") : false)) {
         l.querySelectorAll(".v810-more").forEach((node,i) => {
           const key=String(i);
@@ -35143,6 +35169,8 @@ try {
       (s && !l.contains(s) && s.remove(),
         (l.className = "v4-panel"),
         (l.innerHTML = n),
+        (l.__h1681 = n),
+        (l.__r1681 = t),
         (t === "home" || t === "dia") && l.querySelectorAll(".v810-more").forEach((node,i) => {node.open=v810Details[t].has(String(i));}),
         v.getElementById("v419-mais")?.remove(),
         e.querySelector("#dt393-workspace")?.classList.remove("v419-recolhido"),
@@ -35238,7 +35266,9 @@ try {
           }
           return a;
         };
-      return ((e.__v420 = 1), (window.render0 = e), !0);
+      /* v1681: a nova camada herda as marcas (__vNNN) das que ela embrulha. Antes cada módulo só olhava a camada
+         mais externa e se instalava de novo a cada 700 ms: um toque chegava a rodar mais de 130 camadas. */
+      return ((Object.assign(e, t), (e.__v420 = 1)), (window.render0 = e), !0);
     }
     (v.addEventListener(
       "click",
@@ -36159,7 +36189,7 @@ doc.addEventListener('pointerleave',e=>{const c=doc.querySelector('#v421-gp .gp-
 /* ---------- montagem ---------- */
 function hook(){
   if(typeof root.render0!=='function'||root.render0.__v421)return false;
-  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};f.__v421=1;root.render0=f;return true;
+  const prev=root.render0;const f=function(){const o=prev.apply(this,arguments);try{mount()}catch(e){console.warn('v421',e)}return o};Object.assign(f,prev);f.__v421=1;root.render0=f;return true;
 }
 hook();
 // o painel do Terminal é montado de forma assíncrona; confere só enquanto a aba Terminal estiver aberta
@@ -36509,7 +36539,7 @@ try {
           } catch {}
           return e;
         };
-      return ((a.__v423 = 1), (l.render0 = a), !0);
+      return ((Object.assign(a, t), (a.__v423 = 1)), (l.render0 = a), !0);
     }
     (u(), k());
     let $ = 0;
@@ -36776,7 +36806,7 @@ try {
           } catch {}
           return n;
         };
-      return ((t.__v427 = 1), (i.render0 = t), !0);
+      return ((Object.assign(t, e), (t.__v427 = 1)), (i.render0 = t), !0);
     }
     function w() {
       (T(), D());
@@ -37195,7 +37225,7 @@ try {
           }
           return a;
         };
-      return ((e.__v428 = 1), (i.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v428 = 1)), (i.render0 = e), !0);
     }
     C();
     let L = 0;
@@ -37980,7 +38010,7 @@ try {
           } catch {}
           return n;
         };
-      return ((e.__v429 = 1), (A.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v429 = 1)), (A.render0 = e), !0);
     }
     tt();
     let et = 0;
@@ -38258,7 +38288,7 @@ try {
           } catch {}
           return n;
         };
-      ((t.__v430 = 1), (l.render0 = t));
+      ((Object.assign(t, e), (t.__v430 = 1)), (l.render0 = t));
     }
     let j = 0;
     const P = setInterval(() => {
@@ -38533,7 +38563,7 @@ try {
           const r = t.apply(this, arguments);
           return (u(), r);
         };
-      ((e.__v430t = 1), (c.render0 = e));
+      ((Object.assign(e, t), (e.__v430t = 1)), (c.render0 = e));
     }
     let p = 0;
     const T = setInterval(() => {
@@ -39672,7 +39702,7 @@ try {
           } catch {}
           return e;
         };
-      ((a.__v434 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v434 = 1)), (l.render0 = a));
     }
     function g(t) {
       try {
@@ -39792,7 +39822,7 @@ try {
           const e = o.apply(this, arguments);
           return (p(), e);
         };
-      ((r.__v504 = 1), (n.render0 = r));
+      ((Object.assign(r, o), (r.__v504 = 1)), (n.render0 = r));
     }
     let s = 0;
     const u = setInterval(() => {
@@ -40465,7 +40495,7 @@ html body #app .card.g2:has(> textarea.v505-rt):not(#v505a):not(#v505b){grid-tem
           const t = e.apply(this, arguments);
           return (V(), t);
         };
-      ((o.__v505 = 1), (f.render0 = o));
+      ((Object.assign(o, e), (o.__v505 = 1)), (f.render0 = o));
     }
     let W = 0;
     const re = setInterval(() => {
@@ -43165,7 +43195,7 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
           } catch {}
           return (O(), e);
         };
-      ((a.__v508 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v508 = 1)), (l.render0 = a));
     }
     (i.addEventListener(
       "change",
@@ -43291,7 +43321,7 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
 #v512-ls .x{min-width:44px;min-height:44px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;font-size:20px}
 #v512-ls .f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #v512-ls input,#v512-ls select{min-height:44px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:#0d0d0e;color:inherit;padding:0 12px;font-size:16px;text-transform:uppercase;width:100%;box-sizing:border-box}
-#v512-ls .go{width:100%;min-height:46px;border-radius:8px;border:0;background:#b58b3d;color:#09090a;font-weight:700;font-size:15px}
+#v512-ls .go{width:100%;min-height:46px;border-radius:8px;border:0;background:var(--gf-ac,#b58b3d);color:var(--gf-ac-ink,#09090a);font-weight:700;font-size:15px}
 #v512-ls .sig{font-size:15px;font-weight:700;margin:8px 0}#v512-ls svg{width:100%;height:auto;display:block}
 #v512-ls .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#v512-ls .chips button{min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;padding:0 12px;font-size:13px}
 .v512-bk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,0.06);font-size:13px}
@@ -44256,10 +44286,10 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
       ((a.className = "v512-card"), (a.id = "v512-ar"));
       const t = x("v512-ar2-feitas", []).length;
       ((a.innerHTML = `<button type="button" class="v512-go" style="width:100%;min-height:46px;border-radius:12px;border:0;background:#b58b3d;color:#09090a;font-weight:700;font-size:15px">${t >= A.length ? "Videoaulas geradas" : t ? "Continuar videoaulas (" + t + " de " + A.length + ")" : "Gerar videoaulas do curso (4 aulas, 33 lições)"}</button><div class="mut" style="margin-top:6px" id="v512-ar-st">4 aulas com os 11 módulos (33 lições). Depois a ponte gera os vídeos.</div>`),
-        (e.parentElement || n.getElementById("app")).insertBefore(
-          a,
-          e.nextSibling,
-        ),
+        /* v1681: na estante nova o nome do curso fica dentro da capa do livro; o cartão vai para baixo da estante. */
+        e.closest(".fa-bk-card")?.parentElement
+          ? e.closest(".fa-bk-card").parentElement.after(a)
+          : (e.parentElement || n.getElementById("app")).insertBefore(a, e.nextSibling),
         (a.querySelector("button").onclick = () =>
           he(a.querySelector("#v512-ar-st"))));
     }
@@ -44297,7 +44327,7 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
           } catch {}
           return (Z(), t);
         };
-      ((a.__v512 = 1), (m.render0 = a));
+      ((Object.assign(a, e), (a.__v512 = 1)), (m.render0 = a));
     }
     let ye = 0;
     const Te = setInterval(() => {
@@ -44695,7 +44725,7 @@ try {
           const n = t.apply(this, arguments);
           return (w(), n);
         };
-      ((e.__v514 = 1), (d.render0 = e));
+      ((Object.assign(e, t), (e.__v514 = 1)), (d.render0 = e));
     }
     let k = 0;
     const z = setInterval(() => {
@@ -45476,7 +45506,7 @@ try {
         const est = g.some((t) => t.est_compra || t.est_venda),
           hora = g.reduce((a, t) => (String(t.atualizado || "") > a ? String(t.atualizado) : a), "");
         const velho = u !== new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); /* v1472: dado de outro dia não passa por atual */
-        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,#d4a54a)">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: abra o Profit e ligue a ponte (INICIAR CLOUDFLARE.bat).</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${hora ? new Date(hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
+        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,var(--gf-amb-tx,#d4a54a))">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: abra o Profit e ligue a ponte (INICIAR CLOUDFLARE.bat).</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${hora ? new Date(hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
 <div class="v520-t"><div class="v520-r${est ? "" : " v520-r2"} v520-c"><span>Ação</span><span>Saldo da agressão</span>${est ? "<span>Estrangeiras</span>" : ""}</div>${g.map((t) => `<div class="v520-r${est ? "" : " v520-r2"}"><b>${f(t.ativo.replace(/FUT$/, ""))}</b><span class="${t.sag >= 0 ? "v518-up" : "v518-dn"}">${l(t.ativo, t.sag, t.novo)}<small> · ${t.pct}% compra</small></span>${est ? `<span class="${t.sest >= 0 ? "v518-up" : "v518-dn"}">${t.est_compra || t.est_venda ? l(t.ativo, t.sest, t.novo) : "—"}</span>` : ""}</div>`).join("")}</div>
 <div class="sm mut" style="margin-top:6px">Saldo da agressão: quem foi a mercado comprando menos quem foi vendendo.${est ? " Estrangeiras: compras menos vendas de corretoras como Morgan, JP, UBS e Goldman." : ""}</div>`;
       } catch {
@@ -52872,7 +52902,7 @@ function sectionSeven(p){
   rendaTotalMes+=rendaMes;
   const nMagico=Math.ceil(px/divMesCota);
   const prog=Math.min(100,Math.round(qtd/nMagico*100));
-  rows.push('<tr><th><b>'+esc(tk)+'</b>'+(fii?' <small style="color:#C9A66B">FII</small>':'')+'</th><td>'+num(qtd,0)+' / '+num(nMagico,0)+' <small style="color:#9FABBA">('+prog+'%)</small></td><td>'+money(rendaMes)+'/mês</td></tr>');
+  rows.push('<tr><th><b>'+esc(tk)+'</b>'+(fii?' <small style="color:var(--gf-amb-tx,#C9A66B)">FII</small>':'')+'</th><td>'+num(qtd,0)+' / '+num(nMagico,0)+' <small style="color:#9FABBA">('+prog+'%)</small></td><td>'+money(rendaMes)+'/mês</td></tr>');
  });
  const resumoLista=pos.slice(0,12).map(h=>{
   const tk=String(h.tk||h.ticker||'').toUpperCase(),val=Number(h.v||h.valor||0),peso=(p.v>0?(val/p.v*100).toFixed(1):'0')+'%';

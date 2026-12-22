@@ -539,7 +539,9 @@
   /* ---------- HTML principal do slot ---------- */
   function htmlSlot(tk, classe) {
     const k = norm(tk);
-    return `<section class="ap-card fe1593-card" data-fe1593-root="${E(k)}" data-fe1593-cls="${E(classe || '')}" data-fe1593-jan="1A">
+    /* v1681: abertura, máxima, mínima, volume… do dia, para todas as classes. Fica escondido enquanto não há dado. */
+    const dia = w.DiarioHoverCotacao?.htmlDia?.(k) || '';
+    return `<section class="dia1681" data-dia1681="${E(k)}" aria-label="O dia do ativo"${dia ? '' : ' hidden'}>${dia}</section><section class="ap-card fe1593-card" data-fe1593-root="${E(k)}" data-fe1593-cls="${E(classe || '')}" data-fe1593-jan="1A">
       <div class="fe1593-hd">
         <h3>📈 Gráfico Rápido &amp; Raio-X Técnico</h3>
         <div class="fe1593-jabs" role="tablist">

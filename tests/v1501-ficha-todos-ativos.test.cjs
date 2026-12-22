@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const R = (f) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-const FICHA = R('src/shared/ficha-ativo.js'), AP = R('src/analysis/analises-plus.js'), CSS = R('analises.css');
+const FICHA = R('src/shared/ficha-ativo.js'), AP = R('src/analysis/analises-plus.js'), CSS = require('./helpers/sem-grafite.cjs')(R('analises.css'));
 
 /* Carrega a ficha inteira num contexto falso (sem DOM de verdade). */
 function carregaFicha(extra = {}) {

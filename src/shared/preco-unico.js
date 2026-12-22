@@ -89,7 +89,7 @@
       const br = l.filter((k) => k.startsWith('BR:')).map((k) => k.slice(3)), us = l.filter((k) => k.startsWith('US:')).map((k) => k.slice(3));
       return fetch(ROTA + '?br=' + br.join(',') + '&us=' + us.join(','), { credentials: 'omit' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => { const lido = Date.now(); for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido }; return true; })
+        .then((j) => { const lido = Date.now(); for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido, abe: num(q.abe), max: num(q.max), min: num(q.min), vol: num(q.vol) }; /* v1675: dia completo para a caixinha */ return true; })
         .catch(() => false);
     })).then((r) => r.some(Boolean));
   }
@@ -129,7 +129,7 @@
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
       .then((j) => {
         const lido = Date.now();
-        for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido };
+        for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido, abe: num(q.abe), max: num(q.max), min: num(q.min), vol: num(q.vol) }; // v1675: dia completo para a caixinha
         falhas = 0;
         return true;
       })

@@ -34,7 +34,7 @@ except ImportError:
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
 # v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
-PONTE_VERSAO = 1673
+PONTE_VERSAO = 1681
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -60,9 +60,11 @@ CF_FILES_URL = "https://diario-sync.lucianosilva43567.workers.dev/v1/files"
 
 TZ_BRT = timezone(timedelta(hours=-3))
 INTERVALO_QUOTES_S = 2.5
+INTERVALO_QUOTES_FECHADO_S = 30.0  # v1681: fora do pregão, 1 envio a cada 30 s (limite diário de pedidos da Cloudflare)
 INTERVALO_CSV_S = 10.0
 INTERVALO_PRINTS_S = 10.0
 INTERVALO_PEDIDOS_S = 12.0
+INTERVALO_PEDIDOS_FECHADO_S = 60.0  # v1681
 INTERVALO_FLUXO_S = 300.0  # v1256: 180 -> 300 s (limite diário de escritas do D1)
 INTERVALO_OPCOES_S = 180.0  # v1256: 60 -> 180 s, e só ativos cuja grade mudou
 INTERVALO_CANDLES_S = 180.0
@@ -1667,6 +1669,13 @@ def _garantir_instancia_unica() -> None:
         pass
 
 
+def em_pregao(agora: datetime | None = None) -> bool:
+    """v1681: segunda a sexta, 8h50 às 18h40 de Brasília (leilões, pregão e after)."""
+    d = agora or datetime.now(TZ_BRT)
+    minuto = d.hour * 60 + d.minute
+    return d.weekday() < 5 and 530 <= minuto <= 1120
+
+
 def main() -> None:
     print("============================================================")
     print(f"  DIARIO DE TRADER — PONTE PROFIT 100% CLOUDFLARE (v{PONTE_VERSAO})")
@@ -1708,6 +1717,7 @@ def main() -> None:
     log(f"Monitorando Prints do Profit (Cloudflare R2) em: {PRINTS_DIR}")
 
     ultimo_sent_at = 0
+    ultimo_envio_quotes = 0.0
     ultimo_flush_csv = 0.0
     ultimo_flush_prints = 0.0
     ultimo_flush_pedidos = 0.0
@@ -1730,15 +1740,18 @@ def main() -> None:
             if cotacoes:
                 agregador.atualizar(cotacoes)
                 fluxo.atualizar(leitor)
-                t0 = time.time()
-                ok, ultimo_sent_at, info = enviar_quotes(auth, cotacoes, ultimo_sent_at)
-                ultima_lat_ms = int((time.time() - t0) * 1000)
                 ultimos_ativos_ok = len(cotacoes)
-                ciclos += 1
-                if not ok or ciclos == 1:
-                    log(f"Quotes Cloudflare: {info} ({ultima_lat_ms}ms)")
-                if not ok and "429" in info:
-                    leitor.aguardar(1.5)
+                # v1681: no pregão envia a cada ciclo; fora dele, a cada 30 s. A leitura do Profit não para.
+                if em_pregao() or time.time() - ultimo_envio_quotes >= INTERVALO_QUOTES_FECHADO_S:
+                    t0 = time.time()
+                    ultimo_envio_quotes = t0
+                    ok, ultimo_sent_at, info = enviar_quotes(auth, cotacoes, ultimo_sent_at)
+                    ultima_lat_ms = int((time.time() - t0) * 1000)
+                    ciclos += 1
+                    if not ok or ciclos == 1:
+                        log(f"Quotes Cloudflare: {info} ({ultima_lat_ms}ms)")
+                    if not ok and "429" in info:
+                        leitor.aguardar(1.5)
             else:
                 if ciclos % 10 == 0:
                     log("Aguardando ticks do Profit RTD (verifique se o mercado/Profit RTD está ativo)…")
@@ -1754,7 +1767,7 @@ def main() -> None:
                     leitor.reconectar()
                 ultimo_hb = agora
 
-            if agora - ultimo_flush_pedidos >= INTERVALO_PEDIDOS_S:
+            if agora - ultimo_flush_pedidos >= (INTERVALO_PEDIDOS_S if em_pregao() else INTERVALO_PEDIDOS_FECHADO_S):
                 novos_ped = verificar_pedidos_opcoes(auth, leitor)
                 if novos_ped > 0:
                     ultimo_flush_opcoes = 0.0

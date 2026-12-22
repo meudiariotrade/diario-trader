@@ -37,7 +37,8 @@
   const data = (s) => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—');
   const mesAno = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})/); return m ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+m[2] - 1] + '/' + m[1].slice(2) : '—'; };
   const triLbl = (fim) => { const m = String(fim || '').match(/^(\d{4})-(\d{2})/); return m ? Math.ceil(+m[2] / 3) + 'T' + m[1].slice(2) : '—'; };
-  const hoje = () => new Date().toISOString().slice(0, 10);
+  // v1674: data de Brasília (antes UTC: depois das 21h já virava o dia seguinte).
+  const hoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const cor = (v) => (fin(v) ? (v > 0 ? 'ap-g' : v < 0 ? 'ap-r' : '') : '');
   const cls = (tk) => (String(tk || '').toUpperCase().match(/\d+$/) || [''])[0];
   const kv = (pares) => '<div class="ap-kv">' + pares.filter(Boolean).map(([k, v]) => '<div><span>' + E(k) + '</span><b>' + E(v) + '</b></div>').join('') + '</div>';
@@ -133,8 +134,8 @@
       const ult12 = ps.filter((p) => (p.com || p.ap || '') >= umAno && (p.com || '') <= h);
       const soma = ult12.reduce((s, p) => s + p.v, 0), dy = preco > 0 ? (soma / preco) * 100 : null;
       const jcp = ult12.filter((p) => p.tipo === 'JCP').reduce((s, p) => s + p.v, 0);
-      const futuros = ps.filter((p) => (p.pag || '') >= h || (p.com || '') >= h);
-      const lin = ps.slice(0, 16).map((p) => [E(p.tipo) + ((p.pag || '') >= h ? ' <span class="ap-tag st-ativa">A pagar</span>' : ''), data(p.com), p.pag ? data(p.pag) : 'a definir', 'R$ ' + nf(p.v, 4), E(p.ref || '')]);
+      const futuros = ps.filter((p) => (p.pag || '') > h || (p.com || '') >= h);
+      const lin = ps.slice(0, 16).map((p) => [E(p.tipo) + ((p.pag || '') > h ? ' <span class="ap-tag st-ativa">A pagar</span>' : (p.pag || '') === h ? ' <span class="ap-tag st-ok">Pago hoje</span>' : '') /* v1674: no dia do pagamento já é pago */, data(p.com), p.pag ? data(p.pag) : 'a definir', 'R$ ' + nf(p.v, 4), E(p.ref || '')]);
       blocos.push(card('Proventos · ' + E(tk),
         // v1652: "DY" = o mesmo número do Research/Terminal; a soma dos proventos da B3 ÷ preço fica com o nome do que é.
         kv([['Soma em 12 meses (por ação)', brl(soma, 4)], ...(dyUnico1652(tk, preco) != null ? [['DY (o mesmo do Research)', pct(dyUnico1652(tk, preco), 2)]] : []), ['Proventos 12 meses ÷ preço', dy != null ? pct(dy, 2) : '—'], ['Parte em JCP (12 meses)', soma > 0 ? pct((jcp / soma) * 100, 0) : '—'], ['Anunciados a pagar', String(futuros.length)]]) +

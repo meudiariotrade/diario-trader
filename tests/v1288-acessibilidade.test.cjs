@@ -20,7 +20,7 @@ test('nome acessível: barra de risco e botões de ícone da Carteira',()=>{
  assert.match(c,/data-pf="att" aria-label="Atualizar cotações da carteira"/);assert.match(c,/data-pf="aba\|ia" aria-label=/);
 });
 test('camada CSS: contraste, toque ≥ 40px no celular, foco visível e movimento reduzido',()=>{
- const css=ler('src/app-theme.css');const i=css.indexOf('v1288 — Acessibilidade');assert.ok(i>0);const b=css.slice(i);
+ const css=require('./helpers/sem-grafite.cjs')(ler('src/app-theme.css'));const i=css.indexOf('v1288 — Acessibilidade');assert.ok(i>0);const b=css.slice(i);
  assert.match(b,/\.cqn small[^{]*\{color:#7A8494!important;opacity:1!important\}/);
  assert.match(b,/@media \(max-width:900px\)[\s\S]*\.v518-mov>button[^{]*\{min-height:40px!important\}/);
  /* v1289: lista fechada — regra genérica (:is(button,summary,.btn…)) encolhia botões de 44–80px, e .btn.s do Jornal precisa de 44px. */

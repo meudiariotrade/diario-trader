@@ -525,7 +525,7 @@ function confluenciaInst(r,direction,pxVivo){
    const fr=cd.fundingPct,oi=cd.oiUsd;
    if(fr!=null){
     partes.push('Funding 8h '+(fr>=0?'+':'')+fmt(fr,4)+'%');
-    if(buy&&fr<=-0.01){squeeze=true;pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:#f59e0b;border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze Cripto</span>');}
+    if(buy&&fr<=-0.01){squeeze=true;pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:var(--gf-amb-tx,#f59e0b);border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze Cripto</span>');}
     else if(buy&&fr>=0.05){pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Funding Alto ('+fmt(fr,3)+'%)</span>');}
    }
    if(oi>0){
@@ -571,7 +571,7 @@ function confluenciaInst(r,direction,pxVivo){
  shortAlto=btcPctCap!=null&&btcPctCap>=4;
  squeeze=buy&&shortAlto;
  if(total)pills.push('<span class="tech-st-pill" style="background:rgba(16,185,129,.18);color:#10b981;border:1px solid rgba(16,185,129,.4)">🔥 Confluência Total</span>');
- if(squeeze)pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:#f59e0b;border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze ('+fmt(btcPctCap,1)+'% BTC)</span>');
+ if(squeeze)pills.push('<span class="tech-st-pill" style="background:rgba(245,158,11,.18);color:var(--gf-amb-tx,#f59e0b);border:1px solid rgba(245,158,11,.4)">⚡ Short Squeeze ('+fmt(btcPctCap,1)+'% BTC)</span>');
  else if(shortAlto)pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Short BTC '+fmt(btcPctCap,1)+'%</span>');
  if(balProx)pills.push('<span class="tech-st-pill" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.35)">⚠ Balanço em '+diasBal+'d</span>');
  if(notaFund!=null)partes.push('Nota Fundamentalista '+fmt(notaFund,1)+'/4');
@@ -650,7 +650,7 @@ function manualV16Html(s, rows){
    lista.map(it=>'<div style="border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px;font-size:12px">'+
     '<div style="display:flex;justify-content:space-between;gap:6px"><b>'+E(it.nome)+'</b><span class="tech-opp-card '+chip(it.estado)+'" style="padding:1px 6px;font-size:11px">'+E(it.estado)+'</span></div>'+
     '<div style="opacity:.8;margin-top:4px">'+E(it.setup||it.contexto||'—')+'</div>'+
-    (it.bloqueios&&it.bloqueios.length?'<div style="color:#f59e0b;margin-top:4px">⚠ '+E(it.bloqueios[0])+'</div>':'')+
+    (it.bloqueios&&it.bloqueios.length?'<div style="color:var(--gf-amb-tx,#f59e0b);margin-top:4px">⚠ '+E(it.bloqueios[0])+'</div>':'')+
    '</div>').join('')+
   '</div></section>';
 }

@@ -25,10 +25,13 @@
   };
   async function atualizar(force) {
     if (state.loading) return state;
-    if (!force && state.ts && Date.now() - state.ts < 55_000) return state;
+    // v1681: sem nenhum ativo na resposta (serviço sem chave), consulta só a cada 10 min.
+    const vazio = state.lido && !Object.keys(state.itens).length;
+    if (!force && state.lido && Date.now() - state.lido < (vazio ? 600_000 : 55_000)) return state;
     if (typeof document !== 'undefined' && document.hidden && !force) return state;
     if (root.DIARIO_DEMO) return state;
     state.loading = true;
+    state.lido = Date.now();
     try {
       const r = await fetch(baseUrl() + '/v1/itick-vivo', {
         method: 'GET',

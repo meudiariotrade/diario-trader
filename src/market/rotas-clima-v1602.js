@@ -339,7 +339,7 @@
     const us = ST.camadas.usgs ? ST.usgs.slice(0, 30).map(q =>
       `<circle cx="${px(q.lon).toFixed(1)}" cy="${py(q.lat).toFixed(1)}" r="3.5" fill="#a855f7" stroke="#0c121b" stroke-width="1"/>`
     ).join('') : '';
-    return `<svg viewBox="0 0 1000 460" style="width:100%;height:100%;background:#070d16">
+    return `<svg viewBox="0 0 1000 460" style="width:100%;height:100%;background:rgb(var(--gf-nv1,7 13 22)/1)">
       <rect width="1000" height="460" fill="#070d16"/>
       ${grid}${land}${lines}${gl}${br}${eo}${us}${tensao}
       <text x="14" y="22" fill="#94a3b8" font-size="11">Carregando mapa interativo Leaflet…</text>
@@ -369,7 +369,7 @@
           <div class="rc16-card">
             <h4>🌊 Ciclo ENSO (NOAA / CPC)</h4>
             <p style="margin:0;font-size:12px;color:#cbd5e1;line-height:1.45">Monitoramento do índice ONI (El Niño / La Niña / Neutro). La Niña tende a elevar risco de estiagem no Sul do Brasil e Argentina; El Niño favorece chuvas no Sul e exige atenção na colheita.</p>
-            <p style="margin:6px 0 0;font-size:11px;color:#94a3b8"><a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener" style="color:#fbbf24">Abrir boletim oficial NOAA/CPC ↗</a></p>
+            <p style="margin:6px 0 0;font-size:11px;color:#94a3b8"><a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener" style="color:var(--gf-amb-tx,#fbbf24)">Abrir boletim oficial NOAA/CPC ↗</a></p>
           </div>
           <div class="rc16-card">
             <h4>🌾 Janela &amp; Fontes Oficiais de Safra</h4>
@@ -404,8 +404,8 @@
             <h4>🚢 Line-up Portuário Brasil (Exportação)</h4>
             <p style="margin:0 0 8px;font-size:12px;color:#cbd5e1">Acompanhe navios atracados, fila e tonelagem diária nos terminais de soja, milho, farelo e açúcar:</p>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
-              <a href="https://www.portosdoparana.pr.gov.br/Pagina/Line-Up" target="_blank" rel="noopener" style="color:#fbbf24;font-size:12px;border:1px solid #223045;padding:5px 9px;border-radius:8px;text-decoration:none">Paranaguá (APPA) ↗</a>
-              <a href="https://www.portodesantos.com.br/" target="_blank" rel="noopener" style="color:#fbbf24;font-size:12px;border:1px solid #223045;padding:5px 9px;border-radius:8px;text-decoration:none">Santos (SPA) ↗</a>
+              <a href="https://www.portosdoparana.pr.gov.br/Pagina/Line-Up" target="_blank" rel="noopener" style="color:var(--gf-amb-tx,#fbbf24);font-size:12px;border:1px solid rgb(var(--gf-nvb,34 48 69)/1);padding:5px 9px;border-radius:8px;text-decoration:none">Paranaguá (APPA) ↗</a>
+              <a href="https://www.portodesantos.com.br/" target="_blank" rel="noopener" style="color:var(--gf-amb-tx,#fbbf24);font-size:12px;border:1px solid rgb(var(--gf-nvb,34 48 69)/1);padding:5px 9px;border-radius:8px;text-decoration:none">Santos (SPA) ↗</a>
             </div>
           </div>
           <div class="rc16-card">
@@ -446,8 +446,8 @@
           <label><input type="checkbox" data-rc-layer="portosGl"${ST.camadas.portosGl ? ' checked' : ''}> ⚓ Portos Globais (${PORTOS_GLOBAIS.length})</label>
           <label><input type="checkbox" data-rc-layer="eonet"${ST.camadas.eonet ? ' checked' : ''}> 🌀 Eventos Clima (NASA)</label>
           <label><input type="checkbox" data-rc-layer="usgs"${ST.camadas.usgs ? ' checked' : ''}> ⚡ Terremotos M2.5+</label>
-          <label style="border-top:1px solid #223045;margin-top:6px;padding-top:6px"><input type="checkbox" data-rc-layer="satelite"${ST.camadas.satelite ? ' checked' : ''}> 🛰️ Satélite NASA (beta)</label>
-          <button type="button" data-rc-center="1" style="margin-top:8px;width:100%;padding:6px;border-radius:8px;border:1px solid #223045;background:#0e1622;color:#fbbf24;font-weight:700;font-size:11px;cursor:pointer">⌖ Centralizar</button>
+          <label style="border-top:1px solid rgb(var(--gf-nvb,34 48 69)/1);margin-top:6px;padding-top:6px"><input type="checkbox" data-rc-layer="satelite"${ST.camadas.satelite ? ' checked' : ''}> 🛰️ Satélite NASA (beta)</label>
+          <button type="button" data-rc-center="1" style="margin-top:8px;width:100%;padding:6px;border-radius:8px;border:1px solid rgb(var(--gf-nvb,34 48 69)/1);background:rgb(var(--gf-nv2,14 22 34)/1);color:var(--gf-amb-tx,#fbbf24);font-weight:700;font-size:11px;cursor:pointer">⌖ Centralizar</button>
           <p style="margin:8px 0 0;font-size:10px;color:#94a3b8">Atualizado: <span data-rc-updated="1">${E(ST.atualizadoEm || 'carregando…')}</span>. AIS/voos pagos fora do escopo (custo zero).</p>
         </aside>
       </div>

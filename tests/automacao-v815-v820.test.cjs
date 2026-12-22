@@ -62,7 +62,7 @@ test('v828: componentes base do redesign escapam texto e montam as classes .ui-*
   assert.match(U.badge('B3 fechada'),/ui-badge">B3 fechada/);
   const css=fs.readFileSync('src/app-theme.css','utf8');
   assert.match(css,/body:not\(\[data-v4route=term\]\)\{--dt-bg:var\(--ui-bg\)/);
-  assert.match(css,/--ui-accent:#F59E0B/);
+  assert.match(css,/--ui-accent:(?:var\(--gf-amb-ac,)?#F59E0B/);
 });
 test('v832: snapshot público aceita tickers de uma letra (V, T, F, C) dos EUA',()=>{
   assert.match(fs.readFileSync('src/analysis/snapshot-contract-v800.js','utf8'),/\[A-Z0-9\.-\]\{1,14\}/);
@@ -123,7 +123,7 @@ test('v838: tom da notícia, seus ativos primeiro no pregão e pontos para amanh
   assert.equal(I.sentimento({titulo:'Petrobras sobe com alta do petróleo'}),'pos');
   assert.equal(I.sentimento({titulo:'Vale cai após queda do minério'}),'neg');
   assert.equal(I.sentimento({titulo:'Copom mantém Selic'}),'neu');
-  assert.match(fs.readFileSync('src/app-theme.css','utf8'),/\.i838-pos\{color:#10B981/);
+  assert.match(require('./helpers/sem-grafite.cjs')(fs.readFileSync('src/app-theme.css','utf8')),/\.i838-pos\{color:#10B981/);
 });
 test('v839: preço teto da fórmula do usuário, Bazin e Graham com estimativa do snapshot',()=>{
   const I=require('../src/analysis/screeners-inteligencia.js');

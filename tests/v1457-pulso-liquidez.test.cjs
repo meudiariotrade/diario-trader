@@ -31,8 +31,7 @@ test('v1457: abas do Mercado cabem sem cortar a palavra no celular', () => {
   const bloco = CSS.slice(i, i + 900);
   assert.match(bloco, /max-width:\s*900px/);
   assert.match(bloco, /m403-primary-tabs/);
-  assert.match(bloco, /flex-wrap:\s*wrap/);
-  assert.match(bloco, /min-width:\s*max-content/);
+  assert.match(bloco, /grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/); // v1681: 2 linhas de 4
 });
 
 function carregaLiquidez() {

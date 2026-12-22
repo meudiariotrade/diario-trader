@@ -2123,7 +2123,7 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
           } catch {}
           return (O(), e);
         };
-      ((a.__v508 = 1), (l.render0 = a));
+      ((Object.assign(a, t), (a.__v508 = 1)), (l.render0 = a));
     }
     (i.addEventListener(
       "change",
@@ -2249,7 +2249,7 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
 #v512-ls .x{min-width:44px;min-height:44px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;font-size:20px}
 #v512-ls .f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #v512-ls input,#v512-ls select{min-height:44px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:#0d0d0e;color:inherit;padding:0 12px;font-size:16px;text-transform:uppercase;width:100%;box-sizing:border-box}
-#v512-ls .go{width:100%;min-height:46px;border-radius:8px;border:0;background:#b58b3d;color:#09090a;font-weight:700;font-size:15px}
+#v512-ls .go{width:100%;min-height:46px;border-radius:8px;border:0;background:var(--gf-ac,#b58b3d);color:var(--gf-ac-ink,#09090a);font-weight:700;font-size:15px}
 #v512-ls .sig{font-size:15px;font-weight:700;margin:8px 0}#v512-ls svg{width:100%;height:auto;display:block}
 #v512-ls .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#v512-ls .chips button{min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;padding:0 12px;font-size:13px}
 .v512-bk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,0.06);font-size:13px}
@@ -3214,10 +3214,10 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
       ((a.className = "v512-card"), (a.id = "v512-ar"));
       const t = x("v512-ar2-feitas", []).length;
       ((a.innerHTML = `<button type="button" class="v512-go" style="width:100%;min-height:46px;border-radius:12px;border:0;background:#b58b3d;color:#09090a;font-weight:700;font-size:15px">${t >= A.length ? "Videoaulas geradas" : t ? "Continuar videoaulas (" + t + " de " + A.length + ")" : "Gerar videoaulas do curso (4 aulas, 33 lições)"}</button><div class="mut" style="margin-top:6px" id="v512-ar-st">4 aulas com os 11 módulos (33 lições). Depois a ponte gera os vídeos.</div>`),
-        (e.parentElement || n.getElementById("app")).insertBefore(
-          a,
-          e.nextSibling,
-        ),
+        /* v1681: na estante nova o nome do curso fica dentro da capa do livro; o cartão vai para baixo da estante. */
+        e.closest(".fa-bk-card")?.parentElement
+          ? e.closest(".fa-bk-card").parentElement.after(a)
+          : (e.parentElement || n.getElementById("app")).insertBefore(a, e.nextSibling),
         (a.querySelector("button").onclick = () =>
           he(a.querySelector("#v512-ar-st"))));
     }
@@ -3255,7 +3255,7 @@ ${(e.c || []).map((a) => "- " + a[0] + " Resposta: " + a[1]).join(`
           } catch {}
           return (Z(), t);
         };
-      ((a.__v512 = 1), (m.render0 = a));
+      ((Object.assign(a, e), (a.__v512 = 1)), (m.render0 = a));
     }
     let ye = 0;
     const Te = setInterval(() => {
@@ -3653,7 +3653,7 @@ try {
           const n = t.apply(this, arguments);
           return (w(), n);
         };
-      ((e.__v514 = 1), (d.render0 = e));
+      ((Object.assign(e, t), (e.__v514 = 1)), (d.render0 = e));
     }
     let k = 0;
     const z = setInterval(() => {
@@ -4434,7 +4434,7 @@ try {
         const est = g.some((t) => t.est_compra || t.est_venda),
           hora = g.reduce((a, t) => (String(t.atualizado || "") > a ? String(t.atualizado) : a), "");
         const velho = u !== new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); /* v1472: dado de outro dia não passa por atual */
-        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,#d4a54a)">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: abra o Profit e ligue a ponte (INICIAR CLOUDFLARE.bat).</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${hora ? new Date(hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
+        r.outerHTML = (velho ? `<div class="sm" style="margin:4px 0 6px;color:var(--warn,var(--gf-amb-tx,#d4a54a))">A ponte do Profit não mandou o fluxo de hoje. O último é de ${u.split("-").reverse().join("/")}: abra o Profit e ligue a ponte (INICIAR CLOUDFLARE.bat).</div>` : "") + `<div class="sm mut" style="margin:4px 0 6px">${u.split("-").reverse().join("/")} · atualizado ${hora ? new Date(hora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}. Estimativa pelo RTD do Profit (vê o último negócio a cada meio segundo), não é o número oficial.</div>
 <div class="v520-t"><div class="v520-r${est ? "" : " v520-r2"} v520-c"><span>Ação</span><span>Saldo da agressão</span>${est ? "<span>Estrangeiras</span>" : ""}</div>${g.map((t) => `<div class="v520-r${est ? "" : " v520-r2"}"><b>${f(t.ativo.replace(/FUT$/, ""))}</b><span class="${t.sag >= 0 ? "v518-up" : "v518-dn"}">${l(t.ativo, t.sag, t.novo)}<small> · ${t.pct}% compra</small></span>${est ? `<span class="${t.sest >= 0 ? "v518-up" : "v518-dn"}">${t.est_compra || t.est_venda ? l(t.ativo, t.sest, t.novo) : "—"}</span>` : ""}</div>`).join("")}</div>
 <div class="sm mut" style="margin-top:6px">Saldo da agressão: quem foi a mercado comprando menos quem foi vendendo.${est ? " Estrangeiras: compras menos vendas de corretoras como Morgan, JP, UBS e Goldman." : ""}</div>`;
       } catch {

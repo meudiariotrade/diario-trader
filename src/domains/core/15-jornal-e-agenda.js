@@ -1786,7 +1786,7 @@ function jrPlHtml() {
                   timeZone: "America/Sao_Paulo",
                 })
               : "";
-          return `<article class="jrplit"><div class="jrchap" style="color:#e7614c">Plantão${s ? " · " + s : ""}${e.pais ? " · " + esc(e.pais) : ""}</div><h4>${esc(e.titulo)}</h4>${e.linha_fina ? `<div class="jrfina">${esc(e.linha_fina)}</div>` : ""}${jrNums(e.numeros)}
+          return `<article class="jrplit"><div class="jrchap" style="color:var(--gf-amb-tx,#e7614c)">Plantão${s ? " · " + s : ""}${e.pais ? " · " + esc(e.pais) : ""}</div><h4>${esc(e.titulo)}</h4>${e.linha_fina ? `<div class="jrfina">${esc(e.linha_fina)}</div>` : ""}${jrNums(e.numeros)}
 ${o ? `<div class="jrtxt">${glMarca(jrPar(e.texto))}</div><button class="jrler" data-jrab="${a}">Fechar</button>` : `<button class="jrler" data-jrab="${a}">Ler</button>`}</article>`;
         })
         .join("")}</section></div>`;

@@ -422,8 +422,8 @@
     const badgeCor = res?.viesGeral === 'COMPRA' ? '#22c55e' : res?.viesGeral === 'VENDA' ? '#ef4444' : '#f59e0b';
     const badgeBg = res?.viesGeral === 'COMPRA' ? 'rgba(34,197,94,.16)' : res?.viesGeral === 'VENDA' ? 'rgba(239,68,68,.16)' : 'rgba(245,158,11,.14)';
 
-    el.innerHTML = `<div class="op1611" style="background:#070b12;border:1px solid #1e293b;border-radius:12px;overflow:hidden;color:#e8edf5;font-family:system-ui,-apple-system,sans-serif">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:#0c121b;border-bottom:1px solid #1e293b">
+    el.innerHTML = `<div class="op1611" style="background:rgb(var(--gf-nv1,7 11 18)/1);border:1px solid rgb(var(--gf-nvb,30 41 59)/1);border-radius:12px;overflow:hidden;color:#e8edf5;font-family:system-ui,-apple-system,sans-serif">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:rgb(var(--gf-nv2,12 18 27)/1);border-bottom:1px solid rgb(var(--gf-nvb,30 41 59)/1)">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <b style="font-size:13px">${esc(ST.ticker)}</b>
           <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:${badgeBg};color:${badgeCor};border:1px solid ${badgeCor}55">${res ? esc(res.viesGeral) + ' · em formação' : 'Carregando'}</span>
@@ -435,7 +435,7 @@
       ${ST.erro
         ? `<div style="padding:26px 14px;text-align:center;color:#94a3b8;font-size:12px">${esc(ST.erro)}</div>`
         : `<canvas class="op1611-cv" style="display:block;width:100%;height:500px"></canvas>`}
-      ${res ? `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 10px;background:#0c121b;border-top:1px solid #1e293b;font-size:11px">
+      ${res ? `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 10px;background:rgb(var(--gf-nv2,12 18 27)/1);border-top:1px solid rgb(var(--gf-nvb,30 41 59)/1);font-size:11px">
         <div><span style="color:#94a3b8;display:block;font-size:10px">1 · MOMENTO</span><b style="color:${res.momento.ultimo >= 0 ? '#4ade80' : '#f87171'}">${esc(res.momento.vies)}</b></div>
         <div><span style="color:#94a3b8;display:block;font-size:10px">2 · CONVERGÊNCIA</span><b style="color:${res.convergencia.status === 'COMPRADO' ? '#4ade80' : '#f87171'}">${esc(res.convergencia.status)}</b></div>
         <div><span style="color:#94a3b8;display:block;font-size:10px">3 · FORÇA (ADX)</span><b style="color:${res.forca.dir === 'ALTA' ? '#4ade80' : '#f87171'}">${esc(res.forca.dir)} · ${esc(res.forca.rotulo)} · ${res.forca.ultimo.toFixed(1)}</b></div>

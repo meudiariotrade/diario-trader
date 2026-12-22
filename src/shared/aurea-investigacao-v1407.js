@@ -1907,7 +1907,7 @@
       return `<div style="padding:14px;border-radius:12px;background:var(--bg2,rgba(128,128,128,.06));border:1px solid var(--bd,rgba(128,128,128,.22));display:grid;gap:10px">
         <div style="font-size:13px;line-height:1.5"><b>Relatório Editorial — Padrão de Gestora (16 seções)</b><br>Execute a investigação em 4 etapas (<b>Graham</b> · <b>Descobertas Estruturais</b> · <b>Contestação de Munger</b> · <b>Mesa Redonda</b>) sobre as finalistas ou sobre uma empresa específica (ex.: <i>Meta, NVDA, WEGE3, ITUB4, O</i>).</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,#9a6b16)">
+          <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,var(--gf-amb-tx,#9a6b16))">
             ${uiState.carregandoIA ? '⏳ Investigando (4 etapas)…' : '🧠 Rodar Investigação Completa (4 Etapas)'}
           </button>
         </div>
@@ -1932,7 +1932,7 @@
               ${d.por_que_gera_valor ? `<div><b>Por que gera valor:</b> ${esc(d.por_que_gera_valor)}</div>` : ''}
               ${d.impacto_financeiro ? `<div><b>Impacto financeiro:</b> ${esc(d.impacto_financeiro)}</div>` : ''}
               ${d.prazo_condicao ? `<div><b>Prazo / condição:</b> ${esc(d.prazo_condicao)}</div>` : ''}
-              ${d.como_invalidar ? `<div style="color:#f59e0b"><b>Como invalidar:</b> ${esc(d.como_invalidar)}</div>` : ''}
+              ${d.como_invalidar ? `<div style="color:var(--gf-amb-tx,#f59e0b)"><b>Como invalidar:</b> ${esc(d.como_invalidar)}</div>` : ''}
             </div>`
           )
           .join('')}</div>`
@@ -1941,7 +1941,7 @@
     const grahamDetalhes = deb.etapa_a_graham
       ? `<div style="margin-top:8px;font-size:12px;opacity:.9"><b>Modelo setorial:</b> ${esc(deb.etapa_a_graham.modelo_setorial || 'geral')}</div>
          ${deb.etapa_a_graham.pontos_fortes?.length ? `<div style="margin-top:6px;font-size:12px"><b>Pontos fortes:</b>${listaHtml(deb.etapa_a_graham.pontos_fortes)}</div>` : ''}
-         ${deb.etapa_a_graham.lacunas?.length ? `<div style="margin-top:6px;font-size:12px;color:#f59e0b"><b>Lacunas auditadas:</b>${listaHtml(deb.etapa_a_graham.lacunas)}</div>` : ''}`
+         ${deb.etapa_a_graham.lacunas?.length ? `<div style="margin-top:6px;font-size:12px;color:var(--gf-amb-tx,#f59e0b)"><b>Lacunas auditadas:</b>${listaHtml(deb.etapa_a_graham.lacunas)}</div>` : ''}`
       : '';
 
     const mungerDetalhes = deb.contestacao_munger
@@ -1991,7 +1991,7 @@
     return `<div class="inv-relatorio-gestora" style="display:grid;gap:10px">
       <div style="padding:14px;border-radius:12px;background:rgba(192,132,252,.07);border:1px solid rgba(192,132,252,.28)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-          <span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ac,#9a6b16)">1. RELATÓRIO DE EQUITY RESEARCH · PADRÃO DE GESTORA</span>
+          <span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ac,var(--gf-amb-tx,#9a6b16))">1. RELATÓRIO DE EQUITY RESEARCH · PADRÃO DE GESTORA</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badgeVereditoHtml(rel.veredito_evidencia, rel.veredito_label)}${badgeStatusHtml(deb.rotulo_interpretacao || STATUS_EVIDENCIA.IA)}</div>
         </div>
         <h3 style="margin:2px 0 8px;font-size:16px;line-height:1.35">${esc(rel.titulo)}</h3>
@@ -2113,7 +2113,7 @@
                   <td data-l="Valor" style="padding:6px">${esc(m.valor)}</td>
                   <td data-l="Período" style="padding:6px">${esc(m.periodo)}</td>
                   <td data-l="Status" style="padding:6px">${badgeStatusHtml(m.status)}</td>
-                  <td class="inv-l1" data-l="Fonte / metodologia" style="padding:6px;font-size:11px;opacity:.85">${esc(m.fonte)} · ${esc(m.metodologia)}${m.limitacoes ? `<div style="color:#fbbf24;margin-top:2px">⚠ ${esc(m.limitacoes)}</div>` : ''}</td>
+                  <td class="inv-l1" data-l="Fonte / metodologia" style="padding:6px;font-size:11px;opacity:.85">${esc(m.fonte)} · ${esc(m.metodologia)}${m.limitacoes ? `<div style="color:var(--gf-amb-tx,#fbbf24);margin-top:2px">⚠ ${esc(m.limitacoes)}</div>` : ''}</td>
                 </tr>`
               )
               .join('')}
@@ -2123,7 +2123,7 @@
       const deb = dossie.debate_conselho;
       corpoAba = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <span style="font-size:12px;opacity:.85">Aciona apenas os especialistas relevantes + contestação obrigatória de Munger sobre as finalistas reais.</span>
-        <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,#9a6b16)">
+        <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,var(--gf-amb-tx,#9a6b16))">
           ${uiState.carregandoIA ? '⏳ Debatendo no Conselho…' : '🧠 Rodar Debate do Conselho'}
         </button>
       </div>`;
@@ -2139,7 +2139,7 @@
                 <div style="font-weight:700;font-size:13px;margin-bottom:4px">${esc(p.especialista)} <span style="font-weight:400;opacity:.7">· ${esc(p.foco)}</span></div>
                 <p style="margin:0 0 6px;font-size:12.5px;line-height:1.45">${esc(p.leitura)}</p>
                 ${p.evidencias_citadas?.length ? `<div style="font-size:11px;opacity:.8"><b>Evidências:</b> ${p.evidencias_citadas.map(esc).join(' · ')}</div>` : ''}
-                ${p.lacunas?.length ? `<div style="font-size:11px;color:#fbbf24;margin-top:3px"><b>Lacunas:</b> ${p.lacunas.map(esc).join(' · ')}</div>` : ''}
+                ${p.lacunas?.length ? `<div style="font-size:11px;color:var(--gf-amb-tx,#fbbf24);margin-top:3px"><b>Lacunas:</b> ${p.lacunas.map(esc).join(' · ')}</div>` : ''}
               </div>`
             )
             .join('')}
@@ -2199,7 +2199,7 @@
     return `<section id="aurea-inv-v1407" style="margin-top:10px;padding:14px;border-radius:14px;background:var(--card,var(--bg2,#fff));border:1px solid var(--bd,rgba(180,145,60,.35));color:var(--tx,inherit);box-shadow:0 2px 12px rgba(0,0,0,.06)">
       <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <div>
-          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,#9a6b16);font-weight:700">ÁUREA INTELLIGENCE · INVESTIGAÇÃO DE INVESTIMENTOS</div>
+          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,var(--gf-amb-tx,#9a6b16));font-weight:700">ÁUREA INTELLIGENCE · INVESTIGAÇÃO DE INVESTIMENTOS</div>
           <h2 style="margin:2px 0 4px;font-size:17px">${esc(dossie.titulo || 'Nova Investigação')}</h2>
           <div style="font-size:11.5px;opacity:.8">Cobertura real: ${esc(cobTxt)}</div>
         </div>
@@ -2218,7 +2218,7 @@
           (dossie.filtros_ativos || []).length
             ? dossie.filtros_ativos
                 .map(
-                  (f) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(245,197,66,.14);border:1px solid rgba(245,197,66,.4);font-size:11.5px;color:var(--ac,#9a6b16)">
+                  (f) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(245,197,66,.14);border:1px solid rgba(245,197,66,.4);font-size:11.5px;color:var(--ac,var(--gf-amb-tx,#9a6b16))">
                     ${esc(f.label)}
                     <button type="button" data-inv-rem-filtro="${esc(f.id)}" aria-label="Remover filtro" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;font-weight:700">×</button>
                   </span>`

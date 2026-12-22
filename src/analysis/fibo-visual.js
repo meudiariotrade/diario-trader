@@ -37,7 +37,7 @@ function previewView(scope,s){const p=s.preview;
   '<b style="color:var(--dt-gold)">Prévia do print</b>'+
   '<img src="'+esc(p.data)+'" alt="Prévia do print escolhido" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:4px;background:rgba(255,255,255,.04)">'+
   '<small style="color:var(--dt-mut)">'+esc(p.nome||'Imagem')+' · comprimida no aparelho. Nada foi enviado nem salvo ainda.</small>'+
-  '<p role="status" aria-live="polite" style="margin:0;color:#D4A017">'+esc(s.status||'')+'</p>'+
+  '<p role="status" aria-live="polite" style="margin:0;color:var(--gf-amb-tx,#D4A017)">'+esc(s.status||'')+'</p>'+
   '<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-fibo-ler="1" style="min-height:40px">Ler Fibonacci com IA</button>'+
   (w.DiarioMeusEstudos?'<button type="button" class="btn s" data-fibo-estudo="1" style="min-height:40px">Guardar em Meus Estudos</button>':'')+
   '<button type="button" class="btn s" data-fibo-open="1" style="min-height:40px">Trocar imagem</button>'+
@@ -50,9 +50,9 @@ function view(scope){const s=state[scope]||state.pesquisa,verified=s.record?.ana
   '<span style="font-size:13px"><b style="color:var(--dt-gold)">Fibonaccing por print (IA)</b> <small style="color:var(--dt-mut)">Profit, TradingView ou MetaTrader · ou Ctrl+V</small></span>'+
   '<button type="button" class="btn s" data-fibo-open="1" style="min-height:40px">Anexar print</button></section>';
  return '<section data-fibo-panel="'+scope+'" style="background:var(--dt-s1);border:1px solid var(--dt-line);border-radius:4px;margin:12px 0;padding:12px;color:var(--dt-tx);font-variant-numeric:tabular-nums">'+
- '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="color:#D4A017">Importar Print de Fibonaccing (IA)</b><p style="margin:4px 0;font-size:12px">Profit, TradingView ou MetaTrader · imagem comprimida no aparelho (até 1280px)</p></div><button type="button" class="btn s" data-fibo-open="1" style="min-height:44px">Anexar / Galeria</button></div>'+
+ '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="color:var(--gf-amb-tx,#D4A017)">Importar Print de Fibonaccing (IA)</b><p style="margin:4px 0;font-size:12px">Profit, TradingView ou MetaTrader · imagem comprimida no aparelho (até 1280px)</p></div><button type="button" class="btn s" data-fibo-open="1" style="min-height:44px">Anexar / Galeria</button></div>'+
  '<small>Também aceita Ctrl+V ou colar print no computador. A leitura requer âncoras legíveis; números são validados por cálculo local.</small>'+
- '<p role="status" aria-live="polite" style="color:#D4A017">'+esc(s.status||'')+'</p>'+
+ '<p role="status" aria-live="polite" style="color:var(--gf-amb-tx,#D4A017)">'+esc(s.status||'')+'</p>'+
  (verified?'<div style="border-top:1px solid var(--dt-line);padding-top:12px"><b>'+esc(s.record.ticker)+' · '+esc(s.record.tf||'Timeframe N/D')+' · '+esc(verified.side)+'</b><p>Zona: '+esc(verified.zone)+'</p><div style="max-height:185px;overflow:auto"><table style="width:100%"><thead><tr><th style="text-align:left">Nível</th><th style="text-align:right">Preço calculado</th></tr></thead><tbody>'+verified.levels.map(l=>'<tr><td>'+fmt(l.percentual)+'%</td><td style="text-align:right">'+fmt(l.preco)+'</td></tr>').join('')+'</tbody></table></div>'+
  '<p>Gatilho condicional <b>'+fmt(verified.plan.entry)+'</b> · Stop '+fmt(verified.plan.stop)+' · Alvos '+verified.plan.targets.map(fmt).join(' | ')+'</p>'+
  '<p>Retorno teórico '+verified.plan.rr.map(x=>fmt(x)+' vezes o risco').join(' / ')+' · Invalidação: cruzamento do stop em sentido contrário à hipótese.</p>'+

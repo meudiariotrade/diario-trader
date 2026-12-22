@@ -289,8 +289,8 @@
     seg.className = 'uim-modo-conselho';
     seg.style.cssText = 'display:inline-flex;gap:4px;margin-right:auto;align-items:center';
     var atual = modoConselho();
-    seg.innerHTML = '<button type="button" data-uim-modo="objetivo" aria-pressed="' + (atual === 'objetivo') + '" style="min-height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;border:1px solid rgba(255,255,255,.12);background:' + (atual === 'objetivo' ? 'rgba(245,158,11,.18);color:#FBBF24' : 'transparent;color:#94A3B8') + '">Objetivo</button>' +
-      '<button type="button" data-uim-modo="completo" aria-pressed="' + (atual === 'completo') + '" style="min-height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;border:1px solid rgba(255,255,255,.12);background:' + (atual === 'completo' ? 'rgba(245,158,11,.18);color:#FBBF24' : 'transparent;color:#94A3B8') + '">Completo</button>';
+    seg.innerHTML = '<button type="button" data-uim-modo="objetivo" aria-pressed="' + (atual === 'objetivo') + '" style="min-height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;border:1px solid rgba(255,255,255,.12);background:' + (atual === 'objetivo' ? 'rgba(245,158,11,.18);color:var(--gf-amb-tx,#FBBF24)' : 'transparent;color:#94A3B8') + '">Objetivo</button>' +
+      '<button type="button" data-uim-modo="completo" aria-pressed="' + (atual === 'completo') + '" style="min-height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;border:1px solid rgba(255,255,255,.12);background:' + (atual === 'completo' ? 'rgba(245,158,11,.18);color:var(--gf-amb-tx,#FBBF24)' : 'transparent;color:#94A3B8') + '">Completo</button>';
     bar.insertBefore(seg, bar.firstChild);
     seg.addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-uim-modo]'); if (!btn) return;

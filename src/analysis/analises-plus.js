@@ -210,7 +210,7 @@ function cardConfluenciaMacroV1520(r){
   const cls=conf.scoreTotal>=70?'pos':conf.scoreTotal!=null&&conf.scoreTotal<45?'neg':'';
   const pilares=(conf.pilares||[]).map(p=>'<span class="ap-chip" style="white-space:normal;max-width:100%">'+E(p.nome)+': <b>'+E(p.score)+'/100</b> ('+E(p.sinal)+')</span>').join(' ');
   const macroLine=macro?'Regime macro: <b>'+E(macro.regime)+'</b> (estresse '+E(macro.estressePts)+'/100 · cobertura '+E(macro.coberturaPct)+'%)':'Regime macro sem dados nesta sessão.';
-  const divHtml=conf.divergencias?.length?'<p class="ap-mut" style="margin:6px 0 0;color:var(--warn,#d4a017)">⚠ '+E(conf.divergencias.join(' · '))+'</p>':'';
+  const divHtml=conf.divergencias?.length?'<p class="ap-mut" style="margin:6px 0 0;color:var(--warn,var(--gf-amb-tx,#d4a017))">⚠ '+E(conf.divergencias.join(' · '))+'</p>':'';
   const limHtml=conf.limitacoes?.length?'<p class="ap-mut" style="margin:4px 0 0">Lacunas: '+E(conf.limitacoes.slice(0,2).join(' · '))+'</p>':'';
   return '<section class="ap-card ap-conf-v1520" style="overflow-wrap:anywhere"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0"><h3>Confluência &amp; Regime Macro</h3><span class="ap-chip '+cls+'" style="white-space:normal;max-width:100%;word-break:break-word;line-height:1.3">'+E(scoreTxt)+' · '+E(conf.leitura)+' · Cobertura '+E(conf.coberturaPct)+'%</span></div><p class="ap-mut" style="margin:4px 0 6px">'+macroLine+'</p>'+(pilares?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+pilares+'</div>':'')+divHtml+limHtml+'</section>';
  }catch(_){return ''}

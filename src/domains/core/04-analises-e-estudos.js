@@ -1823,7 +1823,7 @@ function mkPaint() {
         const catPill = isProv
           ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,.16);color:#34d399">Provento</span>'
           : (isFato ? '<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(14,165,233,.16);color:#38bdf8">Fato relevante</span>' : "");
-        const tkPills = tks.map((tk) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#fbbf24">${esc(tk)}</span>`).join("");
+        const tkPills = tks.map((tk) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:var(--gf-amb-tx,#fbbf24)">${esc(tk)}</span>`).join("");
         const srcLabel = n.a ? `<span style="font-size:11px;font-weight:600;color:var(--mut)">${esc(n.a)}</span>` : "";
         const topRow = `<header style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">${mkNewsLogoBadge(n.a)}${srcLabel}${catPill}${tkPills}</header>`;
         const wTxt = mkNorm((n.t || "") + " " + (n.a || ""));
@@ -4054,7 +4054,7 @@ function rsAndamento(e, t) {
   return `<div class="sm" style="margin:8px 0 4px"><b>${i}</b> <span class="mut">· <b data-rs-t="${esc(t.criado)}">${rsMin(t.criado)}</b></span></div>
 <div style="height:6px;border-radius:3px;background:var(--bd);overflow:hidden"><div style="height:100%;width:${r}%;background:var(--ac);transition:width .4s"></div></div>
 <div class="sm mut" style="margin-top:6px">${a.palavras ? a.palavras.toLocaleString("pt-BR") + " palavras · " + rsPagTxt(a.paginas) + " de " + o : "Meta: " + o + " páginas"}${l ? " · faltam ~" + l + " min" : ""}</div>
-${t.erro ? `<div class="sm" style="margin-top:4px;color:#a57d34">Tentando de novo: ${esc(t.erro)}</div>` : ""}
+${t.erro ? `<div class="sm" style="margin-top:4px;color:var(--gf-amb-tx,#a57d34)">Tentando de novo: ${esc(t.erro)}</div>` : ""}
 ${a.prontas ? `<button class="btn s" style="margin-top:8px" data-ep="ler" data-id="${e.id}">📖 Ler o que já está pronto (${a.prontas} parte${a.prontas > 1 ? "s" : ""})</button>` : ""}
 <div class="sm mut" style="margin-top:6px">${t.local ? 'Geração local em andamento: mantenha a aba aberta.':'Pode fechar o app. '+rsPushHint()}</div>`;
 }

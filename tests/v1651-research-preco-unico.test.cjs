@@ -43,8 +43,8 @@ test('v1651: múltiplos refeitos pelo preço usado', () => {
 test('v1651: ponte avisa quando o Python da Microsoft Store não acha o RTD', () => {
   const P = fs.readFileSync(path.join(__dirname, '..', 'bridge-profit', 'ponte_profit_cloudflare.py'), 'utf8');
   const V = fs.readFileSync(path.join(__dirname, '..', 'src', 'shared', 'ponte-versao-v1501.js'), 'utf8');
-  assert.match(P, /PONTE_VERSAO = 1673/);
-  assert.match(V, /const PONTE_ATUAL = 1673;/);
+  assert.match(P, /PONTE_VERSAO = 1681/);
+  assert.match(V, /const PONTE_ATUAL = 1681;/);
   assert.match(P, /GetCurrentPackageFullName\(ctypes\.byref\(n\), None\) != 15700/);
   const B = fs.readFileSync(path.join(__dirname, '..', 'bridge-profit', 'INSTALAR_E_INICIAR.bat'), 'utf8');
   assert.ok(B.indexOf('pythoncore-3*') > 0 && B.indexOf('pythoncore-3*') < B.indexOf('where python'), 'python.exe real antes do atalho');

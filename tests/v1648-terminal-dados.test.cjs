@@ -140,7 +140,7 @@ test('v1648 juros: variação em pontos-base e FRED marcado como fechamento', ()
 });
 
 test('v1648 CMDS: unidade ao lado do preço e boi em peso vivo', () => {
-  assert.match(SRC, /fmtN\(it\.px, it\.dp\) \+ \(it\.un \? ' ' \+ E\(it\.un\) : ''\)/);
+  assert.match(SRC, /fmtN\(it\.px, it\.dp\) \+ \(it\.un \? ' <span class="un-1681">' \+ E\(it\.un\) \+ '<\/span>' : ''\)/);
   assert.match(SRC, /CME LE equiv\. \(peso vivo\)/);
   assert.match(SRC, /rendimento de carcaça \(~54%\) não foi aplicado/);
 });

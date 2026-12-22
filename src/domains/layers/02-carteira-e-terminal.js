@@ -7426,7 +7426,7 @@ try {
           } catch {}
           return n;
         };
-      return ((e.__v419 = 1), (window.render0 = e), !0);
+      return ((Object.assign(e, t), (e.__v419 = 1)), (window.render0 = e), !0);
     }
     let q = null;
     function W() {
@@ -7820,6 +7820,18 @@ try {
         }
       } catch {}
       const pick = (keys, label) => {
+        // v1674: mesma cotação da lista e do Início (Profit ao vivo → Yahoo em tempo real → TradingView).
+        const md = w.DiarioMarketData;
+        if (md && !w.DIARIO_DEMO) {
+          for (const k of keys) {
+            try {
+              if (!md.has(k)) continue;
+              const v = md.get(k);
+              const pct = v && v.d1 != null && v.d1 !== "" ? Number(v.d1) : null;
+              if (pct != null && Number.isFinite(pct)) return { label, pct };
+            } catch {}
+          }
+        }
         for (const k of keys) {
           const it = q[k];
           if (it && (it.p != null || it.c != null || it.pct != null)) {
@@ -8024,7 +8036,11 @@ try {
       syncing = true;
       try {
         const sub = subAtiva();
-        if (sub === "cq" || sub === "cot") mountCotacoes(app);
+        if (sub === "cq" || sub === "cot") {
+          mountCotacoes(app);
+          /* v1674: a barra de cotações (2 s) repinta só os números do Pulso, sem render da tela. */
+          w.__dt962Pulso = () => { const a = d.getElementById("app"); if (a && active() && d.getElementById("dt962-pulso")) mountCotacoes(a); };
+        }
         else if (sub === "nt") mountNoticias(app);
         else if (sub === "ag") mountAgenda(app);
         else if (sub === "lab" || sub === "sazus") mountAnalises(app);
@@ -8073,7 +8089,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const svgIco = (p) => `<svg class="dt966-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
     const CAM_ICO = svgIco('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>');
@@ -8318,7 +8334,7 @@ try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -9038,7 +9054,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -9245,7 +9261,7 @@ try {
 try {
   ((w, d) => {
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const isMob = () => w.innerWidth <= 768;
+    const isMob = () => (w.DiarioTela ? w.DiarioTela.largura() : w.innerWidth) <= 768;
     const getApp = () => d.querySelector("#app:not(.v503-fantasma)") || d.getElementById("app");
     const getMkt = () => (typeof MKT !== "undefined" ? MKT : null) || w.MKT;
     const svg = (p, sz = 15) => `<svg class="dt968-svg" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;

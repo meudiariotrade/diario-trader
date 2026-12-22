@@ -1,0 +1,386 @@
+{
+  "versao": 1681,
+  "metodo": "inspecao_estatica_sem_rede",
+  "timestamp_utc": "2026-12-21T22:05:21.515Z",
+  "arquivos_src_inspecionados": 266,
+  "funcoes_restantes": 21,
+  "tabelas_restantes": 24,
+  "funcoes": {
+    "adrs": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/app-layers.js",
+        "src/domains/core/04-analises-e-estudos.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "analise": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/04-analises-e-estudos.js"
+      ]
+    },
+    "aulas": {
+      "ocorrencias": 8,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js",
+        "src/domains/layers/04-design-e-navegacao.js",
+        "src/studies/tecnica-pdf.js"
+      ]
+    },
+    "aulas-visuais": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "aulas-voz": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "candles": {
+      "ocorrencias": 38,
+      "arquivos": [
+        "src/app-core.js",
+        "src/app-layers.js",
+        "src/domains/core/06-risco-e-tecnico.js",
+        "src/domains/core/07-conta-e-integracoes.js",
+        "src/domains/core/09-operacoes-e-estudos.js",
+        "src/domains/core/10-fiscal-e-simulacoes.js",
+        "src/domains/core/11-desempenho-e-carteira.js",
+        "src/domains/core/12-carteira-e-inteligencia.js",
+        "src/domains/core/14-estudos-e-geracao.js",
+        "src/domains/core/15-jornal-e-agenda.js",
+        "src/domains/core/17-fontes-e-balancos.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js",
+        "src/domains/layers/04-design-e-navegacao.js",
+        "src/studies/eco-econometria.js",
+        "src/studies/eco-quant-data-v684.js"
+      ]
+    },
+    "conhecimento-ia": {
+      "ocorrencias": 1,
+      "arquivos": [
+        "src/analysis/fibo-visual.js"
+      ]
+    },
+    "conta": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/07-conta-e-integracoes.js"
+      ]
+    },
+    "daily-panorama": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    },
+    "email-semana": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/04-design-e-navegacao.js"
+      ]
+    },
+    "finnhub-token": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js"
+      ]
+    },
+    "juros": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/05-mercado-e-noticias.js"
+      ]
+    },
+    "macro": {
+      "ocorrencias": 26,
+      "arquivos": [
+        "src/app-core.js",
+        "src/app-layers.js",
+        "src/domains/core/02-estado-e-persistencia.js",
+        "src/domains/core/07-conta-e-integracoes.js",
+        "src/domains/core/08-terminal-e-sazonalidade.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "mesa-macro": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js"
+      ]
+    },
+    "notificar": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/04-analises-e-estudos.js"
+      ]
+    },
+    "precos": {
+      "ocorrencias": 6,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/02-estado-e-persistencia.js",
+        "src/domains/core/07-conta-e-integracoes.js",
+        "src/domains/core/16-rotina-e-disciplina.js"
+      ]
+    },
+    "resumo": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/04-analises-e-estudos.js"
+      ]
+    },
+    "revista-ia": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "sazonal-extras": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "sentimento": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/06-risco-e-tecnico.js"
+      ]
+    },
+    "terminal": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    }
+  },
+  "tabelas": {
+    "atalhos_tokens": {
+      "ocorrencias": 1,
+      "arquivos": [
+        "src/shared/atalhos-iphone.js"
+      ]
+    },
+    "aulas": {
+      "ocorrencias": 18,
+      "arquivos": [
+        "src/ai/cerebro-estudos.js",
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js",
+        "src/studies/tecnica-pdf.js"
+      ]
+    },
+    "aulas_glossario_tts": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/studies/tecnica-voz.js"
+      ]
+    },
+    "automacao_log": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    },
+    "carteira_cfg": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    },
+    "carteira_relatorios": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    },
+    "cotacoes": {
+      "ocorrencias": 8,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/08-terminal-e-sazonalidade.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js",
+        "src/journal/editorial.js"
+      ]
+    },
+    "diario": {
+      "ocorrencias": 6,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/02-estado-e-persistencia.js"
+      ]
+    },
+    "diario_backup": {
+      "ocorrencias": 8,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/06-risco-e-tecnico.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js"
+      ]
+    },
+    "estado_diario": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/03-apresentacao.js"
+      ]
+    },
+    "fluxo_acoes": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/04-design-e-navegacao.js"
+      ]
+    },
+    "fluxo_negocios": {
+      "ocorrencias": 6,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/01-navegacao-e-fluxos.js"
+      ]
+    },
+    "insiders": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/04-design-e-navegacao.js"
+      ]
+    },
+    "movimentos": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/04-design-e-navegacao.js"
+      ]
+    },
+    "notas_inbox": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/02-estado-e-persistencia.js"
+      ]
+    },
+    "opcoes_grade": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/09-operacoes-e-estudos.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    },
+    "operacoes_profit": {
+      "ocorrencias": 6,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/06-risco-e-tecnico.js",
+        "src/domains/core/13-diagnostico-e-relatorios.js"
+      ]
+    },
+    "panorama_fotos": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/17-fontes-e-balancos.js"
+      ]
+    },
+    "parceiro": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/12-carteira-e-inteligencia.js"
+      ]
+    },
+    "profit_prints": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-layers.js",
+        "src/domains/layers/04-design-e-navegacao.js"
+      ]
+    },
+    "radar_cfg": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/06-risco-e-tecnico.js"
+      ]
+    },
+    "radar_sinais": {
+      "ocorrencias": 4,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/06-risco-e-tecnico.js"
+      ]
+    },
+    "rpc": {
+      "ocorrencias": 5,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/02-estado-e-persistencia.js",
+        "src/domains/core/12-carteira-e-inteligencia.js",
+        "src/shared/atalhos-iphone.js"
+      ]
+    },
+    "weekly_reports": {
+      "ocorrencias": 2,
+      "arquivos": [
+        "src/app-core.js",
+        "src/domains/core/11-desempenho-e-carteira.js"
+      ]
+    }
+  },
+  "protegidas_d1_dispositivo": [
+    "atalhos_tokens",
+    "aulas_glossario_tts",
+    "carteira_cfg",
+    "estado_diario",
+    "fluxo_acoes",
+    "fluxo_negocios",
+    "limpeza_backup",
+    "opcoes_grade",
+    "operacoes_profit",
+    "profit_prints"
+  ],
+  "tabelas_bloqueadas_ate_migrar_escritores": {
+    "notas_inbox": "inbound-btg-note",
+    "carteira_relatorios": "analise",
+    "weekly_reports": "email-semana",
+    "aulas": "aulas",
+    "aulas_fila": "aulas",
+    "aulas_audio_jobs": "aulas-voz",
+    "aulas_imagens_jobs": "aulas-visuais",
+    "analises_trabalhos": "pesquisa",
+    "push_subs": "notificar, aulas, email e radar",
+    "radar_cfg": "radar",
+    "radar_sinais": "radar",
+    "resumos": "resumo"
+  },
+  "importante": "Ocorrências estáticas incluem rotas interceptadas no navegador; não medem egress real"
+}
