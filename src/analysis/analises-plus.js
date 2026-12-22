@@ -98,7 +98,9 @@ function calcularRankingsV1519(uni,tipo){
  const pos=(arr,val,desc=true)=>{const ok=arr.filter(r=>val(r)!=null).sort((a,b)=>(desc?val(b)-val(a):val(a)-val(b))||String(a.ticker).localeCompare(String(b.ticker)));const mp=new Map();ok.forEach((r,i)=>mp.set(String(r.ticker).toUpperCase(),i+1));return mp};
  const rk=pos(lista,r=>us?N(r.score_quant_us??r.score_total??r.score):N(r.nota??r.raw?.score_quant_br??r.raw?.score_total??r.raw?.score));
  const rdy=pos(lista,r=>{const v=us?N(r.total_shareholder_yield??r.dividend_yield):N(r.dy??r.dividend_yield);return v>0?v:null});
- const elegiveis=lista.filter(r=>!r.isBanco&&!/banc|financ|segur|bank|insur/i.test(String(r.setor||r.sector||'')+' '+String(r.segmento||'')));
+ /* v1694: a fonte chama construtora, shopping e locadora de "Finance"; o filtro antigo tirava todas da Fórmula Mágica. */
+ const ehFin=r=>typeof r.isBanco==='boolean'?r.isBanco:/banc|financ|segur|bank|insur/i.test(String(r.setor||r.sector||'')+' '+String(r.segmento||''));
+ const elegiveis=lista.filter(r=>!ehFin(r));
  const roicVal=r=>{const v=N(r.roic)??N(r.roe);return v!=null?v:null};
  const eyVal=r=>{const e=us?N(r.forward_pe??r.pl):(N(r.ev_ebitda)>0?N(r.ev_ebitda):N(r.pl));return e>0?1/e:null};
  const rr=pos(elegiveis,roicVal),re=pos(elegiveis,eyVal);
@@ -224,7 +226,7 @@ function cardRankingsAtivoV1519(r,tipo){
  const consSub=info.cons!=null?(Math.round((info.consPct||0)*100)+'% · '+info.consListas+' listas'):'Fora (< 3 listas)';
  const plVal=us?N(r.forward_pe??r.pl):N(r.pl),roeVal=N(r.roe);
  const plroeSub=info.plroe!=null?((us?'Fwd P/E ':'P/L ')+(plVal!=null?fmt(plVal,1)+'x':'—')+' · ROE '+(roeVal!=null?pct(roeVal):'—')):'P/L ou ROE ≤ 0';
- const isB=!us&&(r.isBanco||/banc|financ|segur/i.test(String(r.setor||'')));
+ const isB=!us&&(typeof r.isBanco==='boolean'?r.isBanco:/banc|financ|segur/i.test(String(r.setor||'')));
  const magSub=info.mag!=null?'ROIC/ROE + Earnings Yield':(isB?'N/A · Banco/Seguradora':'Sem dados elegíveis');
  const notaSub=us?(N(r.score_quant_us??r.score_total??r.score)!=null?'Score EUA':'Sem score'):(r.nota!=null?'Nota '+fmt(r.nota,2)+' / 4':'Sem nota');
  return '<section class="ap-card ap-rk-card" data-ap-rk-ficha="'+E(tipo)+'"><div class="ap-inst-head"><div><h3>🏆 Posição nos Rankings'+(us?' (EUA)':' (B3)')+'</h3><p class="ap-mut" style="margin:2px 0 0">Comparativo do ativo nas 4 listas do Research · Consolidado exige presença em 3+ listas</p></div></div>'+
