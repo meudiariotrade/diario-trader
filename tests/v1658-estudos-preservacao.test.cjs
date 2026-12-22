@@ -34,11 +34,13 @@ test('CNPI-T: 182 questões (120 técnicas + 62 básicas) com ids únicos e est�
   assert.ok([...B.ct, ...B.cb].every((q) => q.q && Array.isArray(q.o) && Number.isInteger(q.c) && q.o[q.c] != null));
 });
 
-test('Academia de Mercado: 14 trilhas, 77 aulas, 57 ids originais preservados', () => {
+test('Academia de Mercado: 14 trilhas, 122 aulas, 57 ids originais preservados', () => {
   const ctx = carrega('src/studies/academia-mercado.js'), A = ctx.DiarioAcademiaMercado;
   assert.equal(A.trilhas.length,14);
-  assert.equal(A.aulas.length,77);
-  assert.equal(sha(A.aulas.slice(0, 57).map((a) => a.id)), '74c1b53b382bcaa8d37c33bc5251752ce36d0cab966c9f8a4ec25ea4cfb46896');
+  assert.equal(A.aulas.length,122);
+  /* v1688: 45 capítulos novos entraram no fim das trilhas; sem eles, a ordem antiga continua igual */
+  const novos = new Set('mercado-formacao mercado-indice mercado-dolar mercado-di mercado-hedge mercado-pregao risco-sequencias risco-carteira risco-plano fundamentos-caixa fundamentos-giro fundamentos-qualidade fundamentos-caso investimentos-juros investimentos-tesouro investimentos-credito investimentos-plano opcoes-payoff opcoes-premio opcoes-modelo opcoes-coberta opcoes-volatilidade opcoes-protecao opcoes-rolagem opcoes-b3 quant-retornos quant-inferencia quant-custos quant-vieses quant-sistemas quant-monte-carlo wyckoff-mercado wyckoff-volume wyckoff-reacumulacao wyckoff-redistribuicao wyckoff-causa-efeito wyckoff-plano price_action-sinal price_action-tendencias price_action-contagem price_action-lateral price_action-canais price_action-reversoes price_action-intradia price_action-plano'.split(' '));
+  assert.equal(sha(A.aulas.filter((a) => !novos.has(a.id)).slice(0, 57).map((a) => a.id)), '74c1b53b382bcaa8d37c33bc5251752ce36d0cab966c9f8a4ec25ea4cfb46896');
 });
 
 test('Economia do zero: 13 temas e 6 módulos, na mesma ordem', () => {
