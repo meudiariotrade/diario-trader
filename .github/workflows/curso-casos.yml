@@ -1,0 +1,33 @@
+name: Casos dos cursos (preços diários da B3)
+on:
+  push:
+    paths: ['scripts/curso-casos-b3.cjs']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: curso-casos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  casos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Baixar histórico diário da B3
+        run: node scripts/curso-casos-b3.cjs
+      - name: Versionar somente dados públicos
+        shell: bash
+        run: |
+          git add dados-publicos/curso-casos-b3.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados(cursos): preços diários da B3 para os casos reais"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
