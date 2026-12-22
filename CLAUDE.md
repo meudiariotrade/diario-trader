@@ -82,6 +82,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 ## 9. Evidência antes de adjetivo
 **Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhum cenário sem confirmação e invalidação. Nenhuma estatística sem amostra e período.**
 - **Código calcula, IA interpreta:** `src/analysis/evidencias-engine.js` e `cloudflare/diario-screeners/aurea-qualidade-v1048.mjs`.
+- **Aba Setor (v1685):** texto e contas em `src/analysis/guia-setor-motor-v1685.js` (também alimenta a Academy); dados semanais por `scripts/guia-setor.cjs` (CVM, Bacen, SUSEP, SEC). Dado ausente aparece como "Conferir", nunca estimado.
 - Textos de IA das carteiras passam por `research-motores-v1292.mjs` (4 motores, JSON fechado; derivativos sem stop/alvo/parcial). Não misture campos entre motores.
 - Separe fato, cálculo, estatística, método e cenário. Amostra pequena é avisada. Frequência passada não é probabilidade garantida.
 - Texto de IA sempre identificado como IA.

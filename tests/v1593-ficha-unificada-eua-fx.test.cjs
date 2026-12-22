@@ -114,6 +114,6 @@ test('v1597 padronização layout BR: Commodities e Ações EUA usam hero, 1 CTA
   assert.match(cmd, /class="ap-subs"/);
   assert.match(cmd, /CMD_CURTO_1594/);
   assert.match(cmd, /DiarioFichaExtras1593\?\.htmlSlot\?\./);
-  assert.match(ap, /\['visao','Visão geral'\],\['raiox','Raio-X'\],\['div','Valuation & DCF'\]/);
+  assert.match(ap, /\['visao','Visão geral'\],(?:\.\.\.\(GS\(\)\?\[\['setor','Setor'\]\]:\[\]\),)?\['raiox','Raio-X'\],\['div','Valuation & DCF'\]/);
   assert.match(ap, /flex-wrap:nowrap!important;overflow-x:auto;/);
 });

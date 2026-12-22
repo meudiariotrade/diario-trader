@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 24893ed357af6be9676bf2c209ea2a3be51351e19d7e88d92418f650e5686564 */
+/* Gerado de src/app-theme.css · SHA256 30ae80c252bc394f6f0f05d348386e2688f3e4f1df38c0eca2be6d619dfaaa4d */
 :root{--ui-bg:rgb(var(--gf-nv0,8 9 13)/1);--ui-chrome:#0C0E14;--ui-card:rgb(var(--gf-nv2,18 21 30)/1);--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:var(--gf-amb-ac,#F59E0B);--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:var(--gf-cz,#94A3B8);--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:var(--gf-amb-ac,#B45309);--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -2119,6 +2119,9 @@ html:root:root:root[data-v427-tema=claro] body :is(#app#app,#dt394-drawer#dt394-
 html:root:root:root[data-v427-tema=claro] body :is(#app#app,#dt394-drawer#dt394-drawer,#wf-chat-panel#wf-chat-panel,#v4-bnav#v4-bnav) .cl568-on.cl568-on{background:var(--ds-amber-bg)!important;background-image:none!important;color:var(--ds-tx)!important;border:1px solid var(--ds-amber)!important;box-shadow:none!important}
 html[data-v427-tema=claro] body :is(.cl568,.cl568-on) :is(svg,.ico){color:inherit}
 html:root:root:root[data-v427-tema=claro] body :is(#app#app,#dt394-drawer#dt394-drawer,#wf-chat-panel#wf-chat-panel,#v4-bnav#v4-bnav) .cl568-tx.cl568-tx{color:var(--ds-tx)!important;-webkit-text-fill-color:var(--ds-tx)!important}
+/* v1685: capa de curso é sempre escura, então a letra fica branca também no claro; textos de apoio da Rotina escurecem no claro. */
+html:root:root:root:root[data-v427-tema=claro] body #app#app .fa-cv-cover :is(.fa-cv-sig,.fa-cv-badge,.fa-cv-n).cl568-tx.cl568-tx,html:root:root:root:root[data-v427-tema=claro] body #app#app .fa-cv-cover :is(.fa-cv-sig,.fa-cv-badge,.fa-cv-n){color:#fff!important;-webkit-text-fill-color:#fff!important}
+html[data-v427-tema=claro] body #app :is(.v508-falta h3 small,.v508-grupo b,.v508-seq,.v508-seq span,.v505-fase,.v505-modelo p){color:var(--gf-tx2)!important;-webkit-text-fill-color:var(--gf-tx2)!important}
 
 /* ===== 20. v569 — nada para fora da tela (celular e PC). Escala 8 pt: 8 px dentro do grupo, 24 px entre cartões. ===== */
 html body #app#app :is(#panobox,#jrbox,#grbox,#flwbox,#rkbox,#cotbox,#cqbox,.dt395-native-mercado){grid-template-columns:minmax(0,1fr)!important;min-width:0!important;max-width:100%!important}
