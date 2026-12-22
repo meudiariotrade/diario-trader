@@ -34,10 +34,10 @@ test('CNPI-T: 182 questões (120 técnicas + 62 básicas) com ids únicos e est�
   assert.ok([...B.ct, ...B.cb].every((q) => q.q && Array.isArray(q.o) && Number.isInteger(q.c) && q.o[q.c] != null));
 });
 
-test('Academia de Mercado: 13 trilhas, 69 aulas, 57 ids originais preservados', () => {
+test('Academia de Mercado: 14 trilhas, 77 aulas, 57 ids originais preservados', () => {
   const ctx = carrega('src/studies/academia-mercado.js'), A = ctx.DiarioAcademiaMercado;
-  assert.equal(A.trilhas.length, 13);
-  assert.equal(A.aulas.length, 69);
+  assert.equal(A.trilhas.length,14);
+  assert.equal(A.aulas.length,77);
   assert.equal(sha(A.aulas.slice(0, 57).map((a) => a.id)), '74c1b53b382bcaa8d37c33bc5251752ce36d0cab966c9f8a4ec25ea4cfb46896');
 });
 

@@ -1,5 +1,5 @@
 {
-  "version": 1684,
+  "version": 1685,
   "coreExtra": [
     "pdf-lib.min.js",
     "pptxgen.bundle.js",
@@ -177,6 +177,7 @@
       "src/studies/professor-aurea-v1176.js",
       "src/studies/academia-capitulos.js",
       "src/studies/academia-capitulos-cursos.js",
+      "src/studies/academia-capitulos-setores.js",
       "src/studies/academia-mercado.js",
       "src/studies/mercado-pratica.js",
       "src/studies/central-editorial.js",

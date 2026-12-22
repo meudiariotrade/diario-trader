@@ -24534,11 +24534,11 @@ try {
       const feitos = temas.filter((x) => prog[x.id]).length;
       return `<section class="fa-curso" aria-label="Curso Economia do Zero"><div><small>Curso</small><b>Economia do Zero</b><p>Juros, inflação, câmbio e fundamentos em linguagem direta${temas.length ? ` · ${feitos} de ${temas.length} temas` : ""}.</p></div><button type="button" class="fa-curso-btn" data-dt397-view="econ">Abrir curso</button></section>`;
     }
-    /* v1670: Vitrine de todos os 13 cursos (69 aulas) direto em Aulas, com capas editoriais e progresso real. */
+    /* v1670: Vitrine de todos os 14 cursos (77 aulas) direto em Aulas, com capas editoriais e progresso real. */
     function cursosAcademia1670() {
       const A = tenta598(() => window.DiarioAcademiaMercado, null);
       if (!A || !Array.isArray(A.trilhas) || !A.trilhas.length) return "";
-      const CAPS = new Set(["risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action"]);
+      const CAPS = new Set(["risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action", "setores"]);
       const PAL = {
         tecnica: ["#0f2942", "#1d4ed8", "AT"],
         price_action: ["#1e1b4b", "#4f46e5", "PA"],
@@ -24546,6 +24546,7 @@ try {
         mercado: ["#1f2937", "#475569", "MF"],
         fundamentos: ["#1c1917", "#b45309", "AF"],
         valuation: ["#2c1810", "#d97706", "VL"],
+        setores: ["#14342b", "#15803d", "SE"],
         investimentos: ["#0d3b38", "#0f766e", "IN"],
         intermercados: ["#172554", "#0284c7", "IM"],
         risco: ["#3b0f1c", "#be123c", "GR"],
@@ -24556,7 +24557,7 @@ try {
       };
       const GRUPOS = [
         ["Análise Técnica & Leitura de Mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
-        ["Fundamentos, Valuation & Alocação", ["fundamentos", "valuation", "investimentos", "intermercados"]],
+        ["Fundamentos, Valuation & Alocação", ["fundamentos", "setores", "valuation", "investimentos", "intermercados"]],
         ["Risco, Opções, Quant & Commodities", ["risco", "opcoes", "quant", "psicologia", "universidade_commodities"]],
       ];
       const owner = tenta598(() => (typeof SESS !== "undefined" && SESS?.uid) || "local", "local");
@@ -24608,7 +24609,7 @@ try {
           .fa-cv-bar{display:block;height:4px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden;margin-top:2px}
           .fa-cv-bar em{display:block;height:100%;background:linear-gradient(90deg,#d97706,#f59e0b);border-radius:999px}
         </style>
-        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 25 capítulos completos</small></div>
+        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 33 capítulos completos</small></div>
         ${secs}
       </section>`;
     }
@@ -50150,6 +50151,72 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
  if(base&&typeof base.registrar==='function')base.registrar(capitulos,refsExtras);
  if(typeof module==='object'&&module.exports)module.exports=base||{capitulos,refsExtras};
 })(typeof window==='undefined'?globalThis:window);
+/* v1685: capítulos da trilha "Análise por setor". A explicação de cada setor vem do mesmo guia usado na aba Setor das fichas
+ * (src/analysis/guia-setor-motor-v1685.js); aqui ficam os exemplos resolvidos e os exercícios. Offline, sem rede. */
+;(function(w){
+ 'use strict';
+ const M=w.DiarioGuiaSetorMotor||(typeof require==='function'?require('../analysis/guia-setor-motor-v1685.js'):null);
+ const ORDEM=['bancos','seguros','varejo','software','ciclicas','utilities','imoveis','geral'];
+ const X={
+  bancos:{
+   roteiro:['Comece pela carteira: quanto cresceu e para quem o banco emprestou. Crescer muito acima do mercado, em linhas sem garantia, costuma aparecer como calote um ou dois anos depois.','Depois compare calote, reserva e custo do crédito na mesma data. Reserva grande com calote parado dá folga; reserva encolhendo com calote subindo melhora o lucro de hoje e piora o de amanhã.','Só então olhe o ROE. Abra a conta em duas partes: retorno sobre ativos e quantas vezes os ativos cabem no patrimônio.'],
+   resolvidos:[{e:'O banco A tem retorno sobre ativos de 1,5% e ativos de 10 vezes o patrimônio. O banco B tem 0,8% e 19 vezes. Qual ROE é maior e qual é mais frágil?',passos:['A: 1,5% × 10 = 15%.','B: 0,8% × 19 = 15,2%.','Se uma perda extra consumir 1% dos ativos, A perde 10% do patrimônio e B perde 19%.'],r:'O ROE é quase igual, mas B depende da alavancagem e sofre quase o dobro com a mesma perda.'},
+    {e:'Carteira de R$ 200 bi, perda de crédito de R$ 7 bi no ano e reserva de R$ 9 bi. Calcule o custo do crédito e quantos anos a reserva cobre.',passos:['Custo do crédito: 7 ÷ 200 = 3,5%.','Reserva sobre a carteira: 9 ÷ 200 = 4,5%.','Cobertura: 9 ÷ 7 = 1,29 ano.'],r:'Custo de 3,5% e reserva para pouco mais de um ano no mesmo ritmo.'}],
+   exercicios:[{q:'Por que dívida líquida ÷ EBITDA não serve para banco?',r:'Porque depósito e captação são a matéria-prima do negócio, e os juros são custo da operação, não custo de financiamento.'},{q:'O lucro subiu 12% e a perda de crédito caiu 20%, com calote estável. O que conferir?',r:'Se a reserva sobre a carteira diminuiu. Parte do lucro pode ter vindo de separar menos dinheiro para perdas.'},{q:'Um banco tem Basileia de 16% e outro de 11,5%. O que isso muda?',r:'O primeiro tem mais colchão para absorver perdas, crescer e pagar dividendos sem precisar de capital novo.'}]},
+  seguros:{
+   roteiro:['Separe os dois motores do lucro: o resultado de vender seguro e o de aplicar o dinheiro dos segurados. Com juro alto, o segundo pode esconder um seguro mal cobrado.','Olhe pelo menos cinco anos. Catástrofe, seca, epidemia ou chuva forte aparecem em alguns anos e somem em outros.','Confira se a empresa refez para cima ou para baixo as reservas de anos passados. Reforço repetido indica que cobrava barato.'],
+   resolvidos:[{e:'Prêmio ganho de R$ 10 bi, sinistros de R$ 5,8 bi, comissões de R$ 2,3 bi e despesas de R$ 1,4 bi. Qual o índice combinado?',passos:['Soma dos custos: 5,8 + 2,3 + 1,4 = 9,5.','Divide pelo prêmio: 9,5 ÷ 10 = 95%.'],r:'95%. O seguro sobra R$ 0,5 bi antes do resultado financeiro.'},
+    {e:'Uma seguradora lucrou 1,0; 1,1; 0,4; 1,2 e 1,8 bi em cinco anos e vale R$ 14,4 bi. Compare o P/L do último ano com o da média.',passos:['P/L do último ano: 14,4 ÷ 1,8 = 8,0.','Média: (1,0 + 1,1 + 0,4 + 1,2 + 1,8) ÷ 5 = 1,1.','P/L pela média: 14,4 ÷ 1,1 = 13,1.'],r:'Parece custar 8 vezes o lucro, mas custa 13 vezes o lucro de um ano comum.'}],
+   exercicios:[{q:'Índice combinado de 103% significa prejuízo?',r:'Prejuízo no seguro. O resultado final ainda pode ser positivo se o ganho financeiro cobrir os 3%.'},{q:'O que acontece com a seguradora quando a Selic cai?',r:'O resultado financeiro diminui, então o seguro em si precisa ser mais bem cobrado para manter o lucro.'},{q:'Por que BB Seguridade e Caixa Seguridade têm ROE tão alto?',r:'São holdings com pouco capital próprio e venda dentro do banco. O ROE não é comparável ao de uma seguradora que carrega o risco inteiro.'}]},
+  varejo:{
+   roteiro:['Calcule quantos dias o dinheiro fica preso: do pagamento ao fornecedor até o recebimento do cliente. Esse número explica por que duas lojas com a mesma margem têm futuros diferentes.','Compare o crescimento do estoque com o das vendas. Estoque crescendo mais rápido por alguns trimestres costuma acabar em promoção.','Separe o crescimento das mesmas lojas do crescimento por abertura. O segundo custa dinheiro e pode acabar.'],
+   resolvidos:[{e:'Estoque para 90 dias, recebimento em 40 dias e fornecedor pago em 70 dias. Qual o ciclo de caixa? E se o prazo do fornecedor subir para 135 dias?',passos:['Primeiro caso: 90 + 40 − 70 = 60 dias.','Segundo caso: 90 + 40 − 135 = −5 dias.'],r:'De 60 dias financiados pela empresa para 5 dias financiados pelo fornecedor.'},
+    {e:'Loja A tem margem líquida de 2% e gira o estoque 12 vezes. Loja B tem 6% e gira 3 vezes. Com o mesmo estoque médio, quem gera mais lucro sobre ele (simplificando)?',passos:['A: 2% × 12 = 24%.','B: 6% × 3 = 18%.'],r:'A loja de margem menor ganha mais sobre o dinheiro parado em estoque.'}],
+   exercicios:[{q:'A receita subiu 15% e as mesmas lojas cresceram 2%, com inflação de 4,5%. O negócio melhorou?',r:'Não. Descontada a inflação, as lojas antigas venderam menos; o crescimento veio de lojas novas.'},{q:'Ciclo de caixa negativo é sempre bom?',r:'Ajuda a crescer, mas depende do fornecedor. Se ele encurtar o prazo, a empresa precisa achar dinheiro rápido.'},{q:'O que a queda da margem bruta por três anos sugere?',r:'Guerra de preço, custo não repassado ou venda de produtos piores. Precisa de explicação no release.'}]},
+  software:{
+   roteiro:['Procure a retenção líquida no release. Ela mostra se os clientes antigos gastam mais, menos ou vão embora.','Calcule o caixa livre e desconte o pagamento em ações. Se sobra pouco, o lucro “ajustado” está contando uma história incompleta.','Acompanhe a quantidade de ações. Recompra que só compensa a emissão para funcionários não devolve dinheiro ao acionista.'],
+   resolvidos:[{e:'Receita de R$ 5 bi, caixa operacional de R$ 1,6 bi, investimento de R$ 0,2 bi e pagamento em ações de R$ 0,6 bi. Qual a margem de caixa livre antes e depois das ações?',passos:['Antes: (1,6 − 0,2) ÷ 5 = 28%.','Depois: (1,6 − 0,2 − 0,6) ÷ 5 = 16%.'],r:'28% no número divulgado e 16% para o acionista.'},
+    {e:'Duas empresas começam com receita de 100 dos mesmos clientes. Uma retém 90% por ano e a outra, 110%. Quanto sobra em cinco anos sem cliente novo?',passos:['0,90 elevado a 5 = 0,59, ou 59.','1,10 elevado a 5 = 1,61, ou 161.'],r:'59 contra 161. A diferença na retenção decide o tamanho da empresa.'}],
+   exercicios:[{q:'Por que o P/L pode parecer alto numa empresa saudável de assinatura?',r:'O custo de conquistar clientes entra de uma vez na despesa, enquanto a receita deles chega ao longo de anos.'},{q:'A empresa recomprou 3% das ações e a quantidade total não mudou. Por quê?',r:'Emitiu cerca de 3% para pagar funcionários. A recompra só anulou a diluição.'},{q:'Margem bruta caindo em software pede qual pergunta?',r:'Se o custo de nuvem ou de inteligência artificial está subindo mais do que o preço cobrado.'}]},
+  ciclicas:{
+   roteiro:['Coloque dez anos de margem lado a lado. O ano atual está perto do teto, do piso ou do meio?','Refaça o P/L com o lucro de um ano comum. Use a receita atual e a margem mediana da própria empresa.','Teste a sobrevivência: pegue o pior EBITDA da série e veja quantos anos dele a dívida líquida consome.'],
+   resolvidos:[{e:'Uma siderúrgica vale R$ 30 bi, tem receita de R$ 50 bi e lucro de R$ 7,5 bi. A margem mediana de dez anos é 6%. Qual o P/L atual e o normalizado?',passos:['Atual: 30 ÷ 7,5 = 4,0.','Lucro de ano comum: 50 × 6% = 3,0.','Normalizado: 30 ÷ 3,0 = 10,0.'],r:'Parece custar 4 vezes o lucro, mas são 10 vezes o lucro comum. A margem atual de 15% é 2,5 vezes a mediana.'},
+    {e:'No fundo do ciclo a mesma empresa lucra R$ 0,5 bi e vale R$ 18 bi. O P/L de 36 é caro?',passos:['Lucro comum com receita de R$ 40 bi: 40 × 6% = 2,4.','P/L normalizado: 18 ÷ 2,4 = 7,5.'],r:'Pelo lucro comum, está mais barata do que no pico. Falta confirmar que a dívida aguenta a espera.'}],
+   exercicios:[{q:'Por que o P/L costuma ficar baixo no pico?',r:'O lucro sobe mais rápido do que o preço, porque o mercado já desconta que ele vai cair.'},{q:'Qual a limitação de usar a margem mediana?',r:'Se a empresa mudou de negócio, comprou outra ou reduziu custo de vez, o passado não representa o ano comum de agora.'},{q:'Dois produtores de minério, um com custo de US$ 40 e outro de US$ 75 por tonelada. O preço cai para US$ 80. E daí?',r:'O primeiro ainda ganha US$ 40 por tonelada; o segundo, US$ 5. Custo baixo é a defesa contra o ciclo.'}]},
+  utilities:{
+   roteiro:['Veja quantas vezes o lucro operacional paga os juros, e se esse número está subindo ou caindo.','Some três anos de caixa livre e três de dividendos. Se o dividendo é maior, alguém está financiando a diferença.','Confira prazo e reajuste dos contratos ou a data da revisão tarifária: é ali que a receita pode mudar de patamar.'],
+   resolvidos:[{e:'EBIT de R$ 3,6 bi e despesa financeira de R$ 2,0 bi. Se a dívida é toda ligada ao CDI e o juro sobe de 10% para 13%, o que acontece com a cobertura?',passos:['Hoje: 3,6 ÷ 2,0 = 1,8 vez.','Nova despesa: 2,0 × 13 ÷ 10 = 2,6.','Nova cobertura: 3,6 ÷ 2,6 = 1,4 vez.'],r:'Cai de 1,8 para 1,4 vez, abaixo da folga mínima de 1,5.'},
+    {e:'Em três anos, caixa operacional de R$ 12 bi, investimento de R$ 9 bi e dividendos de R$ 5 bi. O dividendo coube?',passos:['Caixa livre: 12 − 9 = 3.','Falta: 5 − 3 = 2.'],r:'Não. R$ 2 bi vieram de dívida nova ou do caixa guardado.'}],
+   exercicios:[{q:'Caixa livre negativo condena uma transmissora em obra?',r:'Não sozinho. A obra vira receita contratada depois. O problema é distribuir dividendo alto ao mesmo tempo, com dívida cara.'},{q:'Por que juro alto derruba ações do setor mesmo sem piora no resultado?',r:'Encarece a dívida e faz a renda fixa competir com o dividendo, então o investidor exige preço menor.'},{q:'O que é a base regulatória de ativos?',r:'O investimento reconhecido pelo regulador, sobre o qual a empresa pode cobrar retorno na tarifa.'}]},
+  imoveis:{
+   roteiro:['Troque o lucro pelo FFO. No FII, use o rendimento recorrente e compare com o FFO do fundo.','Divida por cota ou por ação. Crescer no total e encolher por cota é crescer para os outros.','Compare o preço com o valor patrimonial e procure o motivo do desconto: vacância, calote, contrato perto do fim ou gestão.'],
+   resolvidos:[{e:'Um REIT lucra US$ 1,20 por ação, tem depreciação de US$ 3,10 e ganho com vendas de US$ 0,30 por ação. A cotação é US$ 60. Calcule FFO, P/L e preço ÷ FFO.',passos:['FFO: 1,20 + 3,10 − 0,30 = 4,00.','P/L: 60 ÷ 1,20 = 50.','Preço ÷ FFO: 60 ÷ 4,00 = 15.'],r:'O P/L de 50 assusta sem motivo; o preço é 15 vezes o FFO.'},
+    {e:'Um FII tem 10 milhões de cotas e valor patrimonial de R$ 100 por cota. Emite 2 milhões a R$ 85. Qual o novo valor por cota?',passos:['Patrimônio: 10 × 100 + 2 × 85 = R$ 1.170 milhões.','Por cota: 1.170 ÷ 12 = R$ 97,50.'],r:'Cai 2,5%. Emitir abaixo do valor patrimonial tira valor de quem já era cotista.'}],
+   exercicios:[{q:'O fundo pagou R$ 2,00 num mês, mas costuma pagar R$ 0,80. O rendimento anual é 24 reais?',r:'Não. Provavelmente houve ganho de venda ou resultado acumulado. Use a mediana dos pagamentos.'},{q:'P/VP de 0,75 é barato?',r:'Só se os imóveis ou papéis valerem mesmo o que está no laudo. O desconto pode refletir calote ou vacância.'},{q:'Fundo de papel rende mais quando a inflação sobe. O que fazer com esse dado?',r:'Não projetar o pico. Quando a inflação cai, a parte da correção some do rendimento.'}]},
+  geral:{
+   roteiro:['Compare o ROIC médio de cinco anos com o custo do dinheiro. Se fica abaixo, crescer destrói valor.','Some cinco anos de caixa operacional e cinco de lucro. A razão entre os dois mostra a qualidade do lucro.','Leia o que foi excluído do EBITDA ajustado. Despesa que se repete todo ano é despesa comum.'],
+   resolvidos:[{e:'EBIT de R$ 900 mi, imposto de 30%, patrimônio de R$ 3,2 bi e dívida líquida de R$ 1,0 bi. Qual o ROIC?',passos:['Lucro operacional depois do imposto: 900 × 0,70 = 630.','Capital investido: 3.200 + 1.000 = 4.200.','ROIC: 630 ÷ 4.200 = 15%.'],r:'15%. Precisa ser comparado com o custo de capital da empresa.'},
+    {e:'Em cinco anos, lucro somado de R$ 4 bi e caixa operacional de R$ 2,2 bi. O que isso mostra?',passos:['2,2 ÷ 4 = 0,55.'],r:'Só 55 centavos de cada real de lucro viraram caixa. Vale procurar o resto em estoque e contas a receber.'}],
+   exercicios:[{q:'Uma empresa investe bem menos do que a depreciação por anos. Qual o risco?',r:'O caixa parece ótimo porque os equipamentos estão envelhecendo. Mais tarde a conta chega.'},{q:'Por que a conta de caixa ÷ lucro não vale para holding?',r:'O lucro dela é a parte no lucro das controladas, que não passa pelo caixa. O que entra são os dividendos recebidos.'},{q:'E para locadora de veículos?',r:'A compra de frota entra no caixa da operação, então crescer reduz esse caixa mesmo com lucro bom.'}]}
+ };
+ const capitulos={};
+ if(M)for(const id of ORDEM){const g=M.GUIAS[id],x=X[id];capitulos['setores-'+id]={
+  horas:'1 h',
+  objetivos:['Explicar como o setor ganha dinheiro','Usar o indicador certo: '+g.olhar.toLowerCase(),'Reconhecer quando engana: '+g.engana.toLowerCase(),'Aplicar o roteiro na aba Setor da ficha de um ativo real'],
+  prereq:'Balanço, DRE e fluxo de caixa; margens e rentabilidade (Análise fundamentalista).',
+  secoes:[
+   {t:'1. Como o setor ganha dinheiro',p:g.como},
+   {t:'2. Os números que importam',p:['Cada número responde a uma pergunta. Nenhum deles decide sozinho.'],tabela:{cab:['Indicador','O que mostra'],linhas:g.ratios.map(r=>r.slice())},formula:g.formula},
+   {t:'3. Roteiro de leitura',p:x.roteiro},
+   {t:'4. Onde a conta engana',p:[g.armadilha,'Onde encontrar os dados. '+g.onde]}
+  ],
+  resolvidos:x.resolvidos,exercicios:x.exercicios,
+  resumo:[g.regra,'Olhe primeiro: '+g.olhar.toLowerCase()+'.','Desconfie de: '+g.engana.toLowerCase()+'.','Abra a ficha do ativo na aba Setor para ver a conta com dez anos de balanço.'],
+  refs:['graham','damodaran']};}
+ const base=w.DiarioAcademiaCapitulos||(typeof require==='function'?require('./academia-capitulos.js'):null);
+ if(base&&typeof base.registrar==='function')base.registrar(capitulos,{});
+ if(typeof module==='object'&&module.exports)module.exports={capitulos,ORDEM};
+})(typeof window==='undefined'?globalThis:window);
 /* Academia de Mercado: currículo original, estático, progresso por conta e sem dependências remotas. */
 ;(function(w,factory){
  const api=factory(w);if(typeof module==='object'&&module.exports)module.exports=api;else w.DiarioAcademiaMercado=api;
@@ -50252,6 +50319,16 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
  ['candles','Leitura de Candles: Corpo, Pavio e Fechamento','O corpo mede o controle efetivo entre abertura e fechamento; os pavios mostram rejeição de preços; o fechamento indica quem venceu a disputa no período.','Um candle com pavio inferior longo que fecha no terço superior em suporte sugere rejeição vendedora.','Decorar nomes de padrões sem interpretar quem ganhou a disputa entre compradores e vendedores.','O que indica um candle de alta que fecha no meio da própria amplitude após testar uma resistência?','Perda de força compradora e entrada de pressão vendedora na região.'],
  ['rompimentos','Rompimentos Saudáveis vs. Armadilhas','Um rompimento confiável apresenta expansão de corpo, fechamento além do nível, continuidade na barra seguinte e volume compatível. Rompimentos com pavio longo e fechamento fraco aumentam o risco de armadilha.','Barra cheia fechando na máxima além da resistência tem maior probabilidade de continuidade do que um rompimento esticado após várias barras seguidas.','Perseguir o rompimento tarde demais, longe da região de invalidação.','Quais sinais aumentam a chance de falso rompimento?','Fechamento de volta dentro da faixa, pavio longo na direção do rompimento e falta de continuidade.'],
  ['pullback','Pullbacks e Pontos de Continuidade','O pullback é a correção ordenada após um impulso ou rompimento. Permite entrar mais perto do ponto de invalidação, melhorando a relação entre alvo e risco.','Após romper R$ 30,00, o preço recua até a faixa de R$ 29,80–30,10 com candles menores e volta a fechar em alta: a entrada fica próxima ao stop técnico.','Comprar todo recuo sem distinguir correção fraca de reversão estrutural.','Por que pullbacks costumam oferecer melhor relação risco-retorno que perseguir a barra de rompimento?','Porque a entrada fica mais próxima do nível estrutural de invalidação.']
+ ]],
+ ['setores','Análise por setor',[
+ ['bancos','Bancos: calote, reserva e capital','Banco capta barato, empresta caro e vive da diferença. O que decide o lucro é quantos clientes pagam: olhe calote, reserva para perdas, custo do crédito e capital próprio antes do ROE.','Retorno sobre ativos de 1,5% com ativos de 10 vezes o patrimônio dá ROE de 15%; 0,8% com 19 vezes dá 15,2%, com muito mais risco.','Comparar bancos por dívida líquida ÷ EBITDA ou só pelo ROE.','Perda de crédito de 7 numa carteira de 200: qual o custo do crédito?','3,5% da carteira (7 ÷ 200).'],
+ ['seguros','Seguradoras: índice combinado em vários anos','A seguradora recebe antes e paga depois. O índice combinado soma sinistros, comissões e despesas sobre o prêmio: abaixo de 100%, o seguro lucra sozinho. Um ano calmo não representa a média.','Prêmio 10, sinistros 5,8, comissões 2,3 e despesas 1,4: índice combinado de 95%.','Usar o P/L de um ano sem grandes sinistros como se fosse o normal.','Um índice combinado de 103% impede lucro final?','Não. O resultado financeiro pode cobrir a perda no seguro.'],
+ ['varejo','Varejo e consumo: giro e ciclo de caixa','O varejo ganha pouco por venda e compensa girando o estoque. O ciclo de caixa soma dias de estoque e de recebimento e desconta os dias para pagar o fornecedor.','Estoque 90 dias, recebimento 40 e fornecedor 70: ciclo de 60 dias financiado pela empresa.','Condenar margem baixa sem olhar o giro.','Com fornecedor em 135 dias, qual seria o ciclo do exemplo?','−5 dias: o fornecedor financia a operação.'],
+ ['software','Software: retenção e caixa livre real','Assinatura gasta agora para receber por anos, então o lucro atrasa. Olhe se o cliente fica, quanto sobra de caixa livre e quanto dele foi pago em ações aos funcionários.','Receita 5, caixa operacional 1,6, investimento 0,2 e ações 0,6: caixa livre real de 16% da receita.','Aceitar lucro ajustado sem descontar o pagamento em ações.','Quem retém 90% ao ano fica com quanto da receita antiga em cinco anos?','Cerca de 59% (0,90 elevado a 5).'],
+ ['ciclicas','Commodities e cíclicas: lucro de um ano comum','A empresa não controla o preço do que vende. O P/L fica baixo no auge do lucro e alto no fundo. Refaça a conta com a margem mediana de dez anos.','Valor 30, receita 50, lucro 7,5 e margem comum de 6%: P/L de 4 vira 10 no lucro normalizado.','Comprar pelo P/L baixo com margem recorde.','Qual o lucro normalizado do exemplo?','3,0 (receita de 50 × margem de 6%).'],
+ ['utilities','Energia, saneamento e telefonia: juros primeiro','Receita previsível e dívida alta. Meça quantas vezes o lucro operacional paga os juros e se o dividendo cabe no caixa depois das obras.','EBIT 3,6 e juros 2,0: cobertura de 1,8 vez.','Escolher pelo dividendo sem ver se ele veio de dívida nova.','Se os juros subirem para 2,6, qual a cobertura?','Cerca de 1,4 vez.'],
+ ['imoveis','FIIs, REITs e shoppings: caixa por cota','A depreciação reduz o lucro sem tirar dinheiro do caixa. O FFO soma a depreciação de volta e tira o ganho com vendas. Meça sempre por cota ou ação.','Lucro 1,20, depreciação 3,10 e ganho com venda 0,30: FFO de 4,00 por ação.','Multiplicar por 12 um rendimento extraordinário.','A US$ 60, qual o preço ÷ FFO do exemplo?','15 vezes (60 ÷ 4,00).'],
+ ['geral','Indústria, saúde e serviços: ROIC e caixa','Empresa boa investe 1 e recebe de volta mais do que custa o dinheiro. Compare o ROIC médio com o custo de capital e o caixa operacional com o lucro ao longo de anos.','EBIT 900, imposto 30%, patrimônio 3.200 e dívida líquida 1.000: ROIC de 15%.','Confiar em EBITDA ajustado que exclui sempre as mesmas despesas.','Lucro somado de 4 bi e caixa de 2,2 bi: quanto virou caixa?','55% (2,2 ÷ 4).']
  ]]
  ];
  const trilhas=Object.freeze(raw.map(([id,titulo,items])=>Object.freeze({id,titulo,aulas:Object.freeze(items.map(([slug,titulo,conceito,exemplo,erro,pergunta,resposta],i)=>Object.freeze({id:id+'-'+slug,trilha:id,titulo,conceito,exemplo,erro,pergunta,resposta,ordem:i+1}))) })));
