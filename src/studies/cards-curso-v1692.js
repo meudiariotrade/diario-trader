@@ -12,16 +12,27 @@
   const ESCURO = { bg: '#1b1c1f', l1: '#24262b', l2: '#2f3238', bd: '#3a3d44', tx: '#f3f2ee', tx2: '#b8b8b4', ac: '#f3f2ee', ink: '#17181b' };
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), n1 = (v) => (+v).toFixed(1);
   /* ---------- medida e quebra de texto ---------- */
-  let ctx = null, fam = FONTE; const memo = new Map();
+  let ctx = null, fam = FONTE, fator = 1; const memo = new Map();
   function largura(t, s, p = 400) {
     t = t.replace(/\d/g, '0'); // algarismo tabular: todo dígito tem a largura do zero
-    const k = p + fam + t; let v = memo.get(k);
+    // Mede no tamanho real: em tela sem subpixel a letra pequena arredonda para mais larga do que a mesma letra a 100 px.
+    const z = Math.round(s * 10) / 10 || 1, k = p + '|' + z + fam + t; let v = memo.get(k);
     if (v === undefined) {
       if (!ctx && w.document?.createElement) try { ctx = w.document.createElement('canvas').getContext('2d'); } catch {}
-      if (ctx) { ctx.font = p + ' 100px ' + fam; v = ctx.measureText(t).width / 100; } else v = [...t].reduce((a, c) => a + (/[ilj.,:;'|!()ftr ]/.test(c) ? 0.31 : /[mwMW@%]/.test(c) ? 0.86 : /[A-ZÀ-Ú0-9]/.test(c) ? 0.63 : 0.54), 0) * (p > 500 ? 1.05 : 1);
+      if (ctx) { const q = z < 6 ? 100 : z; ctx.font = p + ' ' + q + 'px ' + fam; v = (ctx.measureText(t).width / q) * 1.012; } else v = [...t].reduce((a, c) => a + (/[ilj.,:;'|!()ftr ]/.test(c) ? 0.31 : /[mwMW@%]/.test(c) ? 0.86 : /[A-ZÀ-Ú0-9]/.test(c) ? 0.63 : 0.54), 0) * (p > 500 ? 1.05 : 1);
       if (memo.size > 6000) memo.clear(); memo.set(k, v);
     }
-    return v * s;
+    return v * s * fator;
+  }
+  /** A medida do canvas nem sempre bate com a letra que o navegador desenha (fonte do sistema trocada). Compara uma frase dos dois jeitos e corrige. */
+  const AMOSTRA = 'Estrutura: sobe, corrige e supera o topo anterior em 120,06';
+  function calibra(onde, fixa) {
+    const d = w.document; if (!onde || !d?.createElementNS) return 1; let f = 1;
+    try {
+      const v = d.createElementNS('http://www.w3.org/2000/svg', 'svg'); v.setAttribute('width', 10); v.setAttribute('height', 10); v.style.cssText = 'position:absolute;visibility:hidden;font-variant-numeric:tabular-nums'; onde.appendChild(v); fator = 1;
+      for (const p of [400, 700]) { const t = d.createElementNS('http://www.w3.org/2000/svg', 'text'); t.setAttribute('font-size', 16); t.setAttribute('font-weight', p); if (fixa) t.style.setProperty('font-family', FONTE, 'important'); t.textContent = AMOSTRA; v.appendChild(t); f = Math.max(f, t.getComputedTextLength() / largura(AMOSTRA, 16, p)); }
+      v.remove();
+    } catch {} return f > 1 && f < 2 ? f : 1;
   }
   function quebra(t, lim, s, p) {
     const o = ['']; for (const q of String(t).replace(/R\$ (?=\d)/g, 'R$\u00a0').replace(/ ([−=÷×+]) /g, ' $1\u00a0').split(' ')) { const j = (o.at(-1) + ' ' + q).trim(); if (o.at(-1) && largura(j, s, p) > lim) o.push(q); else o[o.length - 1] = j; }
@@ -135,10 +146,12 @@
     return '<section class="cm-sec" data-mapa-cap="' + esc(id) + '"><h3 tabindex="-1">Mapa mental</h3><div class="cm-mapa" data-mapa-w="' + W + '"></div><h4>Compartilhar este capítulo</h4><div class="cm-bts"><button ' + BT + ' data-cm-img="carrossel" class="pr" style="background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:var(--gf-ac-ink)!important">Carrossel com 6 cards</button><button ' + BT + ' data-cm-img="mapa">Mapa mental</button>' + Object.entries(FORMATOS).map(([k, [n]]) => '<button ' + BT + ' data-cm-img="' + k + '">' + n + '</button>').join('') + '</div><p class="cm-st" role="status"></p></section>';
   }
   const dadosDe = (id) => w.DiarioCursos?.paraCard?.(id);
+  /** Quanto o texto mais largo passou da folha (0 se nenhum passou). */
+  const passa = (q, W) => { let e = 0; for (const t of q.querySelectorAll('text')) { const b = t.getBBox(); if (b.width && b.x + b.width > W - 1) e = Math.max(e, 1.02 + (b.x + b.width - W + 1) / b.width); } return e; };
   function monta() {
     const s = [...(w.document?.querySelectorAll('.cm-sec') || [])], larg = s.map((e) => Math.floor(e.querySelector('.cm-mapa').clientWidth));
     if (w.document?.fonts?.status === 'loading') { w.document.fonts.ready.then(monta); return; }
-    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; try { q.innerHTML = mapaTela(a.cap, larg[i]); } finally { fam = FONTE; } });
+    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 4; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q, larg[i]); if (!e) break; fator *= e; } } finally { fam = FONTE; fator = 1; } });
   }
   async function paraPng({ svg, W, H }) {
     const im = new w.Image(); im.width = W; im.height = H; const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -154,9 +167,11 @@
     v.onclick = sai; m.addEventListener('keydown', (e) => { if (e.key === 'Escape') sai(); if (e.key === 'Tab') { e.preventDefault(); const q = [v, s, fila]; q[(q.indexOf(d.activeElement) + (e.shiftKey ? 2 : 1)) % 3].focus(); } });
     s.onclick = async () => { try { if (w.navigator.canShare?.({ files: fs })) { await w.navigator.share({ files: fs }); return; } us.forEach((u, i) => { const a = d.createElement('a'); a.href = u; a.download = fs[i].name; d.body.appendChild(a); a.click(); a.remove(); }); st.textContent = 'Imagens baixadas.'; } catch (e) { if (e?.name !== 'AbortError') st.textContent = 'Não consegui compartilhar. Mantenha o dedo na imagem para salvar.'; } }; v.focus();
   }
+  /** Monta as páginas pedidas com a letra calibrada para a imagem. */
+  function paginas(a, k, C) { fator = calibra(w.document?.body, true); try { return k === 'mapa' ? [mapaCard(a.cap, C)] : k === 'carrossel' ? carrossel(a.cap, a.graf, C) : [card(a.cap, a.graf, k, C)]; } finally { fator = 1; } }
   async function gerar(b) {
     const s = b.closest('.cm-sec'), id = s.dataset.mapaCap, k = b.dataset.cmImg, st = s.querySelector('.cm-st'), a = dadosDe(id); if (!a) return; b.disabled = true; st.textContent = 'Desenhando…';
-    try { const C = temaAtual(), l = k === 'mapa' ? [mapaCard(a.cap, C)] : k === 'carrossel' ? carrossel(a.cap, a.graf, C) : [card(a.cap, a.graf, k, C)], o = []; for (const q of l) o.push(await paraPng(q)); st.textContent = ''; /* a tela pode ter se redesenhado no meio: vale o capítulo ainda aberto, não o mesmo elemento */ if (w.document.querySelector('.cm-sec[data-mapa-cap="' + id + '"]')) previa(o, 'diario-trader-' + id + '-' + k); } catch (e) { st.textContent = e.message || 'Não consegui gerar agora.'; } finally { b.disabled = false; }
+    try { const l = paginas(a, k, temaAtual()), o = []; for (const q of l) o.push(await paraPng(q)); st.textContent = ''; /* a tela pode ter se redesenhado no meio: vale o capítulo ainda aberto, não o mesmo elemento */ if (w.document.querySelector('.cm-sec[data-mapa-cap="' + id + '"]')) previa(o, 'diario-trader-' + id + '-' + k); } catch (e) { st.textContent = e.message || 'Não consegui gerar agora.'; } finally { b.disabled = false; }
   }
   const E1 = 'html:root:root:root body #app#app .cm-sec';
   const ESTILO = `${E1}{min-width:0;border:1px solid var(--gf-bd)!important;border-radius:16px!important;background:var(--gf-l1)!important;padding:16px!important;margin:0!important}${E1} .cm-mapa{min-width:0;min-height:240px}${E1} .cm-mapa[data-feito]{min-height:0}${E1} .cm-mapa svg{display:block;width:100%;height:auto}${E1} h3{margin:0 0 14px!important;font-size:18px!important;line-height:1.35!important}${E1} h4{margin:20px 0 10px!important}${E1} .cm-bts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;overflow:visible!important;padding:0!important}${E1} .cm-bts button{width:100%!important;max-width:none!important;margin:0!important;white-space:normal!important;justify-content:center!important;text-align:center!important}${E1} .cm-bts button{min-height:48px!important;padding:8px 12px!important;border:1px solid var(--gf-bd)!important;border-radius:10px!important;background:none!important;color:var(--gf-tx)!important;-webkit-text-fill-color:currentColor!important;font-size:15.5px!important;font-weight:600!important}${E1} .cm-bts .pr{grid-column:1/-1;background:var(--gf-ac)!important;border-color:var(--gf-ac)!important;color:var(--gf-ac-ink)!important}${E1} .cm-st{min-height:20px;margin:8px 0 0!important;font-size:14px}@media(min-width:800px){${E1} .cm-bts{grid-template-columns:repeat(5,minmax(0,1fr))}${E1} .cm-bts .pr{grid-column:auto}}
@@ -167,5 +182,5 @@
     w.document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-cm-img]'); if (b) gerar(b); });
     let t = 0; w.addEventListener('resize', () => { w.clearTimeout(t); t = w.setTimeout(monta, 150); });
   }
-  return Object.freeze({ secao, monta, mapaTela, mapaCard, card, carrossel, FORMATOS, ESCURO, quebra });
+  return Object.freeze({ secao, monta, mapaTela, mapaCard, card, carrossel, paginas, FORMATOS, ESCURO, quebra });
 });

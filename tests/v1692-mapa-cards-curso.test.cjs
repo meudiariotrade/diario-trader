@@ -27,19 +27,21 @@ test('no navegador: abre no primeiro toque só com os capítulos, mapa sem vazar
     assert.deepEqual(await p.evaluate(async () => Promise.all([...document.querySelectorAll('#cm-previa img')].map(async (i) => { await i.decode(); return i.naturalWidth + 'x' + i.naturalHeight; }))), Array(6).fill('1080x1350'));
     await p.keyboard.press('Escape'); assert.equal(await p.locator('#cm-previa').count(), 0);
     // O mapa de todos os capítulos, na tela do celular e do PC, sem texto cortado.
-    const cortes = await p.evaluate(async () => {
+    // Repete com uma letra bem mais larga: o aparelho pode não ter a fonte que o canvas mediu.
+    const corta = () => p.evaluate(async () => {
       const o = [], sec = document.querySelector('.cm-sec'), q = sec.querySelector('.cm-mapa');
       for (const larg of [300, 336, 390, 900]) { q.style.width = larg + 'px'; for (const id of Object.keys(DiarioCursos.CURSOS)) for (const c of (await DiarioCursos.carregar(id)).capitulos) { sec.dataset.mapaCap = c.id; delete q.dataset.feito; DiarioCardsCurso.monta(); const r = q.firstElementChild.getBoundingClientRect(); if ([...q.querySelectorAll('text')].some((t) => { const b = t.getBoundingClientRect(); return b.right > r.right + 0.5 || b.left < r.left - 0.5; })) o.push(c.id + ' ' + larg); } }
       q.style.width = ''; sec.dataset.mapaCap = 'tecnica-dow'; delete q.dataset.feito; DiarioCardsCurso.monta(); return o;
     });
-    assert.deepEqual(cortes, []);
+    assert.deepEqual(await corta(), []);
+    const larga = await p.addStyleTag({ content: 'html:root:root:root:root:root body #app#app#app#app svg text{font-family:monospace!important}' }); assert.deepEqual(await corta(), []); await larga.evaluate((e) => e.remove());
     // Todos os cards de todos os cursos: cabem, com letra legível, sem texto fora da folha e sem faixa vazia.
     const ruins = await p.evaluate(async () => {
-      const o = [], M = DiarioCardsCurso, F = [], ver = (id, a, g) => { [...M.carrossel(a, g), M.card(a, g, 'retrato'), M.card(a, g, 'quad'), M.card(a, g, 'story')].forEach((q, i) => { if (!q.cabe) o.push(id + ' ' + i + ' não cabe'); if (q.letra < (i === 2 ? 20 : 22)) o.push(id + ' ' + i + ' letra ' + q.letra.toFixed(1)); F.push([id + ' ' + i, q]); }); };
+      const o = [], M = DiarioCardsCurso, F = [], ver = (id, a, g) => { ['carrossel', 'retrato', 'quad', 'story'].flatMap((k) => M.paginas({ cap: a, graf: g }, k, M.ESCURO)).forEach((q, i) => { if (!q.cabe) o.push(id + ' ' + i + ' não cabe'); if (q.letra < (i === 2 ? 20 : 22)) o.push(id + ' ' + i + ' letra ' + q.letra.toFixed(1)); F.push([id + ' ' + i, q]); }); };
       for (const id of Object.keys(DiarioCursos.CURSOS)) { const d = await DiarioCursos.carregar(id); for (const c of d.capitulos) { const x = DiarioCursos.paraCard(c.id); ver(c.id, x.cap, x.graf); } }
       const s = await (await fetch('./src/studies/cursos/setores.json')).json(); for (const [id, a] of Object.entries(s)) ver(id, { ...a, curso: 'Análise por setor' }, null);
-      const cx = document.createElement('div'); cx.style.cssText = 'position:absolute;left:0;top:0;width:1080px'; document.body.appendChild(cx);
-      for (const [n, q] of F) { cx.innerHTML = q.svg; const r = cx.firstElementChild.getBoundingClientRect(); for (const t of cx.querySelectorAll('text')) { const b = t.getBoundingClientRect(); if (b.width && (b.right > r.right - 20 || b.left < r.left + 20 || b.bottom > r.bottom - 10)) { o.push(n + ' vaza: ' + t.textContent.slice(0, 40)); break; } } }
+      const cx = document.createElement('div'); cx.style.cssText = 'position:absolute;left:0;top:0;width:1080px'; document.body.appendChild(cx); const som = cx.attachShadow({ mode: 'open' }); // como na imagem: sem o CSS do app
+      for (const [n, q] of F) { som.innerHTML = q.svg; const r = som.firstElementChild.getBoundingClientRect(); for (const t of som.querySelectorAll('text')) { const b = t.getBoundingClientRect(); if (b.width && (b.right > r.right - 20 || b.left < r.left + 20 || b.bottom > r.bottom - 10)) { o.push(n + ' vaza: ' + t.textContent.slice(0, 40)); break; } } }
       cx.remove(); return o;
     });
     assert.deepEqual(ruins, []);
