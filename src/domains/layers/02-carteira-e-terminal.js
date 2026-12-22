@@ -2462,8 +2462,8 @@ try {
         if (!btn) return;
         const tid = btn.getAttribute("data-fa-abrir-trilha") || "todos";
         try {
-          const st = window.CentralPratica?._estado;
-          if (st) { st.material = null; st.secao = "academia"; st.academia = { trilha: tid, aula: null }; }
+          /* v1692: abrirCurso confere a conta antes; sem isso o primeiro toque caía no Estúdio. */
+          window.CentralPratica?.abrirCurso?.(tid);
           /* v1690: o curso abre dentro de Aulas (vista "curso"), não na Biblioteca. */
           if (typeof ESV !== "undefined") ESV = "curso";
           if (typeof tab !== "undefined") tab = "estudos";

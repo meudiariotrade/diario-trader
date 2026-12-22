@@ -55,13 +55,38 @@ function provas(txt, n) {
   const mods = txt.split(/^## /m).slice(1).filter((x) => x.trim()), total = mods.length - 1;
   return mods.map((m, j) => { const [cab, ...ls] = m.split('\n'), [id, t, sub] = cab.split(' | '), q = []; for (const l of ls) { if (l.startsWith('? ')) q.push({ q: l.slice(2), o: [], c: -1, e: '' }); else if (/^[*-] /.test(l)) { if (l[0] === '*') q.at(-1).c = q.at(-1).o.length; q.at(-1).o.push(l.slice(2)); } else if (l.startsWith('! ')) q.at(-1).e = l.slice(2); } return { id: id.trim(), t: t.trim(), sub: sub.trim(), apos: id.trim() === 'final' ? n : Math.round((n / total) * (j + 1)), q }; });
 }
+/* v1692 — mapa mental e cards do capítulo: cursos/<id>/cards.md. Os limites garantem que tudo cabe no desenho sem sobrar vazio. */
+const LIM = { ideia: [60, 150], regra: [50, 140] };
+function cards(txt, ids, grafs) {
+  const out = {}; let c = null, id = '';
+  const erro = (t) => { throw new Error('cards.md ' + id + ': ' + t); }, tam = (v, a, b, o) => { if (!v || v.length < a || v.length > b) erro(o + ' com ' + (v || '').length + ' letras (de ' + a + ' a ' + b + '): ' + v); return v; };
+  const fim = () => { if (!c) return; if (!c.ideia || !c.regra) erro('falta ideia ou regra'); if (c.ramos.length !== 6) erro(c.ramos.length + ' ramos (são 6)'); if (c.numeros.length !== 3) erro(c.numeros.length + ' números (são 3)'); if (c.passos.length !== 4) erro(c.passos.length + ' passos (são 4)'); if (c.erros.length !== 3) erro(c.erros.length + ' erros (são 3)'); if (!c.exemplo || !c.pergunta) erro('falta exemplo ou pergunta'); if (grafs && !c.graf) erro('falta graf'); };
+  for (const l of txt.replace(/\r/g, '').split('\n')) {
+    if (!l.trim()) continue;
+    if (l.startsWith('# ')) { fim(); id = l.slice(2).trim(); if (!ids.includes(id) || out[id]) erro('capítulo não existe ou repetido'); c = out[id] = { ideia: '', ramos: [], numeros: [], passos: [], exemplo: null, erros: [], regra: '', pergunta: null }; continue; }
+    const m = /^(ideia|ramo|numero|passo|exemplo|erro|regra|graf|pergunta): (.+)$/.exec(l); if (!m || !c) erro('linha estranha: ' + l); const [, k, v] = m, q = v.split(' | ').map((x) => x.trim());
+    if (/—|\*\*|\bR\b(?!\$)/.test(v)) erro('travessão, asterisco ou notação em R: ' + l);
+    if (LIM[k]) c[k] = tam(v, ...LIM[k], k);
+    else if (k === 'ramo') { if (q.length < 4 || q.length > 5) erro('ramo tem de 3 a 4 folhas: ' + l); c.ramos.push([tam(q[0], 3, 26, 'ramo'), ...q.slice(1).map((x) => tam(x, 6, 46, 'folha'))]); }
+    else if (k === 'numero') c.numeros.push([tam(q[0], 1, 12, 'número'), tam(q[1], 12, 60, 'legenda')]);
+    else if (k === 'passo') c.passos.push(tam(v, 30, 95, 'passo'));
+    else if (k === 'exemplo') { if (q.length < 4 || q.length > 6) erro('exemplo: título, de 2 a 4 linhas e resultado'); c.exemplo = [tam(q[0], 10, 60, 'título'), ...q.slice(1).map((x) => tam(x, 6, 80, 'linha'))]; }
+    else if (k === 'erro') c.erros.push([tam(q[0], 12, 70, 'erro'), tam(q[1], 20, 90, 'certo')]);
+    else if (k === 'pergunta') c.pergunta = [tam(q[0], 20, 110, 'pergunta'), tam(q[1], 20, 150, 'resposta')];
+    else if (k === 'graf') { if (!grafs?.[v]) erro('gráfico não existe: ' + v); c.graf = v; }
+  }
+  fim(); for (const x of ids) if (!out[x]) { id = x; erro('capítulo sem card'); } return out;
+}
 function montar(id) {
   const dir = path.join(RAIZ, 'cursos', id), usados = new Set(), G = require(path.join(dir, 'graficos.cjs')), capitulos = fs.readdirSync(dir).filter((f) => /^\d\d\.md$/.test(f)).sort().map((f) => md(fs.readFileSync(path.join(dir, f), 'utf8'), usados)).map((c, i) => ({ n: i + 1, ...c }));
   for (const g of usados) if (!G[g]) throw new Error('gráfico não existe: ' + g); for (const g of Object.keys(G)) if (!usados.has(g)) throw new Error('gráfico sem uso: ' + g);
+  const cd = cards(fs.readFileSync(path.join(dir, 'cards.md'), 'utf8'), capitulos.map((c) => c.id), Object.fromEntries([...usados].map((g) => [g, 1]))); for (const c of capitulos) c.card = cd[c.id];
   return { versao: 1, id, capitulos, provas: provas(fs.readFileSync(path.join(dir, 'provas.md'), 'utf8'), capitulos.length), graficos: Object.fromEntries([...usados].map((g) => [g, grafico(G[g])])) };
 }
-module.exports = { montar };
+/* As 8 aulas por setor: só mapa e cards. */
+function setores() { const t = require('../src/studies/academia-mercado.js').trilhas.find((q) => q.id === 'setores').aulas, c = cards(fs.readFileSync(path.join(RAIZ, 'cursos/setores/cards.md'), 'utf8'), t.map((a) => a.id)); return Object.fromEntries(t.map((a, i) => [a.id, { titulo: a.titulo, n: i + 1, card: c[a.id] }])); }
+module.exports = { montar, cards, setores };
 if (require.main === module) for (const id of process.argv.slice(2).filter((x) => x[0] !== '-').concat(process.argv.some((x) => L.CURSOS[x]) ? [] : Object.keys(L.CURSOS))) {
   const out = path.join(RAIZ, 'src/studies/cursos', id + '.json'), j = JSON.stringify(montar(id)); if (process.argv.includes('--check')) { if (fs.readFileSync(out, 'utf8') !== j) { console.error('Curso desatualizado: rode node scripts/gerar-cursos.cjs'); process.exit(1); } continue; }
-  fs.writeFileSync(out, j); const c = JSON.parse(j); console.log(id, c.capitulos.length, 'capítulos', c.capitulos.reduce((a, x) => a + x.palavras, 0), 'palavras', Object.keys(c.graficos).length, 'gráficos', (j.length / 1024).toFixed(0) + ' KB', c.provas.map((p) => p.id + ':' + p.q.length + '@' + p.apos).join(' '));
+  fs.writeFileSync(out, j); if (fs.existsSync(path.join(RAIZ, 'cursos/setores/cards.md'))) fs.writeFileSync(path.join(RAIZ, 'src/studies/cursos/setores.json'), JSON.stringify(setores())); const c = JSON.parse(j); console.log(id, c.capitulos.length, 'capítulos', c.capitulos.reduce((a, x) => a + x.palavras, 0), 'palavras', Object.keys(c.graficos).length, 'gráficos', (j.length / 1024).toFixed(0) + ' KB', c.provas.map((p) => p.id + ':' + p.q.length + '@' + p.apos).join(' '));
 }

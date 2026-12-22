@@ -19,9 +19,10 @@ test('Estúdio, Academia e Editorial: desktop e mobile, tema claro/escuro e rola
    }
    await root.locator('[data-cp-secao="academia"]').click();await root.locator('[data-ac-trilha="tecnica"]').first().click();await root.locator('[data-ac-aula="tecnica-medias"]:not(.cu-pv)').click();assert.match(await root.innerText(),/Médias móveis/);
    await root.locator('.cg-cap[data-capitulo="tecnica-medias"]').waitFor({state:'visible'});assert.equal(await root.locator('.cg-cap .cg svg').count(),2);/* v1686: capítulo completo no lugar da aula curta */await root.locator('.cu-ferr summary').click();assert.equal(await root.locator('[data-ac-professor]').count(),4);assert.match(await root.locator('.cu-num').innerText(),/Capítulo 6 de 12/);
-   await root.locator('[data-ac-card="retrato"]').click();let pm=p.locator('#de-png-preview');await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.deepEqual(await pm.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),[1080,1350]);await pm.locator('button').first().click();
+   /* v1692: cards do capítulo têm desenho e prévia próprios. */
+   await root.locator('[data-cm-img="retrato"]').click();const cm=p.locator('#cm-previa');await cm.waitFor({state:'visible'});await cm.locator('img').evaluate(im=>im.decode());assert.deepEqual(await cm.locator('img').evaluate(im=>[im.naturalWidth,im.naturalHeight]),[1080,1350]);await cm.locator('button').first().click();const pm=p.locator('#de-png-preview');
    await root.locator('[data-ac-grafico="alta"]').click();await pm.waitFor({state:'visible'});await pm.locator('img').evaluate(im=>im.decode());assert.equal(await pm.locator('img').evaluate(im=>im.naturalWidth),1400);await pm.locator('button').first().click();
-   await root.locator('[data-ac-colecao]').click();await pm.waitFor({state:'visible'});assert.match(await pm.innerText(),/4 imagens PNG/);await pm.locator('button').first().click();
+   await root.locator('[data-cm-img="carrossel"]').click();await cm.waitFor({state:'visible'});assert.equal(await cm.locator('img').count(),6);await cm.locator('button').first().click();
    await root.locator('[data-ac-concluir="tecnica-medias"]').click();assert.match(await root.innerText(),/Capítulo concluído/);
    /* v1689: o curso tem cabeçalho próprio; o Estúdio volta pela Biblioteca. v1690: o curso aberto pelo Estúdio fica em Aulas. */
    assert.equal(await p.evaluate(()=>ESV),'curso');

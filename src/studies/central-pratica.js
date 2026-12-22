@@ -444,6 +444,7 @@ function repinta(){if(esv()==='econ')return K().repinta();const raiz=d.querySele
 const original=typeof vEstudos==='function'?vEstudos:null;
 if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,arguments);
  // v1690: curso aberto em Aulas. Sem curso na memória (app reaberto), volta o que estava aberto; se nada, a lista de Aulas.
+ if(emCurso())verificarTitular();
  if(emCurso()&&!(ST.secao==='academia'&&ST.academia&&ST.academia.trilha&&ST.academia.trilha!=='todos')){let u=null;try{u=JSON.parse(w.localStorage.getItem(CURSO_ABERTO)||'null')}catch(_){}
   if(u&&u.trilha){ST.material=null;ST.secao='academia';ST.academia={trilha:u.trilha,aula:u.aula||null}}else{ESV='aul';return original.apply(this,arguments)}}setTimeout(()=>K()&&K().ligarMapa(),0);return '<h1>Estudos</h1>'+vistaEstudio()}}
 async function executar(params,voltar,pautaId){
@@ -667,5 +668,7 @@ html[data-v427-tema=claro] .cp-item{background:#fff;border-color:#E2E8F0}html[da
 html[data-v427-tema=claro] .ca-root .cp-in,html[data-v427-tema=claro] .cp-editor input,html[data-v427-tema=claro] .cp-editor textarea{background:#fff;color:#0F172A;border-color:#CBD5E1}
 html[data-v427-tema=claro] .cp-ul,html[data-v427-tema=claro] .cp-tabela span:last-child,html[data-v427-tema=claro] .cp-linha span{color:#334155}`;
 (d.head||d.documentElement).appendChild(css);
-w.CentralPratica=Object.freeze({versao:1114,vistaPratica,vistaEstudio,_normaliza:normaliza,_publico:publico,_estado:ST,_idDe:idDe,_repinta:()=>d.getElementById('cp-publico')?pintaPublico():repinta(),_atual:()=>d.getElementById('cp-publico')?w.__cpPublico:ST.material});
+/** v1692: a primeira abertura do dia zera o Estúdio (troca de conta). Zera antes, guarda o curso depois. */
+function abrirCurso(trilha){verificarTitular();ST.material=null;ST.secao='academia';ST.academia={trilha,aula:null};try{w.localStorage.setItem(CURSO_ABERTO,JSON.stringify({trilha,aula:null}))}catch(_){}}
+w.CentralPratica=Object.freeze({versao:1114,abrirCurso,vistaPratica,vistaEstudio,_normaliza:normaliza,_publico:publico,_estado:ST,_idDe:idDe,_repinta:()=>d.getElementById('cp-publico')?pintaPublico():repinta(),_atual:()=>d.getElementById('cp-publico')?w.__cpPublico:ST.material});
 })(window,document);

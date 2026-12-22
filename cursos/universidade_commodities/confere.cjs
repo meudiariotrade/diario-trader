@@ -135,7 +135,7 @@ console.log('PETR4 pior fechamento a fechamento 2026:', pior.toFixed(2), '% =', 
 eq(-pior, 8.18, 2); { const i = s.findIndex((x) => x[0] === '20261026'); eq((s[i][4] / s[i - 1][4] - 1) * 100, -8.18); } eq(8.18 / 100 * 16276, 1331, 0); tem("8,18%"); tem("R$ 1.330");
 
 /* arquivos do app: só avisa se mudaram depois de 22/12/2026 */
-const T = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/commodities-terminal.json'), 'utf8'));
+const T = require('../dados-base.json')['commodities-terminal.json'];
 if (T.atualizado_em.startsWith('2026-12-22')) {
   assert.equal(T.curvas.milho_b3.pontos.map((x) => x.preco).join(), '67.55,72.65,70.93,70.89');
   assert.equal(T.enso.ultimos_12.map((x) => x.anom).join(), G.oni.s[0][1].join());
