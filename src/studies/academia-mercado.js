@@ -174,7 +174,18 @@
   }
   const prox=(t?.aulas||aulas).find(a=>!p[a.id]);
   if(t&&w.DiarioCursos?.daTrilha(t.id))return w.DiarioCursos.indice(t.id,p,get);
+  // v1690: trilha que ainda não virou curso, aberta pelo cartão de Aulas: índice simples no mesmo formato do curso,
+  // sem o painel antigo da Academia de Mercado.
+  if(t&&ui.daAula)return indiceSimples(t,p);
   return '<div class="ca-head"><small>ACADEMIA DE MERCADO</small><div class="ca-h">Aprenda e transforme conhecimento em conteúdo</div><p>Aulas essenciais disponíveis offline. Gere materiais aprofundados somente quando desejar.</p></div><div class="ca-kpis"><div class="ca-kpi"><small>Trilhas</small><b>'+trilhas.length+'</b></div><div class="ca-kpi"><small>Aulas concluídas</small><b>'+n+' de '+aulas.length+'</b><span class="ca-bar"><i style="width:'+Math.round(n/aulas.length*100)+'%"></i></span></div></div>'+(prox?'<button type="button" class="ca-continuar" data-ac-aula="'+prox.id+'"><span><small>PRÓXIMA AULA</small><b>'+esc(prox.titulo)+'</b></span></button>':'')+'<div class="ca-chips"><button type="button" data-ac-trilha="todos" class="'+(!t?'on':'')+'">Todas</button>'+trilhas.map(x=>'<button type="button" data-ac-trilha="'+x.id+'" class="'+(t===x?'on':'')+'">'+esc(x.titulo)+'</button>').join('')+'</div>'+(t?'<div class="ca-grid">'+t.aulas.map(x=>'<button type="button" class="ca-tema'+(p[x.id]?' feito':'')+'" data-ac-aula="'+x.id+'"><small>AULA '+x.ordem+'</small>'+(w.DiarioProfessorAurea?.icone(x.trilha)||'')+'<b>'+esc(x.titulo)+'</b><span>'+esc(x.conceito)+'</span><em>'+(p[x.id]?'Concluída':'Não iniciada')+'</em></button>').join('')+'</div>':'<div class="ca-grid">'+trilhas.map(x=>'<button type="button" class="ca-tema" data-ac-trilha="'+x.id+'"><small>TRILHA</small>'+(w.DiarioProfessorAurea?.icone(x.id)||'')+'<b>'+esc(x.titulo)+'</b><span>'+x.aulas.length+' aulas</span><em>'+x.aulas.filter(a=>p[a.id]).length+' concluídas</em></button>').join('')+'</div>')+'<p class="ca-nota">Economia do Zero continua na aba Economia. Exemplos da Academia são hipotéticos; o progresso fica neste dispositivo.</p>';
+ }
+ function indiceSimples(t,p){
+  const C=w.DiarioCursos;if(C&&C.ESTILO&&w.document&&!w.document.getElementById('cg1686')){const st=w.document.createElement('style');st.id='cg1686';st.textContent=C.ESTILO;w.document.head.appendChild(st)}
+  const f=t.aulas.filter(a=>p[a.id]).length,tot=t.aulas.length,prox=t.aulas.find(a=>!p[a.id])||t.aulas[0];
+  return '<div class="cu"><button type="button" class="cu-volta" data-dt397-view="aul">Todos os cursos</button><header class="cu-topo"><h2>'+esc(t.titulo)+'</h2>'
+   +'<div class="cu-barra" role="img" aria-label="'+f+' de '+tot+' capítulos concluídos"><i style="width:'+Math.round(f/tot*100)+'%"></i></div><p class="cu-meta">'+f+' de '+tot+' capítulos concluídos</p>'
+   +'<div class="cu-acoes"><button type="button" class="cu-ir" data-ac-aula="'+prox.id+'">'+(f?'Continuar':'Começar')+' no capítulo '+prox.ordem+'</button></div></header>'
+   +'<section class="cu-mod"><h3><small>Capítulos</small>'+esc(t.titulo)+'</h3><ol>'+t.aulas.map(a=>'<li><button type="button" class="cu-linha'+(p[a.id]?' ok':'')+(a.id===prox.id?' aqui':'')+'" data-ac-aula="'+a.id+'"><span class="cu-n">'+a.ordem+'</span><span class="cu-t"><small>Capítulo '+a.ordem+'</small><b>'+esc(a.titulo)+'</b></span><em>'+(p[a.id]?'Concluído':a.id===prox.id?(f?'Você está aqui':'Comece aqui'):'')+'</em></button></li>').join('')+'</ol></section></div>';
  }
  return Object.freeze({trilhas,aulas,get,progresso,marcar,entrada,painel});
 });

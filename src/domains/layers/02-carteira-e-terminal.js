@@ -2357,7 +2357,7 @@ try {
       ],
       GRUPOS596 = {
         est: ["est", "foco", "reg", "ciclo", "edital", "conq", "desemp"],
-        aul: ["aul", "playlists", "econ"],
+        aul: ["aul", "playlists", "econ", "curso"],
         liv: ["liv", "cnpi", "fac", "pl", "resumos", "estd"],
         treino: ["treino", "sim", "rpy", "eco"],
         ing: ["ing"],
@@ -2464,7 +2464,8 @@ try {
         try {
           const st = window.CentralPratica?._estado;
           if (st) { st.material = null; st.secao = "academia"; st.academia = { trilha: tid, aula: null }; }
-          if (typeof ESV !== "undefined") ESV = "estd";
+          /* v1690: o curso abre dentro de Aulas (vista "curso"), não na Biblioteca. */
+          if (typeof ESV !== "undefined") ESV = "curso";
           if (typeof tab !== "undefined") tab = "estudos";
           if (typeof render === "function") render();
           try { window.scrollTo(0, 0); } catch {}
@@ -2966,7 +2967,7 @@ try {
       </section>`
           : "";
       const tri1688 = w === "estd" ? trilhaAberta1688() : "";
-      const h2Est = w === "est" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
+      const h2Est = w === "est" || w === "curso" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
