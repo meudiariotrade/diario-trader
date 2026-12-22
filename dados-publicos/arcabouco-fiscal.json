@@ -1,9 +1,9 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-19T01:31:29.597Z",
+  "gerado_em": "2026-12-22T00:56:39.739Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
-    "score": 73,
+    "score": 74,
     "faixa": "Em deterioração",
     "cor": "#EA580C",
     "pilares_validos": 5,
@@ -52,25 +52,25 @@
         ],
         "formula": "clamp(0, 100, 35 + (meta_prim_consolidado − prim_focus_consolidado) × 55)",
         "calculo": "35 + (0,00 − (-0,50)) × 55 = 62,50 → 63",
-        "data_referencia": "2026-12-11",
-        "fonte": "Focus Consolidado 2026-12-11"
+        "data_referencia": "2026-12-18",
+        "fonte": "Focus Consolidado 2026-12-18"
       },
       {
         "id": "divida",
         "nome": "Trajetória da dívida",
         "peso": 20,
         "disponivel": true,
-        "score": 80,
+        "score": 82,
         "faixa_pilar": "Crítico",
-        "dado": "83,3% → 91,5% (2028)",
+        "dado": "83,3% → 91,9% (2028)",
         "indicadores": [
           "DBGG observada: 83,28% PIB (Out/2026)",
-          "DBGG Focus 2028: 91,5% PIB",
-          "Variação projetada: +8,22 p.p."
+          "DBGG Focus 2028: 91,9% PIB",
+          "Variação projetada: +8,61 p.p."
         ],
         "formula": "clamp(0, 100, (DBGG_obs − 60) × 1,6 + max(0, ΔDBGG_2028) × 5,2)",
-        "calculo": "(83,28 − 60) × 1,6 + 8,22 × 5,2 = 79,99 → 80",
-        "data_referencia": "01/10/2026 / Focus 2026-12-11",
+        "calculo": "(83,28 − 60) × 1,6 + 8,61 × 5,2 = 82,02 → 82",
+        "data_referencia": "01/10/2026 / Focus 2026-12-18",
         "fonte": "BCB SGS 13762 + Focus"
       },
       {
@@ -108,7 +108,7 @@
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
         "nota_metodologica": "Mede exclusivamente o juro real ex-post da política monetária (Fisher); juros nominais (% PIB) são referência informativa.",
         "calculo": "(8,52 − 3,00) × 12,5 = 69,00 → 69",
-        "data_referencia": "27/01/2027 / IPCA 01/11/2026",
+        "data_referencia": "21/12/2026 / IPCA 01/11/2026",
         "fonte": "BCB SGS + Fisher"
       },
       {
@@ -127,7 +127,7 @@
         ],
         "formula": "clamp(0, 100, 12 + (peso_desvios / total_avaliadas) × 80)  [parcial = 0,5]",
         "calculo": "12 + (3,5/4) × 80 = 82,00 → 82",
-        "data_referencia": "2026-10 / Focus 2026-12-11",
+        "data_referencia": "2026-10 / Focus 2026-12-18",
         "fonte": "LC 200/2023 + LDO + CMN"
       }
     ]
@@ -149,7 +149,7 @@
   },
   "impacto_mercado": {
     "dolar_ptax": 5.68,
-    "dolar_data": "18/12/2026",
+    "dolar_data": "21/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.52,
     "juros_nominais_12m_pib": 8.98,
@@ -197,20 +197,20 @@
       "pares_observados": [
         {
           "par": "Dólar (USDBRL) × Ibovespa (^BVSP)",
-          "d30": -0.51,
+          "d30": -0.52,
           "d60": -0.25,
           "d90": -0.28,
-          "observacoes": 214,
-          "data_fim": "2026-12-17",
+          "observacoes": 215,
+          "data_fim": "2026-12-21",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
         {
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
-          "d30": -0.48,
+          "d30": -0.5,
           "d60": -0.26,
           "d90": -0.3,
-          "observacoes": 214,
-          "data_fim": "2026-12-17",
+          "observacoes": 215,
+          "data_fim": "2026-12-21",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }
       ],
@@ -261,73 +261,73 @@
       "gatilho": "Aprovação PEC 2027 + consolidação fiscal (simulação própria, Ajuste = 0)",
       "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
       "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (8,98% / 83,28% = 10,78% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
-      "premissas": "PIB +1,5% · i_DBGG 9,0→7,2%",
-      "divida_2028": "86,7% PIB",
-      "primario_2027": "+0,39%",
-      "ipca_2027": "4,22%",
+      "premissas": "PIB +1,4% · i_DBGG 8,8→7,2%",
+      "divida_2028": "86,3% PIB",
+      "primario_2027": "+0,50%",
+      "ipca_2027": "4,28%",
       "mercado": "Fechamento dos DIs longos, alívio no dólar e alta na B3",
       "memoria_calculo": [
         {
           "ano": 2027,
-          "divida_inicial": 83.75,
-          "juros_nominais_taxa": 9.02,
-          "juros_nominais_pib": 7.14,
-          "pib_real": 1.5,
-          "inflacao": 4.22,
-          "pib_nominal": 5.78,
-          "primario_pib": 0.39,
+          "divida_inicial": 83.7,
+          "juros_nominais_taxa": 8.83,
+          "juros_nominais_pib": 6.99,
+          "pib_real": 1.4,
+          "inflacao": 4.28,
+          "pib_nominal": 5.74,
+          "primario_pib": 0.5,
           "ajustes_pib": 0,
-          "divida_final": 85.92
+          "divida_final": 85.65
         },
         {
           "ano": 2028,
-          "divida_inicial": 85.92,
+          "divida_inicial": 85.65,
           "juros_nominais_taxa": 7.22,
-          "juros_nominais_pib": 5.89,
-          "pib_real": 2.28,
-          "inflacao": 3.02,
-          "pib_nominal": 5.37,
-          "primario_pib": 0.7,
+          "juros_nominais_pib": 5.86,
+          "pib_real": 2.3,
+          "inflacao": 3.07,
+          "pib_nominal": 5.44,
+          "primario_pib": 0.85,
           "ajustes_pib": 0,
-          "divida_final": 86.73
+          "divida_final": 86.25
         }
       ]
     },
     {
       "nome": "Base (Focus)",
       "tipo": "PROJEÇÃO FOCUS",
-      "gatilho": "Consenso Boletim Focus BCB (ref. 2026-12-11)",
+      "gatilho": "Consenso Boletim Focus BCB (ref. 2026-12-18)",
       "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
       "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (8,98% / 83,28% = 10,78% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
-      "premissas": "PIB +0,7% · i_DBGG 10,2→8,7%",
-      "divida_2028": "91,5% PIB",
-      "primario_2027": "-0,31%",
-      "ipca_2027": "5,32%",
+      "premissas": "PIB +0,6% · i_DBGG 10,0→8,7%",
+      "divida_2028": "91,9% PIB",
+      "primario_2027": "-0,20%",
+      "ipca_2027": "5,38%",
       "mercado": "Juro real restritivo, prêmio fiscal e dólar volátil",
       "memoria_calculo": [
         {
           "ano": 2027,
-          "divida_inicial": 83.75,
-          "juros_nominais_taxa": 10.22,
-          "juros_nominais_pib": 8.07,
-          "pib_real": 0.7,
-          "inflacao": 5.32,
-          "pib_nominal": 6.06,
-          "primario_pib": -0.31,
-          "ajustes_pib": 0.65,
-          "divida_final": 88
+          "divida_inicial": 83.7,
+          "juros_nominais_taxa": 10.03,
+          "juros_nominais_pib": 7.92,
+          "pib_real": 0.6,
+          "inflacao": 5.38,
+          "pib_nominal": 6.01,
+          "primario_pib": -0.2,
+          "ajustes_pib": 0.98,
+          "divida_final": 88.05
         },
         {
           "ano": 2028,
-          "divida_inicial": 88,
+          "divida_inicial": 88.05,
           "juros_nominais_taxa": 8.72,
           "juros_nominais_pib": 7.26,
-          "pib_real": 1.58,
-          "inflacao": 4.02,
-          "pib_nominal": 5.66,
-          "primario_pib": -0.3,
-          "ajustes_pib": 0.65,
-          "divida_final": 91.5
+          "pib_real": 1.6,
+          "inflacao": 4.07,
+          "pib_nominal": 5.74,
+          "primario_pib": -0.15,
+          "ajustes_pib": 1.2,
+          "divida_final": 91.89
         }
       ]
     },
@@ -337,35 +337,35 @@
       "gatilho": "Sem ajuste / choque cambial +0,50 p.p./ano (simulação própria)",
       "formula": "d_t = d_{t-1} × (1 + i_DBGG,t) / [(1 + g_t) × (1 + π_t)] − Primário_t + Ajuste_t",
       "nota_juros": "Taxa nominal implícita sobre a DBGG parte da razão observada Juros/DBGG (8,98% / 83,28% = 10,78% a.a.), inferior à Selic (13,75%) pois parte da dívida bruta tem contrapartida em reservas e caixa. Coluna Ajuste: 0,00 p.p. no Otimista; resíduo patrimonial/cambial implícito no Base (Focus) para conciliar com a mediana oficial; e choque cambial/patrimonial explícito de +0,50 p.p./ano no Estressado.",
-      "premissas": "PIB +0,4% · i_DBGG 12,0→10,9%",
-      "divida_2028": "94,6% PIB",
-      "primario_2027": "-0,91%",
-      "ipca_2027": "6,52%",
+      "premissas": "PIB +0,4% · i_DBGG 11,8→10,9%",
+      "divida_2028": "94,0% PIB",
+      "primario_2027": "-0,80%",
+      "ipca_2027": "6,58%",
       "mercado": "Abertura forte dos DIs longos, dólar alto e pressão na B3",
       "memoria_calculo": [
         {
           "ano": 2027,
-          "divida_inicial": 83.75,
-          "juros_nominais_taxa": 12.02,
-          "juros_nominais_pib": 9.41,
+          "divida_inicial": 83.7,
+          "juros_nominais_taxa": 11.83,
+          "juros_nominais_pib": 9.25,
           "pib_real": 0.4,
-          "inflacao": 6.52,
-          "pib_nominal": 6.95,
-          "primario_pib": -0.91,
+          "inflacao": 6.58,
+          "pib_nominal": 7.01,
+          "primario_pib": -0.8,
           "ajustes_pib": 0.5,
-          "divida_final": 89.13
+          "divida_final": 88.77
         },
         {
           "ano": 2028,
-          "divida_inicial": 89.13,
+          "divida_inicial": 88.77,
           "juros_nominais_taxa": 10.92,
-          "juros_nominais_pib": 9.15,
-          "pib_real": 0.78,
-          "inflacao": 5.52,
-          "pib_nominal": 6.34,
-          "primario_pib": -1.1,
+          "juros_nominais_pib": 9.11,
+          "pib_real": 0.8,
+          "inflacao": 5.57,
+          "pib_nominal": 6.41,
+          "primario_pib": -0.95,
           "ajustes_pib": 0.5,
-          "divida_final": 94.57
+          "divida_final": 93.98
         }
       ]
     }
@@ -649,12 +649,12 @@
     },
     "selic_meta": {
       "valor": 13.75,
-      "data": "27/01/2027",
+      "data": "21/12/2026",
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
       "valor": 5.68,
-      "data": "18/12/2026",
+      "data": "21/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
@@ -948,7 +948,7 @@
     "resultado_nominal_12m_bi": -1181.6
   },
   "focus": {
-    "data_focus": "2026-12-11",
+    "data_focus": "2026-12-18",
     "anos": [
       "2026",
       "2027",
@@ -959,79 +959,79 @@
         "mediana": -0.5,
         "anterior_4s": -0.5,
         "delta_4s": 0,
-        "data": "2026-12-11"
+        "data": "2026-12-18"
       },
       "2027": {
-        "mediana": -0.31,
+        "mediana": -0.2,
         "anterior_4s": -0.4,
-        "delta_4s": 0.09,
-        "data": "2026-12-11"
+        "delta_4s": 0.2,
+        "data": "2026-12-18"
       },
       "2028": {
-        "mediana": -0.3,
-        "anterior_4s": -0.21,
-        "delta_4s": -0.09,
-        "data": "2026-12-11"
+        "mediana": -0.15,
+        "anterior_4s": -0.3,
+        "delta_4s": 0.15,
+        "data": "2026-12-18"
       }
     },
     "divida_bruta": {
       "2026": {
-        "mediana": 83.75,
+        "mediana": 83.7,
         "anterior_4s": 83.6,
-        "delta_4s": 0.15,
-        "data": "2026-12-11"
+        "delta_4s": 0.1,
+        "data": "2026-12-18"
       },
       "2027": {
-        "mediana": 88,
-        "anterior_4s": 87.57,
-        "delta_4s": 0.43,
-        "data": "2026-12-11"
+        "mediana": 88.05,
+        "anterior_4s": 87.65,
+        "delta_4s": 0.4,
+        "data": "2026-12-18"
       },
       "2028": {
-        "mediana": 91.5,
-        "anterior_4s": 90.7,
-        "delta_4s": 0.8,
-        "data": "2026-12-11"
+        "mediana": 91.89,
+        "anterior_4s": 91.33,
+        "delta_4s": 0.56,
+        "data": "2026-12-18"
       }
     },
     "ipca": {
       "2026": {
         "mediana": 5.2,
-        "anterior_4s": 5.1,
-        "delta_4s": 0.1,
-        "data": "2026-12-11"
+        "anterior_4s": 5.15,
+        "delta_4s": 0.05,
+        "data": "2026-12-18"
       },
       "2027": {
-        "mediana": 5.32,
-        "anterior_4s": 4.96,
-        "delta_4s": 0.36,
-        "data": "2026-12-11"
+        "mediana": 5.38,
+        "anterior_4s": 5.12,
+        "delta_4s": 0.26,
+        "data": "2026-12-18"
       },
       "2028": {
-        "mediana": 4.02,
+        "mediana": 4.07,
         "anterior_4s": 4,
-        "delta_4s": 0.02,
-        "data": "2026-12-11"
+        "delta_4s": 0.07,
+        "data": "2026-12-18"
       }
     },
     "pib": {
       "2026": {
-        "mediana": 1.7,
-        "anterior_4s": 1.75,
-        "delta_4s": -0.05,
-        "data": "2026-12-11"
+        "mediana": 1.69,
+        "anterior_4s": 1.7,
+        "delta_4s": -0.01,
+        "data": "2026-12-18"
       },
       "2027": {
-        "mediana": 0.7,
-        "anterior_4s": 1.11,
-        "delta_4s": -0.41,
-        "data": "2026-12-11"
+        "mediana": 0.6,
+        "anterior_4s": 1,
+        "delta_4s": -0.4,
+        "data": "2026-12-18"
       },
       "2028": {
-        "mediana": 1.58,
-        "anterior_4s": 1.8,
-        "delta_4s": -0.22,
-        "data": "2026-12-11"
+        "mediana": 1.6,
+        "anterior_4s": 1.71,
+        "delta_4s": -0.11,
+        "data": "2026-12-18"
       }
     },
     "selic": {
@@ -1042,16 +1042,16 @@
         "data": "2026-12-09"
       },
       "2027": {
-        "mediana": 13,
-        "anterior_4s": 12.5,
-        "delta_4s": 0.5,
-        "data": "2026-12-11"
+        "mediana": 12.75,
+        "anterior_4s": 13,
+        "delta_4s": -0.25,
+        "data": "2026-12-18"
       },
       "2028": {
         "mediana": 11,
         "anterior_4s": 11,
         "delta_4s": 0,
-        "data": "2026-12-11"
+        "data": "2026-12-18"
       }
     }
   },
@@ -1087,10 +1087,10 @@
       "categoria": "EXPECTATIVA · FOCUS (CONSOLIDADO)",
       "indicador": "Primário Consolidado 2026/2027 (% PIB)",
       "promessa": "0,00% (26) · +0,25% (27) LDO",
-      "realizado": "−0,50% (26) · −0,31% (27)",
+      "realizado": "−0,50% (26) · −0,20% (27)",
       "desvio": "−0,50 p.p. (26)",
       "status": "PROJEÇÃO DE RISCO",
-      "fonte": "BCB Boletim Focus Consolidado (2026-12-11) vs. Meta LDO Consolidado"
+      "fonte": "BCB Boletim Focus Consolidado (2026-12-18) vs. Meta LDO Consolidado"
     },
     {
       "categoria": "REALIZADO + EXPECTATIVA",
@@ -1099,16 +1099,16 @@
       "realizado": "4,82% real · 5,20% Focus",
       "desvio": "+0,32 p.p. teto",
       "status": "ACIMA DA META",
-      "fonte": "IBGE/BCB (01/11/2026) + Focus (2026-12-11)"
+      "fonte": "IBGE/BCB (01/11/2026) + Focus (2026-12-18)"
     },
     {
       "categoria": "REALIZADO → EXPECTATIVA",
       "indicador": "Dívida Bruta & Líquida (Out/2026 → 2028)",
       "promessa": "Estabilização DBGG/PIB",
-      "realizado": "83,28% → 91,5% · DLSP 69,3%",
-      "desvio": "+8,22 p.p. proj.",
+      "realizado": "83,28% → 91,9% · DLSP 69,3%",
+      "desvio": "+8,61 p.p. proj.",
       "status": "DETERIORAÇÃO FISCAL",
-      "fonte": "BCB SGS 13762/4513 (01/10/2026) + Focus (2026-12-11)"
+      "fonte": "BCB SGS 13762/4513 (01/10/2026) + Focus (2026-12-18)"
     }
   ],
   "rtn_mudou": false
