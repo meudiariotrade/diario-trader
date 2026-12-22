@@ -81,8 +81,9 @@ export function travarAutomatico(reunioes, proximas, porBanco, agora = new Date(
 }
 async function calendarioBcs(agora = Date.now()) {
   const out = []; let ok = 0;
-  for (let t = agora - 560 * 864e5; t < agora + 130 * 864e5; t += 70 * 864e5) {
-    try { const r = await fetch(`https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(new Date(t).toISOString())}&to=${encodeURIComponent(new Date(t + 70 * 864e5).toISOString())}&countries=BR,US,EU,GB,JP&minImportance=1`, { headers: TV_HDR, signal: AbortSignal.timeout(20000) }); if (!r.ok) continue; const j = await r.json(); ok++; out.push(...(Array.isArray(j?.result) ? j.result : [])); } catch { /* o próximo trecho segue */ }
+  /* A Selic não vem marcada como de alta importância: o Brasil é lido à parte, com todos os eventos. */
+  for (const q of ['US,EU,GB,JP&minImportance=1', 'BR']) for (let t = agora - 560 * 864e5; t < agora + 130 * 864e5; t += 70 * 864e5) {
+    try { const r = await fetch(`https://economic-calendar.tradingview.com/events?from=${encodeURIComponent(new Date(t).toISOString())}&to=${encodeURIComponent(new Date(t + 70 * 864e5).toISOString())}&countries=${q}`, { headers: TV_HDR, signal: AbortSignal.timeout(20000) }); if (!r.ok) continue; const j = await r.json(); ok++; out.push(...(Array.isArray(j?.result) ? j.result : [])); } catch { /* o próximo trecho segue */ }
   }
   return ok ? out : null;
 }

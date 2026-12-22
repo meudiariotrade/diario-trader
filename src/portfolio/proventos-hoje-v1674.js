@@ -72,12 +72,12 @@
         const xs = novos.filter((x) => x.tk === tk);
         return tk + ' ' + xs.map((x) => x.tipo + ' ' + brl(x.total)).join(' + ');
       });
-      await notificar('Proventos caem hoje', porAtivo.join(' · ') + (novos.length > 1 ? ' · total ' + brl(total) : '') + ' (bruto; JCP tem 15% de IR na fonte)');
+      await notificar('Proventos caem hoje', porAtivo.join(' · ') + (novos.length > 1 ? ' · total ' + brl(total) : '') + ' (bruto; JCP tem 17,5% de IR na fonte)');
       novos.forEach((x) => vistos.add(x.id));
       marcar(dia, vistos);
     } catch { /* tenta de novo no próximo ciclo */ } finally { rodando = false; }
   }
-  w.DiarioProventosHoje = Object.freeze({ verificar, devidos, posicaoEm, versao: 1674 });
+  w.DiarioProventosHoje = Object.freeze({ verificar, devidos, posicaoEm, lancamentos, versao: 1674 });
   setTimeout(verificar, 6000);
   setInterval(verificar, 3600e3);
   w.document.addEventListener('visibilitychange', () => { if (!w.document.hidden) setTimeout(verificar, 1500); });

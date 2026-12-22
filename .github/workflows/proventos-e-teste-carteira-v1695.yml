@@ -1,0 +1,57 @@
+name: Proventos da B3 e teste da carteira (v1695)
+
+# Agenda de proventos nos dias úteis de manhã; teste da Carteira Mensal em vários anos no dia 3 do mês.
+# No PR roda os dois e guarda o resultado como artefato, sem gravar no repositório.
+on:
+  pull_request:
+    paths:
+      - scripts/yahoo-mensal.mjs
+      - scripts/backtest-nota-carteira.mjs
+      - scripts/atualizar-proventos-b3.mjs
+      - .github/workflows/proventos-e-teste-carteira-v1695.yml
+  schedule:
+    - cron: '35 9 * * 1-5'
+    - cron: '20 9 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: proventos-teste-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Agenda de proventos
+        run: node scripts/atualizar-proventos-b3.mjs
+      - name: Teste da carteira em vários anos
+        if: github.event_name != 'schedule' || github.event.schedule == '20 9 3 * *'
+        run: node scripts/backtest-nota-carteira.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: proventos-e-teste
+          path: |
+            dados-publicos/proventos-b3.json
+            dados-publicos/backtest-carteira.json
+          retention-days: 7
+      - name: Versionar somente dados públicos
+        if: github.event_name != 'pull_request'
+        run: |
+          git add dados-publicos/proventos-b3.json dados-publicos/backtest-carteira.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: agenda de proventos e teste da carteira"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0; sleep $((i * 10)); done
+          exit 1
