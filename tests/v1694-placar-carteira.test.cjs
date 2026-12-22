@@ -1,0 +1,42 @@
+'use strict';
+/* v1694 — Placar oficial da Carteira Mensal: não recomeça toda noite, quem sai continua contando e o Ibovespa é o de verdade. */
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
+const S = new Map(); global.localStorage = { getItem: (k) => S.get(k) ?? null, setItem: (k, v) => S.set(k, String(v)), removeItem: (k) => S.delete(k) };
+const T = require('../src/analysis/research-teses-quant.js'), Q = require('../scripts/atualizar-track-record-quant.cjs');
+const base = { roe: 22, roic: 18, pl: 8, pvp: 1.6, dividend_yield: 6, div_liq_ebitda: 0.5, margem_liquida: 20, fcf_yield: 9, ev_ebitda: 5, liquidez_diaria_brl: 9e7, dist_mm200_pct: 5, momentum_12_1: 12, rsi_14: 52, payout_implicito: 40 };
+const linhas = (px) => Object.entries(px).map(([ticker, v], i) => ({ ticker, empresa: ticker, setor: 'Setor ' + i, preco_referencia: v, ...base }));
+const macro = { brasil: { selic_meta: { valor: 13.75 } } };
+
+test('a carteira de ontem continua hoje, com o preço de entrada de ontem', async () => {
+  const a = (await Q.executarAtualizacao({ dryRun: true, prevState: { histBench: [], posicoes: [] }, rows: linhas({ AAAA3: 10, BBBB3: 20 }), macro, dataRef: '2026-12-21' })).out;
+  const b = (await Q.executarAtualizacao({ dryRun: true, prevState: a, rows: linhas({ AAAA3: 11, BBBB3: 20 }), macro, dataRef: '2026-12-22' })).out;
+  assert.equal(b.posicoes.find((p) => p.ticker === 'AAAA3').precoEntrada, 10); assert.equal(b.posicoes[0].entradaEm, a.posicoes[0].entradaEm);
+  assert.equal(b.histBench.at(-1).cart, 105); assert.equal(b.histBench.length, 2); assert.equal(b.bench.totalReturnPct, 5);
+});
+
+test('quem sai com prejuízo continua no resultado', () => {
+  S.clear(); const L = (px) => linhas(px).map((r) => ({ ...r, preco: r.preco_referencia }));
+  T.rebalancearCarteiraMensal(L({ AAAA3: 10, BBBB3: 10 }), { selicAnual: 13.75 });
+  const c = T.rebalancearCarteiraMensal(L({ AAAA3: 5, BBBB3: 10, CCCC3: 10 }).map((r) => (r.ticker === 'AAAA3' ? { ...r, pl: 90 } : r)), { selicAnual: 13.75, forcar: true });
+  assert.ok(!c.posicoes.some((p) => p.ticker === 'AAAA3')); assert.equal(c.histBench.at(-1).cart, 75);
+});
+
+test('Ibovespa vem dos fechamentos; CDI anda só em dia útil; sem fonte não vira zero', () => {
+  const h = Q.completarBenchmarks([{ d: '2026-12-18', cart: 100 }, { d: '2026-12-21', cart: 99 }], { '2026-12-18': 160000, '2026-12-21': 164000 }, 13.75);
+  assert.equal(h[1].ibov, 102.5); assert.equal(h[1].cdi, 100.0511);
+  assert.equal(Q.completarBenchmarks([{ d: '2026-12-18', cart: 100 }], null, 13.75)[0].ibov, null);
+  assert.equal(T.placarValido({ versao: 'v1694', histBench: h }), true); assert.equal(T.placarValido({ versao: 'v1191', histBench: h }), false);
+});
+
+test('preço de madrugada é do pregão anterior, inclusive na segunda', () => {
+  assert.equal(Q.pregaoDe('2026-12-22T02:54:00Z'), '2026-12-21'); assert.equal(Q.pregaoDe('2026-12-21T05:00:00Z'), '2026-12-18'); assert.equal(Q.pregaoDe('2026-12-21T21:50:00Z'), '2026-12-21');
+});
+
+test('o placar publicado tem a carteira registrada em 11/12 e se mexe', () => {
+  const j = JSON.parse(fs.readFileSync('dados-publicos/quant-track-record.json', 'utf8'));
+  assert.equal(j.histBench[0].d, '2026-12-09'); assert.ok(new Set(j.histBench.map((p) => p.cart)).size > 2); assert.ok(j.cotaBase.v > 0);
+});
+
+test('Fórmula Mágica só tira quem é banco ou seguradora de verdade', () => {
+  assert.match(fs.readFileSync('src/analysis/analises-plus.js', 'utf8'), /typeof r\.isBanco==='boolean'\?r\.isBanco:\(?\/banc/);
+});
