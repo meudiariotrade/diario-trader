@@ -8,6 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { minerio } from '../cloudflare/diario-noticias/juros.mjs';
+const Vivo = createRequire(import.meta.url)('../src/market/marcos-vivo-v1693.js');
 
 export const VERSAO = 'v1552';
 const OUT = path.resolve('dados-publicos/marcos-historicos.json');
@@ -190,6 +193,7 @@ export function calcularMarcoHistoricoV1552(serie, meta = {}) {
     meses_menor: mesesMenor,
     maior_desde: refAcima ? refAcima.d : inicio,
     meses_maior: mesesMaior,
+    base: Vivo.base(pts, skipRecent), // v1693: escada para o aparelho refazer o marco com o preço de agora
   };
 }
 
@@ -284,19 +288,23 @@ async function baixarYahooSemanal(sym, range = '20y') {
   return null;
 }
 
-async function precoTV(ticker) {
-  try {
-    const r = await fetch('https://scanner.tradingview.com/global/scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
-      body: JSON.stringify({ symbols: { tickers: [ticker] }, columns: ['close'] }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!r.ok) return null;
-    const j = await r.json();
-    const v = Number(j?.data?.[0]?.d?.[0]);
-    return Number.isFinite(v) && v > 0 ? v : null;
-  } catch { return null; }
+/** v1693: o contínuo da SGX (FEF2!) às vezes vem vazio; aí vale o contrato do mês seguinte, que é o mais negociado.
+ * Antes, sem resposta, ficava o TIO=F do Yahoo (contrato que está vencendo, com média do mês), que marcou US$ 89 com o minério a US$ 85. */
+async function precoTV(tickers) {
+  for (const mercado of ['futures', 'global', 'cfd']) {
+    try {
+      const r = await fetch(`https://scanner.tradingview.com/${mercado}/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/', 'User-Agent': UA },
+        body: JSON.stringify({ symbols: { tickers, query: { types: [] } }, columns: ['close'] }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) continue;
+      const j = await r.json(), m = new Map((j?.data || []).map((x) => [x.s, Number(x.d?.[0])]));
+      for (const t of tickers) if (m.get(t) > 0) return { px: m.get(t), ticker: t };
+    } catch { /* tenta a próxima lista */ }
+  }
+  return null;
 }
 
 function extrairTopGeradorasCaixaCvm() {
@@ -314,7 +322,7 @@ function extrairTopGeradorasCaixaCvm() {
       const anos = Object.keys(emp.a).sort();
       const ultAno = anos[anos.length - 1];
       const d = emp.a[ultAno];
-      if (!d || !(d.rec >= 500000) || !(d.pl > 0) || !(d.fco > 0)) continue; // valores em R$ mil (>= R$ 500M receita)
+      if (!d || !(d.rec >= 5e8) || !(d.pl > 0) || !(d.fco > 0)) continue; // valores em R$ (receita de R$ 500 milhões para cima)
       const margemFco = r2((d.fco / d.rec) * 100);
       const fcoSobrePl = r2((d.fco / d.pl) * 100);
       const margemLiq = d.luc != null ? r2((d.luc / d.rec) * 100) : null;
@@ -322,7 +330,7 @@ function extrairTopGeradorasCaixaCvm() {
       if (fcoSobrePl > 18 && fcoSobrePl < 250) {
         lista.push({
           ticker: tk, nome: emp.n, setor: emp.s || '', ano: ultAno,
-          receita_mi: Math.round(d.rec / 1000), fco_mi: Math.round(d.fco / 1000),
+          receita_mi: Math.round(d.rec / 1e6), fco_mi: Math.round(d.fco / 1e6),
           margem_fco_pct: margemFco, fco_sobre_pl_pct: fcoSobrePl, margem_liq_pct: margemLiq, alerta,
         });
       }
@@ -341,7 +349,7 @@ async function main() {
       const s = await baixarYahooSemanal(a.s, a.range);
       if (s) {
         if (a.tv) {
-          const pxTv = await precoTV(a.tv);
+          const tv = await precoTV(a.k === 'minerio' ? minerio(new Date()).fef2.slice(0, 2) : [a.tv]), pxTv = tv?.px; console.log(`[marcos] ${a.k}: ${tv ? tv.ticker + ' ' + tv.px : 'TradingView sem preço, ficou o Yahoo'}`);
           for (const arr of [s.descontado, s.nominal]) {
             const ult = arr[arr.length - 1];
             if (pxTv && ult && ult.c > 0 && Math.abs(pxTv / ult.c - 1) <= 0.35) {

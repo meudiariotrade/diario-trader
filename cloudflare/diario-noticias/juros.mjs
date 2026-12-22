@@ -1,6 +1,7 @@
 /* v820 — Juros e DI na Cloudflare (gerado de supabase/functions/juros/index.ts, só a parte de dados).
    Sem auth nem Supabase: dados públicos do Banco Central e do scanner do TradingView. */
 import { enriquecerJurosV1310, tickersV1310 } from './copom-di-v1310.mjs';
+import { fedImplicitoV1693, tickersFedV1693 } from './fedwatch-v1693.mjs';
 // Função JUROS — arquivo único para colar no editor do Supabase (Edge Functions → juros → index.ts)
 
 // ===== curva =====
@@ -303,7 +304,7 @@ async function carrega() {
   const hoje = new Date(), hj = iso(hoje);
   const vs = vertices(hoje), mi = minerio(hoje);
   const outros = { wti: ['TVC:USOIL', 'NYMEX:CL1!'], brent: ['TVC:UKOIL', 'ICEEUR:BRN1!'], fef1: mi.fef1, fef2: mi.fef2, dce: ['DCE:I1!'], ust2: ['TVC:US02Y'], ust10: ['TVC:US10Y'], ust30: ['TVC:US30Y'], dxy: ['TVC:DXY'] };
-  const tickers = [...vs.map((v) => v.tk), 'BMFBOVESPA:DI11!', ...Object.values(outros).flat(), ...tickersV1310(hoje)];
+  const tickers = [...vs.map((v) => v.tk), 'BMFBOVESPA:DI11!', ...Object.values(outros).flat(), ...tickersV1310(hoje), ...tickersFedV1693(hoje)];
   const [bc, fo, tv] = await Promise.allSettled([bancoCentral(hoje), focus(hoje), scanner(tickers)]);
   const o                          = { fonte: 'Banco Central do Brasil (SGS e Focus) e TradingView', gerado: hoje.toISOString() };
   if (bc.status === 'fulfilled') Object.assign(o, bc.value); else o.erro_bc = String(bc.reason?.message || bc.reason);
@@ -323,6 +324,8 @@ async function carrega() {
     for (const [k, alts] of Object.entries(outros)) { const c = primeira(m, alts); if (c) cot[k] = c; }
     o.cot = cot;
     o.tv = { ok: true, simbolos: m.size };
+    const zq = {}; for (const k of tickersFedV1693(hoje)) { const c = m.get(k); if (c?.close > 0) zq[k] = c.close; }
+    const fed = fedImplicitoV1693(zq, hoje); if (fed) o.fed_prob = fed; // v1693: Fed Watch sem login
   } else o.tv = { ok: false, erro: String(tv.reason?.message || tv.reason) };
   return enriquecerJurosV1310(o, tv.status === 'fulfilled' ? tv.value : null, hoje);
 }

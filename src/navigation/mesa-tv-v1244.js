@@ -933,8 +933,12 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         if (ph.nextElementSibling !== wrap) wrap.before(ph);
         if (ph.dataset.h !== phHtml) { ph.dataset.h = phHtml; ph.innerHTML = phHtml; }
       } else ph?.remove();
+      // v1693: as duas próximas decisões de juros, logo acima do Pulso
+      const bcH = root.DiarioBancosCentrais?.resumo?.() || ''; let bcE = doc.getElementById('mtv-bcs');
+      if (bcH) { if (!bcE) { bcE = doc.createElement('div'); bcE.id = 'mtv-bcs'; } const anc = doc.getElementById('mtv-pulso-home') || wrap; if (bcE.nextElementSibling !== anc) anc.before(bcE); if (bcE.dataset.h !== bcH) { bcE.dataset.h = bcH; bcE.innerHTML = bcH; } } else bcE?.remove();
       carrega(false);
     } else doc.getElementById('mtv-inicio')?.remove();
+    if (tabAtual() !== 'home') doc.getElementById('mtv-bcs')?.remove();
     if (tabAtual() === 'dia') {
       const diaHost = app.querySelector('.v4-page') || app;
       const phHtml = blocoPulsoHome();
@@ -990,7 +994,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       if (head.nextElementSibling !== bar) head.after(bar);
       if (bar.nextElementSibling !== hostExtra) bar.after(hostExtra);
 
-      const agAbas = [['econ', '📅 Econômica'], ['dados', '🧠 Saiu o dado'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
+      const agAbas = [['econ', '📅 Econômica'], ['bcs', '🏦 Bancos centrais'], ['dados', '🧠 Saiu o dado'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
       const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda">${agAbas.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.agModo === id}" class="${st.agModo === id ? 'on' : ''}" data-mtv-ag="${id}">${rot}</button>`).join('')}</div>`;
       if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
 
@@ -1044,6 +1048,10 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         const dHtml = DS ? DS.html() : '<div class="card"><p class="sm mut">Módulo de dados indisponível.</p></div>';
         if (hostExtra.dataset.h !== dHtml) { hostExtra.dataset.h = dHtml; hostExtra.innerHTML = dHtml; }
         if (DS) DS.carregar(false);
+      } else if (st.agModo === 'bcs') {
+        // v1693: Fed Watch, Copom e os outros três bancos, com o placar do consenso
+        hostExtra.hidden = false;
+        if (hostExtra.dataset.h !== 'bcs' || !hostExtra.querySelector('[data-bc93]')) { hostExtra.dataset.h = 'bcs'; hostExtra.innerHTML = root.DiarioBancosCentrais?.html?.() || '<div class="card"><p class="sm mut">Quadro indisponível.</p></div>'; }
       } else if (st.agModo === 'venc') {
         hostExtra.hidden = false;
         const vHtml = blocoVencimentosB3();
@@ -1497,7 +1505,7 @@ ${alertasHtml}
     if (irag) {
       e.preventDefault();
       const m = irag.dataset.mtvIrAg;
-      if (['econ', 'dados', 'balancos', 'venc'].includes(m)) st.agModo = m;
+      if (['econ', 'dados', 'balancos', 'venc', 'bcs'].includes(m)) st.agModo = m;
       try {
         if (typeof MKT !== 'undefined') MKT.tab = 'ag';
         if (typeof irPara === 'function') irPara('mercado');
@@ -1568,6 +1576,6 @@ ${alertasHtml}
   root.addEventListener?.('diario:render', aoRender);
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
-  const irAgendaModo = m => { if (['econ', 'balancos', 'venc'].includes(m)) { st.agModo = m; pinta(); } };
+  const irAgendaModo = m => { if (['econ', 'balancos', 'venc', 'bcs'].includes(m)) { st.agModo = m; pinta(); } };
   root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, ntModo: st.ntModo, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, fotoNoticia: fotoNoticiaV1656, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

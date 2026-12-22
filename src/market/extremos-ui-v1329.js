@@ -98,6 +98,7 @@
       if (c && (!c._cachedAt || Date.now() - c._cachedAt < CACHE_MS)) {
         ST.dados = c;
         w.__mt1341Cache = ST.dados;
+        repinta(); // v1693: sem isto, a tela ficava em "Nenhum indicador" até o próximo desenho.
         void carregarProximoGatilho();
         return;
       }
@@ -722,7 +723,7 @@
   }
 
   function bcListaBanco(bc) {
-    const pub = Array.isArray(ST.bcDados?.reunioes) ? ST.bcDados.reunioes : [];
+    const pub = (Array.isArray(ST.bcDados?.reunioes) ? ST.bcDados.reunioes : []).filter((r) => !r.auto); // v1693: as automáticas ficam no quadro novo
     const loc = lerBcLocal();
     return [...loc, ...pub]
       .filter((r) => String(r?.banco || '').toUpperCase() === bc)
@@ -796,20 +797,21 @@
         }).join('')}</tbody>
       </table></div>`;
     } else {
-      tabelaHtml = `<p class="sm mut" style="margin:8px 0 0">Nenhuma previsão travada ainda para <b>${esc(nomeBc)}</b>. Clique em <b>+ Pré-reunião</b> para registrar antes da próxima decisão — nenhuma previsão passada é inventada.</p>`;
+      tabelaHtml = `<p class="sm mut" style="margin:8px 0 0">Nenhuma previsão travada ainda para <b>${esc(nomeBc)}</b>. O quadro acima já vem preenchido com o que o mercado espera. Se quiser registrar a sua aposta, toque em <b>+ Pré-reunião</b>.</p>`;
     }
 
+    const mk = w.DiarioBancosCentrais?.proxima?.(bc) || {}; // v1693: formulário já vem com a expectativa do mercado
     const formPre = ST.bcForm === 'pre' ? `
       <div style="margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.25));display:grid;gap:8px">
         <b style="font-size:12.5px">Travar pré-reunião · ${esc(nomeBc)}</b>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-          <label class="sm">Data da reunião<input id="bc-pre-data" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
-          <label class="sm">Decisão esperada<input id="bc-pre-dec" placeholder="ex.: manter, corte 25 bps"></label>
+          <label class="sm">Data da reunião<input id="bc-pre-data" type="date" value="${esc(mk.data || new Date().toISOString().slice(0, 10))}"></label>
+          <label class="sm">Decisão esperada<input id="bc-pre-dec" value="${esc(mk.decisao || '')}" placeholder="ex.: manter, corte 25 bps"></label>
           <label class="sm">Placar esperado<input id="bc-pre-plc" placeholder="ex.: 7-2 ou 9-0"></label>
         </div>
-        <label class="sm">Argumentos centrais<input id="bc-pre-arg" placeholder="Resumo curto do porquê"></label>
-        <label class="sm">Gatilhos de mudança<input id="bc-pre-gat" placeholder="ex.: CPI > 3,8% ou IPCA serviços"></label>
-        <label class="sm">Tom esperado do comunicado<input id="bc-pre-tom" placeholder="ex.: neutro, hawkish, dovish"></label>
+        <label class="sm">Argumentos centrais<input id="bc-pre-arg" value="${esc((mk.motivos || []).join('. '))}" placeholder="Resumo curto do porquê"></label>
+        <label class="sm">Gatilhos de mudança<input id="bc-pre-gat" value="${esc((mk.gatilhos || []).join('. '))}" placeholder="ex.: CPI > 3,8% ou IPCA serviços"></label>
+        <label class="sm">Tom esperado do comunicado<input id="bc-pre-tom" value="${esc(mk.tom || '')}" placeholder="ex.: neutro, hawkish, dovish"></label>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="btn s" data-bc-pre-save="1">Salvar e travar agora</button>
           <button type="button" class="btn s" data-bc-form="">Cancelar</button>
@@ -838,14 +840,15 @@
       ['BOJ', 'BoJ'],
       ['BCE', 'BCE'],
       ['BOE', 'BoE'],
-    ].map(([id, lbl]) => `<button type="button" class="btn s ${bc === id ? 'on' : ''}" data-bc-tab="${id}" style="${bc === id ? 'background:#d97706;color:#fff;border-color:#b45309;font-weight:700' : 'color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))'}">${lbl}</button>`).join('');
+    ].map(([id, lbl]) => `<button type="button" class="btn s ${bc === id ? 'on' : ''}" data-bc-tab="${id}" style="${bc === id ? 'background:var(--gf-ac);color:var(--gf-ac-ink);-webkit-text-fill-color:var(--gf-ac-ink);border-color:var(--gf-ac);font-weight:700' : 'color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))'}">${lbl}</button>`).join('');
 
-    return `
-      <section class="v4-card" style="padding:16px">
+    return `${w.DiarioBancosCentrais?.html?.() || ''}
+      <details class="v4-card" style="padding:16px"${ST.bcForm || rec ? ' open' : ''}><summary style="min-height:40px;display:flex;align-items:center;font-weight:700;cursor:pointer">Registrar a minha própria previsão</summary>
+      <section>
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px">
           <div>
-            <small class="ext1329-kick">PRESTAÇÃO DE CONTAS · 5 BANCOS CENTRAIS</small>
-            <h3 style="margin:2px 0 3px;font-size:15.5px">Placar dos Bancos Centrais · ${esc(nomeBc)}</h3>
+            <small class="ext1329-kick">A SUA PREVISÃO CONTRA A DECISÃO</small>
+            <h3 style="margin:2px 0 3px;font-size:15.5px">${esc(nomeBc)}</h3>
             <small class="mut">Decisão e placar são pontuados por código; argumentos, gatilhos e tom por palavras-chave oficiais.${taxaRef ? ` · Taxa ref.: <b>${esc(taxaRef.taxa)}</b> (${esc(taxaRef.data || '')})` : ''}</small>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">${tabsBc}</div>
@@ -860,7 +863,7 @@
           ${rec ? `<button type="button" class="btn s" data-bc-png="1" style="color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))">${ICO.baixar}Baixar card</button><button type="button" class="btn s" data-bc-tg="1" style="color:var(--fg,#1e293b);border-color:var(--bd,rgba(100,116,139,.45))">${ICO.enviar}Telegram</button>` : ''}
           ${rec && rec.local ? `<button type="button" class="btn s" data-bc-del="${esc(rec.id)}">Remover</button>` : ''}
         </div>
-      </section>`;
+      </section></details>`;
   }
 
   function gerarCardBcScorecardPng(bc, rec) {
@@ -1385,9 +1388,9 @@
       ? M.itens_nominal
       : (Array.isArray(M.itens) ? M.itens : []);
     return base.map((it) => {
-      const vivo = precoVivoQualquerFonte(it);
-      if (vivo && vivo.px > 0) return { ...it, preco: vivo.px, _vivoFonte: vivo.fonte };
-      return it;
+      // v1693: a leitura antiga procurava o ativo por um campo que o arquivo não tem; todos ficavam no preço da madrugada.
+      const q = w.DiarioMarcosVivo?.preco?.(it);
+      return q ? { ...w.DiarioMarcosVivo.comPreco(it, q.px), _d1: q.d1, _vivoFonte: q.fonte } : it;
     });
   }
 
@@ -1564,6 +1567,38 @@
     return cv.toDataURL('image/png');
   }
 
+  function linhasMarcos() {
+    const listaAtiva = marcosListaAtiva(ST.marcosDados);
+    const filtrados = listaAtiva.filter((x) => {
+      if (ST.marcosGrp === 'destaques') return x.destaque;
+      if (ST.marcosGrp === 'todos') return true;
+      return x.grp === ST.marcosGrp;
+    });
+    return filtrados.map((x) => {
+      const claro = d.documentElement.dataset.v427Tema === 'claro', corBadge = x.tipo_marco === 'minima' ? (claro ? '#B42318' : '#F87171') : x.tipo_marco === 'maxima' ? (claro ? '#067647' : '#34D399') : (claro ? '#4B5563' : '#94A3B8');
+      const icone = x.tipo_marco === 'minima' ? '⬇' : x.tipo_marco === 'maxima' ? '⬆' : '•';
+      const b3Html = Array.isArray(x.b3) && x.b3.length ? `<small class="mut" style="display:block;font-size:11px">Impacto B3: ${esc(x.b3.join(' · '))}</small>` : '';
+      return `<tr data-mv-k="${esc(x.k)}" class="${x.destaque ? 'ext1329-row-ext' : ''}">
+        <td><b>${esc(x.n)}</b><small class="mut" style="display:block;font-size:11px">${esc(x.grp)} · desde ${esc(String(x.desde_serie || '').slice(0, 4))}</small>${b3Html}</td>
+        <td class="num"><b>${esc(x.cur ? x.cur + ' ' : '')}${nBr(x.preco, x.casas)}</b><small class="mut" style="display:block;font-size:11px">${x.vivo ? (temNum(x._d1) ? sinal(x._d1, 2) + ' · ' : '') + 'agora' : 'fech. ' + esc(String(x.data || '').slice(8, 10) + '/' + String(x.data || '').slice(5, 7))}</small></td>
+        <td><span style="color:${corBadge};font-weight:700">${icone} ${esc(x.rotulo)}</span>${x.marco_velho ? '<small class="mut" style="display:block;font-size:11px">marco do último fechamento</small>' : ''}</td>
+        <td class="num"><b>P${nBr(x.percentil, 0)}</b></td>
+        <td class="num ${x.dist_topo_pct <= -25 ? 'r' : ''}">${sinal(x.dist_topo_pct, 1)}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5" class="mut">Nenhum ativo neste filtro.</td></tr>';
+  }
+  /* v1693: preço ao vivo na tabela. Lê só o que o app já tem na memória a cada 3 s; ações pedem à rota única. Para sozinho ao sair da aba. */
+  let marcosTm = 0;
+  function marcosAoVivo() {
+    if (marcosTm || w.DIARIO_DEMO) return;
+    const pede = () => { const l = ST.marcosDados?.itens || []; w.DiarioPreco?.garantir?.(l.filter((x) => /\.SA$/.test(x.s)).map((x) => x.s.replace('.SA', '')), 'BR'); w.DiarioPreco?.garantir?.(l.filter((x) => x.grp === 'Ações EUA' || x.s === 'EEM').map((x) => x.s), 'US'); w.DiarioPublico?.get?.('/v1/mercado', { ttl: 60000 }).catch(() => {}); };
+    pede(); let k = 0;
+    marcosTm = setInterval(() => {
+      const box = d.getElementById('ext1329-root'); if (!box?.isConnected || ST.modo !== 'marcos') { clearInterval(marcosTm); marcosTm = 0; return; }
+      if (d.hidden) return; if (++k % 20 === 0) pede();
+      const tb = box.querySelector('[data-mv-corpo]'), novo = linhasMarcos(); if (tb && tb.__h !== novo) { tb.__h = novo; const t = d.createElement('tbody'); t.innerHTML = novo; const a = [...tb.rows], b = [...t.rows]; if (a.length === b.length && a.every((r, i) => r.dataset.mvK === b[i].dataset.mvK)) a.forEach((r, i) => { if (r.outerHTML !== b[i].outerHTML) r.replaceWith(b[i]); }); else tb.innerHTML = novo; const c = box.querySelector('[data-mh-grp="destaques"]'), n = marcosListaAtiva(ST.marcosDados).filter((x) => x.destaque).length; if (c) c.textContent = `Destaques ≥18m (${n})`; }
+    }, 3000);
+  }
   function renderMarcosValuation() {
     if (!ST.marcosDados) {
       if (!ST.marcosErro) void carregarMarcosV1552(false);
@@ -1590,32 +1625,18 @@
           <button type="button" class="btn s ${ST.marcosAjuste === 'nominal' ? 'on' : ''}" data-mh-aj="nominal">Não descontado (nominal)</button>
         </div>`
       : '';
-    const filtrados = listaAtiva.filter((x) => {
-      if (ST.marcosGrp === 'destaques') return x.destaque;
-      if (ST.marcosGrp === 'todos') return true;
-      return x.grp === ST.marcosGrp;
-    });
-    const linhas = filtrados.map((x) => {
-      const corBadge = x.tipo_marco === 'minima' ? '#F87171' : x.tipo_marco === 'maxima' ? '#34D399' : '#94A3B8';
-      const icone = x.tipo_marco === 'minima' ? '⬇' : x.tipo_marco === 'maxima' ? '⬆' : '•';
-      const b3Html = Array.isArray(x.b3) && x.b3.length ? `<small class="mut" style="display:block;font-size:11px">Impacto B3: ${esc(x.b3.join(' · '))}</small>` : '';
-      return `<tr class="${x.destaque ? 'ext1329-row-ext' : ''}">
-        <td><b>${esc(x.n)}</b><small class="mut" style="display:block;font-size:11px">${esc(x.grp)} · desde ${esc(String(x.desde_serie || '').slice(0, 4))}</small>${b3Html}</td>
-        <td class="num"><b>${esc(x.cur ? x.cur + ' ' : '')}${nBr(x.preco, x.casas)}</b></td>
-        <td><span style="color:${corBadge};font-weight:700">${icone} ${esc(x.rotulo)}</span></td>
-        <td class="num"><b>P${nBr(x.percentil, 0)}</b></td>
-        <td class="num ${x.dist_topo_pct <= -25 ? 'r' : ''}">${sinal(x.dist_topo_pct, 1)}</td>
-      </tr>`;
-    }).join('');
+    const linhas = linhasMarcos(); setTimeout(marcosAoVivo, 0);
 
     const vals = M.valuation_contexto || [];
     const valObj = vals.find((v) => v.id === ST.valSel) || vals[0];
     const valBtns = vals.map((v) => `<button type="button" class="btn s ${valObj && v.id === valObj.id ? 'on' : ''}" data-mh-val="${esc(v.id)}">${esc(v.titulo.split(' (')[0])}</button>`).join('');
 
+    /* v1693: o arquivo saía em R$ mil com nome de milhão ("R$ 54.830 bi"). Acima de R$ 5 trilhões só pode ser a unidade antiga. */
+    const cxMi = (M.top_caixa_cvm || []).some((c) => c.receita_mi > 5e6) ? 1e6 : 1e3;
     const topCx = (M.top_caixa_cvm || []).slice(0, 12).map((c) => `<tr>
       <td><b>${esc(c.ticker)}</b><small class="mut" style="display:block;font-size:11px">${esc(String(c.nome || '').slice(0, 34))}</small></td>
-      <td class="num">R$ ${nBr(c.receita_mi / 1000, 1)} bi</td>
-      <td class="num g">R$ ${nBr(c.fco_mi / 1000, 2)} bi</td>
+      <td class="num">R$ ${nBr(c.receita_mi / cxMi, 1)} bi</td>
+      <td class="num g">R$ ${nBr(c.fco_mi / cxMi, 2)} bi</td>
       <td class="num"><b>${nBr(c.fco_sobre_pl_pct, 1)}%</b></td>
       <td class="num">${nBr(c.margem_fco_pct, 1)}%</td>
       <td><small class="${/Checar/.test(c.alerta) ? 'r' : 'g'}">${esc(c.alerta)}</small></td>
@@ -1633,13 +1654,13 @@
             <button type="button" class="btn s on" data-mh-tg="1">${ICO.enviar}Enviar no Telegram</button>
           </div>
         </div>
-        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${listaAtiva.length} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA) considerando mínimas e máximas reais negociadas. Envio automático no Telegram quando surge marco ≥ 18 meses.</p>
+        <p class="sm mut" style="margin:0 0 10px">Monitoramento automático de <b>${listaAtiva.length} ativos</b> (Minério FEF2!, Petróleo Brent/WTI, Cobre, Ouro, BTC, ETH, Índices, Moedas e Ações líderes BR/EUA) considerando mínimas e máximas reais negociadas. Preço e marco se atualizam com o mercado. Envio automático no Telegram quando surge marco ≥ 18 meses.</p>
         ${ajusteBtns}
         <div class="ext1329-fbar" role="group" aria-label="Filtrar marcos históricos">${chips}</div>
         <div class="v4-tablewrap" style="overflow-x:auto">
           <table class="v4-table ext1329-tbl">
             <thead><tr><th>Ativo</th><th class="num">Preço</th><th>Marco Histórico</th><th class="num">Percentil</th><th class="num">Vs. Topo</th></tr></thead>
-            <tbody>${linhas || '<tr><td colspan="5" class="mut">Nenhum ativo neste filtro.</td></tr>'}</tbody>
+            <tbody data-mv-corpo="1">${linhas}</tbody>
           </table>
         </div>
       </section>
@@ -2116,151 +2137,10 @@
         </div>
         <p class="sm mut" style="margin:8px 0 0">Zero Supabase: liquidez via FRED/BCB (<code>macro-fiscal.json</code>) + preços ao vivo (Profit, TradingView, Finnhub e Binance).</p>
       </section>
-      ${renderEstagioEconomiaCard(D)}`;
+      ${w.DiarioCicloPringUI?.html?.() || ''}`; // v1693: ciclo em 6 estágios com quatro verificações
   }
 
   /* ---------- v1676: Curva de Estágio da Economia (Estágios 1–6 · Modelo de Pring) ---------- */
-  const PRING_ESTAGIOS = [
-    { n: 1, nome: 'Contração inicial', sub: 'Bonds ▲ · Ações ▼ · Comm ▼', bonds: 1, stocks: -1, comm: -1, up: ['Títulos'], dn: ['Ações', 'Commodities'], resumo: 'Atividade desacelera e juros começam a ceder: títulos lideram antes das bolsas.' },
-    { n: 2, nome: 'Fundo do ciclo', sub: 'Bonds ▲ · Ações ▲ · Comm ▼', bonds: 1, stocks: 1, comm: -1, up: ['Títulos', 'Ações'], dn: ['Commodities'], resumo: 'Queda nos juros ajuda ações a antecipar a retomada; commodities ainda fracas.' },
-    { n: 3, nome: 'Expansão inicial', sub: 'Bonds ▲ · Ações ▲ · Comm ▲', bonds: 1, stocks: 1, comm: 1, up: ['Títulos', 'Ações', 'Commodities'], dn: [], resumo: 'Recuperação ampla: liquidez e crescimento sustentam todas as três classes.' },
-    { n: 4, nome: 'Expansão madura', sub: 'Bonds ▼ · Ações ▲ · Comm ▲', bonds: -1, stocks: 1, comm: 1, up: ['Ações', 'Commodities'], dn: ['Títulos'], resumo: 'Inflação e juros pressionam títulos, mas lucros e commodities ainda sobem.' },
-    { n: 5, nome: 'Topo do ciclo', sub: 'Bonds ▼ · Ações ▼ · Comm ▲', bonds: -1, stocks: -1, comm: 1, up: ['Commodities'], dn: ['Títulos', 'Ações'], resumo: 'Juros altos apertam múltiplos das ações; commodities costumam ser as últimas a virar.' },
-    { n: 6, nome: 'Desaceleração', sub: 'Bonds ▼ · Ações ▼ · Comm ▼', bonds: -1, stocks: -1, comm: -1, up: [], dn: ['Títulos', 'Ações', 'Commodities'], resumo: 'Aperto monetário cobra o preço em tudo até o ciclo voltar para o Estágio 1.' },
-  ];
-
-  function calcEstagioEconomia(D) {
-    const it = ST.cmDados?.itens || {};
-    const y102 = it.us_10y2y || null;
-    const aSp = anomPorRe(D, /s&p|sp500|spx|\bspy\b/i);
-    const aNdx = anomPorRe(D, /nasdaq|ndx|qqq/i);
-    const aIbov = anomPorRe(D, /ibov|bvsp/i);
-    const aTlt = anomPorRe(D, /\btlt\b|treasury.*20|bond/i);
-    const aUs10 = anomPorRe(D, /us10y|10.*ano|treasury.*10|\btnx\b/i);
-    const aOuro = anomPorRe(D, /ouro|gold|xau/i);
-    const aOil = anomPorRe(D, /brent|wti|petr[oó]leo|oil/i);
-    const aCop = anomPorRe(D, /cobre|copper/i);
-
-    // Títulos: preço de TLT (ret4s) OU inverso da variação de US10Y (ret4s) OU inclinação 10Y-2Y
-    let bDir = 0, bTxt = 'Sem dado';
-    if (aTlt && temNum(aTlt.ret4s)) {
-      bDir = aTlt.ret4s >= 0 ? 1 : -1;
-      bTxt = `TLT 4s: ${sinal(aTlt.ret4s, 1)}`;
-    } else if (aUs10 && temNum(aUs10.ret4s)) {
-      bDir = aUs10.ret4s <= 0 ? 1 : -1;
-      bTxt = `US10Y 4s: ${sinal(aUs10.ret4s, 1)} (inverso)`;
-    } else if (temNum(y102?.valor) && temNum(y102?.anterior)) {
-      bDir = y102.valor >= y102.anterior ? 1 : -1;
-      bTxt = `10Y−2Y: ${nBr(y102.valor, 2)} (ant. ${nBr(y102.anterior, 2)})`;
-    } else if (temNum(y102?.valor)) {
-      bDir = y102.valor >= 0 ? 1 : -1;
-      bTxt = `10Y−2Y: ${nBr(y102.valor, 2)} p.p.`;
-    }
-
-    // Ações: S&P 500 (ou IBOV como fallback)
-    const eqRef = aSp || aNdx || aIbov;
-    let sDir = 0, sTxt = 'Sem dado';
-    if (eqRef && temNum(eqRef.ret4s)) {
-      sDir = eqRef.ret4s >= 0 ? 1 : -1;
-      sTxt = `${eqRef.nome || 'S&P 500'} 4s: ${sinal(eqRef.ret4s, 1)}`;
-    } else if (eqRef && temNum(eqRef.dd52)) {
-      sDir = eqRef.dd52 > -6 ? 1 : -1;
-      sTxt = `${eqRef.nome || 'S&P 500'} DD52: ${nBr(eqRef.dd52, 1)}%`;
-    }
-
-    // Commodities: média das disponíveis (petróleo, cobre, ouro)
-    const commArr = [aOil, aCop, aOuro].filter((x) => x && temNum(x.ret4s));
-    let cDir = 0, cTxt = 'Sem dado';
-    if (commArr.length) {
-      const avg = commArr.reduce((acc, x) => acc + Number(x.ret4s), 0) / commArr.length;
-      cDir = avg >= 0 ? 1 : -1;
-      cTxt = `Cesta (${commArr.length}) 4s: ${sinal(avg, 1)}`;
-    }
-
-    const match = (bDir && sDir && cDir)
-      ? PRING_ESTAGIOS.find((e) => e.bonds === bDir && e.stocks === sDir && e.comm === cDir)
-      : null;
-    // Se faltar um dos 3 ou combinação fora dos 6 clássicos, usa aproximação mais próxima (sem esconder o motivo)
-    const estagio = match || (sDir > 0 && bDir <= 0 ? PRING_ESTAGIOS[3] : sDir > 0 ? PRING_ESTAGIOS[2] : cDir > 0 ? PRING_ESTAGIOS[4] : PRING_ESTAGIOS[5]);
-    const exato = !!match;
-    const assimetria = aNdx && aIbov && temNum(aNdx.ret4s) && temNum(aIbov.ret4s) && (aNdx.ret4s * aIbov.ret4s < 0);
-    return { estagio, exato, bDir, bTxt, sDir, sTxt, cDir, cTxt, assimetria };
-  }
-
-  function renderEstagioEconomiaCard(D) {
-    const ec = calcEstagioEconomia(D);
-    const W = 720, H = 290, padX = 24, topY = 44, botY = 238, midY = (topY + botY) / 2;
-    const colW = (W - padX * 2) / 6;
-    const amp = 74;
-
-    // Senóide contínua: começa em midY (início da contração), vale no meio do Estágio 2, cruza midY no Estágio 3/4, topo no Estágio 5
-    const pts = [];
-    const N = 120;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N; // 0..1 ao longo dos 6 estágios
-      const x = padX + t * (W - padX * 2);
-      const y = midY + Math.sin(t * Math.PI * 2) * amp;
-      pts.push(`${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`);
-    }
-    const curvaD = pts.join(' ');
-
-    const colsSvg = PRING_ESTAGIOS.map((e, i) => {
-      const x0 = padX + i * colW;
-      const cx = x0 + colW / 2;
-      const on = e.n === ec.estagio.n;
-      const tx = (i + 0.5) / 6;
-      const cy = midY + Math.sin(tx * Math.PI * 2) * amp;
-      const dnLbls = e.dn.map((lbl, k) => `<text x="${cx}" y="${topY + 14 + k * 14}" text-anchor="middle" fill="#f87171" font-size="10.5" font-weight="700">${esc(lbl)}</text>`).join('');
-      const dnArrow = e.dn.length ? `<text x="${cx}" y="${topY + 14 + e.dn.length * 14 + 3}" text-anchor="middle" fill="#f87171" font-size="13" font-weight="900">▼</text>` : '';
-      const upArrow = e.up.length ? `<text x="${cx}" y="${botY - 10 - e.up.length * 14}" text-anchor="middle" fill="#34d399" font-size="13" font-weight="900">▲</text>` : '';
-      const upLbls = e.up.map((lbl, k) => `<text x="${cx}" y="${botY - 6 - (e.up.length - 1 - k) * 14}" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">${esc(lbl)}</text>`).join('');
-      return `
-        <rect x="${x0.toFixed(1)}" y="${topY - 8}" width="${colW.toFixed(1)}" height="${(botY - topY + 18).toFixed(1)}" fill="${on ? 'rgba(245,158,11,0.16)' : 'transparent'}" stroke="${on ? 'rgba(245,158,11,0.65)' : 'rgba(148,163,184,0.22)'}" stroke-dasharray="${on ? 'none' : '3 3'}" stroke-width="${on ? '1.6' : '1'}"/>
-        ${dnLbls}${dnArrow}${upArrow}${upLbls}
-        <text x="${cx}" y="${botY + 26}" text-anchor="middle" fill="${on ? '#f59e0b' : 'currentColor'}" font-size="11.5" font-weight="${on ? '800' : '600'}" opacity="${on ? '1' : '0.75'}">Estágio ${e.n}</text>
-        ${on ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7" fill="#f59e0b" stroke="#0b1020" stroke-width="2.2"/><text x="${cx.toFixed(1)}" y="${(cy - 13).toFixed(1)}" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="800">HOJE</text>` : ''}`;
-    }).join('');
-
-    const dirBadge = (dir, nome, txt) => {
-      const cor = dir > 0 ? '#10b981' : dir < 0 ? '#f43f5e' : '#94a3b8';
-      const bg = dir > 0 ? 'rgba(16,185,129,.12)' : dir < 0 ? 'rgba(244,63,94,.12)' : 'rgba(148,163,184,.10)';
-      const seta = dir > 0 ? '▲ Alta' : dir < 0 ? '▼ Queda' : '— N/D';
-      return `<div style="padding:9px 11px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.22));display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div><small class="mut" style="display:block;font-size:11px">${esc(nome)}</small><b style="font-size:12.5px">${esc(txt)}</b></div>
-        <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${cor};background:${bg};white-space:nowrap">${seta}</span>
-      </div>`;
-    };
-
-    const hojeStr = new Date().toLocaleDateString('pt-BR');
-    return `
-      <section class="v4-card" style="padding:16px;margin-top:10px">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px">
-          <div>
-            <small class="ext1329-kick">CICLO ECONÔMICO · MODELO DE 6 ESTÁGIOS (PRING)</small>
-            <h3 style="margin:2px 0 3px;font-size:15.5px">Curva de Estágio da Economia · <span style="color:var(--gf-amb-tx,#f59e0b)">Estágio ${ec.estagio.n} (${esc(ec.estagio.nome)})</span></h3>
-            <p class="sm mut" style="margin:0">${esc(ec.estagio.resumo)}</p>
-          </div>
-          <small class="mut">Atualizado: <b>${esc(hojeStr)}</b> · ${ec.exato ? 'correspondência exata' : 'aproximação'}</small>
-        </div>
-        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
-          <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:540px;height:auto;display:block" role="img" aria-label="Curva de Estágio da Economia com 6 estágios">
-            <text x="${padX + 6}" y="${midY - 8}" fill="#10b981" font-size="10.5" font-weight="700">Expansão</text>
-            <text x="${padX + 6}" y="${midY + 15}" fill="#f43f5e" font-size="10.5" font-weight="700">Contração</text>
-            <line x1="${padX}" y1="${midY}" x2="${W - padX}" y2="${midY}" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/>
-            <path d="${curvaD}" fill="none" stroke="currentColor" stroke-opacity="0.82" stroke-width="2.4"/>
-            ${colsSvg}
-          </svg>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin-top:10px">
-          ${dirBadge(ec.bDir, 'Títulos (Bonds)', ec.bTxt)}
-          ${dirBadge(ec.sDir, 'Ações (Stocks)', ec.sTxt)}
-          ${dirBadge(ec.cDir, 'Commodities', ec.cTxt)}
-        </div>
-        ${ec.assimetria ? '<p class="sm" style="margin:8px 0 0;color:var(--gf-amb-tx,#f59e0b)"><b>Nota de assimetria:</b> Nasdaq e Ibovespa apontam direções opostas na janela de 4 semanas — típico de transição entre Estágios 5, 6 e 1.</p>' : ''}
-        <p class="sm mut" style="margin:8px 0 0">A posição <b>HOJE</b> recalcula automaticamente conforme os preços diários (Profit, TradingView, Finnhub e Binance) e a curva de juros evoluem.</p>
-      </section>`;
-  }
-
   function gerarCardCadeiaMacroPng(D, cm) {
     const W = 1080, H = 1350;
     const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
