@@ -19,16 +19,19 @@ test('casos reais conferem com o pregão da B3', () => {
   const toca = (p, de) => B3.BOVA11.find((x) => x[0] > de && x[2] >= p)[0]; assert.equal(toca(129.53, '20250409'), '20250423'); assert.equal(toca(135.39, '20250409'), '20250513'); assert.equal(toca(144.86, '20250409'), '20251027'); assert.equal(toca(147.09, '20250728'), '20251103'); assert.ok(toca(158.46, '20250728').startsWith('202512'));
   const i = (d) => B3.BOVA11.findIndex((x) => x[0] === d); assert.equal(i('20250704') - i('20250409'), 58); assert.equal(i('20250728') - i('20250704'), 16);
 });
+// v1691: bonificação não é queda. Preço antes da data ex dividido pelo fator, volume multiplicado (GGBR4 1 para 5; ITUB4 10% e 3%).
+const BONUS = { GGBR4: [['20240418', 1.2]], ITUB4: [['20250318', 1.1], ['20251226', 1.03]] };
+const ajusta = (t, v) => v.map((x) => { const f = (BONUS[t] || []).reduce((a, [d, k]) => (x[0] < d ? a * k : a), 1); return [x[0], x[1] / f, x[2] / f, x[3] / f, x[4] / f, x[5] * f]; });
 test('estatísticas citadas no curso refeitas a partir dos pregões', () => {
   let n = 0, volta = 0, falha = 0, alta = 0, ob = 0, obA = 0, os = 0, osA = 0, ops = [], hv = [0, 0, 0];
-  for (const v of Object.values(B3)) {
+  for (const v of Object.entries(B3).map(([t, x]) => ajusta(t, x))) {
     const c = v.map((x) => x[4]), m = L.media(c, 20), r = L.rsi(c); let ult = -99, pos = null;
     for (let i = 40; i < v.length - 20; i++) { const h = Math.max(...v.slice(i - 40, i).map((x) => x[2])); if (c[i] > h && i - ult > 20) { ult = i; n++; const q = v.slice(i + 1, i + 21), f = c.slice(i + 1, i + 6).some((x) => x < h), s = c[i + 20] > c[i], vol = v[i][5] / (v.slice(i - 20, i).reduce((a, x) => a + x[5], 0) / 20) >= 1.5; if (q.some((x) => x[3] <= h)) volta++; if (f) falha++; if (s) alta++; if (vol) { hv[0]++; hv[1] += f; hv[2] += s; } } }
     for (let i = 20; i < v.length - 10; i++) { if (r[i - 1] && r[i] > 70 && r[i - 1] <= 70) { ob++; obA += c[i + 10] > c[i]; } if (r[i - 1] && r[i] < 30 && r[i - 1] >= 30) { os++; osA += c[i + 10] > c[i]; } }
     for (let i = 20; i < c.length; i++) { if (pos === null && c[i] > m[i] && c[i - 1] <= m[i - 1]) pos = c[i]; else if (pos !== null && c[i] < m[i]) { ops.push(c[i] / pos - 1); pos = null; } }
   }
-  assert.deepEqual([n, volta, falha, alta], [39, 35, 24, 21]); assert.deepEqual(hv, [18, 10, 7]); assert.deepEqual([ob, obA, os, osA], [55, 33, 28, 17]);
-  const g = ops.filter((x) => x > 0), p = ops.filter((x) => x <= 0), med = (a) => a.reduce((x, y) => x + y, 0) / a.length * 100; assert.deepEqual([ops.length, g.length], [156, 43]); perto(med(g), 4.6, 0.06); perto(med(p), -1.8, 0.06); perto(med(ops), -0.05, 0.01);
+  assert.deepEqual([n, volta, falha, alta], [39, 34, 23, 23]); assert.deepEqual(hv, [18, 10, 8]); assert.deepEqual([ob, obA, os, osA], [54, 31, 26, 16]);
+  const g = ops.filter((x) => x > 0), p = ops.filter((x) => x <= 0), med = (a) => a.reduce((x, y) => x + y, 0) / a.length * 100; assert.deepEqual([ops.length, g.length], [157, 45]); perto(med(g), 4.5, 0.06); perto(med(p), -1.7, 0.06); perto(med(ops), 0.10, 0.01);
 });
 test('contas dos exemplos', () => {
   perto(130.59 - 15.33 * 0.382, 124.73); perto(130.59 - 15.33 * 0.618, 121.12); perto(120.06 + 15.33 * 1.618, 144.86); perto(128.7 + 18.39, 147.09); perto(100 - 100 / (1 + (0.4 * 13 / 14) / ((0.2 * 13 + 0.3) / 14)), 64.2, 0.05);

@@ -342,18 +342,19 @@ function macro1652(nome,local){
  const n=Number(local);if(Number.isFinite(n)&&n!==0)return n;
  return ({selic:13.75,cdi:13.65,ipca12:4.82,juroReal:8.5})[nome]??null;
 }
-/* v924: 08 · Calculadora Líquida: Renda Fixa (CDB / LCI / IPCA+) × FIIs isentos de IR usando Selic/IPCA oficiais do BCB. */
+/* v924: 08 · Calculadora Líquida: Renda Fixa (CDB / LCI / IPCA+) × FIIs usando Selic/IPCA oficiais do BCB.
+ * v1690: Lei 15.588/2026 — LCI, LCA, CRI, CRA e LIG emitidas a partir de 1º/1/2027 pagam 5% de IR; as anteriores seguem isentas. */
 function sectionEight(){
  const mf=typeof W.DiarioMacroFiscal==='function'?W.DiarioMacroFiscal():W.DiarioMacroFiscal,selic=macro1652('selic',mf?.brasil?.selic_meta?.valor),ipca=macro1652('ipca12',mf?.brasil?.ipca_12m?.valor); // v1652: módulo central
  const cdi=Math.max(0.1,macro1652('cdi',selic-0.1)),ir=Number(state.rfIr||15)/100; // v1652: CDI do módulo central
  const cdbP=Number(state.rfCdb||110),lciP=Number(state.rfLci||92),ipcaS=Number(state.rfIpca||6.8),fiiY=Number(state.rfFii||11.5);
  const liqCdb=cdi*(cdbP/100)*(1-ir);
- const liqLci=cdi*(lciP/100);
+ const liqLci=cdi*(lciP/100)*0.95;
  const brutoIpca=((1+ipca/100)*(1+ipcaS/100)-1)*100,liqIpca=brutoIpca*(1-ir);
  const liqFii=fiiY;
  const itens=[
   ['CDB '+cdbP+'% CDI (IR '+Math.round(ir*100)+'%)',liqCdb,((Math.pow(1+liqCdb/100,1/12)-1)*100)],
-  ['LCI / LCA '+lciP+'% CDI (isento)',liqLci,((Math.pow(1+liqLci/100,1/12)-1)*100)],
+  ['LCI / LCA '+lciP+'% CDI (IR 5%)',liqLci,((Math.pow(1+liqLci/100,1/12)-1)*100)],
   ['Tesouro IPCA+ '+ipcaS.toFixed(1).replace('.',',')+'% (IR '+Math.round(ir*100)+'%)',liqIpca,((Math.pow(1+liqIpca/100,1/12)-1)*100)],
   ['FII / Dividendos (isento)',liqFii,fiiY/12]
  ].sort((a,b)=>b[1]-a[1]);
@@ -366,7 +367,7 @@ function sectionEight(){
   '<label>IPCA+ (taxa %)<input type="number" step="0.1" value="'+ipcaS+'" data-rb694-field="rfIpca"></label>'+
   '<label>FII DY (% a.a.)<input type="number" step="0.1" value="'+fiiY+'" data-rb694-field="rfFii"></label></div>'+
   table(['Aplicação (líquido de IR)','Retorno líquido/ano','Equiv. mensal'],rows)+
-  '<p class="rb694-note">Usa Selic ('+percent(selic)+') e IPCA 12m ('+percent(ipca)+') oficiais do BCB. IR padrão 15% (>720 dias). FIIs possuem risco de variação da cota.</p></details></section>';
+  '<p class="rb694-note">Usa Selic ('+percent(selic)+') e IPCA 12m ('+percent(ipca)+') oficiais do BCB. IR padrão 15% (>720 dias). LCI e LCA novas pagam 5% de IR a partir de 1º/1/2027 (Lei 15.588/2026); as emitidas até 31/12/2026 seguem isentas. FIIs possuem risco de variação da cota.</p></details></section>';
 }
 /* v924: 09 · Simulador de Independência Financeira + Benchmark da Carteira vs CDI. */
 function sectionNine(p){

@@ -59,8 +59,8 @@ const rm = G['reduz-mao'].s; assert.deepEqual(rm.map((s) => [Math.min(...s[1]), 
 /* 7. carteira, gaps e correlação */
 eq(win(200, 3), 120); eq(win(200, 3) + win(600, 3), 480);
 const c = (a, b) => S.correlacao(a, b).toFixed(2);
-assert.deepEqual([c('ITUB4', 'BOVA11'), c('VALE3', 'BOVA11'), c('PETR4', 'BOVA11'), c('VALE3', 'GGBR4'), c('PETR4', 'VALE3'), c('PETR4', 'WEGE3')], ['0.78', '0.41', '0.40', '0.39', '0.08', '0.03']);
-for (const t of ['BOVA11', 'ITUB4', 'WEGE3', 'GGBR4', 'VALE3', 'PETR4']) { const g = S.gaps(t); assert.equal(g.n, 741); assert.ok(-g.pior.g > 0.05); tem(7, '| ' + t + ' | ' + pct(g.med, 2) + ' | ' + pct(g.p99, 2) + ' | ' + g.mais2 + ' |'); }
+assert.deepEqual([c('ITUB4', 'BOVA11'), c('VALE3', 'BOVA11'), c('PETR4', 'BOVA11'), c('VALE3', 'GGBR4'), c('PETR4', 'VALE3'), c('PETR4', 'WEGE3')], ['0.80', '0.41', '0.40', '0.42', '0.08', '0.03']);
+for (const t of ['BOVA11', 'ITUB4', 'WEGE3', 'GGBR4', 'VALE3', 'PETR4']) { const g = S.gaps(t); assert.equal(g.n, { ITUB4: 739, GGBR4: 740 }[t] || 741); assert.ok(t === 'GGBR4' ? pct(-g.pior.g) === '3,4%' : -g.pior.g > 0.05); tem(7, '| ' + t + ' | ' + pct(g.med, 2) + ' | ' + pct(g.p99, 2) + ' | ' + g.mais2 + ' |'); }
 assert.equal(pct(dia('GGBR4', '20240418')[1] / S.pregoes('GGBR4')[S.pregoes('GGBR4').indexOf(dia('GGBR4', '20240418')) - 1][4] - 1), '-15,9%');
 assert.equal(dia('BOVA11', '20261002')[4], 190); assert.equal(dia('BOVA11', '20261005')[1], 203.61); assert.equal(dia('BOVA11', '20261023')[4], 201.69);
 assert.equal(dia('BOVA11', '20261026')[1], 169); assert.equal(dia('BOVA11', '20261026')[2], 176.6); assert.ok(dia('BOVA11', '20261022')[3] === 199.89);
@@ -100,4 +100,18 @@ const posicoes = [0, 0, 0, 0]; let longa = 0, total = 0;
 provas.forEach((p, i) => { const qs = p.split(/^\? /m).slice(1); assert.equal(qs.length, i === 4 ? 12 : 6); for (const x of qs) { const o = x.split('\n').filter((l) => /^[*-] /.test(l)); assert.equal(o.length, 4); assert.equal(o.filter((l) => l[0] === '*').length, 1); assert.ok(/^! /m.test(x)); const k = o.findIndex((l) => l[0] === '*'); posicoes[k]++; total++; if (o.every((l, j) => j === k || l.length < o[k].length)) longa++; } });
 assert.ok(posicoes.every((n) => n >= 6), 'posições ' + posicoes); assert.ok(longa / total < 0.4, 'certa mais longa demais ' + longa);
 eq(qtd(80, win(200)), 2); eq(0.7 * 50 - 0.3 * 150, -10); eq(10000 * 0.12, 1200, 0);
+
+/* contas acrescentadas na revisão v1690 */
+eq(win(80, 4), 64); eq(win(200, 4), 160); eq(240 / 2, 120);
+assert.equal(qtd(200, 1.1), 181); assert.equal(qtd(200, 0.4), 500); assert.equal(qtd(120, 0.8), 150);
+assert.deepEqual(G['relacao-viva'].s.map((x) => x[1]), [[3, 1.29, 0.6, 0.23, 0.07], [3, 2.25, 1.5, 0.75, 0.25]]); eq(150 / 200, 0.75); eq((130450 - 130300) / (130300 - 129850), 0.33); eq(450 / 150, 3);
+eq(ex(0.62, 43, 78), -2.98); eq(78 / 121, 0.645, 3); eq(ex(0.6, 1, 1), 0.2); eq(ex(0.2, 5, 1), 0.2);
+assert.equal(pct(S.chanceNegativo(100, 0.6, 1)), '1,7%'); assert.equal(pct(S.chanceNegativo(100, 0.2, 5)), '19,2%');
+assert.deepEqual(G.bloco.s.map((x) => x[1]), [[6.5, 0.4], [G.bloco.s[1][1][0], 22.3]]); eq(G.bloco.s[1][1][0], 62.9, 0); tem(5, '6,5% para 62,9%');
+eq(500 / 100, 5); eq(300 / 50, 6); eq(700 / 25, 28); eq(5 + 6 + 28, 39); eq(1500 / 100, 15); eq(500 / 100 + 500 / 50, 15);
+assert.deepEqual(G['aumento-ganho'].s.map((x) => x[1]), [[80, 240, 480], [0, 240, 600], [-80, 240, 720]]); eq((4 * 130000 + 2 * 130450) / 6, 130150, 0); eq(1 - 5 / 6, 0.167, 3); eq(1 - 4 / 5, 0.2);
+assert.deepEqual(G['gap-eleicao'].x.map((t, i) => t + G['gap-eleicao'].s[0][1][i]), ['PETR4-12.7', 'VALE39.8', 'ITUB4-13', 'GGBR413.9', 'WEGE3-2.9', 'BOVA11-16.2']);
+eq((130950 + 2 * 130000) / 3, 130316.7, 1); eq(130850 - 130670, 180); eq((131300 - 130850) / 180, 2.5); eq((130950 - 130850) / 180, 0.56); eq((130900 - 130600) / (130600 - 130480), 2.5);
+assert.equal(Math.round(100 * s.sem.q[0] / (s.sem.q[0] + s.sem.q['-6'])), 83); eq(960 - 840, 120); eq(800 - 700, 100);
+eq(10000 * 0.5 ** 5, 312.5, 0); eq(4000 * 0.5 ** 3, 500, 0); eq(54 / 60, 0.9); eq(46 / 50, 0.92); eq(win(50, 3), 30); eq(win(120, 4), 96);
 console.log('confere: ok');

@@ -1,10 +1,10 @@
 ## m1 | Prova do módulo 1 | Juros, renda fixa e Tesouro (capítulos 1 a 3)
-? Uma aplicação rende 1% ao mês. Quanto isso dá em 12 meses, com juro composto?
-- 12,00%
-* 12,68%
-- 13,20%
-- 11,27%
-! 1,01^12 − 1 = 12,68%. Somar 12 vezes 1% ignora o juro sobre juro.
+? Um fundo sobe 50% em um ano e cai 40% no seguinte. Quanto restou de R$ 1.000?
+- R$ 1.100
+* R$ 900
+- R$ 1.050
+- R$ 1.000
+! 1.000 × 1,50 × 0,60 = 900. A média simples de +5% ao ano esconde a perda.
 ? No ano o rendimento líquido foi de 10% e a inflação de 6%. Qual o ganho real?
 * 3,77%
 - 4,00%
@@ -43,12 +43,12 @@
 * LCA
 - Cota de FII
 ! LCA é letra de banco. Debêntures, CRI e fundos ficam de fora.
-? LCI a 90% do CDI contra CDB, com 3 anos de prazo. Qual CDB empata?
-* Cerca de 105,9% do CDI
-- Cerca de 90% do CDI
-- Cerca de 116,1% do CDI
-- Cerca de 76,5% do CDI
-! Acima de 720 dias o IR é 15%: 90 ÷ 0,85.
+? LCI de 90% do CDI, emitida em 2027, por 300 dias. Pela conta rápida, qual CDB empata?
+* Cerca de 106,9% do CDI
+- Cerca de 112,5% do CDI
+- Cerca de 90,0% do CDI
+- Cerca de 85,5% do CDI
+! A letra nova paga 5% e o CDB, 20%: 90 × 0,95 ÷ 0,80. Os 112,5% valem para a isenta, emitida até 2026.
 ? Cota a R$ 96,00 pagando R$ 0,90 por mês. Qual o número mágico?
 - 87
 - 106
@@ -59,7 +59,7 @@
 - Que vai subir até 1,00
 * Nada: só que o preço está abaixo do valor contábil
 - Que o rendimento é seguro
-- Que não há vacância
+- Que não há vacância nem atraso relevante nos aluguéis
 ! O desconto pode refletir problema real ou laudo atrasado.
 ? O que a diversificação dentro da bolsa não elimina?
 - O risco de uma fraude em uma empresa
@@ -134,20 +134,20 @@
 ? Onde guardar a reserva de emergência?
 * Em título pós-fixado com resgate rápido
 - Em IPCA+ de 2050
-- Em ações que pagam dividendos
+- Em ações sólidas que pagam bons dividendos
 - Na margem da corretora
 ! Ela precisa estar disponível e sem oscilar.
-? Gastos essenciais de R$ 3.000 e meta de 9 meses. Qual a reserva?
-- R$ 18.000
-* R$ 27.000
-- R$ 36.000
-- R$ 9.000
-! 3.000 × 9.
+? Dois aposentados retiram o mesmo valor e têm os mesmos retornos, em ordem trocada. Quem termina pior?
+- O que pega as quedas no fim
+* O que pega as quedas no começo
+- Nenhum, porque a média é igual
+- O que retira no fim do ano
+! Quem retira durante a queda vende mais cotas barato, e elas não participam da volta.
 ? Seus objetivos pedem mais que a sua sobra mensal. O que não fazer?
 - Adiar uma data
 - Reduzir uma meta
 * Contar com retorno maior para fechar a conta
-- Buscar aumentar a renda
+- Buscar aumentar a renda para caber tudo
 ! Retorno não se escolhe. Prazo, meta e aporte, sim.
 
 ## final | Prova final | Todo o curso
@@ -163,12 +163,12 @@
 - CDB prefixado de 1 ano
 - Debênture prefixada
 ! Paga a inflação mais uma taxa real.
-? Taxa de um título longo cai. O que acontece com o preço?
-* Sobe
-- Cai
-- Não muda
-- Vai ao valor de face na hora
-! Preço e taxa andam em sentidos opostos.
+? Em que data a perda de preço e o ganho de reaplicar cupons quase se anulam?
+* Perto da duration do título
+- No primeiro cupom recebido
+- Somente no vencimento do título
+- Em nenhuma data
+! É a base da imunização. Antes dela pesa o preço, e depois, a reaplicação.
 ? Qual o limite do FGC por CPF e conglomerado, em dezembro de 2026?
 - R$ 1 milhão
 - R$ 100.000
@@ -187,18 +187,18 @@
 - Garantia de renda crescente
 - Medida de risco
 ! Ele depende do preço e do pagamento do momento.
-? Que custo do ETF não aparece no extrato?
-- A corretagem
-- O imposto da venda
-- A diferença entre compra e venda
+? Que custo do ETF sai de dentro da cota, sem aparecer no extrato?
+- A corretagem da ordem de compra
+- O imposto pago por DARF
+- O preço pago por cota
 * A taxa de administração
 ! Ela é descontada dentro da cota.
-? Para um fluxo futuro distante, juro maior significa:
-- Valor presente maior
-- Nenhuma mudança
-* Valor presente menor
-- Fluxo maior
-! Descontar por taxa maior reduz o valor.
+? Dívida de 80% do PIB, juro real de 7%, crescimento de 2% e superávit zero. No ano seguinte, ela:
+- Cai para cerca de 76%
+- Fica parada em 80%
+* Sobe para cerca de 84%
+- Sobe para cerca de 87% do PIB
+! 80 × 1,07 ÷ 1,02 = 83,9. Juro acima do crescimento faz a relação subir.
 ? Stop de 10 pontos em 3 contratos de WDO. Qual o risco?
 * R$ 300
 - R$ 30

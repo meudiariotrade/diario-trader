@@ -26,7 +26,7 @@
 ? Disparo em 24,00 e limite em 23,90. O ativo abre a 23,50. O que ocorre?
 - Sai a 23,90
 * A ordem dispara e fica pendente
-- A ordem é cancelada
+- A corretora cancela a ordem na abertura
 - Sai a 24,00
 ! Ninguém paga 23,90 ou mais, então a venda limitada fica no livro.
 ? Qual é a derrapagem de 1,5 ponto em 5 contratos de WDO?
@@ -39,21 +39,21 @@
 ## m2 | Prova do módulo 2 | Leilões e futuros (capítulos 4 e 5)
 ? No leilão, qual preço vira o preço teórico?
 - A média das ofertas
-- O último negócio antes da parada
+- O último negócio fechado antes de a parada começar
 * O que permite negociar a maior quantidade
 - O mais alto ofertado
 ! A bolsa busca o maior volume casado e aplica desempates.
-? Pela regra publicada, o primeiro circuit breaker dispara com queda de:
-* 10%, com parada de 30 minutos
-- 15%, com parada de 1 hora
-- 8%, com parada de 15 minutos
-- 20%, sem prazo definido
-! Os estágios seguintes são 15% e 20%.
-? O Ibovespa não desconta dividendos no preço justo do futuro porque:
-- os dividendos não existem no Brasil
-- o futuro não tem vencimento
-- a B3 os paga ao vendido
-* ele reinveste os proventos na carteira
+? Em 26/10/2026 o circuit breaker parou a bolsa cinco minutos após a abertura. O que o caso mostra?
+* A parada pode vir com perda já maior que 10%
+- O gatilho de 10% limita a perda do dia a 10%
+- O stop executa durante a parada, no preço marcado
+- A bolsa sempre se recupera depois da parada
+! O mercado abriu abaixo do gatilho e a queda já era de cerca de 15,5%.
+? Por que o preço justo do futuro de Ibovespa não desconta dividendos?
+- As empresas do índice não pagam dividendos
+- O futuro não tem vencimento
+- A B3 paga os dividendos a quem está vendido
+* O índice já reinveste os proventos
 ! É um índice de retorno total.
 ? Índice a 160.000, futuro justo a 163.051. Se o futuro está a 162.500, ele está:
 - com prêmio de 2.500 pontos
@@ -70,7 +70,7 @@
 ? A margem de garantia de um futuro é:
 * um colchão que não limita a perda
 - o máximo que se pode perder
-- uma taxa que a B3 não devolve
+- uma taxa da B3 que não volta para você
 - o valor cheio do contrato
 ! A perda pode passar da garantia e a diferença é cobrada.
 
@@ -81,23 +81,23 @@
 - 0,05%
 * 0,5%
 ! Peso vezes variação: 0,10 × 5%.
-? Em que meses vence o mini índice?
-* Nos meses pares
-- Em todos os meses
-- Só em março, junho, setembro e dezembro
-- Nos meses ímpares
-! Vence na quarta-feira mais próxima do dia 15 dos meses pares.
-? Quanto vale 1 ponto de WDO em um contrato?
-- R$ 0,20
-- R$ 1,00
-* R$ 10
-- R$ 50
-! O contrato é de US$ 10.000 e cotado por US$ 1.000.
+? Por qual preço é liquidado o WIN que chega ao vencimento?
+* Pela média do índice à vista nas três horas finais
+- Pelo último negócio do próprio WIN antes de fechar
+- Pelo preço do índice no call de fechamento das ações
+- Pelo ajuste do dia anterior, corrigido pelo juro
+! A média é do Ibovespa, sem o call. O último preço pode ser bem diferente dela.
+? Você comprou taxa a 12% no DI e vai levar até o vencimento. Quando ganha?
+- Se a Selic subir pelo menos uma vez no período
+- Se o PU chegar a 100.000 no vencimento
+* Se o DI médio do período passar de 12%
+- Se o DI médio ficar entre 11% e 12%
+! Quem compra taxa paga os 12% contratados e recebe o DI que aconteceu. O PU chega a 100.000 sempre.
 ? A distância entre o dólar futuro justo e o à vista vem principalmente:
 - da previsão do Banco Central
 * da diferença entre o juro em reais e o cupom cambial
 - da corretagem do contrato
-- da PTAX do mês anterior
+- da PTAX de venda apurada no último dia do mês anterior
 ! É o custo de trocar a data.
 ? A taxa de um DI sobe. O que acontece?
 - O PU sobe e quem comprou taxa perde
@@ -143,16 +143,16 @@
 * R$ 320
 - R$ 300
 ! (2.000 − 400) × 20% = 320.
-? O dado de fluxo por tipo de investidor:
-* chega com atraso e serve de contexto
-- prevê o pregão seguinte
-- mostra o motivo de cada venda
-- sai negócio a negócio durante o dia
-! Ele é publicado dias depois e não mostra a intenção.
+? Tirando 2 de 491 pregões, o beta da carteira do curso vai de 0,62 a 0,79. O que fazer?
+* Tratar o beta como faixa e testar as duas pontas
+- Apagar sempre os dias extremos, porque são erro de dado
+- Usar só o beta do último pregão, que é o mais recente
+- Abandonar a conta e vender um contrato por ação
+! Dias extremos são reais e pesam muito. O número único esconde essa incerteza.
 
 ## final | Avaliação final | O curso inteiro
 ? Um BDR depende principalmente de:
-- do volume de ações brasileiras
+- do volume negociado nas ações brasileiras
 - do DI do dia
 * do papel no exterior e do câmbio
 - do Ibovespa
@@ -160,7 +160,7 @@
 ? Quem atua como contraparte central nos negócios da B3?
 - A CVM
 * A câmara de compensação da B3
-- A corretora do comprador
+- A corretora que atende o comprador
 - O Banco Central
 ! Ela fica entre comprador e vendedor.
 ? Comprar 2.500 ações a mercado, além do primeiro nível do livro, tende a:
@@ -194,7 +194,7 @@
 - R$ 0,80
 ! 5 pontos × 0,20 × 4.
 ? A PTAX é calculada:
-- pela B3, no call de fechamento
+- pela B3, com os negócios do call de fechamento
 - pela corretora, por operação
 * pelo Banco Central, por consultas aos bancos
 - pela CVM, uma vez por semana
@@ -215,11 +215,11 @@
 * ações à vista em operações comuns
 - day trade de ações
 - mini índice
-- cotas de ETF
+- cotas de ETF e de fundos imobiliários
 ! Day trade, futuros, ETF e BDR não têm essa isenção.
-? Custo de R$ 10 por operação em 4 contratos de WIN. Quantos pontos para empatar?
-- 2,5 pontos
-- 50 pontos
-* 12,5 pontos
-- 10 pontos
-! 10 ÷ (0,20 × 4).
+? Stop de 150 pontos, alvo de 225 e custo de 12,5 pontos. Qual é o acerto de empate?
+- 40,0%
+- 50,0%
+* 43,3%
+- 56,7%
+! (150 + 12,5) ÷ (150 + 225). Sem custo seria 40%.

@@ -46,7 +46,7 @@ tem(3, 'R$ 80 por ano', 'R$ 100', 'R$ 245,00', 'R$ 11.155,00', 'R$ 26,35', 'R$ 3
 // 4
 for (const a of [22.5, 20, 17.5, 15]) conta(4, 90 / (1 - a / 100), 1);
 conta(4, (1.085 / 1.0742 - 1) * 100); perto(2 * 0.6, 1.2); conta(4, 88 / 0.825, 1); conta(4, 230000 * 1.14 - 250000, 0);
-conta(4, Math.floor(250000 / 1.14), 0); conta(4, (1.09 / 1.0742 - 1) * 100); conta(4, 92 / 0.85, 1); perto(3 * 0.7, 2.1); perto(100 / 8, 12.5);
+conta(4, Math.floor(250000 / 1.14), 0); conta(4, (1.09 / 1.0742 - 1) * 100); perto(3 * 0.7, 2.1); perto(100 / 8, 12.5);
 
 // 5 (cotações e pagamentos de 22/12/2026)
 const knip = [0.7, 0.7, 0.65, 1.05, 1.1, 1.25, 1.12, 0.95, 0.65, 0.6, 0.71, 1.0], hglg = [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.17, 1.17, 1.17, 1.17, 1.17];
@@ -134,6 +134,35 @@ G['plano-aportes'].s[0][1].forEach((v, i) => perto(v, pmt(100000, 0.004, 60 * (i
 perto(3000 / 0.0035 / 1000, 857, 0.5); perto(3000 / 0.005, 600000, 1); conta(12, (3500 / 26000) * 100); conta(12, (6 / 55) * 100, 1);
 perto(19200 - 4000, 15200, 0.001); assert.equal(Math.ceil(15200 / 1500), 11); assert.equal(Math.ceil(12400 / 800), 16);
 
+// revisão v1690
+const eq = (p, du, ir, t = 0) => { const d = 1.1365 ** (1 / 252) - 1, L = ((1 + (p / 100) * d) ** du - 1) * (1 - t); return (((1 + L / (1 - ir)) ** (1 / du) - 1) / d) * 100; };
+const mk = (1.005 ** 12 + 0.01) ** (1 / 12) - 1;
+for (const v of [fva(500, 0.005, 60), fva(550, 0.005, 60), fva(500, mk, 60), fva(500, mk, 360), fva(550, 0.005, 360)]) conta(1, v, 0);
+conta(1, real(13, 5)); conta(1, real(13, 9)); conta(1, (1 - Math.sqrt(1.5 * 0.6)) * 100); perto(0.8 * 1.25, 1, 1e-9);
+perto((1 - (1.001 / 1.003) ** 5) * 100, 1, 0.02); perto((1 - (1.02 / 1.04) ** 5) * 100, 9.25, 0.01);
+const D20 = 20 / 1.07, C20 = 420 / 1.07 ** 2; conta(2, D20); conta(2, C20, 1);
+for (const x of [1, 3, -3]) { conta(2, Math.abs(D20 * x)); conta(2, Math.abs(-D20 * x + (0.5 * C20 * x * x) / 100)); conta(2, Math.abs(((1.07 / (1.07 + x / 100)) ** 20 - 1) * 100)); }
+const acum = (y, T) => fl.reduce((a, f, i) => a + f * (1 + y) ** (T - i - 1), 0); for (const y of [0.1, 0.12, 0.14]) for (const T of [1, 2.7287, 3]) conta(2, acum(y, T));
+perto(-20 + 2.4, -17.6, 1e-9);
+[2.81, 4.44, 11.83, 12.38, 15.36, 14.33].forEach((v) => tem(2, br(v) + '%')); assert.deepEqual(G['rf-pre-historico'].s[0][1], [4.54, 2.81, 11.83, 12.93, 9.91, 15.36]);
+const anosAte = (v) => (Date.parse(v) - Date.parse('2026-12-18')) / 315576e5, n35 = anosAte('2035-05-15'); conta(3, n35); conta(3, (1.0742 ** (n35 / (n35 - 1)) - 1) * 100);
+const folga = G['td-colchao'].s[0][1]; perto(folga[2], 1.04, 0.001); perto(folga[5], 0.33, 0.001); assert.ok(folga[0] > 5); conta(3, Math.round(50000 * 1.05 ** 10), 0); conta(3, (1.07 ** 1.25 - 1) * 100); perto((1.07 ** 1.25 - 1) * 100 - 7, 1.83, 0.005);
+for (const a of [22.5, 20, 17.5, 15]) tem(4, br(85.5 / (1 - a / 100), 1) + '%');
+tem(4, br(eq(90, 756, 0.15), 1) + '%', br(eq(88, 345, 0.175), 1) + '%'); conta(4, (92 * 0.95) / 0.8);
+const nomT = 1.05 * 1.0742 - 1, liqT = ((1 + ((1 + nomT) ** 8 - 1) * 0.85) ** (1 / 8) / 1.05 - 1) * 100; conta(4, liqT); conta(4, (1.065 / (1 + liqT / 100) - 1) * 100);
+conta(4, 0.95 * 1150 + 0.05 * 460); perto(1115.5 / 1000, 1.1155, 1e-9); conta(4, (1 - 0.98 ** 5) * 100, 1); conta(4, (1 - 0.98 ** 10) * 100, 1); conta(4, 400 / 90, 1);
+conta(5, (5.4 / 70) * 100); perto(1 - 0.3 - 0.05, 0.65, 1e-9); assert.equal(Math.ceil(100 / 0.6), 167); perto(0.8 * 0.75 - 0.04, 0.56, 1e-9); perto(0.56 / 0.8, 0.7, 1e-9); perto(0.5 * 0.05, 0.025, 1e-9);
+const corrAno = (a, b, y) => { const mb = new Map(rets(b, y)), p = rets(a, y).map((x) => [x[1], mb.get(x[0])]).filter((q) => q[1] !== undefined), mx = s12(p.map((q) => q[0])) / p.length, my = s12(p.map((q) => q[1])) / p.length; return s12(p.map(([x, z]) => (x - mx) * (z - my))) / Math.sqrt(s12(p.map(([x]) => (x - mx) ** 2)) * s12(p.map(([, z]) => (z - my) ** 2))); };
+for (const y of ['2024', '2025', '2026']) conta(6, corrAno('ITUB4', 'BOVA11', y)); perto(corrAno('GGBR4', 'BOVA11', '2026'), 0.35, 0.005);
+perto(5 * 0.1 + 0.8, 1.3, 1e-9); perto(5 * 0.3 + 0.05, 1.55, 1e-9); conta(6, 0.75 / 0.2); perto(10000 * 0.021, 210, 0.001); perto(2 * 0.2 + 0.6, 1, 1e-9); perto(2 * 0.4 + 0.1, 0.9, 1e-9);
+conta(7, ((1.1401 ** 5 / 1.1353) ** 0.25 - 1) * 100); perto(80 * (1.07 / 1.02) ** 10, 129, 0.5); perto(80 * (1.03 / 1.02) ** 10, 88, 0.5); perto(80 * (1.07 / 1.02 - 1), 3.9); conta(7, (60 * 1.05) / 1.03, 1);
+conta(8, (1.1365 / 1.0414 - 1) * 100); conta(8, (1.05 / 1.03 - 1) * 100); conta(8, 5.6759 * (1.05 / 1.03) ** 10); conta(8, (1.13 / 1.04 - 1) * 100);
+conta(9, 88 * 5.4); conta(9, 88 * 5.4 - 300); conta(9, (1 - (88 * 5.4 - 300) / 200) * 100, 1); perto((1 - (1 - pr) ** 12) * 100, 90, 0.5); perto(1 - pr, 0.828, 0.0005); perto(50 / 4, 12.5, 1e-9); perto(36 / 3, 12, 1e-9);
+conta(10, 201.69 * 0.162); assert.equal(Math.floor(500 / (201.69 * 0.162)), 15); perto(Math.sqrt(74) / 2, 4.3); perto((37 - 30) / (Math.sqrt(74) / 2), 1.6); perto(300 / 4, 75, 1e-9);
+for (const k of [1, 4, 9]) { conta(11, Math.round(261 / Math.sqrt(k)) / 10, 1); conta(11, 26.1 * Math.sqrt(k), 1); } perto((1 / 0.6 - 1) * 100, 66.7);
+const saca = (v) => v.reduce((a, q) => (a - 36) * (1 + q / 100), 600), ruim = saca([-20, -10, 15, 15, 15]), bom = saca([15, 15, 15, -10, -20]); conta(12, ruim, 1); conta(12, bom, 1); perto(bom - ruim, 74, 0.5); perto((5000 * 12 * 35) / 1e6, 2.1, 1e-9);
+perto(1000 * 1.5 * 0.6, 900, 0.001); perto((90 * 0.95) / 0.8, 106.9); perto((80 * 1.07) / 1.02, 83.9);
+
 // provas
 const P = fs.readFileSync(path.join(__dirname, 'provas.md'), 'utf8');
 const q = P.split(/^\? /m).slice(1).map((b) => b.split('\n').filter((l) => /^[*-] /.test(l)));
@@ -143,5 +172,7 @@ assert.ok(Math.min(...pos) >= 5, 'posições ' + pos);
 perto((1.01 ** 12 - 1) * 100, 12.68, 0.005); perto(real(10, 6), 3.77, 0.005); perto(6 / 1.08, 5.56, 0.005); perto(90 / 0.85, 105.9); assert.equal(Math.ceil(96 / 0.9), 107);
 perto((1.06 * 0.94 - 1) * 100, -0.36, 0.005); perto(8 / 0.08, 100, 0.001); perto((28 / 20 - 1) * 100, 40, 0.001); perto((16 * 5.5) / 2, 44, 0.001); perto(200 * 0.35, 70, 0.001); perto(real(8, 6.5), 1.41, 0.005); perto((1.03 * 0.97 - 1) * 100, -0.09, 0.005);
 
+let longas = 0; for (const o of q) { const c = o.find((l) => l[0] === '*').length; if (o.every((l) => l[0] === '*' || l.length < c)) longas++; }
+assert.ok(longas <= 9, 'certas mais longas: ' + longas);
 assert.deepEqual(FALTAS, []);
-console.log('ok:', n, 'conferências; posições das certas', pos.join('/'));
+console.log('ok:', n, 'conferências; posições das certas', pos.join('/'), '; certas mais longas', longas);

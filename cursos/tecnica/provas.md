@@ -1,15 +1,15 @@
 ## m1 | Prova do módulo 1 | Estrutura do preço (capítulos 1 a 3)
 ? Topos em 70, 74 e 73; fundos em 66, 68 e 69. Como classificar?
 * Indefinido, porque o último topo não subiu
-- Tendência de alta, porque os fundos sobem
+- Tendência de alta, porque os três fundos sobem
 - Tendência de baixa, porque o topo caiu
 - Lateral, porque há três topos
 ! Os fundos sobem, mas o último topo (73) ficou abaixo do anterior (74). A definição pede os dois lados.
 ? Numa alta, o que quebra a estrutura?
 - Três candles de baixa seguidos
-* A perda do último fundo relevante
-- Um topo que não supera o anterior
 - O RSI acima de 70
+- Um topo que não supera o anterior
+* A perda do último fundo relevante
 ! O topo mais baixo é só alerta. A quebra é a perda do fundo.
 ? Com a regra de vizinhos n = 3, quando um fundo é confirmado?
 - No próprio candle do fundo
@@ -29,12 +29,12 @@
 * O candle superar a máxima do candle anterior
 - A média de 20 virar para cima
 ! O gatilho dispara durante o candle, na superação da máxima anterior.
-? Qual descrição combina com uma correção saudável?
-- Candles maiores que os do impulso e volume crescente
-* Candles pequenos, sobrepostos e volume menor
-- Um único candle que devolve tudo
-- Fechamentos sempre na mínima
-! Correção boa mostra pouca pressa contra a tendência.
+? A GGBR4 fechou a 22,51 e, no dia seguinte, ex-bonificação de uma ação para cada cinco, a 18,77. O que aconteceu com o preço ajustado?
+- Caiu 16,6% e quebrou a estrutura de alta
+- Caiu cerca de 20%, o tamanho da bonificação
+- Subiu 20%, porque há mais ações
+* Ficou praticamente parado
+! 18,77 × 1,2 = 22,52. O degrau vem da bonificação, e não de vendedores.
 
 ## m2 | Prova do módulo 2 | Níveis, falhas e médias (capítulos 4 a 6)
 ? O ATR é R$ 2,00 e a zona usa 0,4 vez o ATR em torno de R$ 60. Qual é a faixa?
@@ -51,16 +51,16 @@
 ! O nível troca de papel depois do rompimento.
 ? Pela definição do curso, quando um rompimento é falso?
 - Quando o preço volta algum dia ao nível
-* Quando fecha de volta na faixa em até 5 candles
-- Quando o volume é baixo
 - Quando você perde dinheiro nele
+- Quando o volume é baixo
+* Quando fecha de volta na faixa em até 5 candles
 ! O prazo e o critério vêm antes do resultado.
 ? Dos 39 rompimentos medidos no curso, quantos fecharam abaixo do nível em 5 pregões?
 - Cerca de 10%
 - Cerca de 30%
-* Cerca de 62%
+* Cerca de 59%
 - Cerca de 95%
-! Foram 24 de 39. A amostra é pequena e serve só para calibrar a expectativa.
+! Foram 23 de 39. A amostra é pequena e serve só para calibrar a expectativa.
 ? A MME(9) de ontem é 100 e o preço fecha em 110. Qual é a nova média?
 - 101
 * 102
@@ -81,12 +81,12 @@
 * 2 ATR
 - 7 ATR
 ! 700 ÷ 350 = 2.
-? O preço está muito esticado e você está de fora. O que fazer?
-- Vender imediatamente
-- Comprar com stop na média
-* Esperar uma pausa ou um recuo
-- Dobrar a mão no próximo candle
-! Esticado serve para não comprar. Sozinho, não serve para vender.
+? Pivôs com correção de 50% ou mais chegaram ao alvo de 100% em 15 de 21 casos, pagando em média 0,38 vez o risco. O que isso ensina?
+- Que acertar 71% garante lucro no longo prazo
+- Que o stop deve ficar mais longe do ponto C
+* Que acerto alto com alvo curto pode dar prejuízo
+- Que pivôs fundos são os melhores para rompimento
+! O saldo médio foi de −0,08 vez o risco. Seis stops cheios consumiram os quinze ganhos pequenos.
 ? A em 200, B em 260. Onde fica a retração de 61,8%?
 * 222,92
 - 237,08
@@ -106,7 +106,7 @@
 - 22
 ! 13 + 6 = 19. O valor 22 sai de quem soma a partir de B.
 ? Comprar o rompimento de B depois de uma correção de 61,8% paga quanto no alvo de 100%?
-* Cerca de 0,62 vez o risco
+* 0,62 vez o risco
 - 1 vez o risco
 - 1,62 vez o risco
 - 3 vezes o risco
@@ -120,8 +120,8 @@
 - 0
 ! No fechamento igual, o OBV não muda.
 ? Preço em fundo mais baixo e OBV em fundo mais alto formam:
-- Divergência de baixa
 * Divergência de alta
+- Divergência de baixa
 - Confirmação da queda
 - Pivô de baixa
 ! O volume deixou de acompanhar a queda. Falta a confirmação do preço.
@@ -145,20 +145,20 @@
 ! 119 está abaixo do topo da onda 1, em 120.
 ? No roteiro final, quais itens não podem ficar sem resposta?
 - Tendência, médias e RSI
-* Gatilho, stop e alvo
-- Volume, OBV e ondas
 - Notícia, horário e saldo
+- Volume, OBV e ondas
+* Gatilho, stop e alvo
 ! Sem gatilho, stop e alvo, a operação não existe.
 
 ## final | Prova final | Curso completo
 ? O diário está em alta e o gráfico de 5 minutos em baixa. Qual frase está correta?
-- Um dos dois gráficos está errado
 * Os dois podem estar certos, em escalas diferentes
+- Um dos dois gráficos está errado
 - O de 5 minutos sempre antecipa o diário
 - A tendência é indefinida
 ! Cada tempo gráfico tem a sua estrutura.
 ? Um teste compra exatamente na mínima de cada fundo. Qual é o defeito?
-- Excesso de custos
+- Excesso de custos com tantas operações
 - Poucas operações
 * Usa informação que só existe depois
 - Falta de volume
@@ -171,27 +171,27 @@
 ! P = 47. R1 = 2 × 47 − 44 = 50.
 ? Um suporte tem repiques cada vez menores. O que isso sugere?
 - Suporte mais forte a cada toque
-* Suporte sendo desgastado
-- Pivô de alta acionado
 - Divergência de baixa
+- Pivô de alta acionado
+* Suporte sendo desgastado
 ! Cada toque consome parte das ordens da região.
-? Entrada em R$ 30, stop em R$ 29, alvo em R$ 32,50. Quanto o alvo paga?
-- 1,5 vez o risco
-- 2 vezes o risco
-* 2,5 vezes o risco
-- 3 vezes o risco
-! 2,50 ÷ 1,00 = 2,5.
-? Por que "cruzou a média" é um sinal fraco em mercado lateral?
-* Porque o preço cruza a média várias vezes sem direção
-- Porque a média para de ser calculada
-- Porque o volume some
-- Porque a média exponencial não funciona na lateral
-! É o ambiente em que o cruzamento mais gera sinais falsos.
+? Níveis de Fibonacci ficaram perto de 44 em 133 correções. Níveis inventados, de 37. Qual conclusão é honesta?
+- Os níveis funcionam, porque 44 é maior que 37
+- Os níveis não servem para nada
+- As correções sempre param em 61,8%
+* A vantagem é pequena para decidir uma compra
+! São 33% contra 28%, em amostra pequena. O nível precisa de outra razão e do gatilho.
+? Duas pessoas traçam a reta 1×1 de Gann a partir do mesmo fundo. Para uma, o ativo está em alta. Para a outra, em baixa. O que explica?
+* Elas usaram unidades de preço diferentes
+- Uma delas errou a data do fundo
+- A reta 1×1 só funciona em mercados futuros
+- O ativo está em mercado lateral
+! A inclinação depende de quanto preço equivale a um pregão. Essa escolha é de quem traça.
 ? Um gap de notícia deixou o preço a 5 ATR da média. Qual é a melhor leitura?
 - Compra garantida, porque o preço volta à média
-* A média ficou velha e deixa de servir por alguns dias
-- Falso rompimento
 - Onda 4
+- Falso rompimento
+* A média ficou velha e deixa de servir por alguns dias
 ! A média foi calculada com preços de antes da notícia.
 ? A em 5.000, B em 5.080, C em 5.040. Qual é a projeção de 161,8%?
 - 5.129,44
@@ -199,12 +199,12 @@
 - 5.209,44
 - 5.120,00
 ! 5.040 + 80 × 1,618 = 5.169,44.
-? RSI e estocástico deram o mesmo sinal. Quantas confirmações independentes são?
-* Uma
-- Duas
-- Três
-- Nenhuma
-! Os dois são calculados a partir do mesmo preço.
+? Um sinal de RSI acertou 57%. Num dia qualquer do mesmo período, a chance era de 53%. Como ler?
+* A maior parte do acerto vem do próprio período
+- O sinal tem 57% de vantagem sobre o mercado
+- O sinal é ruim, porque ficou abaixo de 60%
+- A comparação não vale, porque são dias diferentes
+! A taxa de base já entregava 53%. O sinal só pode levar crédito pelos 4 pontos restantes.
 ? Qual destas é uma regra, e não uma orientação, das ondas de Elliott?
 - A onda 3 é sempre a mais longa
 - As ondas 2 e 4 se alternam
@@ -214,8 +214,8 @@
 ? O preço chegou perto do stop e você acha que vai virar. O que o método manda fazer?
 - Tirar o stop e esperar
 - Afastar o stop até o fundo anterior
-* Deixar o stop onde está
 - Comprar mais para melhorar o preço médio
+* Deixar o stop onde está
 ! O stop marca o ponto em que a ideia está errada. Ele foi definido com a cabeça fria.
 ? Limite de R$ 240 e stop de 12 pontos no WDO. Quantos contratos?
 - 1

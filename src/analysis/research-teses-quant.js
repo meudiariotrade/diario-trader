@@ -4776,7 +4776,8 @@ const PATR_PADRAO=Object.freeze({total:0,aporteMensal:0,anos:10,alocacao:Object.
 const RF_PRODUTOS=Object.freeze({
  selic:Object.freeze({nome:'Tesouro Selic',ir:true,pctCdi:100,custodiaB3:0.2,isencaoCustodia:10000,liquidez:'D+1'}),
  cdb:Object.freeze({nome:'CDB com liquidez diária',ir:true,pctCdi:100,custodiaB3:0,isencaoCustodia:0,liquidez:'D+0'}),
- lci:Object.freeze({nome:'LCI/LCA (isento de IR)',ir:false,pctCdi:90,custodiaB3:0,isencaoCustodia:0,liquidez:'carência'})
+ /* v1690: Lei 15.588/2026 — emitidas a partir de 1º/1/2027 pagam 5%; até 31/12/2026 seguem isentas */
+ lci:Object.freeze({nome:'LCI/LCA (IR de 5% nas novas)',ir:false,irNovas:0.05,pctCdi:90,custodiaB3:0,isencaoCustodia:0,liquidez:'carência'})
 });
 function getPatrimonio(){
  const p=lsGet(K.PATR,null)||{};
@@ -4852,7 +4853,7 @@ function backtestRendaFixa({valor,janelaMeses,produto,pctCdi,cdi,ipca,hojeIso}){
  const diasCorridos=Math.round((Date.parse(hoje)-Date.parse(ini))/86400000);
  const bruto=v0*ac.fator,ganho=bruto-v0;
  const custodia=prod.custodiaB3>0?Math.max(0,(v0+bruto)/2-prod.isencaoCustodia)*prod.custodiaB3/100*(diasCorridos/365):0;
- const aliq=prod.ir?aliquotaIrRf(diasCorridos):0;
+ const aliq=prod.ir?aliquotaIrRf(diasCorridos):ini>='2027-01-01'?(prod.irNovas||0)*100:0;
  const ir=Math.max(0,ganho-custodia)*aliq/100;
  const liquido=bruto-custodia-ir;
  const inf=acumularIpca(ipca,ini,hoje);
@@ -4869,7 +4870,7 @@ function backtestRendaFixa({valor,janelaMeses,produto,pctCdi,cdi,ipca,hojeIso}){
 function taxaLiquidaRf(cdiAnual,produto,pctCdi){
  const prod=RF_PRODUTOS[produto]||RF_PRODUTOS.selic;
  const bruta=(N(cdiAnual)||0)*(N(pctCdi)||prod.pctCdi)/100;
- return {bruta:R(bruta,2),liquida:R(prod.ir?bruta*0.85:bruta,2)};
+ return {bruta:R(bruta,2),liquida:R(bruta*(1-(prod.ir?0.15:prod.irNovas||0)),2)};
 }
 /** Retorno registrado de cada carteira (simulado, posições atuais ou operações encerradas). */
 function retornosCarteiras(){
@@ -5159,25 +5160,25 @@ function renderPatrimonioGeral(){
   (proj&&base?'<div class="rtq-patr-proj"><h4>Projeção em '+fmt(pt.anos,0)+' anos (aporte de '+reais(pt.aporteMensal)+'/mês)</h4>'+
    '<div class="rtq-kpis">'+proj.cenarios.map(c=>'<div class="rtq-kpi"><span>'+E(c.nome[0].toUpperCase()+c.nome.slice(1))+' · '+fmt(c.taxaAnualPct,2)+'% a.a.</span><b>'+E(reais(c.final))+'</b><small>'+(c.finalReal!=null?'em reais de hoje: '+E(reais(c.finalReal)):'')+'</small></div>').join('')+'</div>'+
    svgSerie(base.pontos,'Projeção do cenário base: de '+reais(pt.total)+' para '+reais(base.final)+' em '+fmt(pt.anos,0)+' anos')+
-   '<p class="rtq-meta">Premissas (código, não IA): renda fixa a '+fmt(tx.liquida,2)+'% a.a. líquido (CDI '+fmt(proj.cdiAnual,2)+'% × '+fmt(pt.rf.pctCdi,0)+'%'+(RF_PRODUTOS[pt.rf.produto].ir?', IR 15%':', isento')+'); renda variável a CDI −3 / +3 / +6 p.p. ao ano menos IR de 15%, sem garantia; total aportado '+E(reais(base.aportado))+(ipca!=null?'; inflação de '+fmt(ipca,2)+'% a.a. (IPCA 12 meses) para o valor em reais de hoje':'')+'.</p></div>':'')+
+   '<p class="rtq-meta">Premissas (código, não IA): renda fixa a '+fmt(tx.liquida,2)+'% a.a. líquido (CDI '+fmt(proj.cdiAnual,2)+'% × '+fmt(pt.rf.pctCdi,0)+'%'+(RF_PRODUTOS[pt.rf.produto].ir?', IR 15%':', IR 5%')+'); renda variável a CDI −3 / +3 / +6 p.p. ao ano menos IR de 15%, sem garantia; total aportado '+E(reais(base.aportado))+(ipca!=null?'; inflação de '+fmt(ipca,2)+'% a.a. (IPCA 12 meses) para o valor em reais de hoje':'')+'.</p></div>':'')+
  '</section>';
 }
 const RF_PERFIS=Object.freeze({
- conservador:{nome:'Reserva & Liquidez',desc:'Prioriza caixa imediato e isenção de IR, com pequena parcela em IPCA+.',pesos:[
+ conservador:{nome:'Reserva & Liquidez',desc:'Prioriza caixa imediato e IR menor, com pequena parcela em IPCA+.',pesos:[
   {id:'liq',nome:'Liquidez Diária (Tesouro Selic / CDB 100% CDI)',pct:60,tipo:'Pós-fixado · D+0',ir:true,obs:'Dinheiro dos imprevistos e oportunidades de bolsa; zero marcação a mercado.'},
-  {id:'lci',nome:'LCI / LCA (Isento de IR · ~90% CDI)',pct:25,tipo:'Isento IR · 9–12m',ir:false,obs:'Sem Imposto de Renda para PF; 90% CDI isento equivale a ~106%–116% CDI num CDB.'},
+  {id:'lci',nome:'LCI / LCA (IR de 5% · ~90% CDI)',pct:25,tipo:'IR reduzido · 9–12m',ir:false,obs:'Emitida a partir de 2027 paga 5% de IR; a de até 31/12/2026 é isenta. 90% do CDI com IR de 5% equivale a cerca de 107% a 110% do CDI num CDB de até 1 ano.'},
   {id:'ipca',nome:'Tesouro IPCA+ (5 a 10 anos)',pct:15,tipo:'Inflação + Juro Real',ir:true,obs:'Protege o poder de compra acima da inflação no médio/longo prazo.'}
  ]},
- equilibrado:{nome:'Equilibrado (Pós + IPCA+ + Isento)',desc:'Divide bem entre liquidez, proteção contra inflação (IPCA+), isenção de IR e prefixado.',pesos:[
+ equilibrado:{nome:'Equilibrado (Pós + IPCA+ + LCI)',desc:'Divide entre liquidez, proteção contra inflação (IPCA+), LCI/LCA com IR menor e prefixado.',pesos:[
   {id:'liq',nome:'Liquidez Diária (Tesouro Selic / CDB 100% CDI)',pct:35,tipo:'Pós-fixado · D+0',ir:true,obs:'Base de segurança e caixa tático para aproveitar quedas na bolsa.'},
   {id:'ipca',nome:'Tesouro IPCA+ (5 a 10 anos)',pct:35,tipo:'Inflação + Juro Real',ir:true,obs:'Trava juro real alto acima da inflação; atenção à marcação a mercado se vender antes.'},
-  {id:'lci',nome:'LCI / LCA / CRI / CRA (Isento IR)',pct:20,tipo:'Isento IR · 12–24m',ir:false,obs:'Aumenta o retorno líquido sem pagar 15%–22,5% de IR (prefira emissores AAA/bancos grandes).'},
+  {id:'lci',nome:'LCI / LCA / CRI / CRA (IR de 5%)',pct:20,tipo:'IR reduzido · 12–24m',ir:false,obs:'Paga 5% de IR nas emissões a partir de 2027, contra 15% a 22,5% do CDB. CRI e CRA não têm FGC.'},
   {id:'pre',nome:'Tesouro Prefixado / CDB Pré (2–3 anos)',pct:10,tipo:'Taxa Travada',ir:true,obs:'Ganha se a Selic cair abaixo da taxa travada até o vencimento.'}
  ]},
  juro_real:{nome:'Foco Juro Real (IPCA+ Pesado)',desc:'Para capital de médio/longo prazo focado em travar juros reais altos acima da inflação.',pesos:[
   {id:'ipca',nome:'Tesouro IPCA+ (5 a 15 anos)',pct:50,tipo:'Inflação + Juro Real',ir:true,obs:'Núcleo de longo prazo: garante ganho real acima do IPCA se levado ao vencimento.'},
   {id:'liq',nome:'Liquidez Diária (Tesouro Selic / CDB)',pct:20,tipo:'Pós-fixado · D+0',ir:true,obs:'Colchão de liquidez para nunca precisar vender IPCA+ no prejuízo.'},
-  {id:'lci',nome:'LCI / LCA Isento (IPCA+ ou CDI)',pct:15,tipo:'Isento IR · 12–36m',ir:false,obs:'Melhora a eficiência tributária da carteira de renda fixa.'},
+  {id:'lci',nome:'LCI / LCA (IPCA+ ou CDI)',pct:15,tipo:'IR reduzido · 12–36m',ir:false,obs:'IR de 5% nas emissões a partir de 2027. Compare sempre a taxa já descontada com a do CDB.'},
   {id:'pre',nome:'Tesouro Prefixado (2–5 anos)',pct:15,tipo:'Taxa Travada',ir:true,obs:'Captura queda futura de juros nominais com prêmio sobre o CDI.'}
  ]}
 });
@@ -5197,7 +5198,7 @@ function renderAlocadorRfAvancado(alocadoPadrao,cdi,ipca){
  const ipcaBase=nn1652(ipca)??macroValor1652('ipca12')??4.5; // v1652: reserva do módulo central
  const txLiqItem=it=>{
   if(it.id==='liq')return R(cdi*0.85,2);
-  if(it.id==='lci')return R(cdi*0.90,2);
+  if(it.id==='lci')return R(cdi*0.90*0.95,2);
   if(it.id==='ipca')return R((ipcaBase+6.2)*0.85,2);
   if(it.id==='pre')return R((cdi+0.5)*0.85,2);
   return R(cdi*0.85,2);
@@ -5212,9 +5213,9 @@ function renderAlocadorRfAvancado(alocadoPadrao,cdi,ipca){
  const totMes=R(linhas.reduce((s,x)=>s+x.rendMes,0),2);
  const totAno=R(linhas.reduce((s,x)=>s+x.rendAno,0),2);
  const txPond=val>0?R((totAno/val)*100,2):0;
- const eqCdb90=R(90/0.85,1),eqCdb95=R(95/0.85,1);
+ const eqCdb90=R(90*0.95/0.85,1),eqCdb95=R(95*0.95/0.85,1);
  return '<section class="rtq-desk-banner" style="margin:12px 0;border-color:rgba(16,185,129,.35);background:linear-gradient(135deg,rgba(16,185,129,.08),rgb(var(--gf-nv3,15 23 42)/0.35))">'+
-  '<div><span class="rtq-desk-tag" style="background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(16,185,129,.35)">DIVISÃO DA RENDA FIXA · PÓS · IPCA+ · ISENTOS · PRÉ</span><strong>Simulador de Divisão por Classe de Título</strong></div>'+
+  '<div><span class="rtq-desk-tag" style="background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(16,185,129,.35)">DIVISÃO DA RENDA FIXA · PÓS · IPCA+ · LCI/LCA · PRÉ</span><strong>Simulador de Divisão por Classe de Título</strong></div>'+
   '<p>'+E(perf.desc)+' Escolha o perfil para ver exatamente quanto colocar em cada classe.</p>'+
   '<p class="rtq-meta">'+(doPatrimonio?'Valor dividido: '+E(reais(val))+', a parte da renda fixa no patrimônio (muda na Visão Geral).':'Valor de referência: '+E(reais(val))+'. Para usar a sua divisão, preencha o patrimônio na Visão Geral.')+'</p>'+
   '<div class="rtq-aporte-bar" style="margin-top:8px">'+
@@ -5223,7 +5224,7 @@ function renderAlocadorRfAvancado(alocadoPadrao,cdi,ipca){
   '</div></div></div>'+
   '<div class="rtq-kpis" style="margin:8px 0">'+[['Total dividido',reais(val)],['Taxa líq. média est.',fmt(txPond,2)+'% a.a.'],['Renda líq. est. / mês',reais(totMes)],['Renda líq. est. / ano',reais(totAno)]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
   '<div class="rtq-rf-cart">'+linhas.map(x=>'<div class="rtq-rf-item"><div class="rtq-rf-top"><b>'+E(x.nome)+'</b><span class="rtq-rf-val">'+E(reais(x.valor))+' <small>'+fmt(x.pct,0)+'%</small></span></div><small class="rtq-rf-tipo">'+E(x.tipo)+' · líq. est. '+fmt(x.txLiq,2)+'% a.a. (~'+E(reais(x.rendMes))+'/mês)</small><p>'+E(x.obs)+'</p></div>').join('')+'</div>'+
-  '<p class="rtq-meta" style="margin-top:8px"><b>Regra prática (Isento vs Tributado):</b> para prazo acima de 2 anos (IR 15%), uma LCI/LCA a <b>90% CDI</b> equivale a um CDB de <b>'+fmt(eqCdb90,1)+'% CDI</b>; a <b>95% CDI</b> equivale a <b>'+fmt(eqCdb95,1)+'% CDI</b>. Simulação educacional.</p></section>';
+  '<p class="rtq-meta" style="margin-top:8px"><b>Regra prática (LCI/LCA × CDB):</b> acima de 2 anos (CDB com IR de 15%), uma LCI/LCA nova, com IR de 5%, a <b>90% CDI</b> equivale a um CDB de <b>'+fmt(eqCdb90,1)+'% CDI</b>; a <b>95% CDI</b> equivale a <b>'+fmt(eqCdb95,1)+'% CDI</b>. As emitidas até 31/12/2026 seguem isentas (Lei 15.588/2026). Simulação educacional.</p></section>';
 }
 function renderRendaFixa(){
  const pt=getPatrimonio(),div=divisaoPatrimonio(pt),rf=pt.rf,prod=RF_PRODUTOS[rf.produto];
@@ -5250,7 +5251,7 @@ function renderRendaFixa(){
  ];
  return '<section class="rtq-rf" aria-labelledby="rtq-rf-tit">'+
   '<h3 id="rtq-rf-tit">Renda Fixa · reserva de emergência e divisão de títulos</h3>'+
-  '<p class="rtq-meta">Fica com '+fmt(pt.alocacao.rf,0)+'% do patrimônio da mesa. Combina liquidez para imprevistos com IPCA+, LCI/LCA isentos e prefixado.</p>'+
+  '<p class="rtq-meta">Fica com '+fmt(pt.alocacao.rf,0)+'% do patrimônio da mesa. Combina liquidez para imprevistos com IPCA+, LCI/LCA e prefixado.</p>'+
   renderAlocadorRfAvancado(alocado,cdi,ipca12)+
   '<div class="rtq-aporte-bar"><div class="rtq-aporte-ctrl">'+
    '<label>Gasto mensal (R$): <input type="number" inputmode="decimal" min="0" step="100" value="'+E(rf.gastoMensal||'')+'" placeholder="ex.: 5000" data-rtq-patr="rf.gastoMensal"></label>'+
@@ -5271,7 +5272,7 @@ function renderRendaFixa(){
    svgSerie(bt.pontos,'Evolução de '+reais(bt.valorInicial)+' para '+reais(bt.bruto)+' bruto desde '+bt.inicio)+
    '<p class="rtq-meta">Fonte: CDI diário do Banco Central (série SGS 4389) e IPCA (SGS 433), arquivo público atualizado nos dias úteis. Taxa de hoje: CDI '+fmt(bt.taxaAtualCdi,2)+'% a.a. Calendário da B3 quando disponível; fora dele, segunda a sexta.</p>'
   :'<p class="rtq-meta">'+(alocado>0?(series?.erro?'O histórico do CDI ainda não chegou (o Banco Central bloqueia a Cloudflare; o arquivo público é atualizado nos dias úteis às 15h30). A taxa de hoje acima usa a Selic do mercado.':'Carregando o CDI histórico do Banco Central…'):'Defina o patrimônio e a % da renda fixa na Visão Geral para ver o backtest.')+'</p>')+
-  '<p class="rtq-meta">'+E(prod.nome)+': liquidez '+E(prod.liquidez)+(prod.ir?', IR regressivo (22,5% até 180 dias … 15% acima de 720 dias)':', sem IR para pessoa física')+(prod.custodiaB3?', custódia B3 de 0,20% a.a. sobre o que passar de R$ 10 mil':'')+'. Simulação; não é recomendação.</p>'+
+  '<p class="rtq-meta">'+E(prod.nome)+': liquidez '+E(prod.liquidez)+(prod.ir?', IR regressivo (22,5% até 180 dias … 15% acima de 720 dias)':', IR de 5% nas emissões a partir de 2027 e isento nas anteriores')+(prod.custodiaB3?', custódia B3 de 0,20% a.a. sobre o que passar de R$ 10 mil':'')+'. Simulação; não é recomendação.</p>'+
  '</section>';
 }
 

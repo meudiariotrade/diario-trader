@@ -11,12 +11,12 @@
 * 3
 - 6
 ! 300 × 0,20 = R$ 60. 200 ÷ 60 = 3,33, arredondado para 3.
-? O stop dobrou de distância e o orçamento é o mesmo. O que acontece com a mão?
-- Fica igual
-- Dobra
-- Passa a depender da confiança no sinal de entrada
-* Cai para perto da metade
-! Quantidade é orçamento dividido pelo risco por contrato.
+? Compra a 131.000, stop em 130.800, alvo em 131.600. O preço está em 131.450 e o stop não se moveu. Quanto a operação ainda paga?
+- 3 vezes o risco, como no início
+- 2,25 vezes o risco
+- 1 vez o risco, porque já está no lucro
+* 0,23 vez o risco
+! Faltam 150 pontos para o alvo e há 650 até o stop.
 ? Qual o acerto de empate com alvo de 3 vezes o risco, sem custos?
 - 33,3%
 * 25%
@@ -61,12 +61,12 @@
 - 4
 - Nenhum
 ! Sobram R$ 70 e cada contrato custa R$ 30.
-? Por que medir o resultado em vezes o risco?
-- Para pagar menos imposto
-- Para esconder as perdas maiores que o planejado
-* Para comparar operações de tamanhos diferentes
-- Para dispensar o cálculo da expectativa
-! A divisão pelo risco planejado também expõe o stop desrespeitado.
+? Acerto de 62%, ganho médio de 43 pontos e perda média de 78. Qual o resultado médio?
+- Ganho de cerca de 27 pontos
+- Zero, porque o acerto alto compensa a perda
+* Perda de cerca de 3 pontos
+- Perda de 35 pontos
+! 0,62 × 43 − 0,38 × 78 = −2,98.
 ? Um método mediu 45% de acerto em 25 operações. O que concluir?
 - Que o acerto é 45%
 - Que o método perde
@@ -99,13 +99,13 @@
 * Praticamente não mudou
 - Ficou sempre positiva depois dos custos
 ! Ele juntou perdas pequenas em perdas grandes.
-? Começando com 3 contratos e dobrando a cada perda, quantos são na quarta tentativa?
-- 12
-- 9
-- 48
-* 24
-! 3, 6, 12 e 24.
-? Você mexeu no stop e a operação deu lucro. O que o plano do capítulo 9 manda?
+? Compra de 4 contratos de WIN a 131.000 e mais 4 a 131.300. O preço volta a 131.100 e tudo sai. Resultado sem custos?
+- Ganho de R$ 80
+- Zero, porque a primeira mão cobre a segunda
+- Perda de R$ 160
+* Perda de R$ 80
+! A primeira ganha 100 pontos e a segunda perde 200, com 4 contratos cada.
+? Você afastou o stop e a operação deu lucro. O que o plano do capítulo 9 manda?
 - Repetir, já que funcionou
 * Encerrar o dia e registrar o desvio
 - Dobrar a mão na próxima
@@ -122,7 +122,7 @@
 ? O efeito disposição é:
 * Vender cedo os ganhos e segurar as perdas
 - Comprar só o que está caindo
-- Operar depois de beber café
+- Trocar de método depois de três perdas
 - Aumentar a mão nos ganhos e reduzir nas perdas
 ! Termo de Shefrin e Statman.
 ? Qual frase é uma regra se-então?
@@ -143,12 +143,12 @@
 - O limite diário sobe
 * Para com dinheiro e volta ao simulador
 ! A volta exige revisão e 30 operações em simulador.
-? O que mostra que um plano está bem escrito?
-- Ter muitas páginas
-* Outra pessoa conseguir conferir se foi cumprido
-- Prever o que o mercado fará
-- Permitir avaliar a mão na hora
-! Regra que não se confere não é regra.
+? Um livro entrevista só operadores que ficaram ricos. Qual o cuidado ao copiar o que eles fizeram?
+- Nenhum, porque o resultado prova o método
+* Faltam os que fizeram igual e perderam
+- Copiar o tamanho das posições e ignorar o resto
+- Usar apenas os entrevistados com maior taxa de acerto
+! É o viés de sobrevivência.
 
 ## final | Prova final | O curso inteiro
 ? Qual é a primeira decisão antes de calcular a quantidade?
@@ -205,12 +205,12 @@
 * Anotar e esperar a próxima oportunidade do plano
 - Entrar com a mão dobrada
 ! Quem não entrou não perdeu.
-? Esperar o ativo voltar ao preço que você pagou é um exemplo de:
-- Diversificação
-* Ancoragem
-- Expectativa matemática
-- Stop móvel
-! O preço pago não muda o que o mercado fará.
+? Uma ação abre 16,7% abaixo no dia em que passa a valer uma bonificação de 1 nova para cada 5. O que aconteceu com quem tinha o papel?
+- Perdeu 16,7% do valor investido
+* Ficou com mais ações, de valor total parecido
+- Teve o stop garantido pela bolsa no preço antigo
+- Ganhou 20%, pela quantidade maior de ações
+! 1 − 5 ÷ 6 = 16,7%. O preço se ajusta à quantidade nova.
 ? No diário, qual campo precisa ser escrito antes do resultado?
 - O lucro do mês
 - A opinião sobre a notícia do dia
