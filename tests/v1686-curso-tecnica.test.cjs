@@ -19,7 +19,7 @@ test('casos reais conferem com o pregão da B3', () => {
   const toca = (p, de) => B3.BOVA11.find((x) => x[0] > de && x[2] >= p)[0]; assert.equal(toca(129.53, '20250409'), '20250423'); assert.equal(toca(135.39, '20250409'), '20250513'); assert.equal(toca(144.86, '20250409'), '20251027'); assert.equal(toca(147.09, '20250728'), '20251103'); assert.ok(toca(158.46, '20250728').startsWith('202512'));
   const i = (d) => B3.BOVA11.findIndex((x) => x[0] === d); assert.equal(i('20250704') - i('20250409'), 58); assert.equal(i('20250728') - i('20250704'), 16);
 });
-// v1690: bonificação não é queda. Preço antes da data ex dividido pelo fator, volume multiplicado (GGBR4 1 para 5; ITUB4 10% e 3%).
+// v1691: bonificação não é queda. Preço antes da data ex dividido pelo fator, volume multiplicado (GGBR4 1 para 5; ITUB4 10% e 3%).
 const BONUS = { GGBR4: [['20240418', 1.2]], ITUB4: [['20250318', 1.1], ['20251226', 1.03]] };
 const ajusta = (t, v) => v.map((x) => { const f = (BONUS[t] || []).reduce((a, [d, k]) => (x[0] < d ? a * k : a), 1); return [x[0], x[1] / f, x[2] / f, x[3] / f, x[4] / f, x[5] * f]; });
 test('estatísticas citadas no curso refeitas a partir dos pregões', () => {

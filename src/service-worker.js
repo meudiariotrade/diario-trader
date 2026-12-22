@@ -145,6 +145,8 @@ self.addEventListener('fetch',event=>{
    const cache=await caches.open(C),offline=await cache.match(isTerminal?'terminal.html':'index.html');
    try{
     const response=await fetch(new Request(event.request,{cache:'no-cache'}));
+    // v1690: abrir um arquivo (PDF de curso) não pode cair na página do app sem estilo.
+    if(response.ok && !/text\/html/i.test(response.headers.get('content-type')||''))return response;
     if(response.ok && /text\/html/i.test(response.headers.get('content-type')||'')){
      // Só entrega HTML online compatível com os bundles da versão instalada.
      const html=await response.clone().text();
@@ -154,6 +156,10 @@ self.addEventListener('fetch',event=>{
      if(ok)return response;
     }
    }catch{}
+   if(/\.pdf$/i.test(path)){
+    const arq=await cache.match(new URL(path,scope).href,{ignoreSearch:true});if(arq)return arq;
+    return new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF indisponível</title><body style="font:17px/1.5 system-ui,sans-serif;padding:32px 24px"><p>Sem internet para abrir o PDF agora.</p><p><a href="'+scope.pathname+'" style="display:inline-block;padding:12px 18px;border-radius:12px;border:1px solid #999;color:inherit;text-decoration:none">Voltar ao Diário de Trader</a></p></body></html>',{headers:{'content-type':'text/html; charset=utf-8'}});
+   }
    return offline||fetch(event.request);
   })());return;
  }

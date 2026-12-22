@@ -168,11 +168,11 @@
   const barra = (f, t) => '<div class="cu-barra" role="img" aria-label="' + f + ' de ' + t + ' capítulos concluídos"><i style="width:' + Math.round((f / t) * 100) + '%"></i></div>';
   /** Índice: módulos com os capítulos e as provas. */
   function indice(trilha, feitas = {}, aula = () => null) {
-    const id = daTrilha(trilha), c = CURSOS[id]; if (!c) return ''; css();
+    const id = daTrilha(trilha), c = CURSOS[id]; if (!c) return ''; css(); setTimeout(() => prepararPdf(id), 0);
     const n = notas(dono())[id] || {}, t = c.caps.length, f = c.caps.filter((k) => feitas[k]).length, u = ultimos()[id], prox = u && c.caps.includes(u) && !feitas[u] ? u : c.caps.find((k) => !feitas[k]) || c.caps[0], pn = c.caps.indexOf(prox) + 1, nome = (k) => aula(k)?.titulo || k;
     const nota = (p) => (n[p] >= MINIMO ? '<em class="cu-ok">' + IC.ok + n[p] + '%</em>' : n[p] !== undefined ? '<em>' + n[p] + '%, refazer</em>' : '<em>Fazer</em>');
     const prova = (p, i, titulo) => '<li><button type="button" class="cu-linha cu-pv" data-ac-aula="' + c.caps[i - 1] + '" data-curso-prova="' + p + '"><span class="cu-n">' + IC.prova + '</span><span class="cu-t"><b>' + titulo + '</b></span>' + nota(p) + '</button></li>';
-    return '<div class="cu"><button type="button" class="cu-volta" data-dt397-view="aul">' + IC.volta + 'Todos os cursos</button><header class="cu-topo"><h2>' + esc(c.nome) + '</h2><p>Curso completo, ' + esc(c.sub) + '.</p>' + barra(f, t) + '<p class="cu-meta">' + f + ' de ' + t + ' capítulos concluídos' + (n.final >= MINIMO ? ' · prova final ' + n.final + '%' : '') + '</p><div class="cu-acoes"><button type="button" class="cu-ir" data-ac-aula="' + prox + '">' + (f || u ? 'Continuar' : 'Começar') + ' no capítulo ' + pn + '</button><a class="cu-pdf" href="' + c.pdf + '" target="_blank" rel="noopener">Abrir em PDF</a></div></header>' +
+    return '<div class="cu"><button type="button" class="cu-volta" data-dt397-view="aul">' + IC.volta + 'Todos os cursos</button><header class="cu-topo"><h2>' + esc(c.nome) + '</h2><p>Curso completo, ' + esc(c.sub) + '.</p>' + barra(f, t) + '<p class="cu-meta">' + f + ' de ' + t + ' capítulos concluídos' + (n.final >= MINIMO ? ' · prova final ' + n.final + '%' : '') + '</p><div class="cu-acoes"><button type="button" class="cu-ir" data-ac-aula="' + prox + '">' + (f || u ? 'Continuar' : 'Começar') + ' no capítulo ' + pn + '</button><a class="cu-pdf" href="' + c.pdf + '" target="_blank" rel="noopener" data-curso-pdf="' + id + '">Abrir em PDF</a></div></header>' +
       c.mods.map((m, j) => { const i0 = j ? fimMod(t, j - 1) : 0, i1 = fimMod(t, j); return '<section class="cu-mod"><h3><small>Módulo ' + (j + 1) + '</small>' + esc(m) + '</h3><ol>' + c.caps.slice(i0, i1).map((k, q) => { const i = i0 + q + 1, ok = !!feitas[k]; return '<li><button type="button" class="cu-linha' + (ok ? ' ok' : '') + (k === prox ? ' aqui' : '') + '" data-ac-aula="' + k + '"' + (k === prox ? ' aria-current="step"' : '') + '><span class="cu-n">' + (ok ? IC.ok : i) + '</span><span class="cu-t"><small>Capítulo ' + i + '</small><b>' + esc(nome(k)) + '</b></span><em>' + (ok ? 'Concluído' : k === prox ? (f || u ? 'Você está aqui' : 'Comece aqui') : '') + '</em></button></li>'; }).join('') + prova('m' + (j + 1), i1, 'Prova do módulo ' + (j + 1)) + '</ol></section>'; }).join('') +
       '<section class="cu-mod"><h3><small>Para concluir</small>Prova final</h3><ol>' + prova('final', t, 'Prova final do curso') + '</ol></section></div>';
   }
@@ -188,6 +188,29 @@
   function noTopo(prova) {
     const r = w.document?.querySelector('.cu-raiz'); if (!r) return; r.style.scrollMarginTop = '96px'; r.scrollIntoView({ block: 'start' });
     if (!prova) return; const id = r.querySelector('[data-curso-cap]')?.dataset.cursoCap; if (id) carregar(tem(id)).then(() => setTimeout(() => { const p = w.document.querySelector('.cu-raiz [data-prova="' + prova + '"]'); if (p) { p.style.scrollMarginTop = '96px'; p.scrollIntoView({ block: 'start' }); } }, 60), () => {});
+  }
+  /* v1690: no app instalado (iPhone), abrir o PDF dentro do app prendia a pessoa numa tela sem saída.
+     Lá o PDF vai para a folha de compartilhar do aparelho (abrir no Livros, salvar em Arquivos); no navegador, abre numa aba nova. */
+  const PDF = {};
+  const instalado = () => { try { return !!(w.navigator?.standalone || w.matchMedia?.('(display-mode: standalone)').matches); } catch { return false; } };
+  const nomePdf = (c) => (c.pdf.split('/').pop() || 'curso.pdf');
+  function prepararPdf(id) {
+    const c = CURSOS[id]; if (!c || !instalado() || PDF[id] || typeof w.fetch !== 'function') return PDF[id];
+    PDF[id] = w.fetch(c.pdf).then((r) => { if (!r.ok || /text\/html/i.test(r.headers.get('content-type') || '')) throw Error('pdf'); return r.blob(); }).then((b) => new w.File([b], nomePdf(c), { type: 'application/pdf' })).catch((e) => { delete PDF[id]; throw e; });
+    PDF[id].catch(() => {});
+    return PDF[id];
+  }
+  async function abrirPdf(id, botao) {
+    const c = CURSOS[id]; if (!c) return;
+    const aviso = (t) => { const p = botao.closest('.cu-acoes'); if (!p) return; let n = p.querySelector('.cu-pdf-aviso'); if (!n) { n = w.document.createElement('p'); n.className = 'cu-pdf-aviso cu-meta'; n.setAttribute('role', 'status'); p.appendChild(n); } n.textContent = t; };
+    try {
+      const f = await prepararPdf(id);
+      if (f && w.navigator.canShare?.({ files: [f] })) { await w.navigator.share({ files: [f], title: c.nome }); return; }
+      throw Error('sem compartilhar');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      aviso('Não consegui abrir o PDF aqui. Toque em Abrir em PDF de novo; se continuar, abra o app pelo navegador.');
+    }
   }
   function css() {
     if (!w.document || w.document.getElementById('cg1686')) return; const s = w.document.createElement('style'); s.id = 'cg1686'; s.textContent = ESTILO; w.document.head.appendChild(s); w.DiarioAcademiaCapitulos?.css?.();
@@ -219,6 +242,7 @@ html:root:root:root body #app#app .cu-raiz .cu .cu-ferr .ca-chips{flex-wrap:wrap
 @media(max-width:600px){html:root:root:root body #app#app .cu-raiz .cu .cu-topo h2{font-size:25px!important}html:root:root:root body #app#app .cu-raiz .cu .cu-linha{grid-template-columns:36px minmax(0,1fr);gap:12px;padding:12px!important}html:root:root:root body #app#app .cu-raiz .cu .cu-linha em{grid-column:2;margin-top:-8px}html:root:root:root body #app#app .cu-raiz .cu .cu-n{width:36px;height:36px}html:root:root:root body #app#app .cu-raiz .cu .cu-acoes>*{flex:1 1 100%!important;width:100%!important;justify-content:center}}
 `;
   if (w.document) {
+    w.document.addEventListener('click', (e) => { const p = e.target.closest?.('[data-curso-pdf]'); if (!p || !instalado()) return; e.preventDefault(); abrirPdf(p.dataset.cursoPdf, p); });
     w.document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-prova-abrir],[data-curso-tentar],[data-curso-sec]'); if (!b) return; if (b.dataset.cursoSec) { const h = b.closest('.cg-cap')?.querySelector('[data-sec="' + b.dataset.cursoSec + '"] h3'); if (h) { b.closest('details').open = false; h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); } return; } if (b.dataset.cursoTentar) { const id = b.dataset.cursoTentar; pedir(tem(id), id); return; } e.preventDefault(); abrirProva(b.closest('[data-prova]')); });
     w.document.addEventListener('submit', (e) => { if (e.target.closest?.('[data-prova]')) { e.preventDefault(); enviarProva(e.target); } });
   }

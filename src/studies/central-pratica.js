@@ -394,7 +394,7 @@ function vistaEstudio(){
   '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+(ST.modo==='publicacao'?' Criar publicação':' Criar material')+'</button>'+
   '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
  else if(ST.secao==='editorial'){if(!ST.indice&&!ST.carregando)setTimeout(()=>carregarIndice().then(()=>repinta()).catch(()=>{}),0);corpo=w.DiarioCentralEditorial?.painel(owner(),ST.editorial,ST.indice?.itens||[])||'<p>Central Editorial indisponível.</p>'}
- else if(ST.secao==='academia')corpo=(ST.academia.aula&&!w.DiarioCursos?.tem(ST.academia.aula)?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
+ else if(ST.secao==='academia')corpo=(ST.academia.aula&&!emCurso()&&!w.DiarioCursos?.tem(ST.academia.aula)?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),emCurso()?Object.assign({},ST.academia,{daAula:true}):ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
  else if(ST.secao==='livros'){
   if(!ST.obras&&!ST.carregando)setTimeout(()=>carregarObras(),0);
   corpo='<p class="ca-nota">As aulas usam somente os trechos que você importou no Cérebro IA. Cadastre o sumário de cada livro (um capítulo por linha) para gerar uma aula por capítulo. Nada é inventado; se faltar material, a aula diz o que não cobre.</p>'+
@@ -414,7 +414,8 @@ function vistaEstudio(){
    '<div class="ca-card"><small>LINKS COMPARTILHADOS</small>'+(ST.links?ST.links.length?'<div class="cp-lista">'+ST.links.map(l=>'<div class="cp-item"><div><b>'+esc(l.titulo||'Material')+'</b><span class="cp-meta">'+esc((l.criado||'').slice(0,10).split('-').reverse().join('/'))+'</span></div><button type="button" data-cp-copiar="'+esc(l.id)+'">Copiar link</button><button type="button" data-cp-revogar="'+esc(l.id)+'">Revogar</button></div>').join('')+'</div>':'<p class="ca-nota">Nenhum link ativo.</p>':'<button type="button" data-cp-links="1">Ver links ativos</button>')+'</div>';
  }
  /* v1686: curso aberto = só o curso na tela, sem o cabeçalho do Estúdio. */
- if(ST.secao==='academia'&&w.DiarioCursos?.daTrilha(ST.academia.trilha))return '<div class="ca-root de-editorial cu-raiz" role="region" aria-label="Curso"><div class="ca-corpo">'+corpo+'</div></div>';
+ if(ST.secao==='academia'&&emCurso()){try{w.localStorage.setItem(CURSO_ABERTO,JSON.stringify({trilha:ST.academia.trilha,aula:ST.academia.aula||null}))}catch(_){}}
+ if(ST.secao==='academia'&&(emCurso()||w.DiarioCursos?.daTrilha(ST.academia.trilha)))return '<div class="ca-root de-editorial cu-raiz" role="region" aria-label="Curso"><div class="ca-corpo">'+corpo+'</div></div>';
  return '<div class="ca-root de-editorial" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Estúdio de conhecimento</div><p>Aprenda, organize suas pautas e transforme conhecimento em publicações. Crie materiais a partir de temas, livros ou acontecimentos do mercado.</p></div>'+
   '<div class="ca-chips de-secoes" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
 }
@@ -433,12 +434,18 @@ async function carregarObras(){
  ST.carregando='';repinta()}
 
 /* ---------- integração ---------- */
-const esv=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'?ESV:''}catch(_){return ''}};
+// v1690: a vista "curso" (curso aberto dentro de Aulas) funciona como o Estúdio por baixo.
+const esv=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'?(ESV==='curso'?'estd':ESV):''}catch(_){return ''}};
+const emCurso=()=>{try{return typeof tab!=='undefined'&&tab==='estudos'&&typeof ESV!=='undefined'&&ESV==='curso'}catch(_){return false}};
+const CURSO_ABERTO='diario-curso-aberto-v1690';
 function repinta(){if(esv()==='econ')return K().repinta();const raiz=d.querySelector('.ca-root');if(!raiz||esv()!=='estd'){try{if(typeof render==='function')render()}catch(_){}return}
  if(w.DiarioIdentidadeEditorial)return w.DiarioIdentidadeEditorial.repor(raiz,vistaEstudio(),()=>K().ligarMapa());
  const y=w.scrollY,tmp=d.createElement('div');tmp.innerHTML=vistaEstudio();raiz.replaceWith(tmp.firstElementChild);K().ligarMapa();try{w.scrollTo(0,y)}catch(_){}}
 const original=typeof vEstudos==='function'?vEstudos:null;
-if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,arguments);setTimeout(()=>K()&&K().ligarMapa(),0);return '<h1>Estudos</h1>'+vistaEstudio()}}
+if(original){vEstudos=function(){if(esv()!=='estd')return original.apply(this,arguments);
+ // v1690: curso aberto em Aulas. Sem curso na memória (app reaberto), volta o que estava aberto; se nada, a lista de Aulas.
+ if(emCurso()&&!(ST.secao==='academia'&&ST.academia&&ST.academia.trilha&&ST.academia.trilha!=='todos')){let u=null;try{u=JSON.parse(w.localStorage.getItem(CURSO_ABERTO)||'null')}catch(_){}
+  if(u&&u.trilha){ST.material=null;ST.secao='academia';ST.academia={trilha:u.trilha,aula:u.aula||null}}else{ESV='aul';return original.apply(this,arguments)}}setTimeout(()=>K()&&K().ligarMapa(),0);return '<h1>Estudos</h1>'+vistaEstudio()}}
 async function executar(params,voltar,pautaId){
  const titular=owner();
  ST.erro='';ST.carregando='Preparando o material… isso leva até um minuto na primeira vez.';repinta();
@@ -488,8 +495,10 @@ d.addEventListener('click',async e=>{
  try{
   if(!pub&&esv()==='estd'&&ST.secao==='academia'&&!ST.material&&w.DiarioAcademiaMercado){
    const A=w.DiarioAcademiaMercado;
-   if(ds.acTrilha){ST.academia.trilha=ds.acTrilha;ST.academia.aula=null;rp();return}
-   if(ds.acAula){const a=A.get(ds.acAula);if(a){ST.academia.aula=a.id;ST.academia.trilha=a.trilha;rp();if(w.DiarioCursos?.tem(a.id))w.DiarioCursos.noTopo(ds.cursoProva)}return}
+   // v1690: curso aberto pelo Estúdio passa para Aulas, o mesmo lugar do cartão do curso.
+   const praAulas=()=>{if(emCurso()||typeof ESV==='undefined')return false;ESV='curso';try{if(typeof render==='function')render();w.scrollTo(0,0)}catch(_){}return true};
+   if(ds.acTrilha){ST.academia.trilha=ds.acTrilha;ST.academia.aula=null;if(ds.acTrilha!=='todos'&&praAulas())return;rp();return}
+   if(ds.acAula){const a=A.get(ds.acAula);if(a){ST.academia.aula=a.id;ST.academia.trilha=a.trilha;if(praAulas()){if(w.DiarioCursos?.tem(a.id))w.DiarioCursos.noTopo(ds.cursoProva);return}rp();if(w.DiarioCursos?.tem(a.id))w.DiarioCursos.noTopo(ds.cursoProva)}return}
    if(ds.acVoltar){const cu=w.DiarioCursos?.tem(ST.academia.aula);ST.academia.aula=null;rp();if(cu)w.DiarioCursos.noTopo();return}
    if(ds.acConcluir){if(!A.marcar(owner(),ds.acConcluir))ST.erro='Não foi possível guardar o progresso neste aparelho.';rp();return}
    if(ds.acProfessor||ds.acCard||ds.acColecao||ds.acGrafico){

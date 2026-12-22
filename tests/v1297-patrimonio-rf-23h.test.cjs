@@ -130,7 +130,7 @@ test('v1297: motor técnico recebe o OBV e nunca diz "JSON" ao leitor', async ()
   assert.match(ps.excecao_regime.justificativa, /não calculada para este ativo/);
 });
 
-test('v1690: LCI/LCA nova paga 5% de IR a partir de 2027; a emitida antes segue isenta (Lei 15.588/2026)', () => {
+test('v1691: LCI/LCA nova paga 5% de IR a partir de 2027; a emitida antes segue isenta (Lei 15.588/2026)', () => {
   const cdi = [[Date.UTC(2015, 0, 1) / 1000, 12]];
   const faz = (hojeIso) => T.backtestRendaFixa({ valor: 10000, janelaMeses: 12, produto: 'lci', pctCdi: 90, cdi, ipca: [], hojeIso });
   assert.equal(faz('2027-12-15').aliquotaIr, 0, 'aplicada em 15/12/2026');
