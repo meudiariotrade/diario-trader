@@ -1,0 +1,45 @@
+'use strict';
+/* Gráficos do curso Fundamentalista e Valuation. Dados reais (fonte CVM, B3 ou Tesouro) conferidos em confere.cjs; o resto é exemplo. */
+const A5 = ['2021', '2022', '2023', '2024', '2025'], A10 = ['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025'];
+const bar = (t, x, s, o) => ({ tipo: 'barras', t, x, s, zero: 1, ...o }), lin = (t, x, s, o) => ({ tipo: 'linhas', t, x, s, ...o });
+module.exports = {
+  'weg-ativo': bar('WEG: clientes e estoques pesam mais que as fábricas', ['Caixa', 'Clientes', 'Estoques', 'Imobilizado', 'Outros'], [['31/12/2025', [7.28, 7.84, 9.91, 11.51, 6.11]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'weg-pl': bar('WEG: o patrimônio caiu em 2025 apesar do lucro', A5, [['Lucro', [3.66, 4.27, 5.87, 6.32, 6.78]], ['Patrimônio', [14.01, 15.25, 17.85, 23.13, 18.55]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'weg-receita-lucro': lin('WEG: receita e lucro subiram nos cinco anos', A5, [['Receita', [23.56, 29.9, 32.5, 37.99, 40.8]], ['Lucro', [3.66, 4.27, 5.87, 6.32, 6.78]]], { un: 'R$ bi', fonte: 'CVM', zero: 1 }),
+  'ponte-caixa': bar('Lucro de 50, caixa de 28: o giro ficou com o resto', ['Lucro', 'Deprec.', 'Clientes', 'Estoques', 'Fornec.', 'FCO'], [['Exemplo', [50, 12, -25, -18, 9, 28]]], { un: 'R$ mi' }),
+  'weg-lucro-caixa': bar('WEG: o caixa ficou atrás do lucro em 2021 e passou em 2023', A5, [['Lucro', [3.66, 4.27, 5.87, 6.32, 6.78]], ['Caixa oper.', [0.94, 2.98, 7.02, 7.25, 6.45]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'ggbr-caixa': lin('Gerdau: lucro caiu, capex subiu e o caixa demorou a ceder', A5, [['Lucro', [15.56, 11.48, 7.54, 4.6, 1.42]], ['Caixa oper.', [12.52, 11.15, 11.14, 11.38, 7.99]], ['Capex', [3.19, 4.48, 5.34, 5.95, 6.85]]], { un: 'R$ bi', fonte: 'CVM', zero: 1 }),
+  'margens-comparadas': lin('Margem líquida: três negócios, três padrões', A5, [['WEG', [15.5, 14.3, 18.1, 16.6, 16.6]], ['Gerdau', [19.9, 13.9, 10.9, 6.9, 2.0]], ['Raia Drog.', [3.2, 3.5, 3.2, 3.1, 2.9]]], { un: '%', fonte: 'CVM', zero: 1 }),
+  'ggbr-margens': bar('Gerdau: a margem operacional foi de negativa a 27% e voltou', A10, [['Margem EBIT', [-4.3, 3.0, 8.8, 8.0, 11.9, 26.8, 21.5, 15.2, 11.2, 5.4]]], { un: '%', fonte: 'CVM' }),
+  'weg-ncg': bar('WEG: o dinheiro preso no giro cresceu com a receita', A5, [['Clientes', [4.32, 5.61, 6.07, 7.39, 7.84]], ['Estoques', [6.5, 7.64, 7.12, 9.9, 9.91]], ['Fornecedores', [2.12, 2.04, 2.19, 3.78, 2.79]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'ciclo-didatico': bar('O ciclo de caixa é o que sobra depois do prazo do fornecedor', ['Estocar', 'Receber', 'Pagar', 'Ciclo'], [['Exemplo', [60, 45, -40, 65]]], { un: 'dias' }),
+  'ciclo-comparado': bar('Do atacado à indústria, o giro muda de tamanho e de sinal', ['WEG', 'Gerdau', 'Magalu', 'Assaí'], [['2025', [133.8, 75.9, 12.2, -8.8]]], { un: 'dias', fonte: 'CVM' }),
+  'ggbr-divida': bar('Gerdau: a dívida caiu, e o índice depende do EBITDA', A10, [['Dív. líquida', [14.5, 13.13, 11.56, 9.76, 9.86, 7.25, 7.17, 5.55, 5.36, 7.81]], ['EBITDA', [0.9, 3.19, 5.94, 5.26, 7.69, 23.68, 20.62, 13.5, 10.61, 7.42]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'alavancagem-comparada': bar('Dívida líquida sobre EBITDA em 2025', ['WEG', 'Gerdau', 'Suzano', 'Taesa'], [['Vezes', [-0.3, 1.05, 3.18, 3.66]]], { un: 'x', fonte: 'CVM' }),
+  'alavanca': bar('A dívida aumenta a distância entre o ano bom e o ruim', ['Ano bom', 'Ano ruim'], [['Sem dívida', [16.5, 5.3]], ['Com dívida', [23.8, 1.3]]], { un: '%' }),
+  'ggbr-trimestres': bar('Gerdau: a receita quase não mudou, o resultado sim', ['1T25', '2T25', '3T25', '4T25', '1T26', '2T26', '3T26'], [['Lucro', [0.76, 0.86, 1.09, -1.29, 1.01, 1.47, 1.56]], ['EBIT', [1.39, 1.49, 1.66, -0.79, 1.83, 2.33, 2.72]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'conversao': bar('Quanto do lucro de cinco anos virou caixa operacional', ['WEG', 'Ambev', 'Raia Drog.'], [['2021 a 2025', [92, 161, 190]]], { un: '%', fonte: 'CVM', n: [[100, '100%']] }),
+  'recebiveis': lin('Sinal de alerta: clientes disparam e a receita não', ['Ano 1', 'Ano 2', 'Ano 3'], [['Receita', [100, 110, 121.3]], ['Clientes', [100, 113.6, 169.1]]], { un: 'ano 1 = 100' }),
+  'preco-valor': lin('O preço pode passar muito tempo longe do valor estimado', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], [['Preço', [34, 29, 26, 33, 41, 49, 45, 38, 42, 47]], ['Valor', [36, 37, 38, 39, 40, 41, 42, 43, 44, 45]]], { un: 'R$' }),
+  'valor-presente': lin('R$ 100 no futuro valem menos quanto maior a taxa', ['0', '2', '4', '6', '8', '10'], [['A 7%', [100, 87.34, 76.29, 66.63, 58.2, 50.83]], ['A 12%', [100, 79.72, 63.55, 50.66, 40.39, 32.2]]], { un: 'R$', zero: 1 }),
+  'ntnb': lin('Tesouro IPCA+ em 18/12/2026: juro real por vencimento', ['2029', '2032', '2035', '2040', '2045', '2050'], [['Juro real', [7.02, 7.47, 7.42, 7.09, 7.1, 7.11]]], { un: '%', fonte: 'Tesouro' }),
+  'dcf-fluxos': bar('O fluxo cresce, mas vale menos quanto mais longe', ['Ano 1', 'Ano 2', 'Ano 3', 'Ano 4', 'Ano 5'], [['FCFF', [87.1, 95.8, 105.4, 116, 127.6]], ['Valor hoje', [76.4, 73.7, 71.2, 68.7, 66.2]]], { un: 'R$ mi' }),
+  'dcf-terminal': bar('Sete de cada dez reais vêm do valor terminal', ['5 anos', 'Terminal', 'Total'], [['Valor hoje', [356, 930, 1287]]], { un: 'R$ mi' }),
+  'multiplos-hoje': bar('Múltiplos em 21/12/2026, lucro de doze meses', ['P/L WEG', 'P/L Gerdau'], [['Vezes', [29.9, 17.5]]], { un: 'x', fonte: 'CVM e B3' }),
+  'pl-justo': lin('O P/L justo sobe com o crescimento e cai com o risco', ['4%', '6%', '8%', '10%', '12%'], [['Ke 16%', [4.33, 5.3, 6.75, 9.17, 14]], ['Ke 18%', [3.71, 4.42, 5.4, 6.88, 9.33]]], { un: 'x' }),
+  'pl-historico': bar('Gerdau: o P/L saltou porque o lucro caiu', ['2024', '2025', '12/2026'], [['WEG', [35, 30, 29.9]], ['Gerdau', [8.1, 28.4, 17.5]]], { un: 'x', fonte: 'CVM e B3' }),
+  'roe-financeiras': lin('Retorno sobre o patrimônio de banco e de holding de seguros', A5, [['Itaú', [17.3, 17.3, 17.0, 19.0, 21.3]], ['BB Seguridade', [54.0, 79.6, 81.0, 89.8, 86.8]]], { un: '%', fonte: 'CVM', zero: 1 }),
+  'pvp-justo': lin('P/VP justo: só passa de 1 quando o ROE supera o Ke', ['ROE 11%', '14%', '17%', '20%', '23%'], [['Ke 17%', [0.33, 0.67, 1, 1.33, 1.67]], ['Ke 14%', [0.5, 1, 1.5, 2, 2.5]]], { un: 'x', zero: 1, n: [[1, '1 vez']] }),
+  'ggbr-ciclo': lin('Gerdau: um ano não representa o ciclo', A10, [['Margem EBIT', [-4.3, 3.0, 8.8, 8.0, 11.9, 26.8, 21.5, 15.2, 11.2, 5.4]], ['Média', [10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7]]], { un: '%', fonte: 'CVM' }),
+  'sens-wacc': lin('O mesmo fluxo vale de 1.000 a 1.667 conforme a premissa', ['g 4%', 'g 5%', 'g 6%'], [['WACC 12%', [1250, 1429, 1667]], ['WACC 13%', [1111, 1250, 1429]], ['WACC 14%', [1000, 1111, 1250]]], { un: 'R$ mi' }),
+  'cenarios': bar('Três histórias, três preços, um esperado', ['Ruim', 'Base', 'Bom', 'Esperado'], [['Preço', [9, 16, 24, 15.5]]], { un: 'R$' }),
+  'dividendos': lin('Dividendo pago por ação: a janela muda o preço teto', A5, [['WEG', [0.39, 0.45, 0.55, 0.7, 1.28]], ['Gerdau', [3.13, 3.54, 1.53, 0.81, 0.65]]], { un: 'R$', fonte: 'CVM', zero: 1 }),
+  'weg-dez-anos': lin('WEG: dez anos de receita e lucro em alta', A10, [['Receita', [9.37, 9.52, 11.97, 13.35, 17.47, 23.56, 29.9, 32.5, 37.99, 40.8]], ['Lucro', [1.13, 1.14, 1.34, 1.63, 2.4, 3.66, 4.27, 5.87, 6.32, 6.78]]], { un: 'R$ bi', fonte: 'CVM', zero: 1 }),
+  'weg-roic': bar('WEG: retorno sobre o capital com alíquota de 34%', A5, [['ROIC', [21.8, 24.3, 31.3, 27.1, 33.3]]], { un: '%', fonte: 'CVM' }),
+  'weg-cenarios': bar('Nenhum dos três cenários alcança o preço de 21/12/2026', ['Ruim', 'Base', 'Bom'], [['Estimado', [20.38, 25.2, 39.62]]], { un: 'R$', n: [[47.64, 'Preço atual']] }),
+  'weg-exigido': lin('WEG: o preço atual pede perto de 23% ao ano por dez anos', ['16%', '18%', '20%', '22%', '24%'], [['Estimado', [31.48, 35.29, 39.62, 44.55, 50.13]]], { un: 'R$', n: [[47.64, 'Preço atual']] }),
+  'ggbr-faixa': bar('Gerdau: a margem escolhida decide o resultado', ['Margem 8%', '10,7%', '14%'], [['WACC 12%', [13.63, 19.63, 26.79]], ['WACC 14%', [9.73, 14.4, 19.97]]], { un: 'R$', n: [[24.49, 'Preço atual']] }),
+  'lucros-comparados': lin('Lucro em dez anos: tendência na WEG, ciclo na Gerdau', A10, [['WEG', [1.13, 1.14, 1.34, 1.63, 2.4, 3.66, 4.27, 5.87, 6.32, 6.78]], ['Gerdau', [-2.89, -0.34, 2.33, 1.22, 2.39, 15.56, 11.48, 7.54, 4.6, 1.42]]], { un: 'R$ bi', fonte: 'CVM', zero: 1 }),
+};
+
+for (const k of ['weg-cenarios', 'weg-exigido', 'ggbr-faixa']) module.exports[k].nota = 'Estimativa com as premissas do texto. Não é recomendação';

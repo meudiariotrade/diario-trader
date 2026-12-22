@@ -92,7 +92,7 @@ function build() {
     fs.copyFileSync(path.join(root, file), path.join(output, file));
   }
   fs.writeFileSync(path.join(output, '.nojekyll'), '');
-  const critical = ['src/studies/cursos/tecnica.json', 'src/studies/cursos/analise-tecnica.pdf', 'index.html', 'sw.js', 'nucleo-v560.js', 'camadas-v560.js', 'estilo-v560.css', 'capa-v560.js', 'navegacao-simples.js','terminal-inicio.js','terminal-comandos.js','projeto-2027.js','aulas-recuperacao.js','version.js','sync-recovery.js','chunks.js','pdf-documentos.js'];
+  const critical = [...Object.values(require('../src/studies/curso-leitor-v1686.js').CURSOS).flatMap(c => [c.arq, c.pdf]).map(f => f.replace('./', '')), 'index.html', 'sw.js', 'nucleo-v560.js', 'camadas-v560.js', 'estilo-v560.css', 'capa-v560.js', 'navegacao-simples.js','terminal-inicio.js','terminal-comandos.js','projeto-2027.js','aulas-recuperacao.js','version.js','sync-recovery.js','chunks.js','pdf-documentos.js'];
   const hashes = Object.fromEntries(critical.map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(output, file))).digest('hex')]));
   const release = JSON.parse(fs.readFileSync(path.join(root,'release.config.json'),'utf8'));
   fs.writeFileSync(path.join(output, 'publicacao.json'), JSON.stringify({ version:release.version, base:release.base, commit: process.env.GITHUB_SHA || null, files: hashes }));

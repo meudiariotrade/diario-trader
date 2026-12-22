@@ -1,0 +1,225 @@
+## m1 | Prova do módulo 1 | Instrumentos, livro e ordens (capítulos 1 a 3)
+? O que é o Ibovespa?
+- Um fundo que você compra pela corretora
+* Uma carteira teórica, medida em pontos
+- Um contrato com vencimento em meses pares
+- Uma ação das maiores empresas
+! O índice é uma conta. Para negociar, use futuro, ETF ou opção.
+? Quanto controlam 2 contratos de WIN a 160.000 pontos?
+- R$ 32.000
+- R$ 320.000
+- R$ 16.000
+* R$ 64.000
+! 160.000 × 0,20 × 2 = R$ 64.000.
+? Melhor compra 39,98 e melhor venda 40,00. Quanto custa a ida e volta a mercado em 1.000 ações, sem o preço mexer?
+* R$ 20
+- R$ 2
+- R$ 40
+- R$ 200
+! Spread de 0,02 vezes 1.000 ações.
+? Um negócio sai no preço da melhor venda. Quem agrediu?
+- O vendedor
+- Ninguém, foi um leilão
+* O comprador
+- O formador de mercado, sempre
+! Quem aceitou o preço que estava esperando foi o comprador.
+? Disparo em 24,00 e limite em 23,90. O ativo abre a 23,50. O que ocorre?
+- Sai a 23,90
+* A ordem dispara e fica pendente
+- A ordem é cancelada
+- Sai a 24,00
+! Ninguém paga 23,90 ou mais, então a venda limitada fica no livro.
+? Qual é a derrapagem de 1,5 ponto em 5 contratos de WDO?
+- R$ 7,50
+- R$ 15
+- R$ 37,50
+* R$ 75
+! 1,5 × 10 × 5 = R$ 75.
+
+## m2 | Prova do módulo 2 | Leilões e futuros (capítulos 4 e 5)
+? No leilão, qual preço vira o preço teórico?
+- A média das ofertas
+- O último negócio antes da parada
+* O que permite negociar a maior quantidade
+- O mais alto ofertado
+! A bolsa busca o maior volume casado e aplica desempates.
+? Pela regra publicada, o primeiro circuit breaker dispara com queda de:
+* 10%, com parada de 30 minutos
+- 15%, com parada de 1 hora
+- 8%, com parada de 15 minutos
+- 20%, sem prazo definido
+! Os estágios seguintes são 15% e 20%.
+? O Ibovespa não desconta dividendos no preço justo do futuro porque:
+- os dividendos não existem no Brasil
+- o futuro não tem vencimento
+- a B3 os paga ao vendido
+* ele reinveste os proventos na carteira
+! É um índice de retorno total.
+? Índice a 160.000, futuro justo a 163.051. Se o futuro está a 162.500, ele está:
+- com prêmio de 2.500 pontos
+* 551 pontos abaixo do justo
+- no preço justo
+- 551 pontos acima do justo
+! 163.051 − 162.500 = 551. O desvio se mede contra o justo.
+? Compra de 3 WIN a 160.000 e ajuste a 159.200. Qual é o fluxo do dia?
+- Recebe R$ 480
+- Paga R$ 160
+* Paga R$ 480
+- Nada até vender
+! 800 × 0,20 × 3 = R$ 480.
+? A margem de garantia de um futuro é:
+* um colchão que não limita a perda
+- o máximo que se pode perder
+- uma taxa que a B3 não devolve
+- o valor cheio do contrato
+! A perda pode passar da garantia e a diferença é cobrada.
+
+## m3 | Prova do módulo 3 | Índice, dólar e juros (capítulos 6 a 8)
+? Uma ação com peso de 10% sobe 5% e o resto fica parado. O índice sobe:
+- 5%
+- 10%
+- 0,05%
+* 0,5%
+! Peso vezes variação: 0,10 × 5%.
+? Em que meses vence o mini índice?
+* Nos meses pares
+- Em todos os meses
+- Só em março, junho, setembro e dezembro
+- Nos meses ímpares
+! Vence na quarta-feira mais próxima do dia 15 dos meses pares.
+? Quanto vale 1 ponto de WDO em um contrato?
+- R$ 0,20
+- R$ 1,00
+* R$ 10
+- R$ 50
+! O contrato é de US$ 10.000 e cotado por US$ 1.000.
+? A distância entre o dólar futuro justo e o à vista vem principalmente:
+- da previsão do Banco Central
+* da diferença entre o juro em reais e o cupom cambial
+- da corretagem do contrato
+- da PTAX do mês anterior
+! É o custo de trocar a data.
+? A taxa de um DI sobe. O que acontece?
+- O PU sobe e quem comprou taxa perde
+- O PU não muda até o vencimento
+- O vencimento é antecipado
+* O PU cai e quem comprou taxa ganha
+! Comprar taxa equivale a vender PU.
+? Taxa de 12% e 252 dias úteis. Qual é o PU aproximado?
+- 88.000
+* 89.286
+- 112.000
+- 79.719
+! 100.000 ÷ 1,12.
+
+## m4 | Prova do módulo 4 | Proteção e pregão (capítulos 9 e 10)
+? Carteira de R$ 100.000, beta 0,62 e índice a 160.000. Quantos minis protegem melhor?
+- 3
+- 6
+* 2
+- 1
+! 62.000 ÷ 32.000 = 1,94.
+? Qual risco a venda de índice não cobre?
+* O risco próprio de cada empresa
+- A queda geral do mercado
+- A parte explicada pelo beta
+- A queda do Ibovespa num dia de evento
+! O índice só cobre o movimento comum.
+? Vai pagar US$ 30.000 em três meses. Para travar o custo com mini dólar:
+- vende 3 contratos
+- compra 30 contratos
+- vende 30 contratos
+* compra 3 contratos
+! Quem teme a alta compra. Cada mini tem US$ 10.000.
+? A alíquota de day trade em dezembro de 2026 é:
+- 15%
+* 20%
+- 17,5%
+- 22,5%
+! Há ainda 1% retido na fonte sobre o ganho.
+? Prejuízo anterior de R$ 400 e ganho de day trade de R$ 2.000. Qual é o imposto antes da retenção?
+- R$ 400
+- R$ 240
+* R$ 320
+- R$ 300
+! (2.000 − 400) × 20% = 320.
+? O dado de fluxo por tipo de investidor:
+* chega com atraso e serve de contexto
+- prevê o pregão seguinte
+- mostra o motivo de cada venda
+- sai negócio a negócio durante o dia
+! Ele é publicado dias depois e não mostra a intenção.
+
+## final | Avaliação final | O curso inteiro
+? Um BDR depende principalmente de:
+- do volume de ações brasileiras
+- do DI do dia
+* do papel no exterior e do câmbio
+- do Ibovespa
+! São os dois motores do preço.
+? Quem atua como contraparte central nos negócios da B3?
+- A CVM
+* A câmara de compensação da B3
+- A corretora do comprador
+- O Banco Central
+! Ela fica entre comprador e vendedor.
+? Comprar 2.500 ações a mercado, além do primeiro nível do livro, tende a:
+- sair todo no melhor preço
+- não executar
+- sair melhor que o primeiro nível
+* sair a um preço médio pior
+! A ordem consome níveis cada vez mais caros.
+? O que um stop não consegue evitar?
+* A perda causada por um gap
+- O esquecimento de sair
+- A saída em um recuo normal
+- O envio automático da ordem
+! Ele só age a partir do primeiro preço disponível.
+? Venda de 2 WDO a 5.400,0 e ajuste a 5.389,5. O fluxo é:
+- paga R$ 210
+* recebe R$ 210
+- recebe R$ 21
+- paga R$ 105
+! 10,5 × 10 × 2 = R$ 210 a favor de quem vendeu.
+? No vencimento, a base entre futuro e à vista:
+- fica no valor máximo
+- vira a margem
+- é cobrada pela corretora
+* vai a zero
+! O futuro é liquidado pela referência à vista.
+? Um passo de preço no WIN, com 4 contratos, vale:
+* R$ 4
+- R$ 1
+- R$ 20
+- R$ 0,80
+! 5 pontos × 0,20 × 4.
+? A PTAX é calculada:
+- pela B3, no call de fechamento
+- pela corretora, por operação
+* pelo Banco Central, por consultas aos bancos
+- pela CVM, uma vez por semana
+! É uma média das consultas do Banco Central.
+? Vender taxa no DI é apostar em:
+- alta de juros
+- alta do dólar
+- queda do índice
+* queda de juros
+! Vender taxa equivale a comprar PU.
+? Em outubro de 2026, a carteira do curso caiu 3,06% e o BOVA11, 10,15%. Com proteção na razão 0,62, o mês foi:
+- perda de cerca de 9%
+* ganho de cerca de 3%
+- zero
+- perda de cerca de 3%
+! −3,06 + 0,62 × 10,15 = 3,23.
+? A isenção de R$ 20 mil em vendas no mês vale para:
+* ações à vista em operações comuns
+- day trade de ações
+- mini índice
+- cotas de ETF
+! Day trade, futuros, ETF e BDR não têm essa isenção.
+? Custo de R$ 10 por operação em 4 contratos de WIN. Quantos pontos para empatar?
+- 2,5 pontos
+- 50 pontos
+* 12,5 pontos
+- 10 pontos
+! 10 ÷ (0,20 × 4).

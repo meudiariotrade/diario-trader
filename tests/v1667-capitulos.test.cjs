@@ -8,7 +8,7 @@ const M = require('../src/studies/academia-mercado.js');
 
 test('capítulos da trilha Gestão de risco existem para todas as 5 aulas, com ids iguais', () => {
   const risco = M.trilhas.find((t) => t.id === 'risco');
-  const idsRisco = risco.aulas.map((a) => a.id);
+  const idsRisco = risco.aulas.map((a) => a.id).filter((id) => !/sequencias|carteira|plano/.test(id)); /* v1689: capítulos novos só existem no curso completo */
   const todos = C.lista();
   for (const id of idsRisco) {
     assert.ok(todos.includes(id), 'capítulo ausente em ' + id);
@@ -61,8 +61,8 @@ test('celular e PC: a aula abre como capítulo legível, sem rolagem lateral, no
       await p.evaluate(() => { tab = 'estudos'; ESV = 'estd'; render(); });
       const raiz = '#app:not(.v503-fantasma)';
       await p.locator(raiz + ' [data-cp-secao="academia"]').first().click();
-      await p.locator(raiz + ' [data-ac-trilha="risco"]').first().click();
-      await p.locator(raiz + ' [data-ac-aula="risco-tamanho"]').first().click();
+      await p.locator(raiz + ' [data-ac-trilha="setores"]').first().click();
+      await p.locator(raiz + ' [data-ac-aula="setores-bancos"]').first().click();
       await expect(p.locator(raiz + ' .cap1667')).toBeVisible();
       await expect(p.locator(raiz + ' .cap1667 .cap-formula').first()).toBeVisible();
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral ' + nome);

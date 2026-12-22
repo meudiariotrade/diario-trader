@@ -414,7 +414,7 @@ function vistaEstudio(){
    '<div class="ca-card"><small>LINKS COMPARTILHADOS</small>'+(ST.links?ST.links.length?'<div class="cp-lista">'+ST.links.map(l=>'<div class="cp-item"><div><b>'+esc(l.titulo||'Material')+'</b><span class="cp-meta">'+esc((l.criado||'').slice(0,10).split('-').reverse().join('/'))+'</span></div><button type="button" data-cp-copiar="'+esc(l.id)+'">Copiar link</button><button type="button" data-cp-revogar="'+esc(l.id)+'">Revogar</button></div>').join('')+'</div>':'<p class="ca-nota">Nenhum link ativo.</p>':'<button type="button" data-cp-links="1">Ver links ativos</button>')+'</div>';
  }
  /* v1686: curso aberto = só o curso na tela, sem o cabeçalho do Estúdio. */
- if(ST.secao==='academia'&&w.DiarioCursos?.CURSOS[ST.academia.trilha])return '<div class="ca-root de-editorial" role="region" aria-label="Curso"><div class="ca-corpo">'+corpo+'</div></div>';
+ if(ST.secao==='academia'&&w.DiarioCursos?.daTrilha(ST.academia.trilha))return '<div class="ca-root de-editorial cu-raiz" role="region" aria-label="Curso"><div class="ca-corpo">'+corpo+'</div></div>';
  return '<div class="ca-root de-editorial" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Estúdio de conhecimento</div><p>Aprenda, organize suas pautas e transforme conhecimento em publicações. Crie materiais a partir de temas, livros ou acontecimentos do mercado.</p></div>'+
   '<div class="ca-chips de-secoes" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
 }
@@ -489,8 +489,8 @@ d.addEventListener('click',async e=>{
   if(!pub&&esv()==='estd'&&ST.secao==='academia'&&!ST.material&&w.DiarioAcademiaMercado){
    const A=w.DiarioAcademiaMercado;
    if(ds.acTrilha){ST.academia.trilha=ds.acTrilha;ST.academia.aula=null;rp();return}
-   if(ds.acAula){const a=A.get(ds.acAula);if(a){ST.academia.aula=a.id;ST.academia.trilha=a.trilha;rp()}return}
-   if(ds.acVoltar){ST.academia.aula=null;rp();return}
+   if(ds.acAula){const a=A.get(ds.acAula);if(a){ST.academia.aula=a.id;ST.academia.trilha=a.trilha;rp();if(w.DiarioCursos?.tem(a.id))w.DiarioCursos.noTopo(ds.cursoProva)}return}
+   if(ds.acVoltar){const cu=w.DiarioCursos?.tem(ST.academia.aula);ST.academia.aula=null;rp();if(cu)w.DiarioCursos.noTopo();return}
    if(ds.acConcluir){if(!A.marcar(owner(),ds.acConcluir))ST.erro='Não foi possível guardar o progresso neste aparelho.';rp();return}
    if(ds.acProfessor||ds.acCard||ds.acColecao||ds.acGrafico){
     const a=A.get(ST.academia.aula),P=w.DiarioProfessorAurea;if(!a||!P)return;const mat=P.materialAcademia(a),titular=owner();

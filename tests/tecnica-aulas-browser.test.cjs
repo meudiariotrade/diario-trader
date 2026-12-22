@@ -63,12 +63,12 @@ test('Mentor gera aula de PDF e preserva dicionário e diagramas SVG',{timeout:9
  await page.locator('[data-tp-pdf-file]').setInputFiles({name:'apostila.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nfixture')});
  await page.locator('[data-tp-pdf-theme]').fill('Circuitos');
  await page.locator('[data-tp-pdf-last]').fill('2');
+ const pdf={name:'apostila.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nfixture')},campo=page.locator('[data-tp-pdf-file]');
+ /* v1689: a carga inicial ainda pode trocar a tela inteira; escolhe com ela parada. Daí em diante, refazer a seção não perde o PDF. */
+ await expect(async()=>{await campo.setInputFiles(pdf);await page.waitForTimeout(250);assert.equal(await campo.evaluate(i=>i.files.length),1)}).toPass({timeout:15000});
  await page.evaluate(()=>TecnicaPratica.view.refresh());
  await expect(page.locator('.tp-pdf')).toHaveAttribute('open','');
- // v1309: a seção é refeita enquanto o estado local carrega e o arquivo escolhido antes
- // disso se perdia ("Escolha um PDF"). Escolhe de novo com a tela parada e confere.
- await page.locator('[data-tp-pdf-file]').setInputFiles({name:'apostila.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nfixture')});
- await expect.poll(()=>page.locator('[data-tp-pdf-file]').evaluate(i=>i.files.length)).toBe(1);
+ assert.equal(await campo.evaluate(i=>i.files.length),1,'PDF escolhido continua depois de refazer a seção');
  await page.locator('[data-tp-pdf-form] button[type="submit"]').click();
  await expect(page.locator('[data-tp-pdf-status]')).toContainText('Aula salva',{timeout:15000});
  assert.equal(sent.paginas,'1–2');

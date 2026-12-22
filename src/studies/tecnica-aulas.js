@@ -122,7 +122,10 @@ function paint(focus=false){const root=document.getElementById('tp-root');if(!ro
  const oldPlayer=root.querySelector('[data-tp-film-player]');
  const keepPlayer=oldPlayer&&film&&oldPlayer.getAttribute('src')===film;
  if(keepPlayer)oldPlayer.remove();
+ /* v1689: o PDF já escolhido continua no campo quando a tela se refaz */
+ const oldPdf=root.querySelector('[data-tp-pdf-file]');
  root.outerHTML=markup();
+ const novoPdf=oldPdf?.files?.length&&document.querySelector('#tp-root [data-tp-pdf-file]');if(novoPdf){oldPdf.disabled=novoPdf.disabled;novoPdf.replaceWith(oldPdf);}
  if(keepPlayer)document.querySelector('#tp-root [data-tp-film-player]')?.replaceWith(oldPlayer);
  // v862: em tela cheia o quadro vai para o <body>, acima do topo e da barra inferior do app.
  document.getElementById('tp-fs-host')?.remove();

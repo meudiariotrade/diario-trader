@@ -1,0 +1,42 @@
+'use strict';
+/* Gráficos do curso Investimentos e intermercados. Valores de dados públicos fixados em 22/12/2026. */
+const r = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
+const anos = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+const seq = (n, passo = 1) => Array.from({ length: n / passo + 1 }, (_, i) => i * passo);
+const PRE_CURTO = [15.77, 11.47, 6.79, 6.54, 4.54, 2.81, 11.83, 12.93, 9.91, 15.36, 13.71, 13.53];
+const PRE_LONGO = [16.57, 11.34, 9.93, 8.51, 6.49, 6.30, 10.61, 12.60, 10.16, 15.67, 13.60, 14.01];
+const TRI = ['início', 'mar/24', 'jun/24', 'set/24', 'dez/24', 'mar/25', 'jun/25', 'set/25', 'dez/25', 'mar/26', 'jun/26', 'set/26', 'dez/26'];
+const barras = (t, x, s, un, extra = {}) => ({ tipo: 'barras', t, x, s, un, zero: 1, ...extra });
+const linhas = (t, x, s, un, extra = {}) => ({ tipo: 'linhas', t, x, s, un, ...extra });
+module.exports = {
+  'juros-simples-composto': linhas('R$ 10 mil a 10% ao ano: o composto abre distância', seq(30, 5).map((n) => n + ' anos'), [['Simples', seq(30, 5).map((n) => r(10 * (1 + 0.1 * n), 1))], ['Composto', seq(30, 5).map((n) => r(10 * 1.1 ** n, 1))]], 'R$ mil'),
+  'juros-cdi-ipca': barras('Em 2020 e 2021 o CDI perdeu para a inflação', anos(2020, 2025), [['CDI', [2.75, 4.44, 12.38, 13.03, 10.89, 14.33]], ['IPCA', [4.52, 10.06, 5.79, 4.62, 4.83, 4.26]]], '%', { fonte: 'Banco Central' }),
+  'juros-aportes': barras('R$ 500 por mês: no longo prazo o juro passa o depósito', ['10 anos', '20 anos', '30 anos'], [['Depositado', [60, 120, 180]], ['Acumulado', [120, 240, 360].map((n) => r((0.5 * (1.005 ** n - 1)) / 0.005, 1))]], 'R$ mil'),
+  'rf-pre-historico': linhas('A taxa travada no ano anterior contra o CDI que veio', anos(2020, 2025), [['Pré longo', PRE_LONGO.slice(4, 10)], ['CDI do ano', [2.75, 4.44, 12.38, 13.03, 10.89, 14.33]]], '%', { fonte: 'Tesouro e BCB' }),
+  'rf-preco-taxa': linhas('Mesmo aumento de taxa, queda maior no prazo longo', ['10%', '12%', '14%', '16%', '18%'], [1, 5, 10].map((n) => [n + (n > 1 ? ' anos' : ' ano'), [10, 12, 14, 16, 18].map((i) => r(1000 / (1 + i / 100) ** n, 1))]), 'R$'),
+  'td-taxas': barras('Tesouro IPCA+ sem cupom em 18/12/2026: taxa real', ['2029', '2032', '2035', '2040', '2045', '2050'], [['Taxa de compra', [7.02, 7.47, 7.42, 7.09, 7.10, 7.11]]], '%', { fonte: 'Tesouro Nacional' }),
+  'td-queda': barras('Se a taxa subir 1 ponto, o prazo decide o tombo', ['2029', '2032', '2035', '2040', '2045', '2050'], [['Variação', [[7.02, '2029-05-15'], [7.47, '2032-08-15'], [7.42, '2035-05-15'], [7.09, '2040-08-15'], [7.10, '2045-05-15'], [7.11, '2050-08-15']].map(([i, v]) => r((((1 + i / 100) / (1 + (i + 1) / 100)) ** ((Date.parse(v) - Date.parse('2026-12-18')) / 315576e5) - 1) * 100, 1))]], '%'),
+  'cred-equivalencia': barras('CDB que empata com uma LCI de 90% do CDI', ['até 180d', '181 a 360d', '361 a 720d', '+720 dias'], [['CDB que empata', [22.5, 20, 17.5, 15].map((a) => r(90 / (1 - a / 100), 1))]], '% do CDI', { n: [[110, 'CDB de 110%']] }),
+  'cred-fgc': linhas('R$ 230 mil a 14% ao ano passam do limite no 8º mês', seq(12, 2).map((m) => 'mês ' + m), [['Saldo', seq(12, 2).map((m) => r(230 * 1.14 ** (m / 12), 1))]], 'R$ mil', { n: [[250, 'Limite FGC']] }),
+  'cred-spread': barras('Spread de 1,01% contra a perda esperada (exemplo)', ['Calote 1%', 'Calote 2%', 'Calote 3%'], [['Perda', [0.6, 1.2, 1.8]]], '%', { n: [[1.01, 'Spread']] }),
+  'fii-rendimentos': linhas('Fundo de IPCA oscila mais que o de tijolo', ['dez', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov'], [['KNIP11', [0.70, 0.70, 0.65, 1.05, 1.10, 1.25, 1.12, 0.95, 0.65, 0.60, 0.71, 1.00]], ['HGLG11', [1.10, 1.10, 1.10, 1.10, 1.10, 1.10, 1.10, 1.17, 1.17, 1.17, 1.17, 1.17]]], 'R$', { fonte: 'B3' }),
+  'fii-pvp': barras('P/VP em dezembro de 2026', ['HGLG11', 'HGRE11', 'KNRI11', 'XPML11', 'KNCR11', 'MXRF11'], [['P/VP', [0.88, 0.69, 0.94, 0.84, 1.00, 0.92]]], 'vezes', { n: [[1, 'Patrimônio']], fonte: 'B3 e CVM' }),
+  'fii-magico': barras('KNIP11: o número mágico muda com o pagamento', ['Paga 1,00', 'Média 0,873', 'Paga 0,60'], [['Cotas', [1.0, 10.48 / 12, 0.6].map((v) => Math.ceil(88.8 / v))]], 'cotas', { fonte: 'B3' }),
+  'etf-vol': barras('Em 2026 o índice oscilou menos que cada ação', ['BOVA11', 'PETR4', 'VALE3', 'ITUB4', 'GGBR4', 'WEGE3'], [['Volatilidade', [26.1, 33.1, 29.9, 32.0, 32.2, 31.4]]], '% ao ano', { fonte: 'B3' }),
+  'etf-queda': barras('Pior queda de 2024 a 2026: o índice sofreu menos', ['BOVA11', 'PETR4', 'VALE3', 'ITUB4', 'GGBR4', 'WEGE3'], [['Queda', [-22.0, -34.8, -39.4, -25.5, -40.5, -39.4]]], '%', { fonte: 'B3' }),
+  'etf-taxa': linhas('R$ 100 mil a 10% brutos: a taxa separa as curvas', seq(10, 2).map((n) => n + ' anos'), [['Taxa 0,1%', seq(10, 2).map((n) => r(100 * 1.099 ** n, 1))], ['Taxa 2%', seq(10, 2).map((n) => r(100 * 1.08 ** n, 1))]], 'R$ mil'),
+  'juro-curva-br': linhas('Prefixado curto e longo no fim de cada ano', anos(2015, 2026), [['Cerca de 1 ano', PRE_CURTO], ['Cerca de 5 anos', PRE_LONGO]], '%', { fonte: 'Tesouro' }),
+  'juro-us10': linhas('Juros dos EUA: a curva inverteu em 2022', anos(2016, 2026), [['10 anos', [2.45, 2.40, 2.69, 1.92, 0.93, 1.52, 3.88, 3.88, 4.58, 4.18, 4.98]], ['2 anos', [1.20, 1.89, 2.48, 1.58, 0.13, 0.73, 4.41, 4.23, 4.25, 3.47, 4.81]]], '%', { fonte: 'FRED' }),
+  'juro-bova': barras('Juro longo e bolsa: só três anos, e um destoa', ['2024', '2025', '2026'], [['BOVA11 (%)', [-8.9, 34.7, 4.4]], ['Juro (pontos)', [5.51, -2.07, 0.41]]], '', { fonte: 'B3 e Tesouro' }),
+  'dolar-paridade': linhas('Com juro maior aqui, o futuro fica acima do à vista', seq(12, 2).map((m) => m + ' meses'), [['À vista', seq(12, 2).map(() => 5.68)], ['Futuro teórico', seq(12, 2).map((m) => r(5.6759 * (1.1365 / 1.0414) ** (m / 12)))]], 'R$'),
+  'dolar-composicao': barras('Ativo e câmbio se multiplicam (exemplos)', ['Sobe e sobe', 'Sobe e cai', 'Cai e sobe', 'Cai e cai'], [['Ativo', [10, 10, -20, -10]], ['Câmbio', [10, -10, 15, -10]], ['Em reais', [21, -1, -8, -19]]], '%'),
+  'com-acoes': barras('2026: mesmo país, resultados opostos', ['PETR4', 'VALE3', 'GGBR4', 'BOVA11'], [['No ano', [34.9, -22.5, 20.1, 4.4]]], '%', { fonte: 'B3' }),
+  'com-brent-petr': linhas('Brent e PETR4 em 2026: mesma direção, tamanhos diferentes', [4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 51].map((s) => 's' + s), [['Brent', [12.41, 16.43, 67.99, 67.48, 72.59, 30.73, 39.61, 46.23, 66.33, 64.67, 55.50, 56.66, 45.28]], ['PETR4', [13.69, 23.20, 48.18, 49.97, 47.53, 33.61, 28.65, 32.61, 52.86, 66.03, 71.03, 36.73, 32.02]]], '% no ano', { fonte: 'Yahoo e B3' }),
+  'com-sazonal': barras('Brent por mês, 2016 a 2025: média e mediana divergem', ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], [['Média', [3.16, 1.82, -3.47, 3.58, 3.35, 3.34, 0.43, -1.18, 0.99, -0.71, -1.81, 2.46]], ['Mediana', [3.26, 1.07, 2.85, 3.58, 2.23, 3.14, -0.24, -1.45, 2.44, -1.23, -1.59, 3.55]]], '%', { fonte: 'Yahoo' }),
+  'adr-gap-bova': { b3: 'BOVA11', de: '20260901', ate: '20261221', t: 'BOVA11 diário: o gap de 26/10/2026 pula os stops', m: [['20261026', 165.06, 'Abre em 169']], n: [[200, 'Stop em 200']] },
+  'adr-gap-stats': barras('Gaps acima de 1% no BOVA11, 2024 a 2026', ['Gap de alta', 'Gap de baixa'], [['Gaps', [41, 33]], ['Dia continuou', [20, 10]]], 'pregões', { fonte: 'B3' }),
+  'reb-simulacao': linhas('R$ 100 mil de 2024 a 2026: três caminhos', TRI, [['Só CDI', [100, 102.6, 105.2, 108.0, 110.9, 114.2, 118.0, 122.4, 126.8, 131.1, 135.4, 140.1, 144.0]], ['Só BOVA11', [100, 96.6, 93.5, 99.7, 91.1, 98.9, 105.5, 111.2, 122.7, 143.1, 131.3, 143.0, 128.1]], ['50/50 anual', [100, 99.6, 99.4, 103.9, 101.0, 106.8, 112.2, 117.4, 125.8, 138.4, 134.5, 142.7, 137.1]]], 'R$ mil', { fonte: 'B3 e BCB' }),
+  'reb-pesos': linhas('Sem ajuste, o peso da bolsa anda sozinho', TRI, [['Peso do BOVA11', [50.0, 48.5, 47.0, 48.0, 45.1, 46.4, 47.2, 47.6, 49.2, 52.2, 49.2, 50.5, 47.1]]], '%', { n: [[50, 'Alvo']], fonte: 'B3 e BCB' }),
+  'plano-reserva': linhas('R$ 1.000 por mês: a reserva fecha no mês 20', seq(20, 4).map((m) => 'mês ' + m), [['Saldo', seq(20, 4).map((m) => r((1.009 ** m - 1) / 0.009, 1))]], 'R$ mil', { n: [[21, 'Meta']], zero: 1 }),
+  'plano-aportes': barras('Aporte para juntar R$ 100 mil: o prazo barateia', ['5 anos', '10 anos', '15 anos', '20 anos', '25 anos'], [['Por mês', [60, 120, 180, 240, 300].map((n) => r((100000 * 0.004) / (1.004 ** n - 1), 0))]], 'R$'),
+};
