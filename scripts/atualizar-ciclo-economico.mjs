@@ -85,7 +85,7 @@ export const SERIES_PRING = Object.freeze({
     antecedentes: [
       { id: 'eu_esi', nome: 'Sentimento econômico (ESI)', fonte: 'eurostat', q: 'ei_bssi_m_r2?indic=BS-ESI-I&s_adj=SA', tipo: 'nivel', sinal: 1 },
       { id: 'eu_conf', nome: 'Confiança do consumidor', fonte: 'eurostat', q: 'ei_bsco_m?indic=BS-CSMCI&s_adj=SA&unit=BAL', tipo: 'nivel', sinal: 1 },
-      { id: '^STOXX50E', nome: 'Euro Stoxx 50 em 12 meses', fonte: 'yahoo', tipo: 'g12', sinal: 1 },
+      /* v1694: ^STOXX50E removido daqui para eliminar dupla contagem com MERCADOS_PRING.europa.s */
     ],
   },
   china: {
@@ -98,7 +98,7 @@ export const SERIES_PRING = Object.freeze({
     antecedentes: [
       { id: 'cn_casas', nome: 'Preço de imóveis em 12 meses', fonte: 'tv', pais: 'CN', rx: /^House Price Index YoY$/i, tipo: 'nivel', sinal: 1 },
       { id: 'cn_m2', nome: 'Dinheiro em circulação (M2) em 12 meses', fonte: 'tv', pais: 'CN', rx: /^M2 Money Supply YoY$/i, tipo: 'nivel', sinal: 1 },
-      { id: '000300.SS', nome: 'CSI 300 em 12 meses', fonte: 'yahoo', tipo: 'g12', sinal: 1 },
+      /* v1694: 000300.SS removido daqui para eliminar dupla contagem com MERCADOS_PRING.china.s */
     ],
   },
 });
@@ -112,8 +112,19 @@ export const MERCADOS_PRING = Object.freeze({
 export const COMMODITIES_PRING = Object.freeze({ ids: ['^SPGSCI', 'DBC', 'GSG'], nomes: { '^SPGSCI': 'S&P GSCI (cesta de 24 commodities)', DBC: 'Cesta de commodities (DBC)', GSG: 'Cesta de commodities (GSG)' } });
 /* Uma a uma, contra a média de 12 meses: quando a maioria perde a média, o Estágio 5 está virando 6. */
 export const LISTA_COMMODITIES = Object.freeze([['BZ=F', 'Petróleo Brent'], ['HG=F', 'Cobre'], ['TIO=F', 'Minério de ferro'], ['GC=F', 'Ouro'], ['ZS=F', 'Soja'], ['ZC=F', 'Milho']]);
-/* PIB nominal em US$ trilhões, FMI, valores aproximados de 2025: só servem de peso no consolidado. */
+/* Perfis regionais de commodities (v1694): diferencia exportador vs importador líquido mantendo ^SPGSCI como referência global complementar. */
+export const PERFIS_COMMODITIES_PRING = Object.freeze({
+  eua: { papel: 'misto', cesta: ['BZ=F', 'HG=F', 'ZS=F', 'ZC=F'], nota: 'Produtor e consumidor relevante de energia e grãos' },
+  brasil: { papel: 'exportador_liquido', cesta: ['TIO=F', 'ZS=F', 'ZC=F', 'BZ=F'], nota: 'Termos de troca ligados a minério, soja, milho e petróleo' },
+  europa: { papel: 'importador_liquido', cesta: ['BZ=F', 'HG=F'], nota: 'Sensível ao custo de energia e metais importados' },
+  china: { papel: 'importador_liquido', cesta: ['TIO=F', 'HG=F', 'BZ=F', 'ZS=F'], nota: 'Maior importador global de minério, cobre, petróleo e soja' },
+});
+/* PIB em US$ trilhões (FMI, valores aproximados de 2025): Nominal (fluxos financeiros) e PPP (demanda física/real). */
 export const TAMANHO_PRING = Object.freeze({ eua: 30.6, china: 19.4, europa: 17.5, brasil: 2.3 });
+export const TAMANHO_PRING_PPP = Object.freeze({ eua: 30.6, china: 40.7, europa: 23.2, brasil: 4.9 });
+export const PIB_MUNDIAL_REF = Object.freeze({ nominal: 115.0, ppp: 198.0 });
+/* IDs excluídos dos antecedentes apenas dentro do Ciclo Pring para evitar dupla contagem (SERIES v1509 intacto). */
+export const EXCLUIR_DUPLA_PRING = Object.freeze({ eua: ['^GSPC', 'NFCI'], brasil: ['^BVSP'], europa: ['^STOXX50E'], china: ['000300.SS'] });
 
 /* Inflação, juros e risco, para a leitura de cenário que acompanha a fase. */
 export const VISAO = Object.freeze({
@@ -509,50 +520,67 @@ export function itensMonetarios({ juro, infl, meta, credito = null, creditoNome 
 async function dadosMonetarios(reg, mh, global, tentar) {
   const meta = MERCADOS_PRING[reg].meta, g = (await tentar('juros-bis', async () => { const p = global?.[{ europa: 'XM', china: '156' }[reg]]; return p?.juros?.serie || null; })) || null;
   const fr = (id, ag) => tentar(id, () => fred(id, ag)), g12 = (s) => (s ? transformar(s, 'g12') : null);
-  if (reg === 'eua') { const nf = ult(await fr('NFCI', 'media')); return itensMonetarios({ juro: await fr('FEDFUNDS'), infl: g12(await fr('CPIAUCSL')), meta, credito: g12(await fr('BUSLOANS')), creditoNome: 'Empréstimos às empresas', condicoes: nf ? { nome: 'Condições financeiras (NFCI)', voto: nf[1] / 0.5, txt: `${vg(nf[1])}; acima de zero é aperto`, mes: nf[0] } : null }); }
+  /* v1694: NFCI removido do monetário dos EUA para eliminar dupla contagem com economia.antecedentes. */
+  if (reg === 'eua') return itensMonetarios({ juro: await fr('FEDFUNDS'), infl: g12(await fr('CPIAUCSL')), meta, credito: g12(await fr('BUSLOANS')), creditoNome: 'Empréstimos às empresas' });
   if (reg === 'brasil') return itensMonetarios({ juro: await tentar('432', () => sgs('432')), infl: await tentar('13522', () => sgs('13522')), meta, credito: await tentar('20542', async () => transformar(await sgs('20542'), 'g12')), creditoNome: 'Crédito livre' });
-  if (reg === 'europa') return itensMonetarios({ juro: (await fr('ECBDFR')) || g, infl: g12(await fr('CP0000EZ19M086NEST')), meta });
+  /* v1694: M3 da Zona do Euro (FRED MABMM301EZM189S) fecha parte da lacuna monetária da Europa sem nova chave. */
+  if (reg === 'europa') return itensMonetarios({ juro: (await fr('ECBDFR')) || g, infl: g12(await fr('CP0000EZ19M086NEST')), meta, credito: g12(await fr('MABMM301EZM189S')), creditoNome: 'Massa monetária (M3)' });
   return itensMonetarios({ juro: g, infl: await tentar('cn_cpi', async () => eventosMensal(await eventosTv('CN'), /^Inflation Rate YoY$/i)), meta, credito: await tentar('cn_cred', async () => eventosMensal(await eventosTv('CN'), /^(Outstanding )?Loan Growth YoY$/i)), creditoNome: 'Crescimento dos empréstimos' });
 }
-export async function montarPring(mercados, mh, prev = {}) {
+export async function montarPring(mercados, mh, prev = {}, brutasPorReg = {}) {
   const erros = {}, regioes = {}; let global = null; try { global = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/macro-global.json'), 'utf8')).paises; } catch { erros.global = 'macro-global.json ausente'; }
   const com = await yahooHoje(COMMODITIES_PRING.ids).catch((e) => { erros.commodities = String(e?.message || e).slice(0, 160); return null; }), tc = com && Pring.tendencia(com.serie);
   const commodities = []; for (const [id, nome] of LISTA_COMMODITIES) try { const t = Pring.tendencia((await yahooHoje([id])).serie); if (t) commodities.push({ id, nome, valor: t.valor, mm12: t.mm12, dist: t.dist, dir: t.dir, mes: t.mes }); } catch (e) { erros['commodity.' + id] = String(e?.message || e).slice(0, 160); }
+  const comMap = new Map(commodities.map((c) => [c.id, c]));
   console.log('[pring] commodities:', JSON.stringify(commodities));
   for (const [reg, def] of Object.entries(MERCADOS_PRING)) {
     const tentar = async (id, f) => { try { const v = await f(); if (!v?.length) throw new Error('sem dados'); return v; } catch (e) { erros[`${reg}.${id}`] = String(e?.message || e).slice(0, 160); return null; } };
     let m = mercados[reg] || null;
+    /* v1694: para EUA/Brasil, recalcula antecedentes do Ciclo Pring sem ^GSPC/^BVSP/NFCI sem alterar ciclo-economico.json. */
+    if (m && SERIES[reg] && EXCLUIR_DUPLA_PRING[reg]?.length && brutasPorReg[reg]) {
+      const excl = new Set(EXCLUIR_DUPLA_PRING[reg]);
+      const defsLimpos = { coincidentes: SERIES[reg].coincidentes, antecedentes: SERIES[reg].antecedentes.filter((d) => !excl.has(d.id)) };
+      m = montarMercado(defsLimpos, brutasPorReg[reg]);
+    }
     if (!m && SERIES_PRING[reg]) { const defs = SERIES_PRING[reg], br = {}; for (const d of [...defs.coincidentes, ...defs.antecedentes]) br[d.id] = await tentar(d.id, () => serieBruta(d, mh)); m = montarMercado(defs, br); }
-    let nb = def.b.nome, ns = def.s.nome; const lerY = async (ids, onde) => { try { return await yahooHoje(ids); } catch (e) { erros[`${reg}.${onde}`] = String(e?.message || e).slice(0, 160); return null; } };
+    let nb = def.b.nome, ns = def.s.nome, fallbackAcao = null; const lerY = async (ids, onde) => { try { return await yahooHoje(ids); } catch (e) { erros[`${reg}.${onde}`] = String(e?.message || e).slice(0, 160); return null; } };
     const sb = def.b.fonte === 'yahoo' ? (await lerY(def.b.ids, 'titulos'))?.serie : await tentar('titulos', () => (def.b.fonte === 'eurostat' ? eurostat(def.b.q) : def.b.fonte === 'fred' ? fred(def.b.id) : Promise.resolve(mh[def.b.id])));
-    const ss = await lerY(def.s.ids, 'acoes'); if (ss && ss.sym === '000001.SS') ns = 'Bolsa de Xangai';
+    const ss = await lerY(def.s.ids, 'acoes'); if (ss && ss.sym === '000001.SS') { ns = 'Bolsa de Xangai'; fallbackAcao = '000300.SS indisponível; usando 000001.SS'; }
     const tb = Pring.tendencia(sb, def.b.modo), ts = Pring.tendencia(ss?.serie), hist = tb && ts && tc ? Pring.historico(tb, ts, tc) : [];
     const faixa = (x) => (x?.length ? `${x[0][0]}..${x.at(-1)[0]} (${x.length})` : 'vazio'); console.log(`[pring] ${reg} séries: títulos ${faixa(sb)}, ações ${faixa(ss?.serie)}, commodities ${faixa(com?.serie)} | 13 meses: ações ${JSON.stringify(ss?.serie.slice(-13).map((x) => Math.round(x[1])))}, ${com?.sym} ${JSON.stringify(com?.serie.slice(-13).map((x) => Math.round(x[1])))}`);
     const semHist = (t, nome, vivo) => { if (!t) return null; const { hist: _h, ...o } = t; return { ...o, nome, ...(vivo ? { simbolo: vivo } : {}) }; };
+    const perfil = PERFIS_COMMODITIES_PRING[reg] || null;
+    const cesta = perfil ? perfil.cesta.map((id) => comMap.get(id)).filter(Boolean) : [];
     const mon = Pring.monetario(await dadosMonetarios(reg, mh, global, tentar)), bloco = {
       nome: def.nome, economia: Pring.economia(m), monetario: mon,
+      dupla_contagem_removida: true,
+      ...(fallbackAcao ? { fallback_acao: fallbackAcao } : {}),
+      perfil_commodities: perfil,
+      cesta_commodities: cesta,
       componentes: [...(m?.coincidentes || []).map((c) => ({ ...c, grupo: 'atividade' })), ...(m?.antecedentes_componentes || []).map((c) => ({ ...c, grupo: 'antecedente' }))].map(({ nome, z, mes, fonte, grupo, valor, unidade }) => ({ nome, z, mes, fonte, grupo, valor, unidade })),
       tendencias: { b: semHist(tb, nb, def.b.vivo), s: semHist(ts, ns, ss?.sym === def.s.vivo ? def.s.vivo : null), c: semHist(tc, com && COMMODITIES_PRING.nomes[com.sym]) },
       frequencias: Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, Pring.frequencia(hist, n)]).filter((x) => x[1])), historico: hist.slice(-36), historico_desde: hist[0]?.[0] || null,
     };
     const l = Pring.ler(bloco); if (!l && prev?.regioes?.[reg]) { regioes[reg] = { ...prev.regioes[reg], anterior: true }; erros[reg] = 'mantida a coleta anterior'; continue; }
-    regioes[reg] = bloco; console.log(`[pring] ${reg}: ${l ? `Estágio ${l.estagio} (${l.nome}), ${l.firmeza}, pesos ${l.pesos.join('/')}, votos ${Object.entries(l.votos).map(([k, v]) => k + '=' + v.estagio).join(' ')}` : 'sem leitura'} | eco ${JSON.stringify(bloco.economia)} | mon ${JSON.stringify(mon)} | tend ${['b', 's', 'c'].map((k) => k + ':' + JSON.stringify(bloco.tendencias[k] && { p: bloco.tendencias[k].p, dist: bloco.tendencias[k].dist, mes: bloco.tendencias[k].mes })).join(' ')} | freq ${JSON.stringify(l?.freq)} desde ${bloco.historico_desde}`);
+    regioes[reg] = bloco; console.log(`[pring] ${reg}: ${l ? `Estágio ${l.estagio} (${l.nome}), ${l.firmeza}, escore ${l.pesos.join('/')}, votos ${Object.entries(l.votos).map(([k, v]) => k + '=' + v.estagio).join(' ')}` : 'sem leitura'} | eco ${JSON.stringify(bloco.economia)} | mon ${JSON.stringify(mon)} | tend ${['b', 's', 'c'].map((k) => k + ':' + JSON.stringify(bloco.tendencias[k] && { p: bloco.tendencias[k].p, dist: bloco.tendencias[k].dist, mes: bloco.tendencias[k].mes })).join(' ')} | freq ${JSON.stringify(l?.freq)} desde ${bloco.historico_desde}`);
   }
   if (cacheTv.has('CN')) { const t = new Map(); for (const e of await cacheTv.get('CN').catch(() => [])) if (/PMI|Loan|House|M2/i.test(e?.title || '')) t.set(e.title, (t.get(e.title) || 0) + 1); console.log('[pring] calendário da China:', JSON.stringify([...t])); }
   if (Object.keys(erros).length) console.log('[pring] erros:', JSON.stringify(erros));
-  return { versao: 1693, gerado_em: new Date().toISOString(), tamanhos: TAMANHO_PRING, regioes, commodities: commodities.length ? commodities : prev?.commodities || [], erros };
+  return { versao: 1694, gerado_em: new Date().toISOString(), tamanhos: TAMANHO_PRING, tamanhos_ppp: TAMANHO_PRING_PPP, pib_mundial: PIB_MUNDIAL_REF, regioes, commodities: commodities.length ? commodities : prev?.commodities || [], erros };
 }
 
 async function main() {
   const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
   const mh = lerMacroHistorica();
   const erros = {}; const body = { versao: VERSAO, gerado_em: new Date().toISOString(), metodo: null, fases: FASES };
+  const brutasPorReg = {};
   for (const mercado of ['eua', 'brasil']) {
     const defs = SERIES[mercado]; const brutas = {};
     for (const def of [...defs.coincidentes, ...defs.antecedentes]) {
       try { brutas[def.id] = await serieBruta(def, mh); if (!brutas[def.id]?.length) erros[`${mercado}.${def.id}`] = 'sem dados'; }
       catch (e) { erros[`${mercado}.${def.id}`] = String(e?.message || e).slice(0, 160); }
     }
+    brutasPorReg[mercado] = brutas;
     const m = montarMercado(defs, brutas);
     if (!m.atual && prev?.[mercado]?.atual) { body[mercado] = prev[mercado]; erros[`${mercado}.fase`] = 'sem dados suficientes nesta coleta; mantida a anterior'; continue; }
     /* Visão de inflação, juros e risco. */
@@ -589,10 +617,10 @@ async function main() {
     limites: 'Dados oficiais são revisados depois da publicação; a fase do passado usa os números revisados de hoje. Retorno médio por fase é frequência histórica, não promessa.',
   };
   body.erros = erros;
-  /* v1693: quatro verificações e estágio de Pring por região, em arquivo próprio (pequeno, lido pela Cadeia Macro). */
+  /* v1694: quatro verificações e estágio de Pring por região, em arquivo próprio (pequeno, lido pela Cadeia Macro). */
   try {
     const PR = path.join(path.dirname(OUT), 'ciclo-pring.json'), ant = fs.existsSync(PR) ? JSON.parse(fs.readFileSync(PR, 'utf8')) : {};
-    const p = await montarPring({ eua: body.eua, brasil: body.brasil }, mh, ant); if (Object.keys(p.regioes).length) { fs.mkdirSync(path.dirname(PR), { recursive: true }); fs.writeFileSync(PR, JSON.stringify(p) + '\n'); }
+    const p = await montarPring({ eua: body.eua, brasil: body.brasil }, mh, ant, brutasPorReg); if (Object.keys(p.regioes).length) { fs.mkdirSync(path.dirname(PR), { recursive: true }); fs.writeFileSync(PR, JSON.stringify(p) + '\n'); }
   } catch (e) { console.log('[pring] falhou:', e?.message || e); }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(body) + '\n');
