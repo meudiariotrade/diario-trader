@@ -21,7 +21,9 @@
     "arte.js": "Editor de imagens sob demanda",
     "cnpi.js": "Estudo CNPI sob demanda",
     "estudos.js": "Biblioteca de estudos sob demanda",
-    "ingles.js": "Estudo de inglês sob demanda"
+    "ingles.js": "Estudo de inglês sob demanda",
+    "src/studies/cursos/tecnica.json": "Curso de Análise técnica (aberto sob demanda)",
+    "src/studies/cursos/analise-tecnica.pdf": "PDF do curso de Análise técnica"
   },
   "directories": {
     "assets": "Identidades de ativos e recursos visuais referenciados dinamicamente",

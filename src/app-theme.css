@@ -2120,6 +2120,8 @@ html[data-v427-tema=claro] body :is(.cl568,.cl568-on) :is(svg,.ico){color:inheri
 html:root:root:root[data-v427-tema=claro] body :is(#app#app,#dt394-drawer#dt394-drawer,#wf-chat-panel#wf-chat-panel,#v4-bnav#v4-bnav) .cl568-tx.cl568-tx{color:var(--ds-tx)!important;-webkit-text-fill-color:var(--ds-tx)!important}
 /* v1685: capa de curso é sempre escura, então a letra fica branca também no claro; textos de apoio da Rotina escurecem no claro. */
 html:root:root:root:root[data-v427-tema=claro] body #app#app .fa-cv-cover :is(.fa-cv-sig,.fa-cv-badge,.fa-cv-n).cl568-tx.cl568-tx,html:root:root:root:root[data-v427-tema=claro] body #app#app .fa-cv-cover :is(.fa-cv-sig,.fa-cv-badge,.fa-cv-n){color:#fff!important;-webkit-text-fill-color:#fff!important}
+/* v1687: capa da Biblioteca é sempre escura, então o texto fica claro também no tema claro */
+html:root:root:root:root[data-v427-tema=claro] body #app#app .fa-bk-cover :is(.fa-bk-sig,.fa-bk-ct,.fa-bk-ca).cl568-tx.cl568-tx,html:root:root:root:root[data-v427-tema=claro] body #app#app .fa-bk-cover :is(.fa-bk-sig,.fa-bk-ct,.fa-bk-ca){color:#fff!important;-webkit-text-fill-color:#fff!important}
 html[data-v427-tema=claro] body #app :is(.v508-falta h3 small,.v508-grupo b,.v508-seq,.v508-seq span,.v505-fase,.v505-modelo p){color:var(--gf-tx2)!important;-webkit-text-fill-color:var(--gf-tx2)!important}
 
 /* ===== 20. v569 — nada para fora da tela (celular e PC). Escala 8 pt: 8 px dentro do grupo, 24 px entre cartões. ===== */

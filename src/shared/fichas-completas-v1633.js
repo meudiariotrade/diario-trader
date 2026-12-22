@@ -228,13 +228,13 @@
     const lim = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), h = hoje();
     const ls = f.rend.filter((r) => (r.com || r.pag || '') >= lim && (r.com || r.pag || '') <= h);
     if (!ls.length) return null;
-    let soma = 0;
+    let soma = 0, ult = 0; const comUlt = ls.reduce((a, r) => ((r.com || r.pag) > a ? r.com || r.pag : a), '');
     for (const r of ls) {
       let fator = 1;
       for (const s of f.spl || []) if (fin(s.f) && s.f > 0 && s.com && s.com > (r.com || '')) fator *= /grupa/i.test(s.tipo) ? s.f : 1 / s.f;
-      soma += r.v * fator;
+      soma += r.v * fator; if ((r.com || r.pag) === comUlt) ult += r.v * fator;
     }
-    return { soma, n: ls.length };
+    return { soma, n: ls.length, ult, ultCom: comUlt };
   }
   const generico = (seg) => /^(multicategoria|outros|nao se aplica|hibrido)?$/.test(String(seg || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim());
   /** Segmento coerente com o que o fundo tem: o declarado à CVM só vale se bate com a composição da carteira. */
@@ -257,7 +257,7 @@
     if (m?.vp > 0) { out.vp_cota = m.vp; out.vp_ref = m.m; if (px > 0) out.p_vp = px / m.vp; }
     if (f.tri?.vac != null) { out.vacancia = f.tri.vac; out.vac_ref = f.tri.ref; } else if (out.tipo === 'Tijolo' && row?.vacancia > 60 && m?.dy > 0.4) { out.vacancia = null; out.vac_duvida = row.vacancia; } // vacância de 60%+ não bate com um fundo que distribui renda normal; a CVM não publica mais vacância (CVM 175)
     const r = rend12(f);
-    if (r && px > 0) { out.dy = (r.soma / px) * 100; out.rend12 = r.soma; }
+    if (r && px > 0) { out.dy = (r.soma / px) * 100; out.rend12 = r.soma; out.rendUlt = r.ult; out.rendUltCom = r.ultCom; }
     if (m?.cot) out.cotistas = m.cot;
     return out;
   }

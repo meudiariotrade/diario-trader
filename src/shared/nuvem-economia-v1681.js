@@ -207,9 +207,19 @@
     }
   }
 
+  /** v1687: a pasta dados-publicos não vai para o site; quem pede por caminho relativo recebia 404. Lê do repositório, como o resto do app. */
+  function dadoPublico(u, init) {
+    if (!u.includes('dados-publicos/') || w.DIARIO_DEMO || String(init?.method || 'GET').toUpperCase() !== 'GET') return null;
+    const l = w.location; if (!l?.hostname || /^(localhost|127\.|\[?::1)/.test(l.hostname)) return null;
+    let x; try { x = new URL(u, l.href); } catch { return null; }
+    const m = x.origin === l.origin && /\/(dados-publicos\/[\w./-]+\.json)$/.exec(x.pathname);
+    return m ? 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/' + m[1] : null;
+  }
+
   function pedir(input, init) {
     const ehReq = typeof Request !== 'undefined' && input instanceof Request;
     const bruto = ehReq ? input.url : String(input || '');
+    if (!ehReq) { const pub = dadoPublico(bruto, init); if (pub) return nativo(pub, init); }
     if (!/\.workers\.dev\//.test(bruto)) return nativo(input, init);
     let u; try { u = new URL(bruto); } catch { return nativo(input, init); }
     if (!HOST.test(u.origin) || w.DIARIO_DEMO) return nativo(input, init);
@@ -252,7 +262,7 @@
     return api;
   }
   const api = Object.freeze({
-    versao: 1683, instalar, pedir, volta, nivel, piso, atualizarJa,
+    versao: 1687, instalar, pedir, dadoPublico, volta, nivel, piso, atualizarJa,
     pisoLista: (aba) => piso(B0 + '/v1/macro?modo=cotacoes&aba=' + aba),
     fora: () => avisou,
     uso: () => ({ ...cont, hoje: contaDia(0), mercado: ['pregão', 'fechado', 'fim de semana ou feriado'][nivel()], em_pausa: [...disj].filter(([, d]) => d.vezes).map(([h, d]) => ({ rota: h.replace('https://', '').replace('.lucianosilva43567.workers.dev', ''), ate: new Date(d.ate).toISOString() })) })

@@ -1183,6 +1183,16 @@ function painelFii(fii,c){
    '<div class="ap-amp-aval-grid"><div class="ap-amp-rad">'+radarSvg({eixos})+'</div><div class="ap-ring-wrap"><svg viewBox="0 0 84 84" class="ap-ring-svg" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="42" cy="42" r="34" fill="none" stroke="'+(scorePct>=65?'#10b981':scorePct>=45?'#f59e0b':'#ef4444')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+dash+' '+circ.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div class="ap-ring-txt"><b>'+(fii.score!=null?Math.round(fii.score):'—')+'</b><small>de 100</small></div></div></div></section>'+
   '</div></div>';
 }
+/* v1687: Número Mágico = cotas para o rendimento de um mês comprar 1 cota nova. Conta principal: média de 12 meses (a mesma da Carteira); a do último pagamento vai junto para comparar. */
+function numeroMagico(preco,rendMes){return preco>0&&rendMes>0?Math.ceil(preco/rendMes-1e-9):null}
+function magicoHtml(fii,divM){
+ const n=numeroMagico(fii.cotacao,divM),u=numeroMagico(fii.cotacao,fii.rendUlt),q=v=>v.toLocaleString('pt-BR');
+ if(!n)return '<section class="ap-card" data-magico1687><h3>Número Mágico</h3><p class="ap-mut">Sem rendimento nos últimos 12 meses para calcular.</p></section>';
+ const difere=u&&Math.abs(u/n-1)>0.15;
+ return '<section class="ap-card" data-magico1687><h3>Número Mágico: '+q(n)+' cotas</h3><p>Com <b>'+q(n)+'</b> cotas de '+E(fii.ticker)+' ('+brl(n*fii.cotacao)+'), o rendimento de um mês compra 1 cota nova.</p><div class="ap-kv">'+
+  [['Pela média de 12 meses','R$ '+fmt(divM,4)+' por mês → '+q(n)+' cotas'],...(u?[['Pelo último rendimento ('+String(fii.rendUltCom||'').split('-').reverse().slice(0,2).join('/')+')','R$ '+fmt(fii.rendUlt,4)+' → '+q(u)+' cotas']]:[]),['Conta','cotação ÷ rendimento mensal, arredondado para cima']].map(([k,v])=>'<div><span>'+E(k)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+  '<p class="ap-mut">'+(difere?'<b>Atenção:</b> o último rendimento está bem diferente da média. Pode ter havido pagamento fora do comum. ':'')+(fii.dy>17.5?'<b>Atenção:</b> o rendimento está alto demais para contar como normal; o número pode estar baixo demais. ':'')+'O número muda com a cotação e com o rendimento, que não é garantido. Número menor não quer dizer fundo melhor.</p></section>';
+}
 /* v927: Página completa do FII (4 sub-abas no mesmo padrão das Ações, com métricas nativas de FII). */
 function viewFiiAtivo(fii){
  /* v1633: cotação do Profit primeiro; segmento, vacância, VP, P/VP e DY oficiais (CVM/B3) quando o fundo está no informe. */
@@ -1194,7 +1204,7 @@ function viewFiiAtivo(fii){
  const uVp=vpEst&&fii.cotacao?(vpEst/fii.cotacao-1)*100:null;
  const dpaEst=fii.cotacao>0&&fii.dy>0?fii.cotacao*(fii.dy/100):null;
  const divM=dpaEst?dpaEst/12:null;
- const nMag=divM>0&&fii.cotacao>0?Math.ceil(fii.cotacao/divM):null;
+ const nMag=numeroMagico(fii.cotacao,divM);
  const tese=teses().find(t=>t.tk===fii.ticker&&t.status==='ativa');
  const subs=[['visao','Visão geral'],...(GS()?[['setor','Setor']]:[]),['raiox','Raio-X & Pares'],['div','Renda & Preço Teto'],['empresa','Fundo']];
  const allFiis=st.fiis?.rows||[];
@@ -1258,12 +1268,12 @@ function viewFiiAtivo(fii){
    (fii.selos?.length?'<p class="ap-mut"><b>Pontos fortes:</b> '+E(fii.selos.join(' · '))+'</p>':'')+
    (fii.alertas?.length?'<p class="ap-mut" style="color:#EF4444"><b>Pontos de atenção:</b> '+E(fii.alertas.join(' · '))+'</p>':'')+'</section>';
  }
- if(!FA_K.has(st.sub)&&(st.sub==='empresa'||st.sub==='div')){const fc=FC()?.htmlFii?.(fii.ticker,st.sub,{preco:fii.cotacao})||'';body=st.sub==='div'?fc+body:body+fc}
+ if(!FA_K.has(st.sub)&&(st.sub==='empresa'||st.sub==='div')){const fc=FC()?.htmlFii?.(fii.ticker,st.sub,{preco:fii.cotacao})||'';body=st.sub==='div'?magicoHtml(fii,divM)+fc+body:body+fc}
  if(fii.fonteCvm||pxF)body+='<p class="ap-mut">'+(pxF?'Cotação: '+E(pxF.fonte)+'. ':'')+(fii.fonteCvm?'Segmento, VP'+(fii.vac_ref?', vacância':'')+(fii.rend12!=null?' e DY':'')+' pelos informes da CVM'+(fii.rend12!=null?' e rendimentos da B3':'')+(fii.vp_ref?' (VP de '+E(fii.vp_ref)+')':'')+'.':'')+(fii.vac_duvida!=null?' A vacância do snapshot ('+fmt(fii.vac_duvida,1)+'%) não bate com a renda que o fundo distribui e a CVM deixou de publicar vacância; fica sem número até conferir no relatório gerencial.':'')+'</p>';
  if(st.sub==='visao'||st.sub==='raiox'||st.sub==='div')body+=faSlot(st.sub);
  return '<div class="ap-ativo">'+barraAtivoTopo(fii.ticker,'FII B3')+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(fii.ticker)+E(fii.ticker)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(fii.tipo)+'</span><span class="ap-tag">'+E(fii.segmento)+'</span><span class="ap-tag st-ativa">Score '+fii.score+'/100</span></div></div>'+
-  '<div class="ap-hk" style="margin-top:10px"><div><span>Cotação</span><b'+(w.DiarioPreco?.attrs?.(fii.ticker,'BR','px',{fmt:'brl'})||'')+'>'+brl(fii.cotacao)+'</b></div><div><span>VP estimado (P/VP '+fmt(fii.p_vp,2)+')</span><b>'+(vpEst?brl(vpEst)+' <small class="'+cor(uVp)+'">'+sinal(uVp,1)+'</small>':'—')+'</b></div><div><span>DY 12m</span><b class="'+(fii.dy>17.5?'ap-r':'ap-g')+'">'+pct(fii.dy)+'</b></div></div></div>'+
+  '<div class="ap-hk" style="margin-top:10px"><div><span>Cotação</span><b'+(w.DiarioPreco?.attrs?.(fii.ticker,'BR','px',{fmt:'brl'})||'')+'>'+brl(fii.cotacao)+'</b></div><div><span>VP estimado (P/VP '+fmt(fii.p_vp,2)+')</span><b>'+(vpEst?brl(vpEst)+' <small class="'+cor(uVp)+'">'+sinal(uVp,1)+'</small>':'—')+'</b></div><div><span>DY 12m</span><b class="'+(fii.dy>17.5?'ap-r':'ap-g')+'">'+pct(fii.dy)+'</b></div><div><span>Número Mágico</span><b>'+(nMag?nMag.toLocaleString('pt-BR')+' <small>cotas · '+brl(nMag*fii.cotacao)+'</small>':'—')+'</b></div></div></div>'+
   '<div class="ap-acoes"><button type="button" class="ui-cta" data-noclaro data-dt815="foco" data-tk="'+E(fii.ticker)+'">Gráfico no Terminal</button><div class="ap-acoes-sec"><button type="button" class="btn s ap-btn-acc" data-ap-fii-conselho="'+E(fii.ticker)+'">✦ Parecer Graham + Munger</button><button type="button" class="btn s" data-ap-fiitese="'+E(fii.ticker)+'">+ Salvar Tese</button>'+faAcoes(fii.ticker)+'<button type="button" class="btn s ap-btn-acc" data-ap-cetico="'+E(fii.ticker)+'" data-ap-cetico-tipo="fii">Testar com Munger</button></div></div></header>'+
   subsHtml(faSubs(subs))+fe1593Slot(fii.ticker,'fii')+body+'</div>';
 }
