@@ -2,7 +2,8 @@
 /* v1686 — curso completo de Análise técnica: conteúdo, contas dos exemplos, casos reais e provas. */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const L = require('../src/studies/curso-leitor-v1686.js'), G = require('../scripts/gerar-cursos.cjs'), C = JSON.parse(fs.readFileSync('src/studies/cursos/tecnica.json', 'utf8')), A = require('../src/studies/academia-mercado.js');
-const B3 = JSON.parse(fs.readFileSync('dados-publicos/curso-casos-b3.json', 'utf8')).ativos, dia = (t, d) => B3[t].find((x) => x[0] === d), perto = (a, b, t = 0.011) => assert.ok(Math.abs(a - b) <= t, a + ' ≠ ' + b), txt = JSON.stringify(C);
+// O arquivo da B3 cresce com o tempo; o curso cita só 2024 e 2025.
+const B3 = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync('dados-publicos/curso-casos-b3.json', 'utf8')).ativos).map(([t, v]) => [t, v.filter((x) => x[0] < '20260101')])), dia = (t, d) => B3[t].find((x) => x[0] === d), perto = (a, b, t = 0.011) => assert.ok(Math.abs(a - b) <= t, a + ' ≠ ' + b), txt = JSON.stringify(C);
 
 test('o arquivo publicado é o que sai do texto-fonte', () => { assert.equal(JSON.stringify(G.montar('tecnica')), JSON.stringify(C)); });
 test('um capítulo por aula da trilha, na mesma ordem, e mais de 50 páginas', () => {
@@ -56,4 +57,9 @@ test('demonstração: o arquivo do curso (do próprio app) abre e o resto dos da
     ]);
     assert.deepEqual(r, [12, 'bloqueado']);
   });
+});
+
+test('publicação: o texto e o PDF de cada curso vão para o site', () => {
+  const m = JSON.parse(fs.readFileSync('publication.manifest.json', 'utf8')).dynamic;
+  for (const c of Object.values(L.CURSOS)) for (const f of [c.arq, c.pdf].map((x) => x.replace('./', ''))) { assert.ok(m[f], f + ' fora da publicação'); assert.ok(fs.existsSync(f)); }
 });
