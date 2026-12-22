@@ -51,7 +51,7 @@
   /* ---------- mapa mental ---------- */
   const falado = (a) => 'Mapa mental de ' + a.titulo + '. ' + a.card.ramos.map(([t, ...f]) => t + ': ' + f.join('; ')).join('. ');
   function ramo(r, L, s, C, cor) {
-    const t = texto(r[0], L - s * 1.5, s * 1.08, 700, '#fff', { ent: 1.25 }), hT = t.h + s * 0.8, fs = r.slice(1).map((f) => texto(f, L - s * 1.5, s, 400, C.tx, { ent: 1.28 })), gap = s * 0.5;
+    const t = texto(r[0], L - s * 1.5, s * 1.08, 700, '#fff', { ent: 1.25 }), hT = t.h + s * 0.8, fs = r.slice(1).map((f) => texto(f, L - s * 1.75, s, 400, C.tx, { ent: 1.28 })), gap = s * 0.5;
     return { hT, h: hT + s * 0.55 + fs.reduce((a, f) => a + f.h + gap, 0) - gap, svg: (x, y) => {
       let o = '', yy = y + hT + s * 0.55; const tx = x + s * 0.55; let ult = yy;
       for (const f of fs) { const m = yy + s * 0.64; o += '<path d="M' + n1(tx) + ' ' + n1(m) + 'h' + n1(s * 0.55) + '" stroke="' + cor + '" stroke-width="2" fill="none"/>' + f.svg(x + s * 1.45, yy); ult = m; yy += f.h + gap; }
@@ -147,11 +147,11 @@
   }
   const dadosDe = (id) => w.DiarioCursos?.paraCard?.(id);
   /** Quanto o texto mais largo passou da folha (0 se nenhum passou). */
-  const passa = (q, W) => { let e = 0; for (const t of q.querySelectorAll('text')) { const b = t.getBBox(); if (b.width && b.x + b.width > W - 1) e = Math.max(e, 1.02 + (b.x + b.width - W + 1) / b.width); } return e; };
+  const passa = (q) => { const v = q.firstElementChild?.getBoundingClientRect(); let e = 0; if (v?.width) for (const t of q.querySelectorAll('text')) { const b = t.getBoundingClientRect(), x = Math.max(b.right - v.right, v.left - b.left); if (b.width && x > -1) e = Math.max(e, 1.02 + (x + 1) / b.width); } return e; }; // mede a letra já desenhada na tela, que pode ser mais larga que a do canvas
   function monta() {
     const s = [...(w.document?.querySelectorAll('.cm-sec') || [])], larg = s.map((e) => Math.floor(e.querySelector('.cm-mapa').clientWidth));
     if (w.document?.fonts?.status === 'loading') { w.document.fonts.ready.then(monta); return; }
-    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 4; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q, larg[i]); if (!e) break; fator *= e; } } finally { fam = FONTE; fator = 1; } });
+    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 6; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q); if (!e) break; fator *= e; } } finally { fam = FONTE; fator = 1; } });
   }
   async function paraPng({ svg, W, H }) {
     const im = new w.Image(); im.width = W; im.height = H; const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
