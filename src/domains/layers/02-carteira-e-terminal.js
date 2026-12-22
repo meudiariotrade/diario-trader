@@ -2380,7 +2380,7 @@ try {
     function cursosAcademia1670() {
       const A = tenta598(() => window.DiarioAcademiaMercado, null);
       if (!A || !Array.isArray(A.trilhas) || !A.trilhas.length) return "";
-      const CAPS = new Set(["risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action", "setores"]);
+      const CAPS = new Set(["tecnica", "risco", "opcoes", "fundamentos", "valuation", "wyckoff", "price_action", "setores"]);
       const PAL = {
         tecnica: ["#0f2942", "#1d4ed8", "AT"],
         price_action: ["#1e1b4b", "#4f46e5", "PA"],
@@ -2398,7 +2398,8 @@ try {
         universidade_commodities: ["#2b2110", "#ca8a04", "CM"],
       };
       const GRUPOS = [
-        ["Análise Técnica & Leitura de Mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
+        ["Cursos profissionais", ["tecnica"]],
+        ["Análise Técnica & Leitura de Mercado", ["price_action", "wyckoff", "mercado"]],
         ["Fundamentos, Valuation & Alocação", ["fundamentos", "setores", "valuation", "investimentos", "intermercados"]],
         ["Risco, Opções, Quant & Commodities", ["risco", "opcoes", "quant", "psicologia", "universidade_commodities"]],
       ];
@@ -2414,7 +2415,7 @@ try {
         return `<button type="button" class="fa-cv-card" data-fa-abrir-trilha="${c(t.id)}" aria-label="${c(t.titulo)} — ${total} aulas">
           <span class="fa-cv-cover" style="background:linear-gradient(135deg,${c1} 0%,${c2} 100%)">
             <span class="fa-cv-sig">${c(sig)}</span>
-            ${completo ? '<span class="fa-cv-badge">CAPÍTULOS</span>' : ""}
+            ${window.DiarioCursos?.CURSOS[t.id] ? '<span class="fa-cv-badge">CURSO COMPLETO</span>' : completo ? '<span class="fa-cv-badge">CAPÍTULOS</span>' : ""}
             <span class="fa-cv-n">${total} aulas</span>
           </span>
           <span class="fa-cv-body">
@@ -2451,7 +2452,7 @@ try {
           .fa-cv-bar{display:block;height:4px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden;margin-top:2px}
           .fa-cv-bar em{display:block;height:100%;background:linear-gradient(90deg,#d97706,#f59e0b);border-radius:999px}
         </style>
-        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 33 capítulos completos</small></div>
+        <div class="fa-cv-head"><h3>Cursos por tema</h3><small>${A.trilhas.length} trilhas · ${A.aulas.length} aulas · 45 capítulos completos</small></div>
         ${secs}
       </section>`;
     }

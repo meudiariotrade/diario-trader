@@ -246,5 +246,5 @@
    for(const [k,v] of Object.entries(novos))if(v&&typeof v==='object'&&!Object.prototype.hasOwnProperty.call(capitulos,k))capitulos[k]=v;
   }
  }
- return Object.freeze({get,lista,html,REFS,registrar});
+ return Object.freeze({get,lista,html,css,REFS,registrar});
 });

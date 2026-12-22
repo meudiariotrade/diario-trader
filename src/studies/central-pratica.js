@@ -394,7 +394,7 @@ function vistaEstudio(){
   '<button type="button" class="ca-btn-prim cp-gerar" data-cp-gerar="1">'+ic('ok',16)+(ST.modo==='publicacao'?' Criar publicação':' Criar material')+'</button>'+
   '<p class="ca-nota">Cada material inclui resumo, slides, mapa mental, flashcards e questionário; o formato escolhido recebe prioridade. A imagem anexada é reduzida no aparelho antes do envio e não é guardada.</p>';
  else if(ST.secao==='editorial'){if(!ST.indice&&!ST.carregando)setTimeout(()=>carregarIndice().then(()=>repinta()).catch(()=>{}),0);corpo=w.DiarioCentralEditorial?.painel(owner(),ST.editorial,ST.indice?.itens||[])||'<p>Central Editorial indisponível.</p>'}
- else if(ST.secao==='academia')corpo=(ST.academia.aula?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
+ else if(ST.secao==='academia')corpo=(ST.academia.aula&&!w.DiarioCursos?.tem(ST.academia.aula)?'<div class="ca-card"><small>NÍVEL DO MATERIAL A GERAR</small>'+nivelSel()+'</div>':'')+(w.DiarioAcademiaMercado?.painel(owner(),ST.academia)||'<p class="ca-nota">Academia indisponível.</p>');
  else if(ST.secao==='livros'){
   if(!ST.obras&&!ST.carregando)setTimeout(()=>carregarObras(),0);
   corpo='<p class="ca-nota">As aulas usam somente os trechos que você importou no Cérebro IA. Cadastre o sumário de cada livro (um capítulo por linha) para gerar uma aula por capítulo. Nada é inventado; se faltar material, a aula diz o que não cobre.</p>'+
@@ -413,6 +413,8 @@ function vistaEstudio(){
     '<button type="button" data-cp-fav="'+i.id+'" aria-pressed="'+!!i.fav+'">'+ic('estrela',16)+(i.fav?' Favorito':' Favoritar')+'</button><button type="button" data-cp-abrir="'+i.id+'">Abrir</button><button type="button" data-cp-remover="'+i.id+'">Remover</button></div>').join('')+'</div>':'<p class="ca-nota">Sua biblioteca está vazia. Crie um material no Estúdio ou transforme uma notícia em estudo.</p>')+
    '<div class="ca-card"><small>LINKS COMPARTILHADOS</small>'+(ST.links?ST.links.length?'<div class="cp-lista">'+ST.links.map(l=>'<div class="cp-item"><div><b>'+esc(l.titulo||'Material')+'</b><span class="cp-meta">'+esc((l.criado||'').slice(0,10).split('-').reverse().join('/'))+'</span></div><button type="button" data-cp-copiar="'+esc(l.id)+'">Copiar link</button><button type="button" data-cp-revogar="'+esc(l.id)+'">Revogar</button></div>').join('')+'</div>':'<p class="ca-nota">Nenhum link ativo.</p>':'<button type="button" data-cp-links="1">Ver links ativos</button>')+'</div>';
  }
+ /* v1686: curso aberto = só o curso na tela, sem o cabeçalho do Estúdio. */
+ if(ST.secao==='academia'&&w.DiarioCursos?.CURSOS[ST.academia.trilha])return '<div class="ca-root de-editorial" role="region" aria-label="Curso"><div class="ca-corpo">'+corpo+'</div></div>';
  return '<div class="ca-root de-editorial" role="region" aria-label="Estúdio de conhecimento"><div class="ca-head"><small>ESTUDOS / ESTÚDIO</small><div class="ca-h" role="heading" aria-level="2">Estúdio de conhecimento</div><p>Aprenda, organize suas pautas e transforme conhecimento em publicações. Crie materiais a partir de temas, livros ou acontecimentos do mercado.</p></div>'+
   '<div class="ca-chips de-secoes" role="group" aria-label="Seções do Estúdio">'+segs.map(([id,n])=>'<button type="button" data-cp-secao="'+id+'" class="'+(ST.secao===id?'on':'')+'" aria-pressed="'+(ST.secao===id)+'">'+n+'</button>').join('')+'</div>'+aviso()+corpo+'</div>';
 }
