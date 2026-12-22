@@ -140,7 +140,7 @@
         // v1652: "DY" = o mesmo número do Research/Terminal; a soma dos proventos da B3 ÷ preço fica com o nome do que é.
         kv([['Soma em 12 meses (por ação)', brl(soma, 4)], ...(dyUnico1652(tk, preco) != null ? [['DY (o mesmo do Research)', pct(dyUnico1652(tk, preco), 2)]] : []), ['Proventos 12 meses ÷ preço', dy != null ? pct(dy, 2) : '—'], ['Parte em JCP (12 meses)', soma > 0 ? pct((jcp / soma) * 100, 0) : '—'], ['Anunciados a pagar', String(futuros.length)]]) +
         tabela(['Tipo', 'Data com', 'Pagamento', 'Valor por ação', 'Referência'], lin, [0, 0, 0, 1, 0]) +
-        '<p class="ap-mut">Quem tem a ação no fim do pregão da data com recebe. JCP tem 15% de IR retido na fonte; dividendos são isentos hoje.</p>' + fonte('B3 Empresas Listadas', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="prov"'));
+        '<p class="ap-mut">Quem tem a ação no fim do pregão da data com recebe. JCP tem 17,5% de IR retido na fonte desde 2026 (antes, 15%); dividendo só paga 10% quando passa de R$ 50 mil no mês, da mesma empresa.</p>' + fonte('B3 Empresas Listadas', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="prov"'));
     }
     const ev = [...(e?.spl || []).map((s) => [E(s.tipo), data(s.com || s.ap), fin(s.f) ? nf(s.f, 4) : '—']), ...(e?.sub || []).map((s) => ['Subscrição' + (fin(s.preco) ? ' a ' + brl(s.preco) : ''), data(s.com || s.ap), fin(s.pct) ? pct(s.pct, 2) : '—'])];
     if (ev.length) blocos.push(card('Eventos em ações e subscrições', tabela(['Evento', 'Data com', 'Fator ou %'], ev, [0, 0, 1]) + '<p class="ap-mut">Desdobramento e grupamento mudam a quantidade de ações, não o valor da empresa. Fator = ações novas por ação antiga.</p>' + fonte('B3 Empresas Listadas'), ' data-fc="spl"'));

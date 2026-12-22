@@ -994,9 +994,9 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       if (head.nextElementSibling !== bar) head.after(bar);
       if (bar.nextElementSibling !== hostExtra) bar.after(hostExtra);
 
-      const agAbas = [['econ', '📅 Econômica'], ['bcs', '🏦 Bancos centrais'], ['dados', '🧠 Saiu o dado'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
+      const agAbas = [['econ', '📅 Econômica'], ['bcs', '🏦 Bancos centrais'], ['prov', '💰 Proventos'], ['dados', '🧠 Saiu o dado'], ['balancos', '📊 Balanços B3'], ['venc', '📆 Vencimentos B3']];
       const bHtml = `<div class="mtv-modos" role="tablist" aria-label="Seções da Agenda">${agAbas.map(([id, rot]) => `<button type="button" role="tab" aria-selected="${st.agModo === id}" class="${st.agModo === id ? 'on' : ''}" data-mtv-ag="${id}">${rot}</button>`).join('')}</div>`;
-      if (bar.dataset.h !== bHtml) { bar.dataset.h = bHtml; bar.innerHTML = bHtml; }
+      if (bar.dataset.h !== bHtml) { const x0 = bar.firstElementChild?.scrollLeft || 0; bar.dataset.h = bHtml; bar.innerHTML = bHtml; if (bar.firstElementChild) bar.firstElementChild.scrollLeft = x0; }
 
       const showEcon = st.agModo === 'econ';
       doc.body.classList.toggle('mtv-ag-sub', !showEcon);
@@ -1048,6 +1048,10 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
         const dHtml = DS ? DS.html() : '<div class="card"><p class="sm mut">Módulo de dados indisponível.</p></div>';
         if (hostExtra.dataset.h !== dHtml) { hostExtra.dataset.h = dHtml; hostExtra.innerHTML = dHtml; }
         if (DS) DS.carregar(false);
+      } else if (st.agModo === 'prov') {
+        // v1695: proventos confirmados pela B3 e data com estimada
+        hostExtra.hidden = false;
+        if (hostExtra.dataset.h !== 'prov' || !hostExtra.querySelector('[data-pv95]')) { hostExtra.dataset.h = 'prov'; hostExtra.innerHTML = root.DiarioProventos?.html?.() || '<div class="card"><p class="sm mut">Agenda indisponível.</p></div>'; }
       } else if (st.agModo === 'bcs') {
         // v1693: Fed Watch, Copom e os outros três bancos, com o placar do consenso
         hostExtra.hidden = false;
@@ -1505,7 +1509,7 @@ ${alertasHtml}
     if (irag) {
       e.preventDefault();
       const m = irag.dataset.mtvIrAg;
-      if (['econ', 'dados', 'balancos', 'venc', 'bcs'].includes(m)) st.agModo = m;
+      if (['econ', 'dados', 'balancos', 'venc', 'bcs', 'prov'].includes(m)) st.agModo = m;
       try {
         if (typeof MKT !== 'undefined') MKT.tab = 'ag';
         if (typeof irPara === 'function') irPara('mercado');
@@ -1576,6 +1580,6 @@ ${alertasHtml}
   root.addEventListener?.('diario:render', aoRender);
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
-  const irAgendaModo = m => { if (['econ', 'balancos', 'venc', 'bcs'].includes(m)) { st.agModo = m; pinta(); } };
+  const irAgendaModo = m => { if (['econ', 'balancos', 'venc', 'bcs', 'prov'].includes(m)) { st.agModo = m; pinta(); } };
   root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, ntModo: st.ntModo, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, fotoNoticia: fotoNoticiaV1656, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);
