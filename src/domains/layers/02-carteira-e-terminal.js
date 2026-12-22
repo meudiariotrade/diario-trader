@@ -7497,7 +7497,7 @@ try {
       US10Y: "country/US", US02Y: "country/US", US2A: "country/US", US10A: "country/US", US30A: "country/US", DE10A: "country/DE", JP10A: "country/JP", BR2A: "country/BR", BR5A: "country/BR", BR10A: "country/BR", SELIC: "country/BR",
       BRENT: "crude-oil", WTI: "crude-oil", NG: "natural-gas", MINERIO: "metal/iron", "MINÉRIO": "metal/iron", FEF: "metal/iron", DCE: "metal/iron", IRON: "metal/iron",
       OURO: "metal/gold", GOLD: "metal/gold", "XAU/USD": "metal/gold", PRATA: "metal/silver", SILVER: "metal/silver", COBRE: "metal/copper",
-      BTC: "crypto/XTVCBTC", "BTC/BRL": "crypto/XTVCBTC", BTCUSD: "crypto/XTVCBTC", ETH: "crypto/XTVCETH", ETHUSD: "crypto/XTVCETH", SOL: "crypto/XTVCSOL", XRP: "crypto/XTVCXRP", BNB: "crypto/XTVCBNB", DOGE: "crypto/XTVCDOGE", ADA: "crypto/XTVCADA", AVAX: "crypto/XTVCAVAX", LINK: "crypto/XTVCLINK", SUI: "crypto/XTVCSUI", TON: "crypto/XTVCTON", DOT: "crypto/XTVCDOT", SHIB: "crypto/XTVCSHIB", LTC: "crypto/XTVCLTC", UNI: "crypto/XTVCUNI", NEAR: "crypto/XTVCNEAR", APT: "crypto/XTVCAPT", ARB: "crypto/XTVCARB", OP: "crypto/XTVCOP", RENDER: "crypto/XTVCRENDER", USDT: "crypto/XTVCUSDT", "USDT/BRL": "crypto/XTVCUSDT",
+      BTC: "crypto/XTVCBTC", "BTC/BRL": "crypto/XTVCBTC", BTCUSD: "crypto/XTVCBTC", ETH: "crypto/XTVCETH", ETHUSD: "crypto/XTVCETH", SOL: "crypto/XTVCSOL", XRP: "crypto/XTVCXRP", BNB: "crypto/XTVCBNB", DOGE: "crypto/XTVCDOGE", ADA: "crypto/XTVCADA", AVAX: "crypto/XTVCAVAX", LINK: "crypto/XTVCLINK", SUI: "crypto/XTVCSUI", TON: "crypto/XTVCTON", DOT: "crypto/XTVCDOT", SHIB: "crypto/XTVCSHIB", LTC: "crypto/XTVCLTC", UNI: "crypto/XTVCUNI", NEAR: "crypto/XTVCNEAR", APT: "crypto/XTVCAPT", ARB: "crypto/XTVCARB", OP: "crypto/XTVCOP", RENDER: "crypto/XTVCRNDR", USDT: "crypto/XTVCUSDT", "USDT/BRL": "crypto/XTVCUSDT",
       EWZ: "ishares", IAU: "ishares", IVV: "ishares", IVE: "ishares", IVW: "ishares", IJH: "ishares", IJJ: "ishares", IJK: "ishares", IJR: "ishares", IJS: "ishares", IJT: "ishares",
       // v614: Ações EUA, cripto e commodities com os logos oficiais do TradingView (logoid conferido no screener).
       AAPL: "apple", MSFT: "microsoft", NVDA: "nvidia", AMZN: "amazon", GOOGL: "alphabet", GOOG: "alphabet", META: "meta-platforms", TSLA: "tesla",
@@ -7515,6 +7515,8 @@ try {
       "AÇÚCAR": "commodity/sugar", ACUCAR: "commodity/sugar", SB: "commodity/sugar", MILHO: "commodity/corn", ZC: "commodity/corn", CCM: "commodity/corn",
       "ALGODÃO": "commodity/cotton", ALGODAO: "commodity/cotton", CT: "commodity/cotton", BOI: "cattle", LE: "cattle", BGI: "cattle", I: "metal/iron",
       SID: "companhia-siderurgica-nacional", BSBR: "santander", SHCOMP: "indices/sse-composite", WEGZY: "weg", BBSEY: "banco-do-brasil", BDORY: "banco-do-brasil", PBR: "brasileiro-petrobras", "PBR.A": "brasileiro-petrobras", VALE: "vale", ITUB: "itau-unibanco", BBD: "bradesco",
+      // v1683: conferidos um a um; a busca automática não acha ticker de uma letra nem os abaixo.
+      B3SA3: "b3-on-nm", T: "at-and-t", P: "pure-storage", J: "jacobs-engineering", L: "loews", A: "agilent-technologies", Q: "qnity-electronics", O: "realty-income", F: "ford", D: "dominion-energy", AES: "aes", "BF.B": "brown-forman", "BF-B": "brown-forman", TECH: "bio-techne", HONA: "honeywell", FEF1: "metal/iron",
       NATU3: "natura-and-co", ABEV: "ambev", ERJ: "embraer", SBS: "sabesp", GGB: "gerdau", SUZ: "suzano", CIG: "cemig", NU: "nu-holdings", XP: "xp", PAGS: "pagseguro-digital",
     };
     const norm = (t) => String(t || "").trim().toUpperCase().replace(/^(?:BMFBOVESPA|NASDAQ|NYSE|AMEX|OTC|TVC|SP|FX_IDC|FX|BITSTAMP|BINANCE|COINBASE|ICEEUR|SGX|CME_MINI|CBOT_MINI):/, "").replace(/1!$/, "").replace(/\.SA$/, "");
@@ -7522,18 +7524,19 @@ try {
       const m = /^([A-Z]{3})\/?([A-Z]{3})$/.exec(norm(t));
       return m && MOEDA[m[1]] && MOEDA[m[2]] ? [MOEDA[m[1]], MOEDA[m[2]]] : null;
     };
-    const ehB3 = (t) => /^[A-Z]{4}\d{1,2}F?$/.test(t);
+    const ehB3 = (t) => /^[A-Z][A-Z0-9]{3}\d{1,2}F?$/.test(t);
+    const tvPediu = new Set(); // B3 sem ícone no brapi → pergunta ao TradingView uma vez
     const mem = new Map(); // ticker → {urls,fonte} | null
     let salvo = {};
     try { salvo = JSON.parse(localStorage.getItem("diario-logos-v608") || "{}") || {}; } catch {}
     const SEMANA = 7 * 864e5;
-    Object.entries(salvo).forEach(([k, v]) => { v && Date.now() - (v.ts || 0) < SEMANA && mem.set(k, v.v); });
-    const grava = () => { try { const o = {}; mem.forEach((v, k) => { o[k] = { ts: Date.now(), v }; }); localStorage.setItem("diario-logos-v608", JSON.stringify(o)); } catch {} };
+    Object.entries(salvo).forEach(([k, v]) => { v && v.v && Date.now() - (v.ts || 0) < SEMANA && mem.set(k, v.v); /* "sem logo" não é guardado: tenta de novo na próxima abertura */ });
+    const grava = () => { try { const o = {}; mem.forEach((v, k) => { if (v) o[k] = { ts: Date.now(), v }; }); localStorage.setItem("diario-logos-v608", JSON.stringify(o)); } catch {} };
     /** Resolução síncrona (dicionário, pares, B3). undefined = precisa consultar a função. */
     function local(t) {
       const k = norm(t);
       if (!k) return null;
-      if (mem.has(k)) return mem.get(k);
+      if (mem.get(k)) return mem.get(k);
       const p = par(k);
       if (p) return { urls: [TV("country/" + p[0]), TV("country/" + p[1])], fonte: "bandeira", par: !0 };
       if (/^PAIS:[A-Z]{2}$/.test(k)) return { urls: [TV("country/" + k.slice(5))], fonte: "bandeira" };
@@ -7541,7 +7544,8 @@ try {
       { const j = /^(BR|US|DE|JP|GB|UK|FR|IT|CN|CA|AU|MX)\d{1,2}[AY]$/.exec(k); if (j) return { urls: [TV("country/" + (j[1] === "UK" ? "GB" : j[1]))], fonte: "bandeira" }; }
       if (FIXO[k]) return { urls: [TV(FIXO[k])], fonte: "tradingview" };
       { const cr = /^(BTC|ETH|SOL|XRP|BNB|DOGE|ADA|AVAX|LINK|DOT|MATIC|POL|TON|LTC|UNI|USDT)\/?(USDT|USD|BRL)$/.exec(k); if (cr && FIXO[cr[1]]) return { urls: [TV(FIXO[cr[1]])], fonte: "tradingview" }; }
-      if (ehB3(k)) return { urls: [BRAPI(k.replace(/F$/, ""))], fonte: "brapi", talvez: !0 };
+      if (mem.has(k)) return null;
+      if (ehB3(k)) return tvPediu.has(k) ? undefined : { urls: [BRAPI(k.replace(/F$/, ""))], fonte: "brapi", talvez: !0 };
       return undefined;
     }
     let fila = new Set(), tm = 0, emCurso = null;
@@ -7585,6 +7589,7 @@ try {
       const i = lista.indexOf(url);
       if (i >= 0 && i < lista.length - 1) return lista[i + 1];
       if (i === -1 && lista.length && url === BRAPI(k)) return lista[0];
+      if (!tvPediu.has(k)) { tvPediu.add(k); mem.delete(k); pede(k); return null; }
       falhados.add(k);
       mem.set(k, null);
       return null;
@@ -7644,7 +7649,7 @@ try {
       const s = document.createElement("img");
       ((s.className = "ta-logo"), (s.alt = ""), (s.decoding = "async"), (s.referrerPolicy = "no-referrer"),
         (s.onload = () => { s.naturalWidth > 0 && t.classList.add("ta-has-logo"); }),
-        (s.onerror = () => { const prox = falhou(t.dataset.ticker || "", s.src); prox ? (s.src = prox) : ((s.onerror = null), s.remove(), t.classList.remove("ta-has-logo")); }),
+        (s.onerror = () => { const prox = falhou(t.dataset.ticker || "", s.src); prox ? (s.src = prox) : ((s.onerror = null), s.remove(), t.classList.remove("ta-has-logo"), falhados.has(norm(t.dataset.ticker)) || (t.dataset.dlPendente = norm(t.dataset.ticker))); }),
         (s.src = v.urls[0]), t.append(s), (t.dataset.logoProvider = v.fonte));
     }
     /** Para o TraderAssetIdentity: completa avatares sem logo (ativos novos pesquisados no futuro). */
