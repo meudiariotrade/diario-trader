@@ -43,6 +43,7 @@ test('Financial Academy no PC: a aba Estudos com o novo nome abre com o painel e
   p.on('pageerror', (e) => erros.push(e.message));
   await p.goto(base + '/?demo=1');
   await p.locator('#splash').waitFor({ state: 'hidden' });
+  await p.waitForFunction(() => window.DIARIO_PRONTO === true); // antes disso o boot troca o S e apaga o que o teste escreveu
   await p.evaluate(() => {
     const h = enHoje(), ontem = new Date(Date.parse(h + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
     S.ax = S.ax || {};
@@ -105,6 +106,7 @@ test('Financial Academy no celular: menu ☰ mostra o novo nome e o painel cabe 
   p.on('pageerror', (e) => erros.push(e.message));
   await p.goto(base + '/?demo=1');
   await p.locator('#splash').waitFor({ state: 'hidden' });
+  await p.waitForFunction(() => window.DIARIO_PRONTO === true); // antes disso o boot troca o S e apaga o que o teste escreveu
   await p.locator('[data-dt393-action="menu"]').first().click();
   const item = p.locator('#dt394-drawer [data-dt393-route="estudos"]').first();
   await expect(item).toContainText('Financial Academy');
@@ -129,6 +131,7 @@ test('Financial Academy no modo claro: mesmo painel, cores claras, sem rolagem l
     await p.addInitScript(() => { try { localStorage.setItem('diario-theme', JSON.stringify('light')); } catch {} });
     await p.goto(base + '/?demo=1');
     await p.locator('#splash').waitFor({ state: 'hidden' });
+    await p.waitForFunction(() => window.DIARIO_PRONTO === true); // antes disso o boot troca o S e apaga o que o teste escreveu
     await p.evaluate(() => {
       if (document.documentElement.getAttribute('data-v427-tema') !== 'claro') document.documentElement.setAttribute('data-v427-tema', 'claro');
       const h = enHoje();
@@ -172,6 +175,7 @@ test('Financial Academy: todas as telas da aba abrem nos dois modos, sem erro e 
     if (tema === 'claro') await p.addInitScript(() => { try { localStorage.setItem('diario-theme', JSON.stringify('light')); } catch {} });
     await p.goto(base + '/?demo=1');
     await p.locator('#splash').waitFor({ state: 'hidden' });
+    await p.waitForFunction(() => window.DIARIO_PRONTO === true); // antes disso o boot troca o S e apaga o que o teste escreveu
     for (const v of VISTAS) {
       await p.evaluate(([vista, t]) => {
         if (t === 'claro' && document.documentElement.getAttribute('data-v427-tema') !== 'claro') document.documentElement.setAttribute('data-v427-tema', 'claro');
