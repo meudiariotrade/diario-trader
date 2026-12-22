@@ -1,5 +1,5 @@
 'use strict';
-/* v1689 — os 10 cursos completos, a tela com índice e o curso aberto dentro de Aulas. */
+/* v1689 — os 16 cursos completos, a tela com índice e o curso aberto dentro de Aulas. */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const L = require('../src/studies/curso-leitor-v1686.js'), G = require('../scripts/gerar-cursos.cjs'), A = require('../src/studies/academia-mercado.js'), { withApp } = require('./helpers/app.cjs');
 const PUB = JSON.parse(fs.readFileSync('publication.manifest.json', 'utf8')).dynamic;
@@ -26,7 +26,7 @@ for (const [nome, vp] of [['celular', { width: 390, height: 844 }], ['pc', { wid
   const p = await browser.newPage({ viewport: vp, serviceWorkers: 'block' }), erros = []; p.on('pageerror', (e) => erros.push(e.message));
   await p.goto(base + '/?demo=1'); await p.waitForFunction(() => window.DIARIO_PRONTO === true); await p.evaluate(() => DiarioRotas.navigate('estudos'));
   const aba = () => p.locator('.dt397-category .on').innerText().then((t) => t.trim());
-  await p.locator('.dt397-category button', { hasText: 'Aulas' }).click(); assert.equal(await p.locator('[data-fa-abrir-trilha]').count(), 11);
+  await p.locator('.dt397-category button', { hasText: 'Aulas' }).click(); assert.equal(await p.locator('[data-fa-abrir-trilha]').count(), 17);
   await p.locator('[data-fa-abrir-trilha="fundamentos"]').click(); await p.locator('.cu .cu-mod').first().waitFor(); assert.equal(await aba(), 'Aulas');
   assert.equal(await p.locator('.cu-linha:not(.cu-pv)').count(), 12); assert.equal(await p.locator('.cu-pv').count(), 5);
   await p.locator('.cu-linha[data-ac-aula="valuation-dcf"]').click(); await p.locator('.cg-cap').waitFor(); assert.equal(await aba(), 'Aulas');

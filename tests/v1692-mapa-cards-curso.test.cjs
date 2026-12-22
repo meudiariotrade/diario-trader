@@ -3,9 +3,9 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const L = require('../src/studies/curso-leitor-v1686.js'), G = require('../scripts/gerar-cursos.cjs');
 const SET = () => JSON.parse(fs.readFileSync('src/studies/cursos/setores.json', 'utf8'));
-test('os 122 capítulos têm mapa e cards, dentro dos limites do desenho', () => {
+test('os 182 capítulos têm mapa e cards, dentro dos limites do desenho', () => {
   let n = 0; for (const id of Object.keys(L.CURSOS)) for (const c of JSON.parse(fs.readFileSync('src/studies/cursos/' + id + '.json', 'utf8')).capitulos) { assert.equal(c.card?.ramos.length, 6, c.id); assert.ok(c.secoes.some((s) => s.b.some((b) => b.g === c.card.graf)), c.id + ': o gráfico do card é do capítulo'); n++; }
-  assert.deepEqual(G.setores(), SET()); assert.equal(n + Object.keys(SET()).length, 122);
+  assert.deepEqual(G.setores(), SET()); assert.equal(n + Object.keys(SET()).length, 182);
 });
 test('no navegador: abre no primeiro toque só com os capítulos, mapa sem vazar e cards cheios', { timeout: 600000 }, async () => {
   const { withApp } = require('./helpers/app.cjs');

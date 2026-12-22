@@ -164,6 +164,61 @@ ok(bi(ltmG.rec), 70.3); const dlG = (tri[0].div - tri[0].cx) / 1e6; ok(dlG / 1e3
 const ggbr = (mg, wc) => (mg * (ltmG.rec / 1e6) * 0.7 * 1.05 * (1 - 0.05 / 0.12) / (wc - 0.05) - dlG) / (acG / 1e6);
 [0.12, 0.14, 0.17].forEach((wc, i) => serie('ggbr-faixa', i, [0.08, media / 100, 0.14].map((mg) => ggbr(mg, wc)), 2));
 
+/* Capítulo 3: lucro econômico, forças e estratégia */
+const le = (a, k) => (a.ebit * 0.66 - k * cap(a)) / 1e9;
+serie('lucro-economico', 0, anos.map((y) => le(W[y], 0.145))); serie('lucro-economico', 1, anos.map((y) => le(Q[y], 0.145)));
+ok(soma(anos.map((y) => le(W[y], 0.145))), 9.9); ok(soma(anos.map((y) => le(Q[y], 0.145))), -1.2); ok(soma(anos.map((y) => le(W[y], 0.17))), 8.0); ok(soma(anos.map((y) => le(Q[y], 0.17))), -8.3);
+ok(le(w, 0.145) - 0.145 * 5.2, 2.22, 2);
+ok(nop0 / 1e3 / 0.145, 45.1); ok(bi(evW) - nop0 / 1e3 / 0.145, 152.2); ok((1 - nop0 / 1e3 / 0.145 / bi(evW)) * 100, 77, 0);
+ok(340 / 2000 * 100, 17, 0); ok(340 - 0.15 * 2000, 40, 0); ok(340 / 0.15, 2267, 0); ok(340 / 0.15 - 2000, 267, 0);
+[[97, 70, 9, 25], [100, 70 * 1.04, 9.2, 23], [90, 63, 9, 25], [94, 70, 6, 50]].forEach(([r, c, e, q]) => { ok(r - c - 18, e); ok((1 - (r - c - 18) / 12) * 100, q, 0); });
+ok(0.20 * 0.8 * 100, 16, 0); ok(0.04 * 4 * 100, 16, 0); ok(100 / 0.8, 125, 0); ok(100 / 4, 25, 0);
+ok((98 - 80) / 125 * 100, 14.4); ok((98 - 96) / 25 * 100, 8, 0); ok(2 / 96 * 100, 2.1); ok(100 - 60 - 30, 10, 0); ok(100 - 63 - 30, 7, 0);
+
+/* Capítulo 7: retorno, risco e custo médio com dados reais */
+const c0 = (d) => B3.WEGE3.findLast((l) => l[0] <= d)[4];
+ok(c0('20240102'), 36.57, 2); ok(c0('20241230'), 52.77, 2); ok(c0('20251230'), 48.51, 2);
+const d24 = W['2024'].dvd / W['2024'].acoes, d25 = w.dvd / w.acoes; ok(d24, 0.70, 2); ok(d25, 1.28, 2);
+ok((c0('20241230') / c0('20240102') - 1) * 100, 44.3); ok((c0('20241230') + d24 - c0('20240102')) / c0('20240102') * 100, 46.2); ok((c0('20251230') / c0('20241230') - 1) * 100, -8.1); ok((c0('20251230') + d25 - c0('20241230')) / c0('20241230') * 100, -5.6);
+const marcos = ['20240102', '20240628', '20241230', '20250630', '20251230', '20260630', '20261218'];
+['WEGE3', 'BOVA11'].forEach((t, i) => serie('retorno-base100', i, marcos.map((d) => B3[t].findLast((l) => l[0] <= d)[4] / B3[t].findLast((l) => l[0] <= marcos[0])[4] * 100), 1));
+ok(0.25 * 32 + 0.5 * 44 + 0.25 * 54, 43.5); ok((43.5 + 1.5 - 40) / 40 * 100, 12.5); ok(45 / 1.175, 38.30, 2); ok(0.4 * 32 + 0.5 * 44 + 0.1 * 54, 40.2); ok((22 - 20 + 1) / 20 * 100, 15, 0);
+const media_ = (v) => soma(v) / v.length, cov = (a, b) => { const x = media_(a), y = media_(b); return soma(a.map((v, i) => (v - x) * (b[i] - y))) / (a.length - 1); };
+const ex = [2, -1, 3, -2, -2]; ok(Math.sqrt(cov(ex, ex)), 2.35, 2); ok(Math.sqrt(cov(ex, ex) * 252), 37.2); ok(cov([2, -3, 1], [1, -2, 1]) / cov([1, -2, 1], [1, -2, 1]), 1.5);
+const BON = { GGBR4: { 20240418: 1.2 }, ITUB4: { 20250318: 1.1, 20251226: 1.03 } }, cinco = ['WEGE3', 'GGBR4', 'PETR4', 'VALE3', 'ITUB4'];
+const rets = Object.fromEntries([...cinco, 'BOVA11'].map((t) => { const k = B3[t].filter((l) => l[0] >= '20240102' && l[0] <= '20261218'); return [t, new Map(k.slice(1).map((l, i) => [l[0], l[4] * (BON[t]?.[l[0]] || 1) / k[i][4] - 1]))]; }));
+const dias = [...rets.BOVA11.keys()].filter((d) => cinco.every((t) => rets[t].has(d))); assert.strictEqual(dias.length, 741); assert.strictEqual(dias[0], '20240103');
+const S = (t, y = '') => dias.filter((d) => d.startsWith(y)).map((d) => rets[t].get(d)), vol = (v) => Math.sqrt(cov(v, v) * 252) * 100, beta = (t, y) => cov(S(t, y), S('BOVA11', y)) / cov(S('BOVA11', y), S('BOVA11', y));
+const cesta = dias.map((d) => media_(cinco.map((t) => rets[t].get(d))));
+serie('diversificacao', 0, [...cinco.map((t) => vol(S(t))), vol(cesta), vol(S('BOVA11'))], 1); ok(media_(cinco.map((t) => vol(S(t)))), 27.5);
+[['WEGE3', 0.58, 0.57, 0.35, 0.43], ['ITUB4', 0.90, 1.03, 1.08, 1.04], ['GGBR4', 0.84, 0.91, 0.44, 0.61], ['PETR4', 0.79, 0.71, 0.50, 0.59], ['VALE3', 0.81, 0.71, 0.42, 0.55]].forEach(([t, ...v]) => ['2024', '2025', '2026', ''].forEach((y, i) => ok(beta(t, y), v[i], 2, t + ' ' + y)));
+const ordem = ['WEGE3', 'ITUB4', 'GGBR4', 'PETR4', 'VALE3']; serie('beta-b3', 0, ordem.map((t) => beta(t, '2025')), 2); serie('beta-b3', 1, ordem.map((t) => beta(t, '2026')), 2);
+const corr = (t) => cov(S(t), S('BOVA11')) / Math.sqrt(cov(S(t), S(t)) * cov(S('BOVA11'), S('BOVA11'))); ok(corr('WEGE3'), 0.28, 2); ok(corr('ITUB4'), 0.80, 2);
+const dvW = (dW.curto + dW.longo) / 1e9, plW = bi(F['84429695000111'].tri[0].pl), wacc = (e, d, ke) => (e * ke + d * 14 * 0.66) / (e + d);
+ok(dvW, 3.75, 2); ok(bi(vmW) / (bi(vmW) + dvW) * 100, 98.2); ok(plW / (plW + dvW) * 100, 85.1); ok(wacc(bi(vmW), dvW, 17.5), 17.3); ok(wacc(plW, dvW, 17.5), 16.3);
+const dvG = bi(tri[0].div / 1) ; const ke = (b) => nom(0.074 + b * 0.05, 0.045);
+ok(dvG, 13.73, 2); ok(bi(vmG) / (bi(vmG) + dvG) * 100, 77.8); ok(ke(0.61), 15.4); ok(ke(1.2), 18.5); ok(wacc(bi(vmG), dvG, ke(0.61)), 14.0); ok(wacc(bi(vmG), dvG, ke(1.2)), 16.4);
+ok(100 / (wacc(bi(vmG), dvG, ke(0.61)) / 100 - 0.05), 1105, 0); ok(100 / (wacc(bi(vmG), dvG, ke(1.2)) / 100 - 0.05), 874, 0); ok((1 - 874 / 1105) * 100, 21, 0);
+
+ok(1000 * 0.14 - 120, 20, 0); ok(120 / 800 * 100, 15, 0); ok(120 - 0.14 * 800, 8, 0); ok(0.14 * 1200 - 140, 28, 0);
+ok(100 * 0.97 - 70 * 1.04 - 18, 6.2); ok((12 - 6.2) / 12 * 100, 48, 0);
+ok(1.443 * 0.919, 1.326, 3); ok((Math.sqrt(1.443 * 0.919) - 1) * 100, 15.2); ok((44.3 - 8.1) / 2, 18.1);
+ok(14 * 0.66, 9.24, 2); ok(0.75 * 17 + 0.25 * 9.24, 15.06, 2); ok(0.5 * 17 + 0.5 * 9.24, 13.12, 2);
+ok(0.6 * 1.04 + 0.4 * 0.43, 0.80, 2); ok(0.08 * 50000, 4000, 0);
+/* Capítulo 9: preço alvo */
+ok((36 + 1.2 - 30) / 30 * 100, 24, 0); ok((36 + 1.2 - 33) / 33 * 100, 12.7); ok(2.4 / 0.08, 30, 0); ok(2.4 / 0.09, 26.67, 2); ok((1 - 26.67 / 30) * 100, 11, 0);
+/* Capítulo 11: varejista */
+ok(1000 - 700 - 220, 80, 0); ok(950 - 665 - 220, 65, 0); ok(15 / 80 * 100, 19, 0); ok(300 * 0.03, 9, 0); ok(15 + 9, 24, 0);
+
+/* Capítulo 11: câmbio, juro e contas públicas */
+const rec2 = 100 - 0.1 * 59.6; ok(rec2, 94.04, 2);
+[[0, 80.40, 13.64, 14.5], [0.3, 77.99, 16.05, 17.1], [0.6, 75.58, 18.46, 19.6]].forEach(([s, c, e, m2], i) => { const custo = 80.4 * (1 - 0.1 * s); ok(custo, c, 2); ok(rec2 - custo, e, 2); ok((rec2 - custo) / rec2 * 100, m2); ok(m2, G['cambio-margem'].s[0][1][i]); });
+ok((1 - 13.64 / 19.6) * 100, 30, 0); ok((1 - 18.46 / 19.6) * 100, 6, 0); ok(4000 * 0.02, 80, 0); ok(80 / 900 * 100, 8.9);
+ok(100 / (0.124 - 0.02), 962, 0); ok(100 / (0.134 - 0.02), 877, 0); ok((1 - (100 / 0.114) / (100 / 0.104)) * 100, 8.8);
+
+/* Capítulo 12: lucro econômico por nível de retorno */
+ok(bi(cap(w)) + 5.2, 21.06, 2); ok((0.25 - 0.145) * 21.06, 2.21, 2); ok((0.20 - 0.145) * 21.06, 1.16, 2);
+
 /* Revisão v1690: contas acrescentadas */
 ok(100 * 0.5, 50, 0); ok(1.045 ** 5, 1.246, 3); ok(100 * 1.045 ** 5 - 100, 24.6);
 ok(500 - 200 - 120, 180, 0); ok(300 - 180 + 50 * 0.66, 153, 0);

@@ -1,0 +1,92 @@
+[
+ [
+  "anatomia",
+  "Quatro preços, corpo e pavios",
+  "Um candle resume um período em abertura, máxima, mínima e fechamento. O corpo liga abertura e fechamento; os pavios vão até os extremos. Ele registra o que houve e não informa a ordem dos preços nem o que vem depois.",
+  "ITUB4 em 21/01/2026: corpo de 1,40 em amplitude de 1,53, ou 92%, com o fechamento perto da máxima.",
+  "Achar que candle verde quer dizer alta no dia. A cor só compara o fechamento com a abertura.",
+  "Abertura 50, máxima 51, mínima 49, fechamento 50,20. Quanto da amplitude é corpo?",
+  "Corpo de 0,20 em amplitude de 2,00, ou 10%. Está no limite do que o curso chama de doji."
+ ],
+ [
+  "contexto",
+  "Movimento, gap e tempo gráfico",
+  "O nome de um padrão depende do movimento anterior: o mesmo desenho é martelo depois de queda e enforcado depois de alta. Antes de ler um salto no gráfico, separe o gap de mercado do degrau de bonificação ou dividendo.",
+  "ITUB4 abriu a 32,31 em 18/03/2025 após 35,34: era bonificação de 10%, e o equivalente era 32,13.",
+  "Dar nome ao desenho no meio de uma faixa. Sem queda ou subida antes, não há o que reverter.",
+  "Véspera fechou a 28,50; cinco pregões antes, 30; média de 10, 29,40. Há queda?",
+  "Sim. O fechamento está abaixo dos dois níveis, que é a regra do curso."
+ ],
+ [
+  "fundo",
+  "Padrões de fundo",
+  "Martelo, martelo invertido, engolfo, harami, perfuração e pinça mostram a venda perdendo força depois de uma queda. São candidatos: cada um precisa de um preço que confirma e de outro que derruba, escritos antes.",
+  "ITUB4 em 20/01/2026: a alta de 39,35 a 39,92 cobriu o corpo de baixa da véspera, um engolfo de alta.",
+  "Segurar a compra depois que o preço perdeu a mínima do padrão. O motivo deixou de existir.",
+  "Corpo de 0,40 e pavio de baixo de 0,90, sem pavio em cima. É martelo pela regra de 2 corpos?",
+  "Sim, o pavio tem 2,25 corpos. Pela versão de 2,5 corpos não seria."
+ ],
+ [
+  "topo",
+  "Padrões de topo",
+  "Estrela cadente, enforcado, engolfo de baixa, harami, nuvem negra e pinça mostram a compra travando depois de uma alta. O uso mais prudente é proteger posição: subir o stop ou realizar parte, sem precisar acertar o topo.",
+  "GGBR4 em 29/01/2026 abriu a 23,80 e fechou a 22,74, engolfando o corpo de alta da véspera.",
+  "Vender a descoberto por um nome de topo e contar com o stop. Um gap passa por cima dele.",
+  "Qual preço derruba a leitura de um engolfo de baixa?",
+  "A máxima dos dois candles da figura. Acima dela, o aviso perde o sentido."
+ ],
+ [
+  "tres-candles",
+  "Estrelas, soldados e bebê",
+  "Figuras de três candles contam uma virada em etapas: um lado manda, a disputa trava e o outro assume. São raras e se completam com atraso, o que deixa o stop mais longe e pede posição menor.",
+  "VALE3 fez estrela da noite de 28 a 30/01/2026; três pregões depois o preço passou da máxima dela.",
+  "Achar que três candles valem três vezes mais. São mais condições e muito menos casos.",
+  "Primeiro corpo de 85,29 a 86,97 e terceiro fechando a 84,32. Passou do meio?",
+  "Sim. O meio é 86,13 e o fechamento ficou abaixo dele."
+ ],
+ [
+  "continuacao",
+  "Continuação e pausas",
+  "Uma pausa devolve pouco do trecho anterior, com candles menores, e depois o preço retoma. O candle dentro é o desenho mais comum. A entrada fica na saída da pausa, com o stop do outro lado dela.",
+  "WEGE3 ficou três pregões dentro do candle de 18/06/2026, superou-o no dia 24 e depois andou de lado.",
+  "Chamar qualquer queda de pausa porque se está comprado. Meça quanto o recuo devolveu.",
+  "Trecho de 40 a 46 com recuo até 44. Quanto foi devolvido?",
+  "Um terço do trecho, 2 de 6. Ainda dentro do limite de uma pausa."
+ ],
+ [
+  "indecisao",
+  "Doji, pião e candle de força",
+  "Doji e pião mostram empate e não apontam lado. O candle de força tem corpo de 80% ou mais e amplitude grande; a ponta dele costuma ser superada no dia seguinte, mas a vantagem some logo depois.",
+  "BOVA11 fez um doji em 30/09/2026; o salto de 05/10 veio sem que o candle avisasse o lado.",
+  "Vender todo doji que aparece no alto. Empate é pausa, e o preço pode escolher qualquer lado.",
+  "Corpo de 0,09 em amplitude de 3,15. É doji pela regra do curso?",
+  "Sim. São 2,9% da amplitude, abaixo do limite de 10%."
+ ],
+ [
+  "confirmacao",
+  "Volume, média e suporte",
+  "Confirmação é regra escrita antes e aplicada sempre igual. Vale o que traz informação nova, como volume e nível anterior. Dois nomes de candle tirados dos mesmos preços contam como um sinal só.",
+  "Na amostra, os sinais sobre suporte estavam mais altos 5 pregões depois em 23 de 28 casos.",
+  "Somar harami e pinça dos mesmos dois candles como se fossem duas provas independentes.",
+  "Volume de 9 milhões com média de 8 milhões passa no filtro de 1,2 vez?",
+  "Não. São 1,125 vez; o filtro pediria 9,6 milhões."
+ ],
+ [
+  "estatistica",
+  "Padrões contra o dia comum",
+  "Um padrão só informa algo se for comparado com dias comuns do mesmo movimento, com amostra e período. Nos seis ativos, o martelo ficou abaixo do comum e o engolfo deixou um indício que o acaso ainda explica.",
+  "Engolfo em 10 pregões: 64,3% de 70 casos mais altos, contra 54% dos dias comuns após queda.",
+  "Citar a porcentagem de um padrão sem dizer quanto deu um dia qualquer no mesmo período.",
+  "O engolfo subiu em 36 de 70 em 5 pregões e o dia comum em 50,5%. Há vantagem?",
+  "Não na prática. 51,4% contra 50,5% é menos de um caso de diferença."
+ ],
+ [
+  "plano",
+  "Entrada, stop e tamanho",
+  "O candle entrega a hora de olhar, o preço de entrada e o preço que invalida a ideia. A quantidade sai da perda aceita em reais dividida pela distância até o stop. Tudo fica escrito antes da ordem.",
+  "GGBR4 em 25/08/2026: entrada 22,45, stop 21,80, 300 ações e alvo de 23,75 atingido em 27/08.",
+  "Calcular a quantidade antes de definir o stop, ou afastar o stop depois de entrar.",
+  "Perda aceita de R$ 200, entrada 22,45 e stop 21,80. Quantas ações?",
+  "200 ÷ 0,65 = 307. No lote de 100, são 300 ações, com R$ 195 em risco."
+ ]
+]
