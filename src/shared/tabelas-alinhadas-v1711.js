@@ -38,7 +38,10 @@
     m.forEach((q, i) => { const h = x.h.cells[i]; h.style.setProperty('padding-left', q.e, 'important'); h.style.setProperty('padding-right', q.d, 'important'); h.classList.toggle('al1711-dir', q.l === 'd'); });
   }
   /** Lê tudo antes de escrever: nada de medir e pintar alternado. */
-  function varrer(raiz) { const T = [...(raiz || d).querySelectorAll('table')].map(ler).filter(Boolean), M = T.map(medir); T.forEach((x, i) => aplicar(x, M[i])); return T.length; }
+  function varrer(raiz) { const T = [...(raiz || d).querySelectorAll('table')].map(ler).filter(Boolean), M = T.map(medir); T.forEach((x, i) => aplicar(x, M[i])); if (T.length && !raiz) reconfere(T); return T.length; }
+  /** Uma segunda leitura, só das tabelas novas: o estilo da aba pode chegar depois da tabela. */
+  let depois = 0; const novas = new Set();
+  function reconfere(T) { for (const x of T) if (!x.t.__al1711b) { x.t.__al1711b = 1; novas.add(x.t); } if (!novas.size) return; w.clearTimeout(depois); depois = w.setTimeout(() => { for (const t of novas) t.__al1711 = ''; novas.clear(); varrer(); }, 700); }
   function css() {
     const R = 'html:root:root:root body table.al1711.al1711.al1711.al1711.al1711', r = [];
     for (let i = 1; i <= COLS; i++) for (const k of Object.keys(LADOS)) r.push(`${R}.al1711-${i}${k}>*>tr>:nth-child(${i}):not([colspan])`);

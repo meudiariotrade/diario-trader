@@ -13,3 +13,20 @@ test('causa que veio na notícia fica', () => {
   assert.equal(E.cortarCausa(t, f), t); assert.ok(E.revisar(t, { fontes: f }).ok); assert.equal(E.cortarCausa(t, '[]'), 'O petróleo cai três por cento.');
 });
 test('hora falada', () => { assert.equal(E.horaFalada('13:00'), 'São treze horas'); assert.equal(E.horaFalada('10:01'), 'São dez horas e um minuto'); assert.equal(E.horaFalada('21:22'), 'São vinte e uma horas e vinte e dois minutos'); assert.equal(E.horaFalada('x'), ''); });
+test('coluna de texto vai para a esquerda, número fica à direita', () => {
+  const A = require('../src/shared/tabelas-alinhadas-v1711.js');
+  assert.equal(A.lado(['Todos os mercados', 'Títulos e ações'], 'right'), 'e'); assert.equal(A.lado(['+1,2%', '—', '−3,4%'], 'right'), 'd'); assert.equal(A.lado(['R$ 5,65', 'US$ 1.200,00'], 'right'), 'd');
+  assert.equal(A.lado(['22/12/2026', '10:30'], 'end'), 'd'); assert.equal(A.lado(['Neutra'], 'center'), 'c'); assert.equal(A.lado(['1,2'], 'left'), 'e'); assert.equal(A.lado([], 'right'), 'd');
+  for (const f of ['src/index.html', 'src/terminal.html', 'src/service-worker.js']) assert.match(ler(f), /tabelas-alinhadas-v1711/);
+});
+test('no navegador: título na reta da coluna, também depois de trocar as linhas e de ordenar', { timeout: 180000 }, async () => {
+  const { withApp } = require('./helpers/app.cjs');
+  await withApp(async (browser, base) => { for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    const p = await browser.newPage({ viewport: vp, serviceWorkers: 'block' }); await p.route('https://**', (r) => r.abort()); await p.goto(base + '/?demo=1'); await p.waitForFunction(() => window.DIARIO_PRONTO === true);
+    const fora = () => p.evaluate(() => { const tx = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, t = document.getElementById('t1711'), H = [...t.tHead.rows[0].cells]; return H.map((h, i) => Math.max(...[...t.tBodies[0].rows].map((r) => { const a = tx(h), b = tx(r.cells[i]); return Math.min(Math.abs(a.left - b.left), Math.abs(a.right - b.right)); }))).map(Math.round); });
+    await p.evaluate(() => { const d = document.createElement('div'); d.className = 'ui-table-scroll'; d.innerHTML = '<table id="t1711" style="width:100%"><thead><tr><th style="text-align:left">Ativo</th><th style="text-align:left">Variação</th><th>Mais sensível</th></tr></thead><tbody><tr><td>PETR4</td><td>+1,20%</td><td>Todos os mercados</td></tr><tr><td>VALE3</td><td>−0,30%</td><td>Títulos</td></tr><tr><td>ITUB4</td><td>+12,00%</td><td>Bancos</td></tr></tbody></table>'; document.querySelector('#app').prepend(d); });
+    await p.waitForTimeout(1000); assert.deepEqual(await fora(), [0, 0, 0], vp.width + ' ao abrir');
+    await p.evaluate(() => { const t = document.getElementById('t1711'); t.tBodies[0].innerHTML = '<tr><td>BBAS3</td><td>−9,99%</td><td>Crédito</td></tr>'; t.tHead.rows[0].cells[1].setAttribute('aria-sort', 'descending'); });
+    await p.waitForTimeout(300); assert.deepEqual(await fora(), [0, 0, 0], vp.width + ' ordenada'); await p.close();
+  } });
+});
