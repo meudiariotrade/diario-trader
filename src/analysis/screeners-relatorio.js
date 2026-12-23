@@ -206,7 +206,8 @@ function extrairIndicadoresComparativo(m,row,study,opts={}){
  const preco=mm1652&&mm1652.preco>0?mm1652.preco:fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
  // v1700: Brasil = só o consolidado do motor; EUA e telas sem o motor = o campo da linha.
  const pj=m==='BR'?precoJustoConsolidado(row,opts):null;
- const justo=pj?fin(pj.justo):fin(row?.preco_justo??row?.justo??row?.fair_value);
+ const ju=m==='US'?w.DiarioPrecoJustoEUA?.deLinha?.(row,preco):null; // v1704
+ const justo=pj?fin(pj.justo):ju?fin(ju.justo):fin(row?.preco_justo??row?.justo??row?.fair_value);
  const margemSeg=margemDoPdf(justo,preco); // v1700: refeita com os centavos impressos
  // v1652: P/L, P/VP, EV/EBITDA e DY centrais (refeitos pelo preço único, com os LIMITES); sem o campo, o de antes.
  const pl=mm1652&&fin(row?.pl)!=null?mm1652.pl:fin(row?.pl??row?.forward_pe??row?.pe);
@@ -224,7 +225,7 @@ function extrairIndicadoresComparativo(m,row,study,opts={}){
  const cresc=m!=='US'&&roe!=null&&roe<0?null:fin(m==='US'?row?.fiscal?.of?row?.cresc_lucro_12m:row?.eps_growth_yoy:row?.crescimento_lucro_3a);
  // v1696: banco e seguradora não têm EBITDA, dívida líquida, fluxo de caixa livre nem ROIC comparáveis.
  const banco=intelligence()?.sectorProfile?.(row)?.id==='bancos_seguros',so=v=>banco?null:v;
- return {banco,ate:ateDe(row),semJusto:justo==null?pj?.motivoIndisponivel||(m==='US'?'o app ainda não tem método de preço justo para ações dos EUA':null):null,caixa:banco?null:caixaDe(row),prejuizo:row?.fiscal?.st?.pl==='na',gPts:fin(row?.graham_pts),gVer:row?.graham_veredito||null,cur,preco,justo,margemSeg,pl:roe!=null&&roe<0?null:pl,pvp,evEbitda:so(evEbitda),roe,roic:so(roic),mgEbitda:so(mgEbitda),mgLiq:banco&&mgLiq>100?null:mgLiq,dy,divEbitda:so(divEbitda),fcf:so(fcf),cresc,crescNome:m==='US'?row?.fiscal?.of?'em 12 meses':'no último ano':'ao ano, em média de 3 anos',score:study?.score??null};
+ return {banco,ate:ateDe(row),semJusto:justo==null?pj?.motivoIndisponivel||ju?.motivo||null:null,caixa:banco?null:caixaDe(row),prejuizo:row?.fiscal?.st?.pl==='na',gPts:fin(row?.graham_pts),gVer:row?.graham_veredito||null,cur,preco,justo,margemSeg,pl:roe!=null&&roe<0?null:pl,pvp,evEbitda:so(evEbitda),roe,roic:so(roic),mgEbitda:so(mgEbitda),mgLiq:banco&&mgLiq>100?null:mgLiq,dy,divEbitda:so(divEbitda),fcf:so(fcf),cresc,crescNome:m==='US'?row?.fiscal?.of?'em 12 meses':'no último ano':'ao ano, em média de 3 anos',score:study?.score??null};
 }
 
 function compararMetricas(tkA,tkB,vA,vB,modo){
@@ -768,6 +769,19 @@ function methodology(L,m,opts={}){
 }
 
 /* v1700: de onde sai o FCF Yield e o que ele não diz. Ocupa o espaço livre da página do preço justo. */
+/* v1704: preço justo em dólar, com as premissas escritas e a faixa. */
+function precoJustoEUA(L,rows){
+ const J=w.DiarioPrecoJustoEUA,US=J?rows.filter(ehUS):[];if(!US.length||!US.some(r=>w.DiarioDados?.fichaFiscalUS?.(r.ticker)))return;
+ L.page('Preço justo em dólar','Conta do app com o balanço da SEC e o juro americano do dia');
+ for(const r of US){const px=pxUnico1652('US',r)>0?pxUnico1652('US',r):fin(r.preco_referencia),v=J.deLinha(r,px);
+  L.write(String(r.ticker),L.M,L.y,{font:'bold',size:13});L.write('Cotação US$ '+num(px,2),L.W-L.M,L.y+3,{size:9,right:true,color:L.C.muted});L.y+=24;
+  if(v.justo!=null){const c=[['PESSIMISTA',v.pess],['BASE',v.justo],['OTIMISTA',v.otim]],W=(L.CW-20)/3;c.forEach(([n,x],i)=>{const X=L.M+i*(W+10),mg=margemDoPdf(x,px);L.rectangle(X,L.y,W,52,L.C.panel);L.write(n,X+9,L.y+8,{font:'bold',size:7.2,color:L.C.muted});L.write('US$ '+num(x,2),X+9,L.y+20,{font:'bold',size:12});L.write(mg==null?'':'Margem '+num(mg,1)+'%',X+9,L.y+38,{size:7.6,color:mg>=0?L.C.green:L.C.red})});L.y+=64}
+  else{L.write('Preço justo N/D',L.M,L.y,{font:'bold',size:10,color:L.C.red});L.y+=16}
+  L.y=L.wrap(J.explica(v),L.M,L.y,L.CW,{size:8.6,leading:12.5,maxLines:5})+22;
+ }
+ L.y=L.wrap('Pessimista: caixa 10% menor, metade do crescimento e desconto 1 ponto maior. Otimista: caixa 10% maior, crescimento maior e desconto meio ponto menor. Em banco muda o retorno sobre o patrimônio. O resultado depende mais dessas premissas do que da conta: serve para comparar, não é preço-alvo nem recomendação.',L.M,L.y,L.CW,{size:7.8,leading:10.8,color:L.C.muted,maxLines:5});
+ L.footer();
+}
 function memoriaCaixaPdf(L,rows){
  const M=rows.map(r=>[r,caixaDe(r)]);if(!M.some(([,c])=>c))return;
  let curM='R$ ';const din=v=>reais(v,curM);
@@ -896,6 +910,7 @@ async function build(m,rows,opts={}){
   rows.forEach((r,i)=>individual(L,mercadoDe1697(m,r),r,studies[i],i,rows.length,opts));
   individualTecnica(L,rows);
   if(m==='BR')valuationPage(L,rows,opts);else if(rows.some(r=>caixaDe(r))){L.page('Caixa livre, conta por conta','De onde sai o caixa e o que sobra depois das obrigações');memoriaCaixaPdf(L,rows);L.footer()}
+  precoJustoEUA(L,rows);
   for(const k of m==='MISTO'?['BR','US']:[m])methodology(L,k,opts);
  }else{
   cover(L,m,rows,studies,opts);rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));methodology(L,m,opts);if(m==='BR')valuationPage(L,rows,opts);
