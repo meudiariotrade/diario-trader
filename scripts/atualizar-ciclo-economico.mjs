@@ -518,7 +518,8 @@ export function itensMonetarios({ juro, infl, meta, credito = null, creditoNome 
   return o;
 }
 async function dadosMonetarios(reg, mh, global, tentar) {
-  const meta = MERCADOS_PRING[reg].meta, g = (await tentar('juros-bis', async () => { const p = global?.[{ europa: 'XM', china: '156' }[reg]]; return p?.juros?.serie || null; })) || null;
+  const bisCod = { europa: 'XM', china: '156' }[reg];
+  const meta = MERCADOS_PRING[reg].meta, g = bisCod ? ((await tentar('juros-bis', async () => global?.[bisCod]?.juros?.serie || null)) || null) : null;
   const fr = (id, ag) => tentar(id, () => fred(id, ag)), g12 = (s) => (s ? transformar(s, 'g12') : null);
   /* v1698: mantém DFEDTARU (última decisão do Fed, origin/main) e remove NFCI daqui para eliminar dupla contagem com economia.antecedentes. */
   if (reg === 'eua') return itensMonetarios({ juro: await fr('DFEDTARU'), infl: g12(await fr('CPIAUCSL')), meta, credito: g12(await fr('BUSLOANS')), creditoNome: 'Empréstimos às empresas' });
