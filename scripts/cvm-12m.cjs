@@ -42,6 +42,7 @@ function contaDre(r) {
   if (cd === '3.05' && /^resultado antes do resultado financeiro/.test(ds)) return 'ebit';
   if (cd === '3.11') return 'luc';
   if (/^3\.\d{2}\.\d{2}$/.test(cd) && /^atribuido a? ?(os )?socios da empresa controladora/.test(ds)) return 'lucc';
+  if (/^3\.\d{2}\.\d{2}$/.test(cd) && /^atribuido a? ?(os )?socios nao controladores/.test(ds)) return 'lucm';
   if (/^3\.\d{2}$/.test(cd) && /^lucro.{0,25}(liquido|prejuizo).{0,40}periodo/.test(ds)) return 'luc2';
   return null;
 }
@@ -50,8 +51,10 @@ function contaDfc(r) {
   if (cd === '6.01') return 'fco';
   if (/^6\.02\.\d/.test(cd) && /aquisi|compra|adic/.test(ds) && /imobilizad|intangive/.test(ds) && !/venda|alienac|baixa/.test(ds)) return 'capex';
   if (/^6\.01\.01\.\d/.test(cd) && RE_DA.test(ds) && !RE_DA_NAO.test(ds)) return 'da';
+  if (/^6\.02\.\d/.test(cd)) semCapex.set(cnpj(r.CNPJ_CIA), [...(semCapex.get(cnpj(r.CNPJ_CIA)) || []), ds.slice(0, 60)]);
   return null;
 }
+const semCapex = new Map();
 /** Fluxos acumulados do documento: atual e comparativo, cada um com início e fim. saida: Map cnpj → {g, atual, anterior} */
 function fluxos(texto, docs, arquivo, grupo, qual, saida) {
   const somas = new Map();
@@ -91,7 +94,17 @@ function saldos(texto, docs, arquivo, grupo, saida) {
     saida.set(c, e);
   }
 }
-const fecha = (x) => { if (!x) return x; for (const p of [x.atual, x.anterior]) { if (p.luc == null && p.luc2 != null) p.luc = p.luc2; delete p.luc2; } return x; };
+/** Lucro do controlador só vale se, somado ao dos não controladores, fecha com o lucro total do mesmo documento
+ *  (há companhia que entrega a abertura zerada em um dos documentos). */
+const fecha = (x) => {
+  if (!x) return x;
+  for (const p of [x.atual, x.anterior]) {
+    if (p.luc == null && p.luc2 != null) p.luc = p.luc2; delete p.luc2;
+    if (p.lucc != null && p.luc != null && Math.abs(p.lucc + (p.lucm || 0) - p.luc) > Math.max(2000, Math.abs(p.luc) * 0.01)) delete p.lucc;
+    delete p.lucm;
+  }
+  return x;
+};
 const junta = (a, b) => { if (!a) return b; if (!b || b.g !== a.g) return a; for (const q of ['atual', 'anterior']) for (const k of FLUXOS) if (a[q][k] == null && b[q][k] != null && a[q].ini === b[q].ini) a[q][k] = b[q][k]; return a; };
 /** 12 meses de um campo. itr e dfp: {atual, anterior}. Devolve null quando os períodos não fecham 12 meses. */
 function dozeMeses(itr, dfp, k) {
@@ -143,11 +156,15 @@ async function main() {
       const rl = reapresentado(itr.anterior.luc, vo.atual.luc), rr = reapresentado(itr.anterior.rec, vo.atual.rec);
       if ((rl != null && Math.abs(rl) >= 2) || (rr != null && Math.abs(rr) >= 2)) e.reap = { luc: rl, rec: rr };
     }
+    // Sem a abertura do lucro: só quem não tem sócio relevante nas controladas usa o lucro total.
+    if (e.lucc == null && e.luc != null && (e.g === 'ind' || Math.abs(e.plm || 0) <= Math.abs(e.pl || 0) * 0.01)) e.lucc = e.luc;
     if (e.luc != null || e.rec != null) empresas[c] = e;
   }
+  const listados = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(DADOS, 'cvm-historico.json'), 'utf8')).tickers || {}));
   const L = Object.values(empresas), n = (k) => L.filter((x) => x[k] != null).length;
   const resumo = { empresas: L.length, ...Object.fromEntries([...FLUXOS, 'pl', 'plm', 'cx', 'div', 'reap'].map((k) => [k, n(k)])) };
   console.log(JSON.stringify(resumo), advert.join(' | '));
+  if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.capex == null && listados.has(c)) console.log('sem capex', c, [...new Set(semCapex.get(c) || [])].slice(0, 12).join(' ; '));
   if (resumo.luc < 300 || resumo.pl < 300) throw Error('Coleta incompleta: ' + JSON.stringify(resumo) + ' · ' + advert.slice(0, 6).join(' | '));
   fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
 }
