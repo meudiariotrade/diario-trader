@@ -1,0 +1,53 @@
+name: Painel dos EUA e relógio do ciclo (FRED, BEA, Fed, CVM · v1707)
+
+on:
+  schedule:
+    # Divulgações dos EUA saem 8h30 e 10h de Nova York; a última pega o fechamento.
+    - cron: '50 13 * * 1-5'
+    - cron: '20 15 * * 1-5'
+    - cron: '40 22 * * 1-5'
+    # Lucro das empresas do Brasil (CVM): sábado.
+    - cron: '20 11 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macro-eua-dados
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Séries dos EUA desde 1990
+        continue-on-error: true
+        run: node scripts/atualizar-macro-eua.mjs
+      - name: Lucro de 12 meses das empresas da B3
+        if: github.event.schedule == '20 11 * * 6' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: node scripts/relogio-lucro-br.cjs
+      - name: Relógio do ciclo
+        continue-on-error: true
+        run: node scripts/atualizar-relogio-ciclo.mjs
+      - name: Conferir os arquivos
+        run: node --test tests/v1707-macro-eua-relogio.test.cjs
+      - name: Publicar se mudou
+        run: |
+          F="dados-publicos/macro-eua-90.json dados-publicos/relogio-ciclo.json dados-publicos/relogio-lucro-br.json"
+          if [ -z "$(git status --porcelain $F)" ]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $F
+          git commit -m "dados: painel dos EUA e relógio do ciclo"
+          for i in 1 2 3 4; do
+            git pull --rebase --autostash && git push && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
