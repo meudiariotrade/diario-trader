@@ -1138,8 +1138,8 @@
     const parts=aureaPulsoV1027(pulsoDoisMercados(),mercadoPlan());
     for(const k of ['risk','chips','summary']){const node=el.querySelector('[data-aurea-live="'+k+'"]');if(node&&node.innerHTML!==parts[k])node.innerHTML=parts[k];}
   }
-  const RADIO_CACHE='radio-pregao-audio-v1649';// v1649: descarta áudios gravados com a instrução da voz lida em voz alta
-  try{if(typeof caches!=='undefined')caches.delete('radio-pregao-audio-v1406').catch(()=>{});}catch(_){}
+  const RADIO_CACHE='radio-pregao-audio-v1710';// v1710: descarta áudios em que a voz lia a própria instrução
+  try{if(typeof caches!=='undefined')for(const n of ['radio-pregao-audio-v1406','radio-pregao-audio-v1649'])caches.delete(n).catch(()=>{});}catch(_){}
   const RADIO_HIST_KEY='dt-radio-hist-v1406';
   const RADIO_VOZES={
     Charon:{curto:'Grave',label:'Âncora Bloomberg · Grave'},
@@ -1326,7 +1326,7 @@
       if(/ipca|\bcpi\b|\bpce\b|payroll|\bpib\b|\bgdp\b/i.test(s))return 2;
       return 1;
     };
-    const lista=(state.agenda?.eventos||[]).filter(e=>e&&/^(BR|US)$/.test(e.p)&&e.em&&(Number(e.imp)>=1||critRx.test(String(e.t||'')))).map(e=>({...e,t:traduzirTituloAgenda(e.t,e.p)}));
+    const lista=(state.agenda?.eventos||[]).filter(e=>e&&/^(BR|US)$/.test(e.p)&&e.em&&(Number(e.imp)>=1||critRx.test(String(e.t||'')))).map(e=>{const t=traduzirTituloAgenda(e.t,e.p),R=typeof w!=='undefined'?w.DiarioRadioEditorial:null;return {...e,t:R?R.nomeDado(t,e.p):t};});
     const diasChecar=[hojeIso,agAlvo].filter((v,i,a)=>v&&a.indexOf(v)===i);
     for(const dia of diasChecar){
       if(COPOM_DECISOES.includes(dia)){
@@ -1362,7 +1362,8 @@
       for(const e of divHoje){if(schwartz.length<4)schwartz.push('✓ '+fmtRadio(e,false));}
       for(const e of proxDias){if(schwartz.length<4)schwartz.push(fmtRadio(e,true));}
     }
-    return {proximos,divulgados,schwartz};
+    const RE=typeof w!=='undefined'?w.DiarioRadioEditorial:null;
+    return {proximos,divulgados,schwartz,surpresas:RE?RE.surpresas(divHoje):[]};
   }
   function normalizarSchwartzItemRadio(reg){
     if(!reg||typeof reg!=='object')return null;
@@ -1491,6 +1492,19 @@
     }
     repaint();
   }
+  /** v1710: ligações entre ativos para a Rádio. Só entra variação de agora ou do pregão de hoje já encerrado. */
+  function ligacoesRadio(p){
+    const RE=w.DiarioRadioEditorial;if(!RE)return [];
+    const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),b3=!!p.abertos?.b3Aberto,todos=[...(p.br||[]),...(p.us||[]),...(p.cripto||[])];
+    const doPulso={IBOV:/^IBOV$/,USDBRL:/^USD\/BRL$/,DXY:/^DXY$/,SPX:/^S&P 500$/,NASDAQ:/^Nasdaq Composite$/,BRENT:/^Brent$/,MINERIO:/FEF2!/,BTC:/^BTC$/};
+    const q=k=>{
+      if(doPulso[k]){const x=todos.find(i=>doPulso[k].test(i.n));return x&&x.usavel!==false&&x.sessao!=='UNAVAILABLE'&&(x.atual!==false||x.sessaoData===hoje)?x.d1:null;}
+      let c=null;try{c=w.DiarioPreco?.get(k,'BR')||null;}catch(_){}
+      const t=Date.parse(c?.at||'');
+      return c&&Number.isFinite(t)&&new Date(t).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})===hoje?c.d1:null;
+    };
+    return RE.ligacoes(q,{passado:!b3});
+  }
   function normalizarTextoRadio(texto,glossarioExtra){
     let t=String(texto||'');
     const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -1531,7 +1545,8 @@
       [/\bDow\s*fut(?:\.|\b)/gi,'futuro do Dow Jones'],
       [/\bNasdaq\s*Composite\b/gi,'Nasdaq'],
       [/\bSGX\s*FEF2!?/gi,'minério de ferro em Singapura'],
-      [/\bDXY\b/gi,'índice dólar D X Y'],
+      [/(?:índice\s+dólar\s*\(?\s*)?\bDXY\b\)?/gi,'índice dólar'],
+      [/\bIPCA-15\b/gi,'IPCA quinze'],
       [/\bTreasury\s*10\s*anos\b/gi,'título do Tesouro americano de dez anos'],
       [/\bTreasury\s*2\s*anos\b/gi,'título do Tesouro americano de dois anos'],
       [/\bTreasuries\b/gi,'títulos do Tesouro americano'],
@@ -1673,7 +1688,7 @@
         const quando=(g.dia?('no '+g.dia+', '):'')+(g.hora?('às '+g.hora):'');
         const listaNomes=g.itens.slice(0,3).join('; ');
         const contexto=explicarIndicador(listaNomes);
-        frases.push((quando?(quando+' '):'')+(local?(local+', '):'')+'saem '+listaNomes+', '+contexto);
+        frases.push((quando?(quando+' '):'')+(local?(local+', '):'')+(g.itens.length>1?'saem ':'tem ')+listaNomes+', '+contexto);
       }
       return frases.join('. Em seguida, ');
     };
@@ -1711,11 +1726,14 @@
     }
     if(p.riskLabel){
       const sc=p.riskScore!=null?(p.riskScore>0?Math.abs(p.riskScore)+' pontos positivos':p.riskScore<0?Math.abs(p.riskScore)+' pontos negativos':'zero ponto'):'';
-      partes.push('O termômetro global dos mercados abertos aponta '+p.riskLabel+(sc?', marcando '+sc:'')+(m.nome&&!/insuficiente|Sem leitura/i.test(m.nome)?', com leitura consolidada de '+m.nome:'')+'.');
+      partes.push('O termômetro global dos mercados abertos aponta '+p.riskLabel+(sc?', marcando '+sc:'')+'.');
     }
 
     // 2. Panorama internacional e Futuros americanos (com liderança e contexto)
-    const futOk=usar(p.futuros,'futuros'),futAgora=futOk.filter(x=>x.atual!==false);
+    // v1710: com Nova York aberta os futuros repetem o índice; ficam de fora.
+    const LIG=ctxEd?.ligacoes||[],RE=typeof w!=='undefined'?w.DiarioRadioEditorial:null;
+    if(RE&&LIG.length)partes.push(LIG.slice(0,formato==='programa'?4:3).map(RE.linhaLigacao).join(' '),'Os preços mostram o movimento, não a causa.');
+    const futOk=LIG.length&&ab.usAberto?[]:usar(p.futuros,'futuros'),futAgora=futOk.filter(x=>x.atual!==false);
     if(futAgora.length){
       const ord=[...futAgora].sort((a,b)=>Math.abs(Number(b.d1||0))-Math.abs(Number(a.d1||0)));
       const lider=ord[0],resto=futAgora.filter(x=>x!==lider);
@@ -1725,12 +1743,12 @@
     }else if(futOk.length){
       partes.push('Os futuros americanos estão sem negociação neste horário. No último ajuste, '+futOk.map(fmtItem).join(' e ')+'.');
     }
-    const usOk=usar(p.us,'us'),usAgora=usOk.filter(x=>x.atual!==false),usFech=usOk.filter(x=>x.atual===false);
+    const usOk=LIG.length&&ab.usAberto?[]:usar(p.us,'us'),usAgora=usOk.filter(x=>x.atual!==false),usFech=usOk.filter(x=>x.atual===false);
     const lim=formato==='programa'?usOk.length:4;
     if(usAgora.length)partes.push((ab.usAberto?'Nas bolsas e commodities lá fora, ':'Lá fora, neste momento, ')+usAgora.slice(0,lim).map(fmtItem).join(', ')+'.');
     if(usFech.length)partes.push('Na última referência disponível, '+usFech.slice(0,lim).map(fmtItem).join(', ')+'.');
     if(futAgora.length&&usFech.some(x=>/^(S&P|Nasdaq|Dow)/i.test(x.n)))partes.push('Vale separar os períodos: os futuros mostram o movimento de agora, e os índices à vista ainda refletem o fechamento anterior.');
-    if(p.cripto.length){
+    if(p.cripto.length&&!LIG.some(l=>/Bitcoin/.test(l.fato))){
       const ordC=[...p.cripto].sort((a,b)=>Math.abs(Number(b.d1||0))-Math.abs(Number(a.d1||0)));
       partes.push('Já no mercado de criptomoedas, que opera vinte e quatro horas, o destaque fica para '+fmtItem(ordC[0])+(ordC.length>1?', seguido por '+ordC.slice(1).map(fmtItem).join(' e '):'')+'.');
     }
@@ -1746,7 +1764,7 @@
     }
 
     // 4. Brasil
-    const brOk=usar(p.br,'br');
+    const brOk=usar(p.br,'br').filter(x=>!(x.n==='IBOV'&&LIG.some(l=>/Ibovespa/.test(l.fato)))&&!(x.n==='USD/BRL'&&LIG.some(l=>/contra o real/.test(l.fato))));
     if(brOk.length){
       const ibv=brOk.find(x=>x.n==='IBOV'&&x.atual!==false),dol=brOk.find(x=>x.n==='USD/BRL'&&x.atual!==false);
       if(ab.b3Aberto&&ibv&&dol&&ibv.d1>0&&dol.d1<0){
@@ -1770,14 +1788,14 @@
     if(alsTxt)partes.push(alsTxt);
 
     // 5. Agenda econômica apresentada como comentarista
-    if(agDiv.length&&!swArr.length)partes.push('Mais cedo na agenda econômica, '+narrarAgendaGrupo(agDiv)+'.');
+    if(RE&&agObj?.surpresas?.length&&!swArr.length)partes.push(agObj.surpresas.slice(0,3).map(RE.linhaSurpresa).join(' '));
+    else if(agDiv.length&&!swArr.length)partes.push('Mais cedo na agenda econômica, '+narrarAgendaGrupo(agDiv)+'.');
     if(agProx.length)partes.push('Olhando para a agenda econômica à frente, '+narrarAgendaGrupo(agProx)+'.');
 
     if(CEd&&ctxEd&&progKey==='fechamento')for(const l of CEd.linhasRetrospectiva(ctxEd.hipoteses))partes.push(l);
     // 6. O que observar + fechamento
-    if(formato==='programa'&&pil?.[1])partes.push('Antes de encerrar, a reflexão do dia sobre '+pil[0]+': '+pil[1]);
     const riscoEd=bomDiaEd&&typeof bomDiaEd==='object'&&bomDiaEd.riscoPrincipal?(' '+String(bomDiaEd.riscoPrincipal).replace(/<[^>]+>/g,'').trim()):'';
-    partes.push('Para os próximos passos, vale acompanhar a reação coordenada entre juros, dólar e bolsas conforme esses eventos avançam.'+riscoEd+' Você ouviu a Rádio do Pregão do Diário de Trader, com gestão de risco sempre e bons negócios.');
+    partes.push((LIG.length?(ab.b3Aberto?'Até o fim da sessão, ':'Na próxima sessão, ')+'vale ver se o Ibovespa e o dólar sustentam esse comportamento: se sustentarem, a leitura ganha força; se virarem, ela perde valor.':'')+riscoEd+' Você ouviu a Rádio do Pregão do Diário de Trader, com gestão de risco sempre e bons negócios.');
     return normalizarTextoRadio(partes.join(' '));
   }
   async function reproduzirTextoRadio(roteiro,voz,myTok,ctrl,audioEl){
@@ -1946,6 +1964,7 @@
       }
     }catch(_){}
     if(myTok!==state.radioToken)return;
+    try{ctxEd.ligacoes=ligacoesRadio(p);}catch(_){}
     let hipotesesIA=[];
     const swSel=obterAnalisesSchwartzRadio(progKey);
     const agSel=selecionarAgendaRadio(ed,c);
@@ -1988,25 +2007,24 @@
           humor:{label:p.riskLabel||'',score:p.riskScore,contexto:p.riskContext||''},
           divergencia:p.divergencia||'',
           br:mapArr(p.br),us:mapArr(p.us),futuros:mapArr(p.futuros||[]),cripto:mapArr(p.cripto),
-          interpretacao:m.nome||'',
+          ligacoes:ctxEd.ligacoes||[],surpresas:agSel.surpresas||[],
           analisesSchwartz:swSel.lista,
           agenda:agSel.proximos,agendaProximos:agSel.proximos,agendaDivulgados:agSel.divulgados,
           noticias:topNewsArr,gatilhos:gatArr.slice(0,3),alertas:alsArr,
-          pilula:pil?.[0]?pil[0]+': '+pil[1]:'',
           ...(w.DiarioContextoEditorial?.paraRadio(ctxEd)||{})
         };
         const r=await w.fetch('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/aurea-radio',{
           method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
           headers:{'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+jwt},
           body:JSON.stringify(payload),
-          signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(22000)])
+          signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(34000)])
         });
         const j=await r.json().catch(()=>({}));
         if(r.ok&&j.ok&&j.roteiro){
           // v1474: guarda final no app (vale também para worker antigo): texto que contradiz o estado dos mercados não vira áudio.
           const guarda=w.DiarioEstadoMercado&&ltRadio?w.DiarioEstadoMercado.validarTexto(j.roteiro,ltRadio):{ok:true};
           if(guarda.ok){
-            roteiro=normalizarTextoRadio(j.roteiro);
+            roteiro=normalizarTextoRadio(w.DiarioRadioEditorial?w.DiarioRadioEditorial.limparFala(j.roteiro):j.roteiro);
             if(j.manchete)manchete=j.manchete;
             if(Array.isArray(j.hipoteses))hipotesesIA=j.hipoteses;
           }else{try{console.warn('[Rádio] roteiro descartado pela inteligência central',guarda.violacoes);}catch(_){}}

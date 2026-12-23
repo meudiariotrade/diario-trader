@@ -2,6 +2,8 @@ import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {generate} from './aurea-resumao-v904.mjs';
 import '../../src/shared/sessoes-mercado.js';
 import '../../src/shared/estado-mercado.js';
+import '../../src/shared/radio-editorial-v1710.js';
+const Ed=globalThis.DiarioRadioEditorial;
 
 /* v1407 — Cérebro da Rádio do Pregão 2.0 integrado ao Schwartz 2.0 (Cloudflare Worker, fora do Supabase).
  * Fonte única de verdade: consome as análises estruturadas já produzidas pelo Schwartz 2.0 (/v1/dados-saiu)
@@ -16,11 +18,11 @@ const plain=(v,n)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,n);
 const PROGRAMAS={
  abertura:{
   nome:'Abertura do Pregão',
-  foco:'Foque no panorama geral dos mercados abertos, níveis de preço e variação dos índices, humor global, futuros americanos, dólar, Ibovespa, commodities, cripto, análises do Schwartz já disponíveis hoje e os horários críticos da agenda que ainda vão sair.'
+  foco:'Prepare o ouvinte para o dia: o que mudou desde o último fechamento, o que os mercados já abertos indicam para o Brasil e qual horário da agenda merece mais atenção, com o motivo.'
  },
  boletim:{
   nome:'Boletim do Pregão',
-  foco:'Foque nos movimentos em andamento agora com níveis de preço e variação, incorpore obrigatoriamente os indicadores econômicos já analisados pelo Schwartz durante o pregão (preservando números, surpresa, reação, classificação e conclusão), explique quem puxa o humor, destaque divergências entre à vista e futuros e prepare o trader para os próximos eventos críticos (como Fed e Copom).'
+  foco:'Conte a história do pregão até agora: qual movimento manda no dia, quem acompanha e quem destoa, o que os dados divulgados mudaram e o que ainda pode mexer com o preço hoje.'
  },
  plantao:{
   nome:'Plantão de Notícias',
@@ -36,7 +38,7 @@ const PROGRAMAS={
  },
  fechamento:{
   nome:'Fechamento do Mercado',
-  foco:'Faça o balanço consolidado e aprofundado do pregão: aproveite as análises do Schwartz produzidas ao longo do dia (selecionando os indicadores mais relevantes, surpresas positivas e negativas, reações observadas, divergências entre ativos e o que foi confirmado versus o que permaneceu inconclusivo), traga níveis e variações de encerramento em Brasil, exterior, commodities e cripto e o que entra no radar da próxima sessão.'
+  foco:'Faça o balanço consolidado e aprofundado do pregão: aproveite as análises do Schwartz produzidas ao longo do dia (selecionando os indicadores mais relevantes, surpresas positivas e negativas, reações observadas, divergências entre ativos e o que foi confirmado versus o que permaneceu inconclusivo), diga como o dia terminou, qual foi o movimento que explicou a sessão pelos dados disponíveis e o que entra no radar da próxima.'
  }
 };
 
@@ -185,14 +187,14 @@ export async function radioAureaV1406(request,env){
   periodosDiferentes:listaTxt(em?.periodosDiferentes,6,220),
   alertasDeDados:listaTxt(em?.alertas,6,160),
   indisponiveis:listaTxt(em?.indisponiveis,8,60),
-  interpretacao:plain(b.interpretacao,200),
+  ligacoes:(Array.isArray(b.ligacoes)?b.ligacoes:[]).slice(0,4).map(x=>x&&typeof x==='object'?{fato:plain(x.fato,200),leitura:plain(x.leitura,140)}:null).filter(x=>x&&x.fato&&x.leitura),
+  surpresas:(Array.isArray(b.surpresas)?b.surpresas:[]).slice(0,4).map(x=>x&&typeof x==='object'?{dado:plain(x.dado,80),pais:plain(x.pais,20),hora:plain(x.hora,5),resultado:plain(x.resultado,20),projecao:plain(x.projecao,20),anterior:plain(x.anterior,20),comparacao:plain(x.comparacao,50),leitura:plain(x.leitura,140)}:null).filter(x=>x&&x.dado&&x.resultado),
   analisesSchwartz,
   agendaProximos,
   agendaDivulgados,
   noticias:(Array.isArray(b.noticias)?b.noticias:[]).slice(0,5).map(x=>plain(x,160)).filter(Boolean),
   gatilhos:(Array.isArray(b.gatilhos)?b.gatilhos:[]).slice(0,3).map(x=>plain(x,110)).filter(Boolean),
   alertas:(Array.isArray(b.alertas)?b.alertas:[]).slice(0,3).map(x=>plain(x,110)).filter(Boolean),
-  pilula:plain(b.pilula,240),
   bomDiaEditorial:b.bomDiaEditorial&&typeof b.bomDiaEditorial==='object'?{
    superquarta:Boolean(b.bomDiaEditorial.superquarta),
    tesePrincipal:plain(b.bomDiaEditorial.tesePrincipal,320),
@@ -244,22 +246,15 @@ export async function radioAureaV1406(request,env){
   'Agora são '+horaSP+' em Brasília. '+
   '1) Itens em "agendaDivulgados" JÁ SAÍRAM mais cedo — NUNCA anuncie como algo futuro ("vai sair" ou "está previsto"). Cite-os sempre no passado ("mais cedo, ao meio-dia, saíram...") e informe o número realizado ou comparação com a projeção se estiver nos dados. '+
   '2) Itens em "agendaProximos" AINDA VÃO SAIR — anuncie no futuro, destacando com prioridade máxima decisões de bancos centrais (especialmente Decisão do Copom / Taxa Selic às dezoito e meia e decisão de juros do Federal Reserve / FOMC), inflação e emprego. '+
-  'ARQUITETURA EDITORIAL DE COMENTARISTA DE MERCADO (6 BLOCOS COM TRANSIÇÕES NATURAIS): '+
-  'Organize a apresentação em fluxo contínuo (sem parecer lista corrida nem tópicos engessados): '+
-  '1) Introdução: apresente o momento do dia, o cenário geral e o que merece maior atenção. '+
-  '2) Panorama internacional e futuros americanos: comece pelo estado dos mercados em "estadoDosMercados". Os futuros (S&P, Nasdaq e Dow futuros) são instrumentos diferentes dos índices à vista; narre o movimento de agora só com itens marcados como "agora". Itens marcados como FECHAMENTO ANTERIOR vão no passado ("o Nasdaq à vista fechou ontem em recuo de..."), nunca como movimento atual e nunca misturados à variação dos futuros. Use "periodosDiferentes" para explicar quando os números não são do mesmo período. Conecte juros, dólar, commodities e cripto sem atribuir causalidade sem evidência. '+
-  '3) Destaques macroeconômicos e decisões de juros: dê posição de destaque a decisões de bancos centrais (Fed, Copom/Selic, BCE) e inflação/emprego, separando fato, surpresa e mudança econômica efetiva (nunca confunda surpresa zero com ausência de mudança), e incluindo o contraponto crítico do Munger quando houver. '+
-  '4) Brasil: câmbio, Ibovespa, juros e acontecimentos locais relevantes. '+
-  '5) Agenda econômica como apresentador: organize cronologicamente, agrupe indicadores do mesmo horário numa explicação fluida informando horário por extenso, país, o que o indicador mede, expectativa quando houver e por que importa — nunca leia como lista mecânica nem use abreviações como "proj.". '+
-  '6) O que observar: feche com os principais gatilhos e fatores para acompanhar. '+
+  Ed.BLOCOS+
+  'SESSÕES: comece pelo estado dos mercados em "estadoDosMercados". Os futuros americanos são instrumentos diferentes dos índices à vista: com Nova York aberta, ignore os futuros; com Nova York fechada, use os futuros e deixe o índice no passado ("fechou ontem em alta"). Itens marcados como FECHAMENTO ANTERIOR nunca são movimento de agora. Cotação com atraso só entra se for indispensável. '+
+  'BANCOS CENTRAIS: decisões do Fed, do Copom e do BCE têm prioridade; separe fato, surpresa e mudança econômica efetiva (nunca confunda surpresa zero com ausência de mudança) e use o contraponto do Munger quando houver. '+
   'HIERARQUIA DE NOTÍCIAS: priorize 1) Bancos centrais e juros, 2) Inflação e emprego, 3) Atividade econômica, 4) Geopolítica, 5) Corporativo relevante, 6) Movimentos de ativos — sem repetir notícias. '+
-  'FLUIDEZ DE FALA: escreva em parágrafos fluidos e conectados para narração contínua sem pausas artificiais. '+
-  'PROFUNDIDADE E NARRATIVA JORNALÍSTICA (OBRIGATÓRIO): '+
-  'Entregue contexto real de mesa institucional, não apenas números soltos: cite os níveis de preço ou pontos recebidos junto das variações nos ativos principais (Ibovespa, dólar, S&P quinhentos, Nasdaq, minério, petróleo, Bitcoin), conecte a relação entre juros, câmbio, bolsas e commodities, explique o que as notícias traduzidas sinalizam para o fluxo de risco e feche com orientação objetiva de gestão de risco diante dos próximos horários críticos. '+
+  Ed.REGRAS+
   'REGRAS DE PRONÚNCIA PARA VOZ NEURAL (OBRIGATÓRIO): '+
   '1) NUNCA use símbolos crus como %, +, -, /, |, ·, [US], [BR] ou abreviações truncadas. '+
   '2) Escreva variações de forma natural e falada: "+0,48%" vira "alta de zero vírgula quarenta e oito por cento"; "-0,22%" vira "recuo de zero vírgula vinte e dois por cento". '+
-  '3) Traduza siglas para fala fluida: "IBOV" = "Ibovespa"; "USD/BRL" = "dólar"; "S&P 500" = "S&P quinhentos"; "S&P fut." = "futuro do S&P"; "Nasdaq fut." = "futuro da Nasdaq"; "Dow fut." = "futuro do Dow Jones"; "SGX FEF2!" = "minério de ferro em Singapura"; "DXY" = "índice dólar"; "EWZ" = "E T F brasileiro em Nova York"; "BTC" = "Bitcoin"; "ETH" = "Ethereum"; "SOL" = "Solana"; "DI1" = "juros futuros"; "pb" = "pontos-base". '+
+  '3) Traduza siglas para fala fluida: "IBOV" = "Ibovespa"; "USD/BRL" = "dólar"; "S&P 500" = "S&P quinhentos"; "PCE" = "P C E"; "IPCA-15" = "IPCA quinze"; "S&P fut." = "futuro do S&P"; "Nasdaq fut." = "futuro da Nasdaq"; "Dow fut." = "futuro do Dow Jones"; "SGX FEF2!" = "minério de ferro em Singapura"; "DXY" = "índice dólar"; "EWZ" = "E T F brasileiro em Nova York"; "BTC" = "Bitcoin"; "ETH" = "Ethereum"; "SOL" = "Solana"; "DI1" = "juros futuros"; "pb" = "pontos-base". '+
   '4) Horários falados: "12:00" = "meio-dia", "10:30" = "dez e meia da manhã", "16:00" = "quatro da tarde", "18:30" = "seis e meia da tarde". '+
   '5) Use EXCLUSIVAMENTE os números e fatos recebidos; nunca invente cotações, horários ou recomendações de compra/venda. '+
   'INTELIGÊNCIA CENTRAL DE MERCADO (v1474, OBRIGATÓRIO):\n'+REGRAS+' Itens em "indisponiveis" não podem ser citados com número. '+
@@ -275,16 +270,20 @@ export async function radioAureaV1406(request,env){
  const prompt='Dados ao vivo do Diário de Trader para '+programa.nome+' ('+formato+'):\n'+JSON.stringify(dados);
  // v1425 (auditoria 360): generate() em modo JSON só aceita {"resultado":{...}}. O contrato antigo
  // ({manchete,roteiro} no topo) era recusado por todos os provedores e a Rádio nunca usava a IA.
- const output=await generate(env,prompt,'radio',radioResultadoValidoV1425,{sistemaMotor,json:true});
+ const ini=Date.now();
+ const gerar=p=>generate(env,p,'radio',radioResultadoValidoV1425,{sistemaMotor,json:true});
+ const lerSaida=o=>{try{let x=JSON.parse(String(o?.text||'').replace(/^```json\s*/i,'').replace(/```$/,'').trim());if(x&&typeof x.resultado==='object'&&x.resultado)x=x.resultado;return x}catch{return null}};
+ let output=await gerar(prompt);
  if(output.error)return respond({erro:'Não foi possível gerar a transmissão da Rádio agora.'},503);
-
- let obj=null;
- try{
-  const raw=String(output.text||'').replace(/^```json\s*/i,'').replace(/```$/,'').trim();
-  obj=JSON.parse(raw);
-  if(obj&&typeof obj.resultado==='object'&&obj.resultado)obj=obj.resultado;
- }catch{}
- const roteiro=plain(obj?.roteiro,5600);
+ let obj=lerSaida(output),revisao=Ed.revisar(obj?.roteiro,{formato});
+ // v1710: o revisor reprova texto com cara de planilha, frase vazia ou causa sem prova; há uma reescrita, só se couber no prazo do app.
+ if(obj?.roteiro&&!revisao.ok&&Date.now()-ini<13000){
+  const pedido=prompt+'\n\nVERSÃO ANTERIOR (reescreva corrigindo só o que o revisor apontou, sem inventar nada):\n'+plain(obj.roteiro,5600)+'\n\nREVISOR: '+revisao.problemas.join('; ')+'.';
+  const o2=await Promise.race([gerar(pedido).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),14000))]);
+  const x2=o2&&!o2.error?lerSaida(o2):null;
+  if(radioResultadoValidoV1425(x2)){const r2=Ed.revisar(x2.roteiro,{formato});if(r2.problemas.length<revisao.problemas.length){obj=x2;output=o2;revisao=r2}}
+ }
+ const roteiro=Ed.limparFala(plain(obj?.roteiro,5600));
  const manchete=plain(obj?.manchete,90)||programa.nome+' · Rádio do Pregão';
  if(!roteiro||roteiro.length<40)return respond({erro:'Roteiro da Rádio veio incompleto.'},502);
  // v1474: guarda pós-geração com o relógio do servidor. Texto que diz que mercado fechado "abriu", "sobe" ou "cai"
@@ -297,5 +296,5 @@ export async function radioAureaV1406(request,env){
  }
  const ativosOk=new Set([...(Array.isArray(b.br)?b.br:[]),...(Array.isArray(b.us)?b.us:[]),...(Array.isArray(b.futuros)?b.futuros:[]),...(Array.isArray(b.cripto)?b.cripto:[])].map(x=>plain(x?.n,30)).filter(Boolean));
  const hipoteses=normalizarHipotesesRadioV1492(obj?.hipoteses,ativosOk);
-return respond({ok:true,programa:programaKey,programaNome:programa.nome,formato,manchete,roteiro,usaSchwartz:schwartzIds.length>0,schwartzIds,hipoteses,modelo:output.model,gerado:new Date().toISOString()});
+return respond({ok:true,programa:programaKey,programaNome:programa.nome,formato,manchete,roteiro,usaSchwartz:schwartzIds.length>0,schwartzIds,hipoteses,revisao:revisao.problemas,modelo:output.model,gerado:new Date().toISOString()});
 }

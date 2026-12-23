@@ -12,17 +12,12 @@ function acharAudioInteractions(out){
  for(const c of (Array.isArray(out?.outputs)?out.outputs:[])){if(c&&c.data&&(c.type==='audio'||/^audio\//i.test(String(c.mime_type||c.mimeType||''))))return c}
  return null;
 }
-/* v1649: a instrução de estilo ia no mesmo texto da fala e o modelo de voz novo lia tudo em voz alta
- * ("Você é comentarista titular da Rádio do Pregão..."). Agora a instrução vai como instrução de sistema;
- * se o modelo recusar esse campo, vai no formato de roteiro do Google (notas de direção + TRANSCRIPT),
- * e o modelo fica lembrado neste isolate para não gastar outro pedido. */
-const semInstrucaoSistemaV1649=new Set();
-export function promptRoteiroTtsV1649(instrucao,texto){
- const i=String(instrucao||'').trim(),t=String(texto||'').trim();
- return i?"### DIRECTOR'S NOTES\n"+i+'\n\n#### TRANSCRIPT\n'+t:t;
-}
+/* v1710: no Gemini 3.8 tudo o que está no texto é falado, palavra por palavra (até "notas de direção").
+ * O tom vai no campo próprio (speech_metadata.style), curto. Se o modelo recusar o campo, vai só a fala, sem tom:
+ * instrução NUNCA entra no texto. O modelo que recusou fica lembrado neste isolate. */
+const semEstiloV1710=new Set();
 function partesTts(prompt){
- return prompt&&typeof prompt==='object'?{instrucao:String(prompt.instrucao||'').trim(),texto:String(prompt.texto||'').trim()}:{instrucao:'',texto:String(prompt||'')};
+ return prompt&&typeof prompt==='object'?{estilo:String(prompt.estilo||'').trim().slice(0,120),texto:String(prompt.texto||'').trim()}:{estilo:'',texto:String(prompt||'')};
 }
 async function pedirGenerateContent(f,key,modelo,body,signal){
  const r=await f(BASE+'/models/'+modelo+':generateContent',{method:'POST',signal,
@@ -34,27 +29,27 @@ async function pedirGenerateContent(f,key,modelo,body,signal){
  return {bytes:b64ParaBytes(d.data),mime:String(d.mimeType||'')};
 }
 async function viaGenerateContent(f,key,modelo,prompt,voz,signal){
- const {instrucao,texto}=partesTts(prompt);
+ const {estilo,texto}=partesTts(prompt);
  const generationConfig={responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voz}}}};
- if(instrucao&&!semInstrucaoSistemaV1649.has(modelo)){
-  const res=await pedirGenerateContent(f,key,modelo,{systemInstruction:{parts:[{text:instrucao}]},contents:[{parts:[{text:texto}]}],generationConfig},signal);
+ if(estilo&&!semEstiloV1710.has(modelo)){
+  const res=await pedirGenerateContent(f,key,modelo,{contents:[{role:'user',parts:[{text:texto,speech_metadata:{style:estilo}}]}],generationConfig},signal);
   if(res.status!==400)return res;
-  semInstrucaoSistemaV1649.add(modelo);
+  semEstiloV1710.add(modelo);
  }
- return pedirGenerateContent(f,key,modelo,{contents:[{parts:[{text:promptRoteiroTtsV1649(instrucao,texto)}]}],generationConfig},signal);
+ return pedirGenerateContent(f,key,modelo,{contents:[{role:'user',parts:[{text:texto}]}],generationConfig},signal);
 }
 async function viaInteractions(f,key,modelo,prompt,voz,signal){
- const {instrucao,texto}=partesTts(prompt);prompt=promptRoteiroTtsV1649(instrucao,texto);
+ const {estilo,texto}=partesTts(prompt);
  const r=await f(BASE+'/interactions',{method:'POST',signal,
   headers:{'Content-Type':'application/json','x-goog-api-key':key},
-  body:JSON.stringify({model:modelo,input:[{type:'user_input',content:[{type:'text',text:prompt}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:voz}]}})});
+  body:JSON.stringify({model:modelo,input:[{type:'user_input',content:[{type:'text',text:texto,...(estilo?{annotations:[{type:'speech_metadata',style:estilo}]}:{})}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:voz}]}})});
  const out=await r.json().catch(()=>({}));
  if(!r.ok)return {status:r.status};
  const c=acharAudioInteractions(out);
  if(!c)return {status:502};
  return {bytes:b64ParaBytes(c.data),mime:String(c.mime_type||c.mimeType||'')};
 }
-/** prompt: texto puro ou {instrucao, texto} (v1649: a instrução nunca vai junto da fala).
+/** prompt: texto puro ou {estilo, texto} (v1710: o estilo vai em campo próprio, nunca na fala).
  * Devolve {bytes, wav:boolean, rate, modelo}. Lança erro só depois de tentar todos os caminhos. */
 export async function sintetizarGeminiV1504(env,prompt,voz,opts={}){
  const f=opts.fetch||fetch;const key=env?.GEMINI_API_KEY;

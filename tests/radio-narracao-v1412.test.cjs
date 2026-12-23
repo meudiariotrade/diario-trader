@@ -101,7 +101,7 @@ test('v1412: Normalização PT-BR — projeção (nunca projeto), horários (10:
   assert.match(normalizarTextoRadio('Às 10:30 sai o CPI'), /dez e meia/i);
   assert.match(normalizarTextoRadio('Às 14:00 fala do Fed'), /quatorze horas/i);
   assert.match(normalizarTextoRadio('Selic em 13,75% e Fed em 4,25%'), /(?:13|treze) vírgula (?:75|setenta e cinco) por cento.*(?:4|quatro) vírgula (?:25|vinte e cinco) por cento/i);
-  assert.match(normalizarTextoRadio('10/12 às 10:30 [US] S&P 500, Nasdaq, Dow Jones, Treasury, DXY, CPI, PCE e Fed'), /dia 10 de dezembro.*S&P quinhentos.*Tesouro americano.*índice dólar D X Y.*C P I.*P C E.*Federal Reserve/i);
+  assert.match(normalizarTextoRadio('10/12 às 10:30 [US] S&P 500, Nasdaq, Dow Jones, Treasury, DXY, CPI, PCE e Fed'), /dia 10 de dezembro.*S&P quinhentos.*Tesouro americano.*índice dólar.*C P I.*P C E.*Federal Reserve/i);
 
   // Glossário extensível
   assert.match(normalizarTextoRadio('Taxa IORB hoje', [[/\bIORB\b/g, 'taxa de reservas bancárias']]), /taxa de reservas bancárias/i);
@@ -163,7 +163,7 @@ test('v1412: Futuros americanos, Fed, Copom, Agenda agrupada e filtro de notíci
   assert.match(roteiro, /pressão inflacionária/i);
 
   // Worker da Rádio contém arquitetura de 6 blocos e hierarquia de notícias
-  assert.match(radioWorkerSrc, /ARQUITETURA EDITORIAL DE COMENTARISTA DE MERCADO/);
+  assert.match(radioWorkerSrc, /Ed\.BLOCOS/);
   assert.match(radioWorkerSrc, /HIERARQUIA DE NOTÍCIAS/);
   assert.match(radioWorkerSrc, /mudanca_economica/);
 });
