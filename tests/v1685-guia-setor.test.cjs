@@ -49,7 +49,7 @@ test('holding e locadora não recebem o selo de lucro sem caixa', () => {
 });
 
 test('todo ativo da base gera ficha completa, sem NaN nem texto vazio', () => {
-  const um = (t, e) => { const c = M.caso(e.g, e, { ticker: t, pl: 10, cap: 1000, juro: 14 }), s = JSON.stringify(c); assert.doesNotMatch(s, /NaN|undefined|Infinity/, t); assert.equal(c.kpis.length, 6, t); assert.equal(c.perguntas.length, 3, t); assert.equal(c.seguir.length, 3, t); assert.ok(c.engana.length > 20, t + ' engana'); assert.ok(c.leitura.trim().length > 10, t + ' leitura'); };
+  const um = (t, e) => { const c = M.caso(e.g, e, { ticker: t, pl: 10, cap: 1000, juro: 14 }), s = JSON.stringify(c); assert.doesNotMatch(s, /NaN|undefined|Infinity/, t); if (e.g === 'bancos') { assert.ok(c.kpis.length >= 3 && c.kpis.length <= 6, t); assert.ok(c.kpis.every((x) => !Object.values(x).includes('—')), t + ' cartão vazio'); } else assert.equal(c.kpis.length, 6, t); assert.equal(c.perguntas.length, 3, t); assert.equal(c.seguir.length, 3, t); assert.ok(c.engana.length > 20, t + ' engana'); assert.ok(c.leitura.trim().length > 10, t + ' leitura'); };
   for (const [t, c] of Object.entries(br.tickers)) if (br.empresas[c] && Object.keys(br.empresas[c].a).length) um(t, br.empresas[c]);
   for (const [t, e] of Object.entries(us)) um(t, e);
 });
