@@ -116,9 +116,20 @@
     const seg = [...pesosGeo.keys()].sort((a, b) => pesosGeo[b] - pesosGeo[a])[1] + 1;
     const aFavor = Object.values(votos).filter((x) => x.combina).length;
     const divergentes = Object.values(votos).map((x) => x.estagio).filter((x) => x !== null);
-    const conflitoDireto = divergentes.length >= 2 && new Set(divergentes).size >= 2 && aFavor < v.length;
+    const vencedoresClaros = divergentes.length;
+    const insuficiente = v.length < 2; // S1: 1 verificação não configura divergência, mas insuficiência de evidências
+    const conflitoDireto = !insuficiente && divergentes.length >= 2 && new Set(divergentes).size >= 2 && aFavor < v.length;
+    const divergencia = !insuficiente && (conflitoDireto || aFavor < 2);
     const margem = pesosGeo[n - 1] - pesosGeo[seg - 1];
-    const firmeza = aFavor < 2 || conflitoDireto ? 'dividida' : pesosGeo[n - 1] >= 0.35 && aFavor === v.length && margem >= 0.08 ? 'firme' : pesosGeo[n - 1] >= 0.24 ? 'provável' : 'indefinida';
+    const firmeza = insuficiente
+      ? 'insuficiente'
+      : (aFavor < 2 || conflitoDireto)
+        ? 'dividida'
+        : (pesosGeo[n - 1] >= 0.35 && aFavor === v.length && margem >= 0.08 && vencedoresClaros >= 1)
+          ? 'firme'
+          : (pesosGeo[n - 1] >= 0.24)
+            ? 'provável'
+            : 'indefinida';
     return {
       estagio: n,
       nome: ESTAGIOS[n - 1].nome,
@@ -129,8 +140,10 @@
       votos,
       a_favor: aFavor,
       de: v.length,
+      vencedores_claros: vencedoresClaros,
+      insuficiente,
       firmeza,
-      divergencia: conflitoDireto || aFavor < 2,
+      divergencia,
       metodo_combinacao: 'geometrica_temperada',
       comparacao: {
         geometrica: pesosGeo.map((x) => r(x)),
@@ -197,7 +210,13 @@
     const ecoOk = d?.economia && Number.isFinite(d.economia.usados) && Number.isFinite(d.economia.total) ? d.economia.usados / Math.max(1, d.economia.total) : null;
     const faltaVerif = j.de < 3;
     const qualRotulo = (faltaVerif || defasadas.length >= 2 || (ecoOk != null && ecoOk < 0.7)) ? 'limitada' : (defasadas.length === 1 || (ecoOk != null && ecoOk < 1)) ? 'parcial' : 'boa';
-    const concRotulo = j.a_favor === j.de && !j.divergencia ? 'alta' : j.a_favor >= 2 && !j.divergencia ? 'moderada' : 'baixa';
+    const concRotulo = j.insuficiente
+      ? 'insuficiente'
+      : (j.a_favor === j.de && !j.divergencia)
+        ? ((j.vencedores_claros ?? 0) === 0 ? 'sem_vencedor_isolado' : 'alta')
+        : (j.a_favor >= 2 && !j.divergencia)
+          ? 'moderada'
+          : 'baixa';
 
     const gVirou = gats.filter((x) => x.virou).length;
     const razaoG = gats.length ? gVirou / gats.length : 0;
@@ -206,7 +225,7 @@
     return {
       estagio_predominante: j.estagio,
       escore_relativo: j.pesos[j.estagio - 1],
-      concordancia: { a_favor: j.a_favor, de: j.de, rotulo: concRotulo, divergencia: j.divergencia },
+      concordancia: { a_favor: j.a_favor, de: j.de, vencedores_claros: j.vencedores_claros ?? 0, insuficiente: !!j.insuficiente, rotulo: concRotulo, divergencia: j.divergencia },
       qualidade_dados: {
         rotulo: qualRotulo,
         verificacoes: `${j.de}/3`,

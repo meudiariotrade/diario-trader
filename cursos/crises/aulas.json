@@ -1,0 +1,92 @@
+[
+ [
+  "anatomia",
+  "A anatomia de uma crise",
+  "Crise financeira é dívida que deixa de ser paga em cadeia. A sequência típica passa por deslocamento, expansão, euforia, aflição e pânico, e em cada fase há algo diferente para medir. O modelo orienta, sem marcar data.",
+  "Crédito a 25% ao ano e renda a 8%: em quatro anos a dívida passa de 100% para 179% da renda.",
+  "Chamar toda queda grande de crise, sem verificar se há devedores que não conseguem pagar.",
+  "Uma dívida cresce 20% ao ano e a renda 5%. Partindo de 100, qual a relação depois de 2 anos?",
+  "144 dividido por 110,25 dá 1,31: a dívida passa a 131% da renda."
+ ],
+ [
+  "manias",
+  "Manias na história",
+  "Das tulipas aos imóveis de 2006, os objetos mudam e quatro elementos voltam: uma história convincente, dinheiro emprestado, compra para revender e a certeza de que desta vez é diferente. Novidade real não impede preço falso.",
+  "Nos anos 1920, com 10% de entrada, uma queda de 10% na ação apagava todo o dinheiro do comprador.",
+  "Achar que uma invenção verdadeira garante que o preço pago por ela também está certo.",
+  "Com 20% de entrada, o ativo cai 8%. Quanto você perde do seu dinheiro?",
+  "8 dividido por 20 dá 40% do dinheiro próprio, sem contar juros."
+ ],
+ [
+  "credito",
+  "Como o crédito alimenta a alta",
+  "O crédito cresce com os preços e encolhe com eles. Minsky separa quem paga juros e parcela, quem só paga juros e quem não paga nem isso. Alavancagem multiplica a queda e a margem transforma a queda em venda.",
+  "Comprar 100 com 30 próprios, exigência de 20%: a chamada de margem vem abaixo de 87,50.",
+  "Olhar só o tamanho da dívida e esquecer o prazo em que ela precisa ser renovada.",
+  "Alavancagem de 4 vezes e queda de 20%. Quanto sobra de R$ 5.000 próprios?",
+  "A perda é de 80%, ou R$ 4.000. Sobram R$ 1.000."
+ ],
+ [
+  "euforia",
+  "Euforia e riqueza de papel",
+  "Ganho não realizado muda o gasto e a coragem antes de virar dinheiro. A defesa é comparar preço com renda e perguntar o que precisa dar certo. O Japão mostra quanto uma volta ao topo pode demorar.",
+  "Carteira de R$ 100 mil vai a 180 mil e cai 35%: fica em 117 mil, só 17% acima do começo.",
+  "Somar a alta e a queda em percentual, como se 80% de alta e 35% de queda deixassem 45%.",
+  "Uma ação sobe 60% e depois cai 40%. Qual o resultado total?",
+  "1,6 vezes 0,6 dá 0,96: no total, há uma perda de 4%."
+ ],
+ [
+  "fraudes",
+  "Fraudes e golpes",
+  "Na alta o dinheiro novo esconde o que não se sustenta; na queda os saques revelam. Promessa fixa e alta se desmonta com multiplicação. Verificar registro, saber quem guarda o dinheiro e limitar cada nome protege.",
+  "A 10% ao mês, R$ 100 teriam de virar R$ 313,84 em doze meses, sem falhar uma única vez.",
+  "Confiar porque um conhecido recebeu, sem saber que o pagamento pode vir do seu depósito.",
+  "Uma ação com 12% da carteira cai 75%. Quanto o patrimônio perde?",
+  "12% vezes 75% dá uma perda de 9% do patrimônio."
+ ],
+ [
+  "contagio",
+  "Contágio entre mercados",
+  "A crise passa por capital, câmbio, comércio, credores, preços e medo. Dívida em moeda estrangeira cresce quando o câmbio salta. Gaps passam pelo stop, e a diversificação entre ações encolhe no pânico.",
+  "Em 26/10/2026, BOVA11 abriu a 169,00 depois de fechar a 201,69, um degrau de 16%.",
+  "Contar com o stop para proteger de uma notícia que sai com o mercado fechado.",
+  "Dívida de US$ 3 milhões e dólar de R$ 5,00 para R$ 5,80. Quanto ela cresce em reais?",
+  "3 milhões vezes 0,80 dá R$ 2,4 milhões, ou 16%."
+ ],
+ [
+  "socorro",
+  "Socorro e risco moral",
+  "O emprestador de última instância fornece dinheiro quando ninguém empresta, para que a corrida pare. Socorrer cria incentivo a arriscar, e não agir pode custar caro. Garantias têm limite e a bolsa pode parar.",
+  "Quem tem R$ 320 mil num só banco deixa R$ 70 mil acima do limite de R$ 250 mil do FGC.",
+  "Achar que o resgate do sistema garante o preço da ação que você comprou.",
+  "Um banco tem 200 em caixa, 800 emprestados e deve 900. Pedem 300. É insolvente?",
+  "Não: o patrimônio é 100. Faltam 100 de liquidez."
+ ],
+ [
+  "lehman",
+  "2008 passo a passo",
+  "Juro baixo, crédito frouxo e pacotes que escondiam o risco inflaram as casas. A queda atingiu devedores, depois fundos e por fim os gigantes. Alavancagem alta e dívida curta levaram à falência da Lehman em 15 de setembro.",
+  "Com ativos de 30 vezes o capital, uma queda de pouco mais de 3% já zera o patrimônio.",
+  "Contar a crise como óbvia depois do fato, ou como um raio sem nenhum aviso.",
+  "Um banco tem ativos de 20 vezes o capital. Que queda zera o capital?",
+  "1 dividido por 20: basta uma queda de 5% nos ativos."
+ ],
+ [
+  "brasil",
+  "O Brasil nas ondas",
+  "A dívida externa de 1982, o câmbio de 1999 e 2002 e os choques de 2008 e 2020 juntaram um fator de fora e uma fragilidade de dentro. O câmbio costuma avisar primeiro, e o índice já caiu 60% em poucos meses.",
+  "Índice de 100 mil com dólar a 4 vale 25 mil dólares; a 80 mil com dólar a 5, vale 16 mil.",
+  "Explicar um episódio por uma causa só, ou transformar o fato em torcida política.",
+  "O índice cai 47%. Quanto precisa subir para voltar?",
+  "1 dividido por 0,53 menos 1 dá cerca de 89%."
+ ],
+ [
+  "sinais",
+  "Sinais, tamanho e plano",
+  "Sinais mostram fragilidade, aperto ou pânico, mas não marcam data. A proteção vem de tamanho limitado pelo stop e pelo gap, caixa suficiente e um plano escrito para antes, durante e depois, com regra de volta.",
+  "Aceitando perder 3% num gap de 15%, a posição não passa de 20% do patrimônio.",
+  "Calcular o risco só pelo stop e esquecer que a abertura pode passar por cima dele.",
+  "Aceitando perder 2% num gap de 10%, qual o tamanho máximo da posição?",
+  "2 dividido por 10: a posição vai até 20% do patrimônio."
+ ]
+]

@@ -65,7 +65,7 @@ function render0() {
     clearInterval(SCA); SCA = null;
   }
   if (typeof mdoAutoCiclo === "function") mdoAutoCiclo();
-  (fixS(), window.DiarioDados?.observe(diarioDaysCanonical()));
+  (fixS(), window.DiarioDiasSync?.observe(diarioDaysCanonical()));
   const e = $("#app");
   window.DiarioScrollAbas?.capture(e);
   // Laboratório é local: não desmontar formulários/controles durante repinturas

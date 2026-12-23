@@ -383,12 +383,12 @@ function compHtml(base,lista){
   lin('Momentum 12m',c=>P(c.f?.momentum_12_1))+lin('Nota',c=>{const v=c.f?.[br?'score_quant_br':'score_quant_us'];return v==null?'—':N(v/10,1)})+'</tbody></table></div>';
 }
 function agendaHtml(f,pv){
- const out=[];
+ const out=[],px=w.DiarioProventos?.doAtivo?.(aberto)||'';
  if(f?.documento_balanco_publicado_em)out.push('<div class="fa-kv"><span>Último balanço ('+E(f.documento_balanco_tipo||'')+')</span><b>'+E(String(f.documento_balanco_publicado_em).slice(0,10).split('-').reverse().join('/'))+'</b></div>');
  if(pv?.dividendos?.length){const ds=pv.dividendos.slice(-6).reverse(),ult=ds[0],ano=pv.dividendos.filter(([t])=>t*1000>Date.now()-365*864e5);
   out.push('<div class="fa-kv"><span>Último provento</span><b>'+new Date(ult[0]*1000).toLocaleDateString('pt-BR')+' · '+N(ult[1],2)+'</b></div><div class="fa-kv"><span>Pagamentos em 12 meses</span><b>'+ano.length+'</b></div>');}
  else if(pv)out.push('<div class="fa-kv"><span>Proventos</span><b>sem registros</b></div>');
- return out.length?'<div class="fa-grid">'+out.join('')+'</div><p class="fa-mut">Data-com futura não tem fonte aberta confiável; mostro o último provento registrado. O balanço previsto aparece em "Próximos eventos".</p>':'<p class="fa-mut">Carregando…</p>';
+ return out.length?'<div class="fa-grid">'+out.join('')+'</div>'+px+'<p class="fa-mut">O balanço previsto aparece em "Próximos eventos".</p>':px||'<p class="fa-mut">Carregando…</p>';
 }
 /* v1271: eventos da agenda ligados ao ativo (por tema) + balanço previsto; lido do aparelho, sem rede. */
 const PAIS={BR:'Brasil',US:'EUA',CN:'China',EU:'Zona do Euro'};

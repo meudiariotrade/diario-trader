@@ -36,12 +36,12 @@ async function yJson(url: string, fetcher: typeof fetch, auth = true) {
 }
 
 const MODS = 'price,summaryDetail,defaultKeyStatistics,financialData,assetProfile,calendarEvents,fundProfile,topHoldings,earnings';
-const TIPOS_Q = ['quarterlyTotalRevenue', 'quarterlyNetIncome', 'quarterlyEBITDA', 'quarterlyOperatingCashFlow', 'quarterlyFreeCashFlow', 'quarterlyStockholdersEquity', 'quarterlyTotalDebt', 'quarterlyCashAndCashEquivalents'];
+const TIPOS_Q = ['quarterlyTotalRevenue', 'quarterlyOperatingRevenue', 'quarterlyNetIncome', 'quarterlyEBITDA', 'quarterlyOperatingCashFlow', 'quarterlyFreeCashFlow', 'quarterlyStockholdersEquity', 'quarterlyTotalDebt', 'quarterlyCashAndCashEquivalents'];
 const TIPOS_A = ['annualTotalRevenue', 'annualNetIncome', 'annualFreeCashFlow', 'annualStockholdersEquity', 'annualDilutedEPS'];
 
 function serie(ts: any, tipo: string) {
   const it = (ts?.timeseries?.result || []).find((x: any) => Array.isArray(x?.meta?.type) && x.meta.type[0] === tipo);
-  return ((it && it[tipo]) || []).filter(Boolean).map((x: any) => ({ data: String(x.asOfDate || ''), valor: num(x.reportedValue) })).filter((x: any) => x.valor != null).slice(-12);
+  return ((it && it[tipo]) || []).filter(Boolean).map((x: any) => ({ data: String(x.asOfDate || ''), valor: num(x.reportedValue), ...(x.currencyCode ? { moeda: String(x.currencyCode) } : {}) })).filter((x: any) => x.valor != null).slice(-12);
 }
 
 /** Dividendos dos últimos 5 anos pelo histórico do Yahoo (eventos div). */
@@ -95,6 +95,46 @@ async function cvmHistoricoB3(tk: string, fetcher: typeof fetch) {
 
 export type Ficha = Record<string, any>;
 
+/** v1696: proventos de 12 meses só valem se outra conta confirmar. A lista da fonte às vezes vem incompleta (ITUB4 com
+ *  R$ 0,02) ou com evento repetido (PETR4). Candidatos: soma dos eventos, yield × preço e payout × lucro por ação. */
+export function proventos12m(soma: number, dy: number | null, payout: number | null, lpa: number | null, preco: number) {
+  const perto = (a: any, b: any) => a > 0 && b > 0 && Math.abs(a - b) / Math.max(a, b) <= 0.2;
+  const porDy = dy != null && dy > 0 && preco > 0 ? dy * preco : null, porPayout = payout != null && payout > 0 && payout <= 2 && lpa != null && lpa > 0 ? payout * lpa : null;
+  if (!(soma > 0) && !porDy) return { dividendos_12m: null, dividendos_12m_base: null };
+  if (perto(soma, porDy) || perto(soma, porPayout)) return { dividendos_12m: soma, dividendos_12m_base: 'soma dos proventos' };
+  if (perto(porDy, porPayout)) return { dividendos_12m: porDy, dividendos_12m_base: 'pelo dividend yield' };
+  return { dividendos_12m: soma > 0 && !porDy && !porPayout ? soma : null, dividendos_12m_base: null };
+}
+
+/** v1696: uma foto só dos dados por relatório. O app manda o preço, o yield e o setor que mostra; o relatório usa os mesmos. */
+export function validarFoto(foto: any, tickers: string[], agora = Date.now()) {
+  if (!foto || typeof foto !== 'object') return null;
+  const o: any = {};
+  for (const t of tickers) {
+    const q = foto[t], em = Date.parse(q?.em || ''), px = Number(q?.px);
+    if (!(px > 0) || !Number.isFinite(em) || em > agora + 60000 || agora - em > 5 * 864e5) continue;
+    const n = (v: any, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b ? v : null);
+    o[t] = { px, em: new Date(em).toISOString(), d1: n(q.d1, -60, 60), dy: n(q.dy, 0, 35), prov12: n(q.prov12, 0.0001, px * 0.6), fonte: /^[\p{L}\d .·-]{1,20}$/u.test(String(q.fonte || '')) ? String(q.fonte) : 'app', ...(typeof q.fin === 'boolean' ? { fin: q.fin } : {}), ...(/^[\p{L}\d &/.,-]{2,40}$/u.test(String(q.setor || '')) ? { setor: String(q.setor) } : {}) };
+    // v1697: fundamentos da base dos Rankings, em %, com limites; campo fora da faixa é ignorado.
+    const F = q.fund && typeof q.fund === 'object' ? q.fund : null, M = F?.med && typeof F.med === 'object' ? F.med : null;
+    if (F) o[t].fund = { pl: n(F.pl, 0.01, 1000), pvp: n(F.pvp, 0.01, 500), ev: n(F.ev, 0.01, 500), roe: n(F.roe, -500, 500), roic: n(F.roic, -500, 500), ml: n(F.ml, -1000, 1000), me: n(F.me, -1000, 1000), de: n(F.de, -200, 200), base: /^\d{4}-\d{2}-\d{2}$/.test(String(F.base || '')) ? F.base : null, med: M ? { n: n(M.n, 5, 5000), pl: n(M.pl, 0.01, 1000), ev: n(M.ev, 0.01, 500), roe: n(M.roe, -500, 500) } : null };
+  }
+  if (Object.keys(o).length && foto._macro && typeof foto._macro === 'object') { const m = (k: string) => { const v = foto._macro[k]; return typeof v === 'number' && Number.isFinite(v) && v > -20 && v < 100 ? v : null; }; o._macro = { selic: m('selic'), ipca12: m('ipca12'), fed: m('fed'), us10y: m('us10y') }; }
+  return Object.keys(o).length ? o : null;
+}
+export function aplicarFoto(f: Ficha, q: any): Ficha {
+  if (!f || !q || !(f.preco > 0) || Math.abs(q.px / f.preco - 1) > 0.2) return f;
+  const k = q.px / f.preco, x = (v: any, m: number) => (typeof v === 'number' && Number.isFinite(v) ? v * m : v);
+  const dy = q.dy != null ? q.dy / 100 : x(f.dy, 1 / k), div = q.prov12 != null ? { dividendos_12m: q.prov12, dividendos_12m_base: 'B3, pela data com' } : proventos12m(f.dividendos_12m || 0, dy, f.payout, f.lpa, q.px);
+  const F = q.fund, fu: any = {};
+  if (F) { // v1697: mesma base nos dois PDFs; o que os Rankings não têm continua da fonte da coleta
+    for (const [de, para, k2] of [['pl', 'pl', 1], ['pvp', 'pvp', 1], ['ev', 'ev_ebitda', 1], ['roe', 'roe', .01], ['roic', 'roic', .01], ['ml', 'margem_liquida', .01], ['me', 'margem_ebitda', .01], ['de', 'div_liq_ebitda', 1]] as const) if (F[de] != null) fu[para] = F[de] * k2;
+    if (F.roe != null && F.roe < 0) fu.pl = null; // prejuízo não tem P/L
+    fu.base_fundamentos = 'Rankings do app' + (F.base ? ' · ' + F.base.split('-').reverse().join('/') : ''); fu.setor_med = F.med;
+  }
+  return { ...f, preco: q.px, hora: q.em, preco_fonte: q.fonte, variacao_dia: q.d1 ?? f.variacao_dia, valor_mercado: x(f.valor_mercado, k), pl: x(f.pl, k), pvp: x(f.pvp, k), dy, ...(q.dy != null || q.prov12 != null ? div : {}), ...(q.fin != null ? { financeiro: q.fin } : {}), ...(q.setor ? { setor_app: q.setor } : {}), ...fu };
+}
+
 /** Ficha completa de um ativo: cotação, perfil, múltiplos, balanços trimestrais/anuais, proventos e ETF. */
 export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = fetch): Promise<Ficha> {
   const sym = simbolo(tk), mercado = mercadoDe(tk), erros: string[] = [], fontes: { titulo: string; url: string }[] = [];
@@ -125,11 +165,18 @@ export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = 
     if ((AN.netIncome || []).length < 3 && cvm.anual.netIncome.length) AN.netIncome = cvm.anual.netIncome;
     if ((AN.stockholdersEquity || []).length < 3 && cvm.anual.stockholdersEquity.length) AN.stockholdersEquity = cvm.anual.stockholdersEquity;
   }
+  // v1696: sem a receita total do trimestre, usa a operacional da mesma fonte.
+  if (!(Q.totalRevenue || []).length && (Q.operatingRevenue || []).length) Q.totalRevenue = Q.operatingRevenue;
+  // v1696: moeda em que a fonte entrega o balanço (Petrobras vem em dólar mesmo cotada em real).
+  const moedaSerie = [...(Q.netIncome || []), ...(AN.netIncome || []), ...(AN.freeCashFlow || [])].map((x: any) => x.moeda).filter(Boolean).at(-1) || null;
   const cvmUlt = !etf ? cvm?.ultimo || null : null;
   const valor_mercado = num(P.marketCap) ?? num(SD.marketCap) ?? num(bq?.marketCap);
   const plRaw = num(SD.trailingPE) ?? num(bq?.priceEarnings);
   const pvp = num(K.priceToBook) ?? num(BK.priceToBook);
-  const acoes = num(K.sharesOutstanding) ?? num(BK.sharesOutstanding) ?? num(cvmUlt?.acoes) ?? (valor_mercado && preco > 0 ? Math.round(valor_mercado / preco) : null);
+  // v1696: ações de TODAS as classes. sharesOutstanding traz só a classe negociada (PETR4 = só as preferenciais) e
+  // distorcia lucro total, conversão de caixa e DCF. Valor de mercado ÷ preço dá o total equivalente.
+  const acoesTotal = valor_mercado && preco > 0 ? Math.round(valor_mercado / preco) : null, acoesClasse = num(K.sharesOutstanding) ?? num(BK.sharesOutstanding);
+  const acoes = (acoesTotal && acoesClasse && Math.abs(acoesTotal / acoesClasse - 1) > 0.05 ? acoesTotal : acoesClasse) ?? num(cvmUlt?.acoes) ?? (valor_mercado && preco > 0 ? Math.round(valor_mercado / preco) : null);
   const lpa = num(K.trailingEps) ?? num(BK.trailingEps) ?? num(bq?.earningsPerShare) ?? (plRaw && plRaw > 0 ? preco / plRaw : null) ?? (num(cvmUlt?.luc) != null && acoes && acoes > 0 ? Number(cvmUlt.luc) / acoes : null);
   const pl = plRaw ?? (lpa && lpa > 0 ? preco / lpa : null);
   const vpa = num(K.bookValue) ?? num(BK.bookValue) ?? (pvp && pvp > 0 ? preco / pvp : null) ?? (num(cvmUlt?.pl) != null && acoes && acoes > 0 ? Number(cvmUlt.pl) / acoes : null);
@@ -146,15 +193,15 @@ export async function coletaAtivo(tk: string, env: Env, fetcher: typeof fetch = 
   return {
     ticker: tk, simbolo: sym, mercado, moeda: String(P.currency || bq?.currency || moedaDe(tk)), etf, tipo: etf ? 'ETF' : tipo || 'EQUITY',
     nome: String(P.longName || P.shortName || bq?.longName || tk), setor: A.sector || BS.sector || null, industria: A.industry || BS.industry || null,
-    preco, variacao_dia: num(P.regularMarketChangePercent), hora: P.regularMarketTime ? new Date(num(P.regularMarketTime)! * 1000).toISOString() : null,
+    preco, variacao_dia: num(P.regularMarketChangePercent) == null ? null : num(P.regularMarketChangePercent)! * 100, /* v1696: a fonte manda fração */ hora: P.regularMarketTime ? new Date(num(P.regularMarketTime)! * 1000).toISOString() : null,
     valor_mercado, volume_medio: num(SD.averageVolume),
     min52: num(SD.fiftyTwoWeekLow), max52: num(SD.fiftyTwoWeekHigh),
     pl, pvp, ev_ebitda: num(K.enterpriseToEbitda) ?? num(BK.enterpriseToEbitda),
     lpa, vpa, acoes,
     roe: num(F.returnOnEquity) ?? num(BF.returnOnEquity), margem_liquida: num(F.profitMargins) ?? num(BF.profitMargins), margem_ebitda: num(F.ebitdaMargins) ?? num(BF.ebitdaMargins),
     divida_total, caixa, fcl: num(F.freeCashflow) ?? num(BF.freeCashflow), fco: num(F.operatingCashflow) ?? num(BF.operatingCashflow),
-    moeda_balanco: F.financialCurrency || null,
-    dy, payout, dividendos_12m: div12 || null, dividendos: div.slice(-20),
+    moeda_balanco: F.financialCurrency || null, moeda_serie: moedaSerie,
+    dy, payout, ...proventos12m(div12, dy, payout, lpa, preco), dividendos: div.filter((d: any) => d.data >= new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10)).slice(-20),
     cvm_divergencia,
     proximo_resultado: S?.calendarEvents?.earnings?.earningsDate?.[0] ? new Date(num(S.calendarEvents.earnings.earningsDate[0])! * 1000).toISOString().slice(0, 10) : null,
     data_com: S?.calendarEvents?.exDividendDate ? new Date(num(S.calendarEvents.exDividendDate)! * 1000).toISOString().slice(0, 10) : null,

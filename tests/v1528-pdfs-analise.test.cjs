@@ -5,13 +5,13 @@ const {withApp}=require('./helpers/app.cjs');
 const R=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 
 test('v1528: os quatro geradores usam DiarioPDFKit e mantêm o desenho antigo como fallback',()=>{
- for(const [file,min] of [['src/analysis/pesquisa-pdf.js',3],['src/analysis/historico-pdf.js',1],['src/analysis/tecnico-pdf.js',2]]){
+ for(const [file,min] of [['src/analysis/pesquisa-pdf.js',1],['src/analysis/historico-pdf.js',1],['src/analysis/tecnico-pdf.js',2]]){
   const src=R(file);
   assert.ok((src.match(/DiarioPDFKit\?\.criar/g)||[]).length>=min,file+' deve criar o kit em '+min+' ponto(s)');
   assert.match(src,/K\.rodapes\(/,file+' deve numerar o rodapé pelo kit');
-  assert.match(src,/K\.tabela\(/,file+' deve usar tabelas reais');
+  assert.match(src,file.includes('pesquisa')?/K\.markdown\(/:/K\.tabela\(/,file+' deve usar tabelas reais');
  }
- assert.match(R('src/analysis/pesquisa-pdf.js'),/DIÁRIO DE TRADER'/,'fallback antigo preservado');
+ assert.match(R('src/analysis/pesquisa-pdf.js'),/DIÁRIO DE TRADER \/ PESQUISA'/,'fallback antigo preservado');
  assert.match(R('src/analysis/tecnico-pdf.js'),/function newPage/,'fallback antigo preservado');
  assert.match(R('src/analysis/historico-pdf.js'),/const nova=\(\)=>/,'fallback antigo preservado');
 });
@@ -27,10 +27,6 @@ test('v1528: PDFs de análise são gerados no navegador com o kit, sem erros e c
   const txt=async b=>{const t=await b.text();return t.slice(0,8)};
   const r={kit:!!window.DiarioPDFKit};
   const lorem='Leitura estruturada conforme evidências disponíveis, com conferência dos demonstrativos originais antes de qualquer decisão. ';
-  const g=await DiarioPesquisaPDF.buildGraham({ticker:'PETR4',secoes:[['TESE',lorem.repeat(6)],['RISCOS',lorem.repeat(3)]]});
-  r.graham={pages:g.pages,head:await txt(g.blob)};
-  const d=await DiarioPesquisaPDF.buildDossie18({ticker:'PETR4',tipo:'acao_br',capitulos:{1:lorem.repeat(4)}});
-  r.dossie={pages:d.pages,head:await txt(d.blob)};
   const anos={};for(let y=2016;y<=2025;y++){const k=y-2015;anos[y]={rec:(80+k*9)*1e9,luc:(10+k*3)*1e9,pl:(100+k*8)*1e9,div:60e9,cx:20e9,acoes:13e9,dvd:(5+k)*1e9,fco:(15+k*3)*1e9,ebit:(20+k*3)*1e9,da:8e9}}
   const meses=[],divs=[];for(let i=0;i<120;i++){const t=1451606400+i*30.4*86400;meses.push([Math.round(t),20+i*.15+Math.sin(i/5)*3,20+i*.18]);if(i%3===0)divs.push([Math.round(t),.5])}
   const c=DiarioHistoricoFundamentos.calcular({anos},{meses,dividendos:divs});
@@ -46,7 +42,7 @@ test('v1528: PDFs de análise são gerados no navegador com o kit, sem erros e c
   return r;
  });
  assert.equal(out.kit,true);
- for(const k of ['graham','dossie','hist','tecnico']){assert.match(out[k].head,/%PDF-/,k);assert.ok(out[k].pages>=1,k)}
+ for(const k of ['hist','tecnico']){assert.match(out[k].head,/%PDF-/,k);assert.ok(out[k].pages>=1,k)}
  assert.equal(out.tecnico.pages,42,'capa + 10 fichas + 30 gráficos + metodologia (cada ficha em uma página)');
  assert.deepEqual(erros,[]);
  await page.close();

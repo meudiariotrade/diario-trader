@@ -2394,13 +2394,19 @@ try {
         opcoes: ["#2e1065", "#7c3aed", "OP"],
         quant: ["#0c2d48", "#0891b2", "QT"],
         psicologia: ["#3b1d2e", "#9d174d", "PS"],
-        universidade_commodities: ["#2b2110", "#ca8a04", "CM"],
+        universidade_commodities: ["#2b2110", "#a16207", "CM"],
+        candles: ["#14213d", "#0f766e", "CD"],
+        vpa: ["#1b2a41", "#0369a1", "VP"],
+        setups: ["#1f2a1c", "#4d7c0f", "ZS"],
+        derivativos: ["#231942", "#6d28d9", "DV"],
+        crises: ["#3f1212", "#b91c1c", "BC"],
+        evidencia: ["#1a2e35", "#0e7490", "IE"],
       };
       /* v1689: um cartão por curso (o curso pode cobrir duas trilhas); sobra só a trilha que ainda não é curso. */
       const GRUPOS = [
-        ["Gráfico e leitura de mercado", ["tecnica", "price_action", "wyckoff", "mercado"]],
-        ["Empresas e investimentos", ["fundamentos", "setores", "investimentos", "universidade_commodities"]],
-        ["Risco, opções e números", ["risco", "opcoes", "quant"]],
+        ["Gráfico e leitura de mercado", ["tecnica", "candles", "price_action", "vpa", "wyckoff", "setups"]],
+        ["Empresas, economia e investimentos", ["fundamentos", "setores", "investimentos", "mercado", "crises", "universidade_commodities"]],
+        ["Risco, derivativos e números", ["risco", "opcoes", "derivativos", "quant", "evidencia"]],
       ];
       const owner = tenta598(() => (typeof SESS !== "undefined" && SESS?.uid) || "local", "local");
       const prog = tenta598(() => A.progresso(owner) || {}, {});

@@ -30,16 +30,18 @@
   const palavra = (v, a, b, c) => (v > 0.2 ? a : v < -0.2 ? b : c);
   function chipsConfianca(l) {
     const cf = l?.confianca; if (!cf) return '';
-    const corConc = cf.concordancia.rotulo === 'alta' ? 'cp-chip-ok' : cf.concordancia.rotulo === 'baixa' ? 'cp-chip-warn' : '';
+    const corConc = cf.concordancia.rotulo === 'alta' ? 'cp-chip-ok' : cf.concordancia.rotulo === 'baixa' ? 'cp-chip-warn' : 'cp-chip-mid';
+    const concTxt = cf.concordancia.rotulo === 'sem_vencedor_isolado' ? 'sem vencedor isolado' : cf.concordancia.rotulo;
     const corQual = cf.qualidade_dados.rotulo === 'limitada' ? 'cp-chip-warn' : cf.qualidade_dados.rotulo === 'parcial' ? 'cp-chip-mid' : '';
     const corRisco = cf.risco_transicao.rotulo === 'alto' ? 'cp-chip-warn' : cf.risco_transicao.rotulo === 'moderado' ? 'cp-chip-mid' : '';
     const def = cf.qualidade_dados.series_defasadas || [];
     return '<div class="cp-chips">'
-      + '<span class="cp-chip ' + corConc + '">Concordância: <b>' + esc(cf.concordancia.rotulo) + '</b> (' + cf.concordancia.a_favor + '/' + cf.concordancia.de + ')</span>'
+      + '<span class="cp-chip ' + corConc + '">Concordância: <b>' + esc(concTxt) + '</b> (' + cf.concordancia.a_favor + '/' + cf.concordancia.de + ')</span>'
       + '<span class="cp-chip ' + corQual + '">Dados: <b>' + esc(cf.qualidade_dados.rotulo) + '</b> (atividade ' + esc(cf.qualidade_dados.atividade_completude) + ')</span>'
       + '<span class="cp-chip ' + corRisco + '">Risco de transição: <b>' + esc(cf.risco_transicao.rotulo) + '</b> (' + esc(cf.risco_transicao.gatilhos_ativos) + ' gatilhos)</span>'
       + '<span class="cp-chip">Método: <b>escore relativo</b> (não calibrado)</span>'
       + '</div>'
+      + (cf.concordancia.insuficiente ? '<p class="cp-alerta cp-alerta-dado">ℹ Insuficiência de evidências: apenas ' + cf.concordancia.de + ' de 3 verificações disponível nesta coleta (não caracteriza divergência).</p>' : '')
       + (cf.concordancia.divergencia ? '<p class="cp-alerta">⚠ Divergência entre verificações: economia, política monetária e mercados não apontam o mesmo estágio. Trate o líder como compromisso intermediário, não como consenso.</p>' : '')
       + (def.length ? '<p class="cp-alerta cp-alerta-dado">⏱ Defasagem acima de 60 dias em ' + def.length + (def.length === 1 ? ' série: ' : ' séries: ') + def.map((x) => esc(x.nome) + ' (' + mes(x.mes) + ', ~' + x.dias + 'd)').join('; ') + '.</p>' : '');
   }
@@ -61,7 +63,7 @@
   /** Preço de agora na mesma fonte dos Marcos: o minério vem do contrato mensal da SGX, não do contrato que vence. */
   const comAgora = (l) => (l || []).map((x) => { const q = x.mm12 > 0 && w.DiarioMarcosVivo?.preco?.({ s: x.id }); return q?.px > 0 && Math.abs(q.px / x.valor - 1) < 0.35 ? { ...x, valor: q.px, dist: Math.log(q.px / x.mm12) * 100 } : x; });
   function html() {
-    css(); carregar(); const P = M(), cab = '<div class="cp-top"><div><small class="cp-k">Ciclo econômico em 6 estágios (ideia de Martin Pring · v1694)</small>';
+    css(); carregar(); const P = M(), cab = '<div class="cp-top"><div><small class="cp-k">Ciclo econômico em 6 estágios (ideia de Martin Pring · v1698)</small>';
     if (!S.d) return '<section class="cp93" data-cp93="1">' + cab + '<h3>' + (w.DIARIO_DEMO ? 'Desligado na demonstração' : S.erro || 'Lendo o ciclo…') + '</h3></div></div></section>';
     const L = leituras();
     const modoPeso = S.pesoModo === 'ppp' ? 'ppp' : 'nominal';

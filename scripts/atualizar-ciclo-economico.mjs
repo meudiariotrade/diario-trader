@@ -520,8 +520,8 @@ export function itensMonetarios({ juro, infl, meta, credito = null, creditoNome 
 async function dadosMonetarios(reg, mh, global, tentar) {
   const meta = MERCADOS_PRING[reg].meta, g = (await tentar('juros-bis', async () => { const p = global?.[{ europa: 'XM', china: '156' }[reg]]; return p?.juros?.serie || null; })) || null;
   const fr = (id, ag) => tentar(id, () => fred(id, ag)), g12 = (s) => (s ? transformar(s, 'g12') : null);
-  /* v1694: NFCI removido do monetário dos EUA para eliminar dupla contagem com economia.antecedentes. */
-  if (reg === 'eua') return itensMonetarios({ juro: await fr('FEDFUNDS'), infl: g12(await fr('CPIAUCSL')), meta, credito: g12(await fr('BUSLOANS')), creditoNome: 'Empréstimos às empresas' });
+  /* v1698: mantém DFEDTARU (última decisão do Fed, origin/main) e remove NFCI daqui para eliminar dupla contagem com economia.antecedentes. */
+  if (reg === 'eua') return itensMonetarios({ juro: await fr('DFEDTARU'), infl: g12(await fr('CPIAUCSL')), meta, credito: g12(await fr('BUSLOANS')), creditoNome: 'Empréstimos às empresas' });
   if (reg === 'brasil') return itensMonetarios({ juro: await tentar('432', () => sgs('432')), infl: await tentar('13522', () => sgs('13522')), meta, credito: await tentar('20542', async () => transformar(await sgs('20542'), 'g12')), creditoNome: 'Crédito livre' });
   /* v1694: M3 da Zona do Euro (FRED MABMM301EZM189S) fecha parte da lacuna monetária da Europa sem nova chave. */
   if (reg === 'europa') return itensMonetarios({ juro: (await fr('ECBDFR')) || g, infl: g12(await fr('CP0000EZ19M086NEST')), meta, credito: g12(await fr('MABMM301EZM189S')), creditoNome: 'Massa monetária (M3)' });

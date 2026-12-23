@@ -1,0 +1,92 @@
+[
+ [
+  "faixas",
+  "Faixas do RSI",
+  "O RSI não usa a escala inteira do mesmo jeito. Na alta ele vive mais em cima e na baixa mais embaixo. A faixa medida no próprio ativo diz o que é leitura comum em cada ambiente, mas não é sinal de entrada.",
+  "Em 1.577 pregões de alta nos seis ativos, o RSI de 14 não fechou abaixo de 30 nenhuma vez.",
+  "Esperar o RSI chegar a 30 para comprar um papel em alta firme, ou tratar a faixa de apoio como gatilho.",
+  "Na baixa, o RSI ficou abaixo de 40 em 375 de 1.151 pregões. Qual é a porcentagem?",
+  "375 ÷ 1.151 = 0,326, ou seja, 32,6% dos pregões de baixa."
+ ],
+ [
+  "periodo",
+  "Período do oscilador",
+  "Período curto reage a poucos dias e marca extremo o tempo todo. Período longo quase não sai do meio. Por isso o limite precisa acompanhar o período. Escolha pela duração da operação e escreva o motivo antes do teste.",
+  "Com RSI de 3, os dados ficaram fora de 30 a 70 em 56% dos dias; com RSI de 28, em 4%.",
+  "Trocar o período e continuar usando 70 e 30, ou mudar o número depois de cada prejuízo.",
+  "Um ciclo foi medido entre fundos: 40, 60 e 110 pregões. Qual é a mediana?",
+  "Em ordem: 40, 60 e 110. A mediana é o do meio, 60 pregões."
+ ],
+ [
+  "divergencia",
+  "Divergência e reversão",
+  "Divergência compara extremos do preço e do RSI e aposta contra o movimento. A reversão escondida usa o desenho oposto e aposta a favor. As duas só existem depois que o pivô se confirma, e o teste começa nesse dia.",
+  "A ITUB4 caiu 12,8% nos 10 pregões após uma divergência de baixa em 2026; outra, em 2025, não moveu o preço.",
+  "Comprar no dia do fundo do pivô, que ao vivo ainda não se sabia que era um fundo.",
+  "Fundos do preço em 20 e depois 19, RSI em 25 e 31. Que sinal é?",
+  "Divergência de alta: o preço fez fundo mais baixo e o RSI, mais alto."
+ ],
+ [
+  "projecoes",
+  "Alvos e confluência",
+  "Dá para calcular o fechamento que levaria o RSI a um valor, e isso não prevê nada. Alvos por reversão e zonas de retração são hipóteses. Compare sempre com um controle: a mesma distância, sem o sinal.",
+  "O alvo da reversão escondida foi atingido em 7 de 22 casos em 20 pregões, contra 37% num dia comum.",
+  "Guardar o alvo que deu certo como prova, sem contar quantas vezes o preço andaria o mesmo sem sinal.",
+  "Reversão de alta com W = 30, X = 31 e Y = 35. Qual é o alvo?",
+  "O alvo é Y + (X − W): 35 + (31 − 30) = 36."
+ ],
+ [
+  "objetiva",
+  "Regra objetiva",
+  "Uma regra testável diz entrada, saída, posição de cada dia, ativos e período. Para julgar, retire a média dos retornos: assim ficar muito tempo comprado numa alta não conta como acerto na escolha dos dias.",
+  "Comprar acima da média de 100 rendeu 1,5% ao ano no bruto e −3,0% depois de retirada a tendência.",
+  "Comparar o lucro bruto de regras que ficam tempos muito diferentes compradas.",
+  "Retornos +2, 0 e +4. Quais são os ajustados?",
+  "A média é 2, então os ajustados ficam 0, −2 e +2."
+ ],
+ [
+  "ilusao",
+  "Padrão no acaso",
+  "Preços sorteados formam tendências, topos, fundos e divergências. O olho completa figuras e a memória guarda os acertos. O sorteio serve de controle: rode a mesma definição nele e compare com o mercado real.",
+  "De 1.000 séries sorteadas, 742 tiveram ao menos uma divergência de alta, sem haver informação alguma.",
+  "Achar que um desenho funciona porque é nítido no gráfico pronto.",
+  "Qual a chance de acertar 3 pares real ou sorteado só chutando?",
+  "Cada acerto tem 1 em 2 de chance: 0,5 × 0,5 × 0,5 = 12,5%."
+ ],
+ [
+  "hipotese",
+  "Teste de hipótese",
+  "Comece supondo que o sinal não muda nada. Calcule a média, o desvio, o erro padrão e o t. O valor-p diz com que frequência o acaso faria aquilo ou mais, e o intervalo mostra que tamanhos de efeito ainda são possíveis.",
+  "O recuo do RSI em alta teve t de −1,09 e intervalo de −1,89% a +1,09%, em 54 casos.",
+  "Ler o valor-p como a chance de o sinal ser falso, ou mostrar média sem número de casos.",
+  "Desvio de 4 e 64 casos. Qual é o erro padrão?",
+  "O erro padrão é o desvio pela raiz de n: 4 ÷ 8 = 0,5."
+ ],
+ [
+  "mineracao",
+  "Garimpo de regras",
+  "Entre muitas regras, a melhor juntou mérito e sorte. Quanto mais versões testadas, maior o número do topo, mesmo sem mérito nenhum. Conte todas as tentativas e desconfie do campeão antes de conferir fora.",
+  "A campeã de 432 regras de RSI na primeira metade foi de +12,53% para −7,74% ao ano na segunda.",
+  "Apresentar a regra vencedora sem dizer quantas foram testadas até chegar a ela.",
+  "6 períodos, 3 entradas e 2 saídas formam quantas regras?",
+  "Multiplicam-se as escolhas: 6 × 3 × 2 = 36 regras no lote."
+ ],
+ [
+  "validacao",
+  "Validação",
+  "Dados separados conferem a regra onde ela não foi escolhida. A permutação testa a escolha dos dias. O bootstrap mede o balanço da média. O campeão ainda precisa vencer o melhor que o acaso daria no lote inteiro.",
+  "A campeã de 432 regras teve valor-p de 0,14 sozinha e de 0,64 quando julgada contra o lote.",
+  "Voltar ao trecho reservado várias vezes até a regra passar.",
+  "Em 1.000 permutações, 80 igualaram a regra. Qual é o valor-p?",
+  "80 ÷ 1.000 = 0,08, que não passa num corte de 0,05."
+ ],
+ [
+  "uso",
+  "Usar ou descartar",
+  "Escreva os critérios antes: regra clara, ganho sobre o dia comum, incerteza, metades, vizinhos, ativos e custo. O destino é usar, observar ou descartar. Toda aprovação tem condição de desligamento e data de revisão.",
+  "O recuo do RSI foi descartado; a compra abaixo de 30, com 24 operações, ficou em observação.",
+  "Manter um indicador reprovado porque já se gastou muito tempo com ele.",
+  "Média bruta de 0,40% e custo de 0,10%. O dia comum deu 0,35%. Passa?",
+  "Não passa: sobram 0,30% depois do custo, menos que os 0,35% do dia comum."
+ ]
+]

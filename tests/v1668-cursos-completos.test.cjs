@@ -8,10 +8,10 @@ const M = require('../src/studies/academia-mercado.js');
 
 const TRILHAS_CAPITULO = ['risco', 'opcoes', 'fundamentos', 'valuation', 'wyckoff', 'price_action'];
 
-test('Academia possui 14 trilhas e 122 aulas, preservando as trilhas anteriores', () => {
-  assert.equal(M.trilhas.length,14);
+test('Academia possui 20 trilhas e 182 aulas, preservando as trilhas anteriores', () => {
+  assert.equal(M.trilhas.length,20);
   const totalAulas = M.trilhas.reduce((acc, t) => acc + t.aulas.length, 0);
-  assert.equal(totalAulas, 122);
+  assert.equal(totalAulas, 182);
   for (const id of ['valuation', 'wyckoff', 'price_action']) {
     const t = M.trilhas.find((x) => x.id === id);
     assert.ok(t, 'trilha nova presente: ' + id);

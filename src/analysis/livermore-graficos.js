@@ -465,7 +465,7 @@
   return `A estrutura de Dow em ${ticker} registra sequência ${seq||'em formação'}, com tendência primária ${dow.primaryTrend||'indefinida'} e secundária ${dow.secondaryTrend||'indefinida'}. `+
    leituraElliott+
    (pol?`Há referência de polaridade em ${fmt(pol.price)} (${pol.kind.toLowerCase()}), ponto-chave para avaliar pullback antes de qualquer entrada. `:'')+
-   `O pivô de reversão está em ${fmt(dow.reversalPivot?.price)}: ${dow.brokenByClose?'o fechamento já violou essa marca e abre espaço para a ponta oposta após pullback':'mantê-lo preserva a tendência vigente, enquanto fechamento além dele ativa o cenário contrário'}.`;
+   (!Number.isFinite(dow.reversalPivot?.price)?'Ainda não há pivô de reversão definido.':`O pivô de reversão está em ${fmt(dow.reversalPivot.price)}: ${dow.brokenByClose?'o fechamento já violou essa marca e abre espaço para a ponta oposta após pullback':'mantê-lo preserva a tendência vigente, enquanto fechamento além dele ativa o cenário contrário'}.`);
  }
 
  /* v1135 — validação matemática e visual antes de desenhar Fibonacci: A/B/C precisam cair em candles reais,

@@ -1693,6 +1693,15 @@ function calcularMetricasRisco(histBench){
  return {dias:arr.length,volAnualPct,downsideVolPct,sharpe,sortino,beta,infoRatio,maxDdPct:R(maxDd,2)};
 }
 
+/** v1694 — Cota encadeada (base 100). Antes a curva era "média do retorno de quem está na carteira hoje": quem saía com
+ *  prejuízo sumia da conta. Agora cada troca fecha a cota do período e a carteira nova parte dela. Só preço, sem dividendo estimado. */
+function cotaCarteira(cart){
+ const cb=cart?.cotaBase,pos=Array.isArray(cart?.posicoes)?cart.posicoes:[];
+ if(!cb||!(cb.v>0))return null;
+ const rs=pos.map(p=>{const b=N(cb.px?.[p.ticker]),a=N(p.precoAtual);return b>0&&a>0?a/b-1:null}).filter(x=>x!==null);
+ return rs.length?cb.v*(1+rs.reduce((x,y)=>x+y,0)/rs.length):cb.v;
+}
+function fixarCotaBase(cart,v){cart.cotaBase={v,em:new Date().toISOString().slice(0,10),px:Object.fromEntries((cart.posicoes||[]).map(p=>[p.ticker,N(p.precoAtual)??N(p.precoEntrada)]))};return cart}
 function atualizarCurvaBenchmark(cart,retMensal,rows,opts={}){
  const hoje=new Date().toISOString().slice(0,10);
  const hist=Array.isArray(cart.histBench)?[...cart.histBench]:[];
@@ -1700,27 +1709,20 @@ function atualizarCurvaBenchmark(cart,retMensal,rows,opts={}){
  const cdi=cdiDiarioPct(opts);
  const pos=Array.isArray(cart.posicoes)?cart.posicoes:[];
  const dyCarryMed=pos.length?R(pos.reduce((s,p)=>s+(p.dyCarryPct||0),0)/pos.length,2):0;
- const totalReturnPct=R((retMensal||0)+dyCarryMed,2);
+ if(!cart.cotaBase)fixarCotaBase(cart,N(hist[hist.length-1]?.cart)||100);
+ const valCart=R(cotaCarteira(cart)??100,2);
  if(!hist.length){
-  hist.push({d:hoje,cart:R(100*(1+totalReturnPct/100),2),ibov:100,cdi:100});
+  hist.push({d:hoje,cart:valCart,ibov:100,cdi:100});
  }else{
   const ult=hist[hist.length-1];
-  const valCart=R(100*(1+totalReturnPct/100),2);
-  if(ult.d===hoje){
-   ult.cart=valCart;
-  }else{
-   hist.push({
-    d:hoje,
-    cart:valCart,
-    ibov:R(ult.ibov*(1+ib.pct/100),2),
-    cdi:R(ult.cdi*(1+cdi.cdiDiaPct/100),2)
-   });
-  }
+  if(ult.d===hoje)ult.cart=valCart;
+  else hist.push({d:hoje,cart:valCart,ibov:R(ult.ibov*(1+ib.pct/100),2),cdi:R(ult.cdi*(1+cdi.cdiDiaPct/100),2)});
  }
  cart.histBench=hist.slice(-90);
  const p0=cart.histBench[0],pN=cart.histBench[cart.histBench.length-1];
  const rIbov=p0&&pN&&p0.ibov?R(((pN.ibov/p0.ibov)-1)*100,2):0;
  const rCdi=p0&&pN&&p0.cdi?R(((pN.cdi/p0.cdi)-1)*100,2):0;
+ const totalReturnPct=p0?.cart>0?R(((pN.cart/p0.cart)-1)*100,2):0;
  const risco=calcularMetricasRisco(cart.histBench);
  cart.bench={
   ibovPct:rIbov,cdiPct:rCdi,
@@ -1764,7 +1766,7 @@ function rebalancearCarteiraMensal(rows,opts={}){
   return (b.scoreMensal+bonus(b))-(a.scoreMensal+bonus(a));
  });
  const mapaAtual=new Map(avaliados.map((a,idx)=>[a.ticker,{...a,rank:idx+1}]));
- const mapaBruto=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price)]));
+ const mapaBruto=new Map(rows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.preco??r?.price??r?.preco_referencia)]));
 
  // Se já existe carteira neste mês, sem raízes duplicadas e sem forçar: apenas atualiza cotações, Total Return e benchmark
  if(atual&&atual.mesRef===mesRef&&atual.posicoes?.length&&!forcar){
@@ -1902,6 +1904,9 @@ function rebalancearCarteiraMensal(rows,opts={}){
   ultimoRebal:{mes:mesRef,em:agoraIso,entradas:entradasNovas,saidas:saidasNovas},
   histBench:Array.isArray(atual?.histBench)?atual.histBench:[]
  };
+ /* v1694: fecha a cota da carteira que sai, com o preço de hoje de TODAS as posições (inclusive as que saíram). */
+ const velha=atual?.posicoes?.length?{posicoes:atual.posicoes.map(p=>({...p,precoAtual:mapaBruto.get(p.ticker)||p.precoAtual||p.precoEntrada})),cotaBase:atual.cotaBase}:null;
+ fixarCotaBase(nova,(velha?cotaCarteira(velha):null)??N(nova.histBench[nova.histBench.length-1]?.cart)??100);
  const retTot=escolhidas.length?R(escolhidas.reduce((s,p)=>s+(p.retornoPct||0),0)/escolhidas.length,2):0;
  atualizarCurvaBenchmark(nova,retTot,rows,opts);
  lsSet(K.MENSAL,nova);
@@ -6032,9 +6037,10 @@ function renderCentralTeses(manualHtml){
   const capBr=capitalCarteira('mensal'),sim=simularAporte(pos,capBr.atual,'igual');
   body='<section class="rtq-desk-banner rtq-desk-mensal"><div><span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA MENSAL</span><strong>Posição Mensal Quant BR (Top 12 · Pesos Iguais)</strong></div><p>Horizonte mensal com rebalanceamento no 1º pregão, limite de 1 código por empresa (sem PETR4+PETR3) e máx. 3 ações por setor.</p></section>'+
    '<div class="rtq-kpis">'+
-   [['Mês referência',mens?.mesRef||'—'],['Ações únicas',pos.length+' (pesos iguais)'],['Total Return vs IBOV',(retTr>=0?'+':'')+fmt(retTr,2)+'% vs '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'%'],['Alpha vs IBOV',(bench.alphaIbov>=0?'+':'')+fmt(bench.alphaIbov,2)+'pp'],['Risco (Sharpe · Vol)',riscoTxt],['Saúde média',fmt(mediaSaude,2)+' / 5']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   [['Mês referência',mens?.mesRef||'—'],['Ações únicas',pos.length+' (pesos iguais)'],['Neste aparelho vs IBOV',(retTr>=0?'+':'')+fmt(retTr,2)+'% vs '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'%'],['Alpha vs IBOV',(bench.alphaIbov>=0?'+':'')+fmt(bench.alphaIbov,2)+'pp'],['Risco (Sharpe · Vol)',riscoTxt],['Saúde média',fmt(mediaSaude,2)+' / 5']].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    renderCapitalCarteira('mensal',sim,false)+
-   renderBenchmarkSvg(mens?.histBench)+
+   renderTesteCarteira()+
+   (renderPlacarOficial()||renderBenchmarkSvg(mens?.histBench))+
    renderBlocoFatoresStress(pos)+
    (pos.length?'<div class="rtq-grid">'+pos.map((p,idx)=>{
     const ap=sim.porTicker.get(p.ticker),cv=cotVivo(p.ticker,p.precoAtual),pxAt=cv.px??p.precoAtual,retAt=p.precoEntrada>0&&pxAt>0?R(((pxAt/p.precoEntrada)-1)*100,2):(p.retornoPct||0);
@@ -7439,28 +7445,49 @@ function resumoExecutivoMesa(opts={}){
 }
 
 /* ---------- v1191: TRACK RECORD AUDITÁVEL VIA GIT (dados-publicos/quant-track-record.json) ---------- */
-let __trCache=null;
-async function carregarTrackRecordAuditavel(url='./dados-publicos/quant-track-record.json'){
+let __trCache=null,__trBusca=false,__trEm=0;
+/** Placar oficial: a mesma carteira para todos os aparelhos, calculada no servidor. Nunca grava por cima da carteira do aparelho. */
+async function carregarTrackRecordAuditavel(url){
  if(__trCache&&Date.now()-__trCache.em<30*60000)return __trCache.d;
- if(typeof fetch!=='function')return null;
+ if(typeof fetch!=='function'||__trBusca||Date.now()-__trEm<60000)return null;
+ __trBusca=true;__trEm=Date.now();
  try{
-  const r=await fetch(url,{cache:'no-cache'});
-  if(!r.ok)return null;
-  const d=await r.json();
-  if(!d||!Array.isArray(d.histBench))return null;
-  __trCache={em:Date.now(),d};
-  const atual=lsGet(K.MENSAL,null);
-  if(atual&&d.histBench.length>(atual.histBench?.length||0)){
-   atual.histBench=d.histBench.slice(-90);
-   atual.auditavelGit=true;
-   if(d.bench)atual.bench={...(atual.bench||{}),...d.bench};
-   lsSet(K.MENSAL,atual);
-  }
-  return d;
- }catch{return null;}
+  for(const u of url?[url]:['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/quant-track-record.json','./dados-publicos/quant-track-record.json'])try{
+   const r=await fetch(u,{credentials:'omit'});if(!r.ok)continue;
+   const d=await r.json();if(!placarValido(d))continue;
+   __trCache={em:Date.now(),d};return d;
+  }catch{}
+  return null;
+ }finally{__trBusca=false}
+}
+const placarValido=d=>!!d&&Number(String(d.versao||'').replace(/\D/g,''))>=1694&&Array.isArray(d.histBench)&&d.histBench.length>1&&d.histBench.every(p=>p.cart>0&&p.ibov>0&&p.cdi>0);
+function renderPlacarOficial(){
+ if(!__trCache&&typeof document!=='undefined'&&!root.DIARIO_DEMO)carregarTrackRecordAuditavel().then(d=>{if(d)try{document.dispatchEvent(new CustomEvent('diario:pullbacks-armados',{detail:{market:'BR'}}))}catch{}});
+ const d=__trCache?.d;if(!d)return '';
+ const h=d.histBench,a=h[0],z=h[h.length-1],q=k=>a?.[k]>0&&z?.[k]>0?R((z[k]/a[k]-1)*100,2):null,c=q('cart'),i=q('ibov'),dc=q('cdi'),sg=v=>v==null?'—':(v>=0?'+':'')+fmt(v,2)+'%',dt=x=>String(x||'').split('-').reverse().join('/'),pg=h.length-1;
+ return '<section class="rtq-desk-banner" data-rtq-placar="1"><div><span class="rtq-desk-tag rtq-tag-mensal">PLACAR OFICIAL</span><strong>Desde '+E(dt(a.d))+': carteira '+sg(c)+', Ibovespa '+sg(i)+', CDI '+sg(dc)+'</strong></div>'+
+  '<p>'+(pg<120?'<b>'+pg+' pregões ainda não provam nada.</b> Antes de uns 6 meses, a diferença pode ser só sorte. ':'')+'Só variação de preço, sem dividendos, custos e imposto. Quem sai da carteira continua contando no resultado. O Ibovespa já inclui dividendos.</p></section>'+renderBenchmarkSvg(h);
 }
 
+/* v1695 — Teste da carteira em vários anos (scripts/backtest-nota-carteira.mjs): o mesmo código do app, mês a mês. */
+let __tesCart=null,__tesEm=0;
+function carregarTesteCarteira(){
+ if(__tesCart||typeof fetch!=='function'||typeof document==='undefined'||root.DIARIO_DEMO||Date.now()-__tesEm<60000)return;__tesEm=Date.now();
+ (async()=>{for(const u of ['https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/backtest-carteira.json','./dados-publicos/backtest-carteira.json'])try{const r=await fetch(u,{credentials:'omit'});if(!r.ok)continue;const d=await r.json();if(d?.carteira&&d.ibovespa){__tesCart=d;document.dispatchEvent(new CustomEvent('diario:pullbacks-armados',{detail:{market:'BR'}}));return}}catch{}})();
+}
+function renderTesteCarteira(d=__tesCart){
+ carregarTesteCarteira();if(!d?.carteira)return '';
+ const s=(v,c=1)=>v==null?'—':(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),c)+'%',mes=x=>String(x).slice(5,7)+'/'+String(x).slice(0,4),c=d.carteira,b=d.ibovespa,j=d.cdi,m=d.media_das_acoes,g=(a,z,n)=>a>z?'ganhou '+n:'perdeu '+n,q=d.quintos_ao_ano||[],p=d.poder?.scoreMensal;
+ const frase=(c.ao_ano>b.ao_ano)===(c.ao_ano>j.ao_ano)?(c.ao_ano>b.ao_ano?'ganhou do Ibovespa e do CDI':'perdeu do Ibovespa e do CDI'):g(c.ao_ano,b.ao_ano,'do Ibovespa')+' e '+g(c.ao_ano,j.ao_ano,'do CDI');
+ const lin=(n,x)=>'<div role="row"><span role="cell">'+n+'</span><span role="cell"><b>'+s(x.ao_ano)+'</b></span><span role="cell">'+s(x.acumulado)+'</span><span role="cell">'+s(x.maior_queda)+'</span></div>';
+ return '<style>.rtq-desk-banner>.rtq-tt,.rtq-tt{display:block!important;width:100%;margin:10px 0;font-size:14px;font-variant-numeric:tabular-nums}.rtq-tt>div{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:6px;padding:8px 0;border-top:1px solid var(--gf-bd);color:var(--gf-tx)}.rtq-tt>div>span+span{text-align:right}.rtq-tt>.rtq-th{border:0;font-size:12.5px;color:var(--gf-tx2)}[data-rtq-teste] p{margin:8px 0;color:var(--gf-tx2)}[data-rtq-teste] summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:600}</style><section class="rtq-desk-banner" data-rtq-teste="1"><div><span class="rtq-desk-tag rtq-tag-mensal">TESTE EM VÁRIOS ANOS</span><strong>De '+mes(d.periodo.de)+' a '+mes(d.periodo.ate)+', a carteira '+frase+'</strong></div>'+
+  '<div role="table" class="rtq-tt"><div role="row" class="rtq-th"><span role="columnheader"></span><span role="columnheader">Ao ano</span><span role="columnheader">Total</span><span role="columnheader">Pior queda</span></div>'+lin('Carteira',c)+lin('Ibovespa',b)+lin('CDI',j)+lin('Média da Bolsa',m)+'</div>'+
+  '<p>'+(Math.abs(c.t)<2?'A diferença para o Ibovespa <b>ainda pode ser sorte</b>: ganhou em '+c.meses_acima+' de '+d.periodo.meses+' meses.':'A diferença para o Ibovespa é grande demais para ser só sorte: ganhou em '+c.meses_acima+' de '+d.periodo.meses+' meses.')+'</p>'+
+  (q.length===5?'<p><b>Onde a nota ajuda:</b> as 20% de ações com maior nota renderam '+s(q[0])+' ao ano; as 20% com menor nota, '+s(q[4])+'.'+(p&&p.t>=2?' Ela serviu mais para fugir das piores do que para achar a melhor.':'')+'</p>':'')+
+  '<details><summary>Ano a ano e limites do teste</summary><div role="table" class="rtq-tt"><div role="row" class="rtq-th"><span role="columnheader">Ano</span><span role="columnheader">Carteira</span><span role="columnheader">Ibovespa</span><span role="columnheader">CDI</span></div>'+(d.por_ano||[]).map(a=>'<div role="row"><span role="cell">'+a.ano+(a.meses<12?' ('+a.meses+' meses)':'')+'</span><span role="cell">'+s(a.cart)+'</span><span role="cell">'+s(a.bova)+'</span><span role="cell">'+s(a.cdi)+'</span></div>').join('')+'</div><p>Ibovespa pelo BOVA11. Com proventos e custo de '+fmt(d.custo_por_troca_pct,1)+'% em cada compra e venda. '+(d.limites||[]).map(E).join(' ')+'</p></details></section>';
+}
 const api=Object.freeze({
+ renderTesteCarteira,
  VERSION:'v1291',syncFromTechnicalScan,monitorWithQuote,syncFromFundamentalRows,
  classificarDuplaConfluencia,calcularMetricasForward,resumoPorEstrategia,
  rankingEstrategias,carteirasVirtuais,renderCentralTeses,renderEstudioJornal,listarOportunidadesPorEstrategia,
@@ -7468,7 +7495,7 @@ const api=Object.freeze({
  rebalancearCarteiraFiis,rebalancearCarteiraEtfs,rebalancearCarteiraUS,
  raizCodigo,dedupPorRaiz,detectarRegimeMercado,montarTravaProfit,strategyIdOf,renderBenchmarkSvg,exportarRelatorioPdf,
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
- mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,
+ mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,placarValido,cotaCarteira,
  gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,aplicarDesfechosCandles,placarCarteiras,conferirSwingComCandles,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
  carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub,

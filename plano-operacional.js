@@ -75,14 +75,14 @@
   // Conflitos de sincronização: o app já aplica a versão mais recente; aqui só arquiva e limpa o aviso.
   function limparConflitos() {
     try {
-      if (!root.DiarioDados || typeof S === 'undefined' || !S?.days) return 0;
+      if (!root.DiarioDiasSync || typeof S === 'undefined' || !S?.days) return 0;
       let n = 0; const arq = ((S.ax ??= {}).conflitosArq ??= []);
       for (const [date, day] of Object.entries(S.days)) {
         for (const c of (day?._conflicts || []).slice()) {
           const idx = (c.versions || []).length - 1; if (idx < 0) continue;
           const meta = (c.path || []).some(k => String(k).startsWith('_')) || ['at', 'u'].includes(String((c.path || []).at(-1)));
           if (!meta) arq.push({ date, path: c.path, versions: c.versions, em: Date.now() });
-          if (root.DiarioDados.resolve(day, c.id, idx)) n++;
+          if (root.DiarioDiasSync.resolve(day, c.id, idx)) n++;
         }
       }
       while (arq.length > 50) arq.shift();

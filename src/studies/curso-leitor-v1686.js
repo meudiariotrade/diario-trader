@@ -37,6 +37,24 @@
     universidade_commodities: { nome: 'Commodities', arq: './src/studies/cursos/universidade_commodities.json', pdf: './src/studies/cursos/commodities.pdf', sub: 'da lavoura e do poço ao contrato futuro', mods: ['Mercado, milho e boi', 'Soja, café e petróleo', 'Curva, basis e clima', 'Fluxo, risco e conversões'],
       trilhas: ['universidade_commodities'],
       caps: 'universidade_commodities-visao-geral universidade_commodities-milho universidade_commodities-boi universidade_commodities-soja universidade_commodities-cafe universidade_commodities-petroleo universidade_commodities-curva-futuros universidade_commodities-basis-sazonalidade universidade_commodities-clima-safra universidade_commodities-posicionamento universidade_commodities-gestao-risco-futuros universidade_commodities-glossario-erros'.split(' ') },
+    candles: { nome: 'Candles na prática', arq: './src/studies/cursos/candles.json', pdf: './src/studies/cursos/candles.pdf', sub: 'do desenho do candle à decisão com risco definido', mods: ['Leitura do candle', 'Padrões de alta e de baixa', 'Continuação e indecisão', 'Confirmação, teste e plano'],
+      trilhas: ['candles'],
+      caps: 'candles-anatomia candles-contexto candles-fundo candles-topo candles-tres-candles candles-continuacao candles-indecisao candles-confirmacao candles-estatistica candles-plano'.split(' ') },
+    vpa: { nome: 'Volume e preço (VPA)', arq: './src/studies/cursos/vpa.json', pdf: './src/studies/cursos/volume-e-preco.pdf', sub: 'o esforço do volume contra o resultado do preço', mods: ['Por que o volume importa', 'Validação e anomalia', 'Clímax, zonas e tendência', 'Volume por preço e plano'],
+      trilhas: ['vpa'],
+      caps: 'vpa-porque vpa-medida vpa-validacao vpa-anomalia vpa-sequencias vpa-climax vpa-zonas vpa-tendencia vpa-por-preco vpa-plano'.split(' ') },
+    derivativos: { nome: 'Derivativos e proteção', arq: './src/studies/cursos/derivativos.json', pdf: './src/studies/cursos/derivativos.pdf', sub: 'do contrato a termo à política de proteção', mods: ['Mercado, termo e futuros', 'Swaps e juros', 'Opções e estruturas', 'Proteção e risco'],
+      trilhas: ['derivativos'],
+      caps: 'derivativos-mercado derivativos-termo derivativos-futuros derivativos-curva derivativos-swaps derivativos-swap-cambial derivativos-opcoes derivativos-estruturados derivativos-hedge derivativos-risco'.split(' ') },
+    crises: { nome: 'Bolhas, pânicos e crises', arq: './src/studies/cursos/crises.json', pdf: './src/studies/cursos/bolhas-e-crises.pdf', sub: 'quatro séculos de crises e o que elas repetem', mods: ['A anatomia da crise', 'Crédito, euforia e fraude', 'Contágio e socorro', 'Brasil, sinais e carteira'],
+      trilhas: ['crises'],
+      caps: 'crises-anatomia crises-manias crises-credito crises-euforia crises-fraudes crises-contagio crises-socorro crises-lehman crises-brasil crises-sinais'.split(' ') },
+    setups: { nome: 'Zonas, setups e rotina', arq: './src/studies/cursos/setups.json', pdf: './src/studies/cursos/zonas-e-setups.pdf', sub: 'gráfico limpo, poucas regras e um roteiro diário', mods: ['Gráfico limpo e zonas', 'Setups nas zonas', 'Abertura, médias e saída', 'Teste, rotina e sistema'],
+      trilhas: ['setups'],
+      caps: 'setups-limpo setups-zonas setups-reteste setups-reversao setups-rejeicao setups-abertura setups-media200 setups-saidas setups-teste setups-rotina'.split(' ') },
+    evidencia: { nome: 'Indicadores e evidência', arq: './src/studies/cursos/evidencia.json', pdf: './src/studies/cursos/indicadores-e-evidencia.pdf', sub: 'usar o indicador e provar que ele ajuda', mods: ['Osciladores além do 70 e 30', 'Ciclos, projeções e divergências', 'Regra objetiva e estatística', 'Mineração, validação e uso'],
+      trilhas: ['evidencia'],
+      caps: 'evidencia-faixas evidencia-periodo evidencia-divergencia evidencia-projecoes evidencia-objetiva evidencia-ilusao evidencia-hipotese evidencia-mineracao evidencia-validacao evidencia-uso'.split(' ') }
   }, MINIMO = 70, CACHE = 'diario-cursos-v1686';
   const DA_TRILHA = {}, DO_CAP = {}; for (const [c, o] of Object.entries(CURSOS)) { o.trilhas.forEach((t) => { DA_TRILHA[t] = c; }); o.caps.forEach((x) => { DO_CAP[x] = c; }); }
   const fimMod = (n, j) => Math.round((n / 4) * (j + 1)), modDe = (c, i) => [0, 1, 2, 3].find((j) => i < fimMod(c.caps.length, j));

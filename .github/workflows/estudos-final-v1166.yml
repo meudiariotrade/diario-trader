@@ -34,6 +34,7 @@ on:
       - 'tests/estudos-auditoria-v1177.test.cjs'
       - 'tests/academia-mercado-v1140.test.cjs'
       - '.github/workflows/estudos-final-v1166.yml'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -70,8 +71,12 @@ jobs:
   # antes do merge se alguma tela fora de Estudos foi afetada. Informativa: o deploy continua exigindo o quality.
   suite-completa:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,4 +85,4 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: node --test --test-concurrency=1 --test-shard=${{ matrix.parte }}/4 tests/*.test.cjs test-*.cjs

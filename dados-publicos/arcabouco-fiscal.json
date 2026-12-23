@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-22T20:04:43.453Z",
+  "gerado_em": "2026-12-22T23:26:49.117Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -200,7 +200,7 @@
           "d30": -0.54,
           "d60": -0.24,
           "d90": -0.27,
-          "observacoes": 216,
+          "observacoes": 215,
           "data_fim": "2026-12-22",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         },
@@ -208,8 +208,8 @@
           "par": "Dólar (USDBRL) × ETF Brasil (EWZ)",
           "d30": -0.5,
           "d60": -0.26,
-          "d90": -0.29,
-          "observacoes": 216,
+          "d90": -0.3,
+          "observacoes": 215,
           "data_fim": "2026-12-22",
           "fonte": "Yahoo Finance (retornos diários alinhados)"
         }

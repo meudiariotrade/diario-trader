@@ -1,0 +1,39 @@
+name: Rankings BDR e REIT
+
+on:
+  schedule:
+    - cron: '30 22 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - 'scripts/atualizar-bdr-reit.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bdr-reit-${{ github.ref_name }}
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Coletar BDRs e REITs
+        run: node scripts/atualizar-bdr-reit.mjs
+      - name: Publicar dados-publicos/bdr-reit.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados-publicos/bdr-reit.json
+          if git diff --cached --quiet; then
+            echo "Sem alterações em bdr-reit.json"
+            exit 0
+          fi
+          git commit -m "dados: atualiza rankings de BDRs e REITs"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

@@ -11,7 +11,7 @@ test('service worker: abrir um arquivo (PDF) entrega o arquivo, não a página d
 
 const foto = async (p, nome) => { if (!process.env.CAPTURA_BASE64) return; const b = await p.screenshot({ type: 'jpeg', quality: 50 }); console.log('CAPTURA ' + nome + ' ' + b.toString('base64')); };
 
-for (const [nome, vp, claro] of [['celular', { width: 390, height: 844 }, false], ['celular-claro', { width: 390, height: 844 }, true], ['pc', { width: 1440, height: 900 }, false]]) test('os 11 cursos abrem em Aulas, sem o Estúdio, e voltam para a lista · ' + nome, { timeout: 240000 }, () => withApp(async (browser, base) => {
+for (const [nome, vp, claro] of [['celular', { width: 390, height: 844 }, false], ['celular-claro', { width: 390, height: 844 }, true], ['pc', { width: 1440, height: 900 }, false]]) test('os 17 cursos abrem em Aulas, sem o Estúdio, e voltam para a lista · ' + nome, { timeout: 240000 }, () => withApp(async (browser, base) => {
   const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block' });
   if (claro) await ctx.addInitScript(() => localStorage.setItem('diario-theme', JSON.stringify('light')));
   const p = await ctx.newPage(), erros = []; p.on('pageerror', (e) => erros.push(e.message));
@@ -26,7 +26,7 @@ for (const [nome, vp, claro] of [['celular', { width: 390, height: 844 }, false]
   };
   await p.locator('.dt397-category button', { hasText: 'Aulas' }).click();
   const ids = await p.locator('[data-fa-abrir-trilha]').evaluateAll((bs) => bs.map((b) => b.dataset.faAbrirTrilha));
-  assert.equal(ids.length, 11);
+  assert.equal(ids.length, 17);
   for (const id of ids) {
     await p.locator('[data-fa-abrir-trilha="' + id + '"]').click();
     await p.locator('.cu .cu-mod').first().waitFor();

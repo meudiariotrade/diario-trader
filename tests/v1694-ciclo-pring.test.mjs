@@ -116,3 +116,35 @@ test('8. Comparação v1693 vs v1694 no snapshot real mantém soma 100% e reduz 
     assert.ok(Math.max(...l.pesos) <= Math.max(...l.comparacao.produto_naive_v1693) + 1e-6);
   }
 });
+
+test('9. (S1) Uma única verificação disponível resulta em insuficiência de evidências, não em divergência', () => {
+  const b = {
+    economia: { nivel: -0.5, dir: -0.6, mes: '2026-12', fase: 'Contração', usados: 4, total: 4 },
+    monetario: null,
+    tendencias: {},
+    gerado_em: '2026-12-22T20:00:00Z',
+  };
+  const l = P.ler(b);
+  assert.equal(l.de, 1);
+  assert.equal(l.insuficiente, true);
+  assert.equal(l.divergencia, false);
+  assert.equal(l.firmeza, 'insuficiente');
+  assert.equal(l.confianca.concordancia.rotulo, 'insuficiente');
+  assert.equal(l.confianca.concordancia.insuficiente, true);
+});
+
+test('10. (S5) Empate técnico sem vencedor isolado (Brasil) não sai como concordância alta', () => {
+  const br = P.ler(JSON_ATUAL.regioes.brasil, {}, { refIso: JSON_ATUAL.gerado_em });
+  assert.equal(br.vencedores_claros, 0);
+  assert.equal(br.a_favor, 3);
+  assert.equal(br.de, 3);
+  assert.notEqual(br.confianca.concordancia.rotulo, 'alta');
+  assert.equal(br.confianca.concordancia.rotulo, 'sem_vencedor_isolado');
+});
+
+test('11. Coletor dos EUA preserva DFEDTARU (última decisão) e não regride para FEDFUNDS', () => {
+  const src = fs.readFileSync(new URL('../scripts/atualizar-ciclo-economico.mjs', import.meta.url), 'utf8');
+  assert.match(src, /if \(reg === 'eua'\).*fr\('DFEDTARU'\)/);
+  assert.doesNotMatch(src, /if \(reg === 'eua'\).*fr\('FEDFUNDS'\)/);
+  assert.doesNotMatch(src, /if \(reg === 'eua'\).*NFCI/);
+});

@@ -1,6 +1,6 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-22T20:04:25.008Z",
+  "gerado_em": "2026-12-22T23:26:28.354Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
@@ -414,12 +414,12 @@
   },
   "mundo": {
     "us_10y": {
-      "valor": 5.02,
-      "var_pct": 2.47
+      "valor": 5.01,
+      "var_pct": 2.37
     },
     "dxy": {
-      "valor": 106.1,
-      "var_pct": 0.05
+      "valor": 106.13,
+      "var_pct": 0.07
     },
     "divida_pib_ref": [
       {
@@ -445,7 +445,7 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-22T20:04:25.008Z",
+    "atualizado_em": "2026-12-22T23:26:28.354Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
@@ -1772,9 +1772,9 @@
         ]
       },
       "us_10y2y": {
-        "valor": 0.16,
-        "anterior": 0.17,
-        "data": "2026-12-21",
+        "valor": 0.17,
+        "anterior": 0.16,
+        "data": "2026-12-22",
         "hist": [
           [
             "2025-12-17",
@@ -2115,6 +2115,10 @@
           [
             "2026-12-21",
             0.16
+          ],
+          [
+            "2026-12-22",
+            0.17
           ]
         ]
       },
