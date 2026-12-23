@@ -361,25 +361,29 @@
       setTimeout(() => handleAureaIntent({ type: 'dt1571:aurea', ticker: qAurea }), 450);
     }
   } catch {}
+  /* v1705: SESS e CQ são globais do núcleo declarados com let/const e não viram window.SESS/window.CQ. Lidos pelo window, a conta e o Profit iam vazios para o Terminal. */
+  const contaDoApp = () => { try { return typeof SESS !== 'undefined' && SESS ? SESS : root.SESS || null; } catch { return root.SESS || null; } };
+  const cotacoesDoApp = () => { try { return typeof CQ !== 'undefined' && CQ ? CQ : root.CQ || null; } catch { return root.CQ || null; } };
   function buildAccountPayload() {
     let user = null, edgeAt = null, edgeExp = 0;
+    const conta = contaDoApp(), cot = cotacoesDoApp();
     try {
-      if (root.SESS && root.SESS.uid) {
-        user = { uid: root.SESS.uid, email: root.SESS.email || '' };
-        if (root.SESS.at) { edgeAt = root.SESS.at; edgeExp = Number(root.SESS.exp || 0); }
+      if (conta && conta.uid) {
+        user = { uid: conta.uid, email: conta.email || '' };
+        if (conta.at) { edgeAt = conta.at; edgeExp = Number(conta.exp || 0); }
       }
     } catch {}
     let profit = {}, profitSaved = {};
     try {
-      if (root.CQ?.pf && typeof root.CQ.pf === 'object') profit = root.CQ.pf;
-      if (root.CQ?.saved && typeof root.CQ.saved === 'object') profitSaved = root.CQ.saved;
+      if (cot?.pf && typeof cot.pf === 'object') profit = cot.pf;
+      if (cot?.saved && typeof cot.saved === 'object') profitSaved = cot.saved;
     } catch {}
     // v1652: a grade de opções que a ponte do Profit manda vai junto, para o OMON do Terminal mostrar os mesmos números do Research.
     let opcoes = null;
     try {
       const rows = root.OPG?.rows || (typeof OPG !== 'undefined' ? OPG.rows : null);
       if (Array.isArray(rows) && rows.length) opcoes = rows.slice(0, 40).map((r) => ({ ativo: r.ativo, spot: r.spot, updated_at: r.updated_at, series: r.series }));
-      else if (typeof root.opgCarrega === 'function' && root.SESS) root.opgCarrega();
+      else if (typeof root.opgCarrega === 'function' && conta) root.opgCarrega();
     } catch {}
     return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, opcoes, ts: Date.now() };
   }

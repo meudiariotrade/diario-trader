@@ -10866,7 +10866,10 @@ Dados do terminal agora:
             grav: je || "erro",
           }),
         X = (t.pf && t.pf.todas) || [],
-        xe = X.filter((ne) => R - ne.up > 12e4 && R - ne.up < 6 * 36e5);
+        // v1705: papel sem negócio não é ponte parada. Só há problema quando nenhum ativo recebe negócio novo.
+        ponteViva = X.some((ne) => R - ne.up < 9e4),
+        quietos = X.filter((ne) => R - ne.up > 12e4 && R - ne.up < 6 * 36e5),
+        xe = ponteViva ? [] : quietos;
       X.length
         ? (me(
             "pf",
@@ -10875,7 +10878,7 @@ Dados do terminal agora:
             Ye() && xe.length ? "erro" : "ok",
             Ye() ? xe.length : 0,
             Ye()
-              ? "mais de 2 min sem atualizar no pregão"
+              ? ponteViva ? `ponte ao vivo; ${quietos.length} papéis sem negócio há mais de 2 min (normal)` : "mais de 2 min sem atualizar no pregão"
               : "fora do pregão: parar é normal",
           ),
           Ye() &&

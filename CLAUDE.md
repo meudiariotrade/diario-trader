@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1704)
+# CLAUDE.md — Diário de Trader (v1705)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -76,6 +76,8 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - **Mercado fechado (v1683):** com B3 e Nova York fechadas, `DiarioNuvem` aplica um intervalo mínimo por rota (`LISTA_PISO`, `ROTA_PISO`, `LONGAS`): 2 min em futuros, índices, moedas e commodities; 5 min em cripto e ADRs; 15 min em ações, candles e painéis; fim de semana, até 15 min. Rota nova de leitura pública entra numa dessas listas. Botão de atualizar fura o piso; 3× mais espaçado se ninguém mexe há 10 min. Pregão aberto não muda.
 - Diário inteiro sobe em pedaços: no máximo um envio automático por minuto (`syncSoon`).
 - `DiarioNuvem.uso()` no console mostra pedidos feitos, economizados e segurados.
+
+- **`SESS` e `CQ` não estão no `window` (v1705):** são `let`/`const` do núcleo. Leia com `typeof CQ !== 'undefined' ? CQ : window.CQ`; por `root.SESS` o Terminal ficou sem o Profit.
 
 ### 8.3 Sem polling no Supabase
 - Proibido `setInterval`, `setTimeout` recursivo ou laço consultando Supabase. Ao sair da aba: parar timers, `AbortController`, remover listeners.
