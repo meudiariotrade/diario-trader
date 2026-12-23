@@ -39,7 +39,7 @@ function run(){
   const v=Val.valuationBR(row,{macro}),parts=Val.calculate('BR',row);
   assert.equal(v.scoreActive,true);
   assert.equal(Object.values(v.methods).every(x=>Number.isFinite(x)&&x>0),true);
-  assert.equal(parts.length,4);
+  assert.equal(parts.length,6);
   assert.equal(Val.valuationBR({...row,dpa_media_consistente_5a:null}).scoreActive,false);
   assert.equal(Val.auditValuationEvidenceBR(row).complete,false);
  });
