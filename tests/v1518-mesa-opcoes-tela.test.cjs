@@ -27,6 +27,7 @@ async function abrir(browser, base, vp) {
   });
   await page.goto(base + '/?demo=1');
   await page.locator('#splash').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.DIARIO_PRONTO === true); // antes disso, os dados que ainda carregam apagam a operação do teste
   return { page, erros };
 }
 
