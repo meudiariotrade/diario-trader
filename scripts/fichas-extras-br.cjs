@@ -333,6 +333,7 @@ async function main() {
   const hist = JSON.parse(fs.readFileSync(path.join(DADOS, 'cvm-historico.json'), 'utf8'));
   const comp = JSON.parse(fs.readFileSync(path.join(DADOS, 'fundamentos-complemento-br.json'), 'utf8'));
   const tickers = hist.tickers || {}, empresas = hist.empresas || {};
+  for (const [t, c] of Object.entries(require('./fichas-completas-br.cjs').CNPJ_EXTRA)) if (!tickers[t]) tickers[t] = c; // v1699
 
   // Códigos: ativos = com cotação no complemento + universo do Screener (analises-plus).
   const ativos = new Set((comp.rows || []).filter((r) => Number(r.preco_referencia) > 0).map((r) => String(r.ticker).toUpperCase()));

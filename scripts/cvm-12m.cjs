@@ -50,6 +50,8 @@ function contaDfc(r) {
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
   if (cd === '6.01') return 'fco';
   if (/^6\.02\.\d/.test(cd) && /aquisi|compra|adic/.test(ds) && /imobilizad|intangive/.test(ds) && !/venda|alienac|baixa/.test(ds)) return 'capex';
+  // Parte das companhias escreve só "Imobilizado" ou "Aplicações no intangível": vale quando é saída de caixa.
+  if (/^6\.02\.\d/.test(cd) && /imobil[i]?zad|intangive|ativos? de contrato/.test(ds) && !/venda|alienac|baixa|receb|reducao|resgate|fornecedor|financiament|controlada|variacao cambial/.test(ds) && numero(r.VL_CONTA) < 0) return 'capex';
   if (/^6\.01\.01\.\d/.test(cd) && RE_DA.test(ds) && !RE_DA_NAO.test(ds)) return 'da';
   if (/^6\.02\.\d/.test(cd)) semCapex.set(cnpj(r.CNPJ_CIA), [...(semCapex.get(cnpj(r.CNPJ_CIA)) || []), ds.slice(0, 60)]);
   return null;

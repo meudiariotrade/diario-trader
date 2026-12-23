@@ -309,18 +309,30 @@ function proventosB3(sup, desde) {
     .sort((a, b) => (b.com || b.ap || '').localeCompare(a.com || a.ap || '')).slice(0, 8);
   return { prov, spl, sub };
 }
+/** v1699: lista completa de proventos da B3 (rota da página de cada empresa), para quem vem vazio no resumo (KLBN, CMIG). */
+function proventosListaB3(j, desde) {
+  const cl = { ON: '3', PN: '4', PNA: '5', PNB: '6', PNC: '7', PND: '8', UNT: '11', UNIT: '11' };
+  return (j?.results || []).map((x) => { const porAcoes = numero(x.quotedPerShares) || 1; return limpa({
+    tipo: LABEL(x.corporateAction), cl: cl[String(x.typeStock || '').trim().toUpperCase()], com: L.dataIso(x.lastDatePriorEx), ap: L.dataIso(x.dateApproval), v: r4((numero(x.valueCash) || 0) / porAcoes),
+  }); }).filter((x) => x.v > 0 && x.cl && (x.com || x.ap || '') >= desde).sort((a, b) => (b.com || b.ap || '').localeCompare(a.com || a.ap || '')).slice(0, 60);
+}
+/** v1699: a B3 manda o CNPJ sem os zeros da frente (Banco do Brasil = "191"); sem completar, 80 empresas ficavam sem proventos. */
+const cnpjB3 = (x) => { const c = cnpj(x); return c ? c.padStart(14, '0') : ''; };
 function segmentoB3(det) {
   const d = Array.isArray(det) ? det[0] : det;
   const s = String(d?.industryClassification || '').replace(/\s*\/\s*/g, ' / ').trim();
   return s && s.split(' / ').length >= 2 ? s.slice(0, 120) : '';
 }
 
+/** v1699: códigos que o cadastro da CVM ainda não liga à companhia. */
+const CNPJ_EXTRA = { CSNA3: '33042730000104', CMIN3: '08902291000115', MBRF3: '03853896000140' };
 async function main() {
   const agora = new Date(), hoje = agora.toISOString().slice(0, 10), ano = agora.getUTCFullYear(), advert = [];
   const um = new Date(agora); um.setUTCFullYear(ano - 1); const haUmAno = um.toISOString().slice(0, 10);
   const dois = new Date(agora); dois.setUTCFullYear(ano - 2); const haDoisAnos = dois.toISOString().slice(0, 10);
   const hist = JSON.parse(fs.readFileSync(path.join(DADOS, 'cvm-historico.json'), 'utf8'));
   const tickers = hist.tickers || {}, empresas = hist.empresas || {};
+  for (const [t, c] of Object.entries(CNPJ_EXTRA)) if (!tickers[t]) tickers[t] = c;
   const listados = new Set(Object.values(tickers));
   let anterior = null; try { anterior = JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { /* primeira rodada */ }
   const out = {}; const em = (c) => (out[c] = out[c] || {});
@@ -393,23 +405,27 @@ async function main() {
   console.log('Debêntures companhias:', deb.size);
 
   // 5) B3: proventos, eventos em ações, subscrições e segmento.
-  let b3ok = 0;
+  let b3ok = 0; const falhasB3 = [];
   try {
     const lista = await b3Empresas();
-    const alvo = lista.filter((e) => listados.has(cnpj(e.cnpj)) && /^[A-Z][A-Z0-9]{3}$/.test(String(e.issuingCompany || '')));
+    const alvo = lista.filter((e) => listados.has(cnpjB3(e.cnpj)) && /^[A-Z][A-Z0-9]{3}$/.test(String(e.issuingCompany || '')));
     console.log('B3 empresas:', lista.length, 'listadas na base CVM:', alvo.length);
     const fazer = AMOSTRA ? alvo.filter((e) => /^(PETR|VALE|ITUB|BBAS|WEGE|TAEE|MGLU|BBSE|ITSA|SANB)$/.test(e.issuingCompany)) : alvo;
     await L.emLotes(fazer, 3, 250, async (e) => {
-      const c = cnpj(e.cnpj);
+      const c = cnpjB3(e.cnpj); let veio = false;
       try {
         const sup = await L.json(B3 + 'GetListedSupplementCompany/' + L.b64({ issuingCompany: e.issuingCompany, language: 'pt-br' }), { headers: { Accept: 'application/json' }, ua: 'Mozilla/5.0 (DiarioTrader)' }, 3);
         const p = proventosB3(sup, haDoisAnos);
         if (AMOSTRA && e.issuingCompany === 'PETR') console.log('B3 suplemento PETR chaves:', JSON.stringify(Object.keys((Array.isArray(sup) ? sup[0] : sup) || {})), JSON.stringify((Array.isArray(sup) ? sup[0] : sup)?.cashDividends?.[0] || null));
-        if (p.prov.length) em(c).prov = p.prov;
+        if (!p.prov.length && e.tradingName) try {
+          p.prov = proventosListaB3(await L.json(B3 + 'GetListedCashDividends/' + L.b64({ language: 'pt-br', pageNumber: 1, pageSize: 60, tradingName: String(e.tradingName).replace(/[/.]/g, '').trim() }), { headers: { Accept: 'application/json' }, ua: 'Mozilla/5.0 (DiarioTrader)' }, 2), haDoisAnos);
+        } catch (err) { if (falhasB3.length < 40) falhasB3.push(e.issuingCompany + ' lista: ' + err.message); }
+        em(c).prov = p.prov; veio = true; // lista vazia = a B3 respondeu e não há proventos em 2 anos
         if (p.spl.length) em(c).spl = p.spl;
         if (p.sub.length) em(c).sub = p.sub;
         b3ok++;
-      } catch (err) { if (AMOSTRA) console.log('B3 suplemento', e.issuingCompany, err.message); }
+      } catch (err) { if (falhasB3.length < 40) falhasB3.push(e.issuingCompany + ': ' + err.message); }
+      if (!veio) for (const k of ['prov', 'spl', 'sub', 'seg']) if (anterior?.empresas?.[c]?.[k]) em(c)[k] = anterior.empresas[c][k]; // v1699: falhou só esta: mantém a rodada anterior
       try {
         const det = await L.json(B3 + 'GetDetail/' + L.b64({ codeCVM: String(e.codeCVM), language: 'pt-br' }), { headers: { Accept: 'application/json' }, ua: 'Mozilla/5.0 (DiarioTrader)' }, 3);
         const seg = segmentoB3(det); if (seg) em(c).seg = seg;
@@ -417,6 +433,7 @@ async function main() {
       } catch (err) { if (AMOSTRA) console.log('B3 detalhe', e.issuingCompany, err.message); }
     });
   } catch (e) { advert.push('B3 listados: ' + e.message); }
+  if (falhasB3.length) { advert.push('B3 sem resposta: ' + falhasB3.length); console.log('B3 falhas:', falhasB3.join(' | ')); }
   // Se a B3 não respondeu, mantém os dados da B3 da rodada anterior.
   if (b3ok < 30 && anterior?.empresas) {
     let n0 = 0;
@@ -450,4 +467,4 @@ async function main() {
   if (AMOSTRA) for (const t of ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'TAEE11', 'BBSE3']) { const c = tickers[t]; console.log(t, JSON.stringify(out[c] || null).slice(0, 1800)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { nivelRating, NAO_MA, versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, segmentoB3, debentures, ofertasAcoes, ofertasSaida };
+module.exports = { nivelRating, NAO_MA, versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, proventosListaB3, cnpjB3, CNPJ_EXTRA, segmentoB3, debentures, ofertasAcoes, ofertasSaida };

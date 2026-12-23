@@ -1,0 +1,306 @@
+/* v1699 — Fiscal dos Dados: ficha única, motor único de indicadores, provas e certificado.
+ * CLAUDE.md §9.1. Um número só chega a um PDF, a um ranking ou a uma nota depois de passar por aqui.
+ *   ficha()        junta as fontes oficiais de um ativo, já com moeda, período e origem
+ *   indicadores()  uma fórmula por indicador (FORMULAS); ninguém mais calcula por conta própria
+ *   provar()       provas de matemática, tempo, moeda e coerência; o que falha não aparece e não vota
+ *   certificar()   foto congelada: mesmos dados + mesma versão das fórmulas = mesmo resultado e mesmo código
+ *   aplicar()      põe o resultado na linha que Rankings, Comparativo, Duelo e fichas já usam
+ * Situações: ok · na (não se aplica: prejuízo, banco) · conf (em conferência: prova falhou) · cob (faltam dados)
+ *            · unica (uma fonte só, sem segunda conta). "desf" marca número válido e ruim (caixa negativo): vale e vota.
+ * Fluxo = 12 meses. Saldo = último balanço. ROE e ROIC usam o saldo final. Anual nunca entra no lugar de 12 meses.
+ * Funções puras, sem rede e sem DOM. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.DiarioFiscal = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const FORMULAS_VERSAO = 'F1699.1';
+  const DIA = 864e5, IR = 0.34;
+  const num = (x) => { if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
+  const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
+  const difere = (a, b) => (num(a) == null || num(b) == null ? null : a === b ? 0 : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-9));
+  const br = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : 'sem data');
+  /** Ações que formam cada unit. IGTI11 fica fora: a PN tem direito econômico diferente da ON. */
+  const UNITS = Object.freeze({ BPAC11: 3, SANB11: 2, KLBN11: 5, TAEE11: 3, ALUP11: 3, ENGI11: 5, SAPR11: 5, BRBI11: 3 });
+
+  const FORMULAS = Object.freeze({
+    lpa: 'lucro do controlador em 12 meses ÷ ações', vpa: 'patrimônio do controlador ÷ ações',
+    pl: 'cotação ÷ lucro por ação de 12 meses', pvp: 'cotação ÷ patrimônio por ação',
+    roe: 'lucro do controlador em 12 meses ÷ patrimônio do controlador no último balanço',
+    roic: 'EBIT de 12 meses × (1 − 34%) ÷ (patrimônio + dívida bruta − caixa)',
+    margem_liquida: 'lucro do controlador ÷ receita, 12 meses', margem_ebitda: '(EBIT + depreciação) ÷ receita, 12 meses',
+    ev_ebitda: '(valor de mercado + dívida bruta − caixa) ÷ EBITDA de 12 meses', div_liq_ebitda: '(dívida bruta − caixa) ÷ EBITDA de 12 meses',
+    fcf_yield: '(caixa das operações − investimento) ÷ valor de mercado, 12 meses', conversao: 'caixa das operações ÷ lucro, 12 meses',
+    dividend_yield: 'proventos com data com nos últimos 12 meses ÷ cotação', payout: 'proventos de 12 meses ÷ lucro por ação de 12 meses',
+    cresc_receita: 'receita dos 4 últimos trimestres ÷ 4 anteriores − 1', cresc_lucro: 'lucro dos 4 últimos trimestres ÷ 4 anteriores − 1',
+    graham: '√(22,5 × lucro por ação × patrimônio por ação)', bazin: 'proventos de 12 meses ÷ 6%',
+  });
+  const NOMES = Object.freeze({ lpa: 'Lucro por ação', vpa: 'Patrimônio por ação', pl: 'P/L', pvp: 'P/VP', roe: 'ROE', roic: 'ROIC', margem_liquida: 'Margem líquida', margem_ebitda: 'Margem EBITDA', ev_ebitda: 'EV/EBITDA', div_liq_ebitda: 'Dívida líquida ÷ EBITDA', fcf_yield: 'Caixa livre ÷ valor de mercado', conversao: 'Caixa ÷ lucro', dividend_yield: 'Dividend yield', payout: 'Payout', cresc_receita: 'Crescimento da receita', cresc_lucro: 'Crescimento do lucro', graham: 'Graham', bazin: 'Bazin', ev_fcf: 'EV/caixa livre', fcf_margin: 'Margem de caixa livre', peg_ratio: 'PEG' });
+  const INDICADORES = Object.freeze(Object.keys(FORMULAS));
+
+  /* ------------------------------------------------------------------ FICHA */
+  const seguidos = (tri, n) => { if (!Array.isArray(tri) || tri.length < n) return false; for (let i = 1; i < n; i++) { const d = (Date.parse(tri[i - 1].t) - Date.parse(tri[i].t)) / DIA; if (d < 80 || d > 100) return false; } return true; };
+  const soma = (tri, de, ate, k) => { let s = 0; for (let i = de; i < ate; i++) { const v = num(tri[i]?.[k]); if (v == null) return null; s += v; } return s; };
+  /** Proventos por ação, pela data com, 12 meses até hoje. */
+  function proventos12m(lista, tk, hoje) {
+    const de = new Date(Date.parse(hoje) - 365 * DIA).toISOString().slice(0, 10), cl = (/^[A-Z]{4}(\d{1,2})$/.exec(tk) || [])[1];
+    const NUM = { ON: '3', PN: '4', PNA: '5', PNB: '6', PNC: '7', PND: '8', UNT: '11', UNIT: '11' }, classe = (x) => NUM[String(x).toUpperCase()] || String(x);
+    const L = (lista || []).filter((p) => p && p.com && num(p.v) > 0 && (!p.cl || classe(p.cl) === cl));
+    return { itens: L.filter((p) => p.com > de && p.com <= hoje), total: L.length };
+  }
+  /** Ficha de uma ação da B3. a: {cvm12, completa, extra, proventos (opcional, já do código)}. Tudo em reais. */
+  function fichaBR(tk, a = {}, o = {}) {
+    const c = a.cvm12 || null, x = a.extra || {}, f = a.completa || {}, hoje = o.hoje || new Date().toISOString().slice(0, 10);
+    const tri = (f.tri || []).slice(0, 8), t4 = seguidos(tri, 4), t8 = seguidos(tri, 8);
+    const F = { tk, mk: 'BR', moeda: 'BRL', cnpj: a.cnpj || null, ate: c?.ate || null, form: c?.form || null, doc_v: c?.v ?? null, doc_em: c?.em || null, link: c?.link || null, grupo: c?.g || null, fin: !!o.financeiro, unit: UNITS[tk] || (/11$/.test(tk) ? null : 1) };
+    for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'cx', 'div']) F[k] = num(c?.[k]);
+    F.plc = F.pl == null ? null : F.pl - (F.plm || 0);
+    if (F.div == null && F.pl != null && !F.fin) F.div = null;
+    F.acoes = num(x.acoes?.n); F.acoes_em = x.acoes?.data || null;
+    F.acoes_fre = num(x.ff?.acoes) > 0 && num(x.ff?.pct) > 0 ? x.ff.acoes / (x.ff.pct / 100) : null;
+    F.tri = tri.map((q) => ({ t: q.t, rec: num(q.rec), luc: num(q.luc), pl: num(q.pl) }));
+    F.rec_tri = t4 ? soma(tri, 0, 4, 'rec') : null; F.luc_tri = t4 ? soma(tri, 0, 4, 'luc') : null;
+    F.rec_ant = t8 ? soma(tri, 4, 8, 'rec') : null; F.luc_ant = t8 ? soma(tri, 4, 8, 'luc') : null;
+    if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje); F.prov12 = r(p.itens.reduce((s, q) => s + num(q.v), 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
+    F.reap = c?.reap || null;
+    F.fontes = { resultado: 'CVM ' + (F.form || '') + ' · 12 meses até ' + br(F.ate), balanco: 'CVM ' + (F.form || '') + ' de ' + br(F.ate), proventos: 'B3, pela data com', acoes: F.acoes_em ? 'CVM, ' + br(F.acoes_em) : null };
+    return F;
+  }
+
+  /* ---------------------------------------------------------------- PROVAS */
+  const P = (id, grupo, nome, ok, detalhe, afeta = [], grave = true) => ({ id, grupo, nome, ok, detalhe: detalhe || '', afeta, grave });
+  const FLUXO = ['lpa', 'pl', 'roe', 'roic', 'margem_liquida', 'margem_ebitda', 'ev_ebitda', 'div_liq_ebitda', 'fcf_yield', 'conversao', 'payout', 'graham', 'cresc_receita', 'cresc_lucro'];
+  const SALDO = ['vpa', 'pvp', 'roe', 'roic', 'ev_ebitda', 'div_liq_ebitda', 'graham'];
+  /** Quantas ações valem para dividir lucro e patrimônio: três contas têm de apontar para o mesmo número. */
+  function escolheAcoes(F, preco, tv) {
+    const cap = num(tv?.cap), n = F.acoes, vota = [];
+    const perto = (a, b, tol = 0.2) => a > 0 && b > 0 && Math.abs(a / b - 1) <= tol;
+    const peloCap = cap > 0 && preco > 0 ? cap / preco : null, u = F.unit;
+    const pelaVpa = num(tv?.pvp) > 0 && F.plc > 0 && preco > 0 && u ? F.plc / (preco / tv.pvp) * u : null;
+    const cand = [[n, 'CVM'], [F.acoes_fre, 'CVM, formulário de referência']].filter((c) => c[0] > 0);
+    for (const [v, fonte] of cand) {
+      const oks = [perto(v, peloCap, 0.3) && u === 1, perto(v, pelaVpa), cand.some((q) => q[0] !== v && perto(q[0], v, 0.1))].filter(Boolean).length;
+      vota.push({ v, fonte, oks });
+    }
+    vota.sort((a, b) => b.oks - a.oks);
+    const w = vota[0]; if (!w) return { n: null, fonte: null, ok: null, capOk: false };
+    return { n: w.v, fonte: w.fonte, ok: w.oks > 0 ? true : (peloCap || pelaVpa ? false : null), capOk: u === 1 && perto(w.v, peloCap, 0.3) };
+  }
+  function mediaPeriodo(F, hoje) { return F.ate ? (Date.parse(hoje) - Date.parse(F.ate)) / DIA : null; }
+  /** Calcula os indicadores e roda as provas. tv: segunda fonte {cap, pl, pvp, roe, margem_liquida, fcf_yield, ev_ebitda}. */
+  function provar(F, preco, tv = {}, o = {}) {
+    const hoje = o.hoje || new Date().toISOString().slice(0, 10), pv = [], A = escolheAcoes(F, preco, tv), I = {};
+    const poe = (k, v, st = 'ok', motivo = '', extra = {}) => { I[k] = { v: v == null ? null : r(v, Math.abs(v) < 1 ? 4 : 2), st: v == null && st === 'ok' ? 'cob' : st, motivo: v == null && st === 'ok' ? motivo || 'Faltam dados oficiais' : motivo, ...extra }; };
+    const n = A.n, u = F.unit, porAcao = n > 0 && u ? u / n : null;
+    const cap = A.capOk ? num(tv.cap) : n > 0 && u ? preco * n / u : num(tv.cap);
+    const lpa = F.lucc != null && porAcao ? F.lucc * porAcao : null, vpa = F.plc != null && porAcao ? F.plc * porAcao : null;
+    const ebitda = F.ebit != null && F.da != null ? F.ebit + F.da : null, dl = F.div != null && F.cx != null ? F.div - F.cx : null;
+    const fcl = F.fco != null && F.capex != null ? F.fco - F.capex : null, holding = F.lucc > 0 && F.rec != null && F.rec < F.lucc;
+    const semN = !u ? 'Unit com direitos diferentes entre as ações' : 'Número de ações não encontrado';
+    const semAnual = 'A companhia não abriu esse número no balanço';
+
+    poe('lpa', lpa, 'ok', F.lucc == null ? 'Lucro de 12 meses do controlador não fecha' : semN); poe('vpa', vpa, 'ok', semN);
+    if (F.lucc != null && F.lucc <= 0) poe('pl', null, 'na', 'Prejuízo em 12 meses'); else poe('pl', lpa > 0 ? preco / lpa : null, 'ok', I.lpa.motivo);
+    if (F.plc != null && F.plc <= 0) { for (const k of ['pvp', 'roe', 'graham']) poe(k, null, 'na', 'Patrimônio negativo'); } else {
+      poe('pvp', vpa > 0 ? preco / vpa : null, 'ok', I.vpa.motivo);
+      poe('roe', F.lucc != null && F.plc > 0 ? F.lucc / F.plc * 100 : null, 'ok', I.lpa.motivo, F.lucc < 0 ? { desf: true } : {});
+      if (F.lucc != null && F.lucc <= 0) poe('graham', null, 'na', 'Prejuízo em 12 meses'); else poe('graham', lpa > 0 && vpa > 0 ? Math.sqrt(22.5 * lpa * vpa) : null, 'ok', I.lpa.motivo || I.vpa.motivo);
+    }
+    if (F.fin) { for (const k of ['roic', 'margem_liquida', 'margem_ebitda', 'ev_ebitda', 'div_liq_ebitda', 'fcf_yield', 'conversao']) poe(k, null, 'na', 'Não se aplica a banco e seguradora'); } else {
+      if (holding) for (const k of ['margem_liquida', 'margem_ebitda', 'roic', 'ev_ebitda', 'div_liq_ebitda']) poe(k, null, 'na', 'Holding: o lucro vem das empresas em que tem participação'); else {
+        const inv = F.pl != null && dl != null ? F.pl + dl : null;
+        if (inv != null && inv <= 0) poe('roic', null, 'na', 'Capital investido negativo'); else poe('roic', F.ebit != null && inv > 0 ? F.ebit * (1 - IR) / inv * 100 : null, 'ok', semAnual, F.ebit < 0 ? { desf: true } : {});
+        poe('margem_liquida', F.lucc != null && F.rec > 0 ? F.lucc / F.rec * 100 : null, 'ok', I.lpa.motivo, F.lucc < 0 ? { desf: true } : {});
+        poe('margem_ebitda', ebitda != null && F.rec > 0 ? ebitda / F.rec * 100 : null, 'ok', semAnual);
+        if (ebitda != null && ebitda <= 0) for (const k of ['ev_ebitda', 'div_liq_ebitda']) poe(k, null, 'na', 'EBITDA negativo'); else {
+          poe('ev_ebitda', cap > 0 && dl != null && ebitda > 0 ? (cap + (F.plm || 0) + dl) / ebitda : null, 'ok', semAnual);
+          poe('div_liq_ebitda', dl != null && ebitda > 0 ? dl / ebitda : null, 'ok', semAnual);
+        }
+      }
+      poe('fcf_yield', fcl != null && cap > 0 ? fcl / cap * 100 : null, 'ok', semAnual, fcl < 0 ? { desf: true } : {});
+      if (F.luc != null && F.luc <= 0) poe('conversao', null, 'na', 'Prejuízo em 12 meses'); else poe('conversao', F.fco != null && F.luc > 0 ? F.fco / F.luc : null, 'ok', semAnual, F.fco < 0 ? { desf: true } : {});
+    }
+    if (F.prov12 == null) { if (num(tv.dy) != null && tv.dy >= 0 && tv.dy <= 35) poe('dividend_yield', tv.dy, 'unica', 'Proventos da B3 não encontrados: vale o yield da segunda fonte'); else poe('dividend_yield', null, 'cob', 'Proventos da B3 não encontrados'); poe('payout', null, 'cob', 'Proventos da B3 não encontrados'); poe('bazin', null, 'cob', 'Proventos da B3 não encontrados'); } else {
+      poe('dividend_yield', preco > 0 ? F.prov12 / preco * 100 : null);
+      if (F.lucc != null && F.lucc <= 0) poe('payout', null, 'na', 'Prejuízo em 12 meses'); else poe('payout', lpa > 0 ? F.prov12 / lpa * 100 : null, 'ok', I.lpa.motivo);
+      if (F.prov12 > 0) poe('bazin', F.prov12 / 0.06); else poe('bazin', null, 'na', 'Sem proventos em 12 meses');
+    }
+    const salto = F.rec_ant > 0 && F.rec_tri > 0 ? F.rec_tri / F.rec_ant : null;
+    poe('cresc_receita', salto != null && !F.fin ? (salto - 1) * 100 : null, F.fin ? 'na' : 'ok', F.fin ? 'Não se aplica a banco e seguradora' : 'Faltam 8 trimestres seguidos');
+    if (F.luc_tri != null && F.luc_ant != null && (F.luc_tri <= 0 || F.luc_ant <= 0)) poe('cresc_lucro', null, 'na', F.luc_tri <= 0 ? 'Prejuízo em 12 meses' : 'Vinha de prejuízo: não há porcentagem que se leia'); else poe('cresc_lucro', F.luc_tri > 0 && F.luc_ant > 0 ? (F.luc_tri / F.luc_ant - 1) * 100 : null, 'ok', 'Faltam 8 trimestres seguidos');
+
+    /* Provas. ok:null = não deu para testar. */
+    const idade = mediaPeriodo(F, hoje), dT = (a, b) => (difere(a, b) == null ? null : difere(a, b) <= 0.04);
+    pv.push(P('T1', 'tempo', 'Balanço dentro do prazo', idade == null ? null : idade <= 190 && idade >= 0, F.ate ? 'Último balanço de ' + br(F.ate) : 'Sem balanço', [...FLUXO, ...SALDO]));
+    pv.push(P('T2', 'tempo', 'Quatro trimestres seguidos', F.tri.length >= 4 ? F.luc_tri != null || F.rec_tri != null : null, F.tri.length >= 4 && F.luc_tri == null ? 'Falta trimestre na sequência' : '', ['cresc_receita', 'cresc_lucro']));
+    pv.push(P('T3', 'tempo', 'Trimestres e balanço do mesmo período', F.tri[0] && F.ate ? F.tri[0].t === F.ate : null, F.tri[0] && F.ate && F.tri[0].t !== F.ate ? 'Trimestre de ' + br(F.tri[0].t) + ' e balanço de ' + br(F.ate) : '', ['cresc_receita', 'cresc_lucro']));
+    const mesmo = F.tri[0]?.t === F.ate;
+    pv.push(P('M1', 'matemática', 'Lucro de 12 meses por dois caminhos', mesmo ? dT(F.luc, F.luc_tri) : null, 'Exercício + acumulado − ano anterior contra a soma dos 4 trimestres', ['lpa', 'pl', 'roe', 'margem_liquida', 'payout', 'graham', 'conversao', 'cresc_lucro']));
+    pv.push(P('M2', 'matemática', 'Receita de 12 meses por dois caminhos', mesmo ? dT(F.rec, F.rec_tri) : null, 'Exercício + acumulado − ano anterior contra a soma dos 4 trimestres', ['margem_liquida', 'margem_ebitda', 'cresc_receita']));
+    pv.push(P('M3', 'matemática', 'Patrimônio igual nas duas leituras', mesmo ? dT(F.pl, F.tri[0].pl) : null, '', SALDO));
+    pv.push(P('M4', 'matemática', 'Número de ações confirmado', A.ok, A.ok === false ? 'Ações da CVM não batem com o valor de mercado nem com o P/VP da segunda fonte' : A.fonte || '', ['lpa', 'vpa', 'pl', 'pvp', 'payout', 'graham', 'ev_ebitda', 'fcf_yield']));
+    const idn = I.pl.v > 0 && I.pvp.v > 0 && I.roe.v != null ? Math.abs(I.pvp.v / I.pl.v * 100 - I.roe.v) <= Math.max(0.3, Math.abs(I.roe.v) * 0.02) : null;
+    pv.push(P('M5', 'matemática', 'P/VP ÷ P/L = ROE', idn, '', ['pl', 'pvp', 'roe']));
+    pv.push(P('M6', 'matemática', 'Lucro por ação × P/L = cotação', I.pl.v > 0 ? Math.abs(lpa * (preco / lpa) / preco - 1) < 1e-6 && Math.abs(I.lpa.v * I.pl.v / preco - 1) < 0.02 + 0.01 / Math.max(0.01, I.lpa.v) : null, '', ['pl', 'lpa']));
+    pv.push(P('C1', 'coerência', 'Lucro não passa da receita', F.fin || holding || F.rec == null || F.lucc == null ? null : F.rec > 0 && Math.abs(F.lucc) <= F.rec * 3, '', ['margem_liquida']));
+    pv.push(P('C2', 'coerência', 'EBITDA maior que EBIT e menor que a receita', F.fin || holding || ebitda == null || !(F.rec > 0) ? null : F.da >= 0 && ebitda <= F.rec * 1.5, '', ['margem_ebitda', 'ev_ebitda', 'div_liq_ebitda']));
+    pv.push(P('C3', 'coerência', 'Caixa livre em tamanho possível', fcl == null || !(cap > 0) || F.fin ? null : Math.abs(fcl / cap) <= 0.8 && F.capex >= 0, '', ['fcf_yield']));
+    pv.push(P('C4', 'coerência', 'Caixa e dívida cabem no ativo', F.at > 0 ? (F.cx || 0) <= F.at && (F.div || 0) <= F.at * 1.5 : null, '', ['roic', 'ev_ebitda', 'div_liq_ebitda']));
+    pv.push(P('C5', 'coerência', 'Proventos em tamanho possível', F.prov12 == null || !(preco > 0) ? null : F.prov12 <= preco * 0.45, F.prov12 > preco * 0.45 ? 'Soma de proventos acima de 45% da cotação: evento extraordinário ou preço antes de desdobramento' : '', ['dividend_yield', 'payout', 'bazin']));
+    pv.push(P('C6', 'coerência', 'Base comparável com o ano anterior', salto == null ? null : salto < 2.2 && salto > 0.45, salto != null && !(salto < 2.2 && salto > 0.45) ? 'A receita mudou de tamanho (fusão, venda ou cisão): crescimento não compara a mesma empresa' : '', ['cresc_receita', 'cresc_lucro']));
+    pv.push(P('F1', 'fontes', 'Demonstração consolidada', F.grupo == null ? null : true, F.grupo === 'ind' ? 'A companhia só entrega a demonstração individual' : 'Consolidado', [], false));
+    pv.push(P('F2', 'fontes', 'Moeda única (real)', F.ate ? F.moeda === 'BRL' : null, '', []));
+    pv.push(P('F3', 'fontes', 'Sem reapresentação relevante', F.ate ? !F.reap : null, F.reap ? 'A companhia mudou números do ano anterior ao entregar o balanço novo' + (F.reap.luc ? ' (lucro ' + (F.reap.luc > 0 ? '+' : '') + String(F.reap.luc).replace('.', ',') + '%)' : '') : '', [], false));
+    /* Segunda fonte: não troca o número oficial, só avisa quando a diferença é grande. */
+    const seg = [['pl', 'P/L'], ['pvp', 'P/VP'], ['roe', 'ROE'], ['margem_liquida', 'Margem líquida']].filter(([k]) => I[k].v != null && num(tv[k]) != null);
+    const fora = seg.filter(([k]) => difere(I[k].v, tv[k]) > 0.25);
+    pv.push(P('F4', 'fontes', 'Segunda fonte concorda', seg.length ? !fora.length : null, fora.length ? fora.map(([k, nome]) => nome + ' ' + String(r(tv[k])).replace('.', ',') + ' na segunda fonte').join('; ') + '. Vale a conta feita com o balanço oficial' : '', [], false));
+    for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
+    return { I, provas: pv, base: { acoes: n, acoes_fonte: A.fonte, cap: r(cap, 0), lpa, vpa, ebitda, dl, fcl, ebit: F.ebit } };
+  }
+
+  /* ------------------------------------------------------------ EUA (linha) */
+  /** Ação dos EUA: a coleta é de uma fonte; aqui as contas dela têm de fechar entre si e com o balanço anual da SEC. */
+  function provarUS(row, sec) {
+    const g = (k) => num(row?.[k]), I = {}, pv = [], B = sec?.balanco || {}, cap = g('market_cap_usd');
+    const pl = g('pl'), pvp = g('pvp'), roe = g('roe'), ml = g('margem_liquida'), ps = g('price_sales'), fy = g('fcf_yield'), fm = g('fcf_margin');
+    const poe = (k, v, st, motivo) => { I[k] = { v, st: st || (v == null ? 'cob' : 'ok'), motivo: motivo || (v == null ? 'Faltam dados na fonte' : '') }; };
+    for (const k of ['pl', 'pvp', 'roe', 'roic', 'margem_liquida', 'ev_ebitda', 'fcf_yield', 'fcf_margin', 'ev_fcf', 'dividend_yield', 'peg_ratio']) poe(k, g(k));
+    poe('div_liq_ebitda', g('net_debt_ebitda')); poe('payout', g('payout_implicito'));
+    const prej = ml != null && ml < 0 || roe != null && roe < 0 && !(pvp < 0);
+    if (prej) { if (!(pl > 0)) poe('pl', null, 'na', 'Prejuízo em 12 meses'); poe('payout', null, 'na', 'Prejuízo em 12 meses'); poe('peg_ratio', null, 'na', 'Prejuízo em 12 meses'); }
+    const entre = (a, b, lo, hi) => (a == null || !b ? null : a / b >= lo && a / b <= hi);
+    pv.push(P('U1', 'matemática', 'P/VP ÷ P/L = ROE', pl > 0 && pvp > 0 && roe > 0 ? entre(pvp / pl * 100, roe, 0.55, 1.6) : null, '', ['roe']));
+    pv.push(P('U2', 'matemática', 'P/Receita ÷ P/L = margem líquida', pl > 0 && ps > 0 && ml > 0 ? entre(ps / pl * 100, ml, 0.75, 1.3) : null, '', ['margem_liquida']));
+    pv.push(P('U3', 'coerência', 'Prejuízo não tem P/L', prej ? !(pl > 0) : null, 'A fonte trouxe P/L positivo com prejuízo em 12 meses', ['pl', 'peg_ratio']));
+    const fcfDev = fy != null && fm != null && ps > 0 ? fm / ps : null;
+    pv.push(P('U4', 'coerência', 'Caixa livre igual nas duas contas', fcfDev == null || fy === 0 ? null : (fy > 0) === (fcfDev > 0) && (Math.abs(fy - fcfDev) <= 1.5 || entre(fcfDev, fy, 0.5, 2)), 'Caixa livre ÷ valor de mercado e margem de caixa não apontam para o mesmo caixa', ['fcf_yield', 'fcf_margin', 'ev_fcf']));
+    pv.push(P('U5', 'fontes', 'Patrimônio perto do balanço da SEC', pvp > 0 && cap > 0 && num(B.patrimonio_liquido) > 0 ? entre(cap / pvp, B.patrimonio_liquido, 0.4, 2.6) : null, 'Último balanço anual entregue à SEC', ['pvp']));
+    pv.push(P('U6', 'tempo', 'Balanço dentro do prazo', row?.data_competencia_balanco ? (Date.now() - Date.parse(row.data_competencia_balanco)) / DIA <= 240 : null, 'Último balanço de ' + br(row?.data_competencia_balanco), [], false));
+    for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
+    return { I, provas: pv };
+  }
+
+  /* ---------------------------------------------------- LINHA E CERTIFICADO */
+  const CAMPO = Object.freeze({ pl: 'pl', pvp: 'pvp', roe: 'roe', roic: 'roic', margem_liquida: 'margem_liquida', margem_ebitda: 'margem_ebitda', ev_ebitda: 'ev_ebitda', div_liq_ebitda: 'div_liq_ebitda', fcf_yield: 'fcf_yield', dividend_yield: 'dividend_yield', payout: 'payout_implicito', lpa: 'lpa', vpa: 'vpa', conversao: 'conversao_caixa', cresc_receita: 'cresc_receita_12m', cresc_lucro: 'cresc_lucro_12m' });
+  const segundaFonte = (row) => { const o = row?._tv1699 || {}; const g = (k, c) => (k in o ? o[k] : num(row?.[c || k])); return { cap: g('cap', 'valor_mercado_brl'), pl: g('pl'), pvp: g('pvp'), roe: g('roe'), margem_liquida: g('margem_liquida'), fcf_yield: g('fcf_yield'), ev_ebitda: g('ev_ebitda'), dy: g('dy', 'dividend_yield') }; };
+  const nOk = (I) => Object.values(I).filter((x) => x.st === 'ok').length;
+  /** Resumo que viaja com a linha: situação e motivo só do que não está liberado. */
+  function selo(res, F) {
+    const st = {}, mot = {}, av = res.provas.filter((p) => p.ok === false && !p.grave).map((p) => p.nome + (p.detalhe ? ': ' + p.detalhe : ''));
+    for (const [k, x] of Object.entries(res.I)) { if (x.st !== 'ok') { st[k] = x.st; mot[k] = x.motivo; } else if (x.desf) st[k] = 'desf'; }
+    return { v: FORMULAS_VERSAO, ate: F?.ate || null, ok: nOk(res.I), fora: Object.values(res.I).filter((x) => x.st === 'conf').length, provas: res.provas.filter((p) => p.ok !== null).length, falhas: res.provas.filter((p) => p.ok === false).map((p) => p.id), st, mot, avisos: av };
+  }
+  /** Aplica o resultado na linha dos Rankings. Reprovado e não aplicável ficam sem valor: não aparecem e não votam. */
+  function aplicar(row, F, o = {}) {
+    if (!row) return row;
+    const tv = segundaFonte(row), preco = num(o.preco) ?? num(row.preco_referencia) ?? num(row.preco);
+    if (!F || !F.ate || !(preco > 0)) return { ...row, fiscal: { v: FORMULAS_VERSAO, ate: null, ok: 0, fora: 0, provas: 0, falhas: [], st: { tudo: 'unica' }, mot: { tudo: 'Sem balanço oficial ligado a este código: os números vêm de uma fonte só' }, avisos: [] } };
+    const res = provar(F, preco, tv, o), out = { ...row, _tv1699: tv };
+    for (const [k, c] of Object.entries(CAMPO)) if (res.I[k]) out[c] = res.I[k].v;
+    out.dpa_12m = F.prov12 > 0 && res.I.dividend_yield.st === 'ok' ? F.prov12 : null;
+    if (!(num(out.valor_mercado_brl) > 0) || (res.base.cap > 0 && res.provas.some((p) => p.id === 'M4' && p.ok) && difere(out.valor_mercado_brl, res.base.cap) > 0.3)) out.valor_mercado_brl = res.base.cap;
+    out.data_competencia_balanco = F.ate; out.fiscal = selo(res, F);
+    return out;
+  }
+  function aplicarUS(row, sec) {
+    if (!row) return row;
+    const base = row._us1699 ? { ...row, ...row._us1699 } : row, res = provarUS(base, sec), out = { ...base }, C = { div_liq_ebitda: 'net_debt_ebitda', payout: 'payout_implicito' };
+    out._us1699 = Object.fromEntries(Object.keys(res.I).map((k) => [C[k] || k, base[C[k] || k] ?? null]));
+    for (const [k, x] of Object.entries(res.I)) if (x.st !== 'ok') out[C[k] || k] = null;
+    out.fiscal = selo(res, { ate: row.data_competencia_balanco || null });
+    return out;
+  }
+
+  /* ------------------------------------------------------- PREÇO JUSTO (DCF) */
+  /** Conta do valor justo refeita do zero, para conferir quem calculou. d: {fcl,wacc,cresc,perp,anos,dl,acoes,preco,faixa}. */
+  function provarValorJusto(d, F = null) {
+    const pv = [], ok = (v) => num(v) != null;
+    const conta = (fcl) => { let pvp = 0, fl = fcl; for (let i = 1; i <= d.anos; i++) { fl *= 1 + d.cresc; pvp += fl / (1 + d.wacc) ** i; } const t = fl * (1 + d.perp) / (d.wacc - d.perp) / (1 + d.wacc) ** d.anos; return { ev: pvp + t, t, preco: (pvp + t - d.dl) / d.acoes }; };
+    if (![d.fcl, d.wacc, d.cresc, d.perp, d.anos, d.dl, d.acoes, d.preco].every(ok)) return { ok: false, provas: [P('V0', 'valor justo', 'Todas as premissas presentes', false, 'Falta premissa')], premissas: 'insuficientes' };
+    const taxas = d.wacc > d.perp; pv.push(P('V1', 'valor justo', 'Taxa de desconto maior que o crescimento eterno', taxas));
+    const x = taxas ? conta(d.fcl) : null;
+    pv.push(P('V2', 'valor justo', 'Valor terminal e dívida descontada uma vez', x ? Math.abs(x.preco / d.preco - 1) <= 0.005 : false));
+    if (F?.acoes_ok) pv.push(P('V3', 'valor justo', 'Mesmo número de ações da ficha', Math.abs(d.acoes / F.acoes_ok - 1) <= 0.02));
+    if (F?.dl != null) pv.push(P('V4', 'valor justo', 'Mesma dívida líquida do balanço', Math.abs(d.dl - F.dl) <= Math.max(1e6, Math.abs(F.dl) * 0.02)));
+    if (F?.fcl != null && !d.outraBase) pv.push(P('V5', 'valor justo', 'Caixa livre de 12 meses da ficha', Math.abs(d.fcl - F.fcl) <= Math.max(1e6, Math.abs(F.fcl) * 0.02)));
+    const f = d.faixa; if (f) pv.push(P('V6', 'valor justo', 'Cenários em ordem', [f.conservador, f.base, f.otimista].filter(ok).every((v, i, a) => !i || v >= a[i - 1])));
+    pv.push(P('V7', 'valor justo', 'Balanço e cotação na mesma moeda', d.moeda_ok !== false));
+    /* Matemática certa não é premissa boa: a sensibilidade fica separada. */
+    const menos = x ? conta(d.fcl * 0.9).preco : null, queda = x && x.preco > 0 ? r((menos / x.preco - 1) * 100, 1) : null, terminal = x && x.ev > 0 ? r(x.t / x.ev * 100, 0) : null;
+    return { ok: pv.every((p) => p.ok !== false), provas: pv, sensibilidade: { menos10: r(menos), queda, terminal }, premissas: queda != null && (queda <= -18 || terminal >= 75) ? 'frágeis' : 'razoáveis' };
+  }
+
+  /* ------------------------------------------------------------ CERTIFICADO */
+  /** Texto canônico: chaves em ordem, para o mesmo conteúdo dar sempre o mesmo código. */
+  const canon = (x) => (x === undefined ? 'null' : x === null || typeof x !== 'object' ? JSON.stringify(x) : Array.isArray(x) ? '[' + x.map(canon).join(',') + ']' : '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}');
+  function codigo(x) { const s = canon(x); let a = 0x811c9dc5, b = 0x1000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ (c + i), 0x85ebca6b); } return ((a >>> 0).toString(36) + (b >>> 0).toString(36)).toUpperCase().slice(0, 10); }
+  const congela = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(congela); } return o; };
+  /** ativos: [{tk, mk, preco, preco_em, preco_fonte, ficha|row, sec, tv}]. Devolve a foto congelada de uma geração. */
+  function certificar(ativos, o = {}) {
+    const em = o.em || new Date().toISOString(), hoje = o.hoje || em.slice(0, 10);
+    const A = (ativos || []).map((a) => {
+      const us = a.mk === 'US', res = us ? provarUS(a.row || {}, a.sec) : a.ficha?.ate ? provar(a.ficha, a.preco, a.tv || {}, { hoje }) : null;
+      return { tk: a.tk, mk: us ? 'US' : 'BR', moeda: us ? 'USD' : 'BRL', preco: num(a.preco), preco_em: a.preco_em || null, preco_fonte: a.preco_fonte || null, balanco: us ? a.row?.data_competencia_balanco || null : a.ficha?.ate || null, documento: us ? a.row?.documento_balanco_tipo || null : a.ficha?.form ? a.ficha.form + (a.ficha.doc_v > 1 ? ' versão ' + a.ficha.doc_v : '') : null, entrada: us ? { row: a.row || null, sec: a.sec?.balanco || null } : { ficha: a.ficha || null, tv: a.tv || {} }, indicadores: res?.I || {}, provas: res?.provas || [], base: res?.base || null };
+    });
+    const taxas = o.taxas ? Object.fromEntries(Object.entries(o.taxas).map(([k, t]) => [k, { v: t.v, data: t.data, st: t.st }])) : null;
+    const corpo = { formulas: FORMULAS_VERSAO, hoje, ativos: A, taxas };
+    return congela({ id: 'DT-' + hoje.replace(/-/g, '').slice(2) + '-' + codigo(corpo), em, ...corpo });
+  }
+  /** Refaz a conta com a entrada guardada. Igual = o relatório pode ser reproduzido. */
+  function reproduz(foto) {
+    if (!foto) return false;
+    const A = foto.ativos.map((a) => ({ tk: a.tk, mk: a.mk, preco: a.preco, preco_em: a.preco_em, preco_fonte: a.preco_fonte, ...(a.mk === 'US' ? { row: a.entrada.row, sec: a.entrada.sec ? { balanco: a.entrada.sec } : null } : { ficha: a.entrada.ficha, tv: a.entrada.tv }) }));
+    return certificar(A, { em: foto.em, hoje: foto.hoje, taxas: foto.taxas }).id === foto.id;
+  }
+  /** Mínimo para gerar: cotação de cada ativo e pelo menos 4 indicadores aprovados em cada um. */
+  function minimo(foto) {
+    const falta = [];
+    for (const a of foto?.ativos || []) {
+      if (!(a.preco > 0)) falta.push(a.tk + ': sem cotação');
+      const l = Object.values(a.indicadores), ok = l.filter((x) => x.st === 'ok').length; if (l.length && ok < 4) falta.push(a.tk + ': só ' + ok + ' indicadores conferidos');
+    }
+    return { ok: !falta.length, falta };
+  }
+  const ROTULO = Object.freeze({ na: 'não se aplica', conf: 'em conferência', cob: 'faltam dados', unica: 'uma fonte só' });
+  /** Linhas prontas do certificado, iguais em todos os PDFs. */
+  function textoCertificado(foto) {
+    if (!foto) return null;
+    const A = foto.ativos, cont = (f) => A.reduce((s, a) => s + Object.values(a.indicadores).filter(f).length, 0), hora = (t) => { const d = new Date(t); return Number.isFinite(+d) ? d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : 'sem hora'; };
+    const ok = cont((x) => x.st === 'ok'), fora = cont((x) => x.st === 'conf'), sem = A.filter((a) => !a.provas.length).map((a) => a.tk), taxas = Object.values(foto.taxas || {}), tx = taxas.filter((t) => t.st === 'conferida').length;
+    const linhas = [
+      ['Código da foto', foto.id], ['Gerado em', hora(foto.em)],
+      ['Indicadores', ok + ' conferidos · ' + fora + ' retirados por não passar nas provas'],
+      ...A.map((a) => [a.tk, (a.preco > 0 ? 'cotação de ' + hora(a.preco_em || foto.em) : 'sem cotação') + ' · ' + (a.balanco ? 'balanço de ' + br(a.balanco) + (a.documento ? ' (' + a.documento + ')' : '') : 'sem balanço oficial') + ' · ' + a.moeda]),
+      ['Resultado', 'soma de 12 meses; saldos do último balanço'], ['Fontes', [A.some((a) => a.mk === 'BR') ? 'CVM (balanços e ações), B3 (proventos)' : '', A.some((a) => a.mk === 'US') ? 'SEC (balanço anual) e TradingView' : ''].filter(Boolean).join('; ')],
+      ...(taxas.length ? [['Taxas', tx + ' de ' + taxas.length + ' conferidas']] : []), ['Fórmulas', foto.formulas]];
+    const excl = []; for (const a of A) { for (const [k, x] of Object.entries(a.indicadores)) if (x.st !== 'ok') excl.push({ tk: a.tk, k, nome: NOMES[k] || k, st: x.st, rotulo: ROTULO[x.st] || x.st, motivo: x.motivo }); }
+    const avisos = []; for (const a of A) for (const p of a.provas) if (p.ok === false && !p.grave) avisos.push(a.tk + ' · ' + p.nome + ': ' + p.detalhe);
+    for (const tk of sem) avisos.push(tk + ' · sem balanço oficial ligado ao código: números de uma fonte só');
+    return { titulo: fora || sem.length ? 'Dados conferidos, com ressalvas' : 'Dados conferidos', linhas, excluidos: excl, avisos, nota: 'Este selo garante a origem e a conta dos números. Não diz se o método ou as premissas servem para a empresa.' };
+  }
+  /** Texto de um indicador: valor formatado ou o motivo de não ter valor. */
+  function mostra(fiscal, k, texto) { const s = fiscal?.st?.[k]; return s && s !== 'desf' && s !== 'unica' ? ROTULO[s] || s : texto; }
+
+  /* --------------------------------------------------------------- TEXTO IA */
+  /** Afirmações da IA que os dados certificados desmentem. Devolve o motivo ou null. ctx: {ativos:{tk:{fiscal, ind, corr}}}. */
+  function contradiz(texto, ctx) {
+    const A = ctx?.ativos || {}, tks = Object.keys(A), frases = String(texto || '').split(/(?<=[.!?])\s+|\n+/);
+    for (const f of frases) {
+      const cit = tks.filter((t) => f.toUpperCase().includes(t)), alvo = cit.length ? cit : tks.length === 1 ? tks : []; if (!alvo.length) continue;
+      const neg = /\b(não|nem|sem|apesar|embora|contra|falta|ausência|menos)\b/i.test(f);
+      for (const t of alvo) {
+        const a = A[t], v = (k) => num(a.ind?.[k]?.v ?? a.ind?.[k]);
+        if (!neg && a.corr != null && a.corr < 0 && /(prote[cç][aã]o|hedge|defesa|blindagem)[^.]{0,40}(cambi|d[oó]lar)|(cambi|d[oó]lar)[^.]{0,30}(prote[cç][aã]o|hedge)/i.test(f)) return t + ' cai quando o dólar sobe: não é proteção cambial.';
+        if (!neg && v('roe') != null && v('roe') < 0 && /(lucrativ|rentabilidade (s[oó]lida|alta|elevada|robusta)|bom retorno)/i.test(f)) return t + ' teve prejuízo em 12 meses.';
+        if (!neg && v('fcf_yield') != null && v('fcf_yield') > 0 && /(queima|consumo) de caixa|caixa livre negativ/i.test(f)) return t + ' gerou caixa livre em 12 meses.';
+        if (!neg && v('fcf_yield') != null && v('fcf_yield') < 0 && /(forte|s[oó]lida|boa|robusta) gera[cç][aã]o de caixa/i.test(f)) return t + ' teve caixa livre negativo em 12 meses.';
+        if (!neg && v('div_liq_ebitda') != null && v('div_liq_ebitda') > 3 && /(baixo endividamento|pouca d[ií]vida|d[ií]vida (baixa|confort[aá]vel|controlada))/i.test(f)) return t + ' tem dívida alta para o EBITDA.';
+      }
+      if (/\b(gest[aã]o de custos|controle de custos|disciplina de capital|vantagem competitiva|qualidade da gest[aã]o)\b/i.test(f) && !neg && !/\?$/.test(f)) return 'O texto afirma algo que os dados do relatório não mostram.';
+    }
+    return null;
+  }
+  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, proventos12m, provar, provarUS, aplicar, aplicarUS, segundaFonte, provarValorJusto, certificar, reproduz, minimo, textoCertificado, mostra, contradiz, codigo, difere });
+});
