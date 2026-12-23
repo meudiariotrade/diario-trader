@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1701)
+# CLAUDE.md — Diário de Trader (v1702)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -82,7 +82,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 
 ## 9. Evidência antes de adjetivo
 **Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhum cenário sem confirmação e invalidação. Nenhuma estatística sem amostra e período.**
-- **Fiscal dos Dados (v1699):** todo número de empresa em PDF, ranking ou nota sai de `src/shared/dados-certificados-v1699.js` (ficha oficial, uma fórmula por indicador, provas). Reprovado fica vazio com motivo: não aparece e não vota. Fluxo é de 12 meses, saldo é do último balanço; anual nunca entra no lugar de 12 meses. Mudou fórmula, suba `FORMULAS_VERSAO`.
+- **Fiscal dos Dados (v1699):** todo número de empresa em PDF, ranking ou nota sai de `src/shared/dados-certificados-v1699.js` (ficha oficial, uma fórmula por indicador, provas). Reprovado fica vazio com motivo: não aparece e não vota. Fluxo é de 12 meses, saldo é do último balanço; anual nunca entra no lugar de 12 meses. Mudou fórmula, suba `FORMULAS_VERSAO`. EUA (v1702): `scripts/sec-12m.cjs` lê 10-K e 10-Q; o que a SEC não traz vem do TradingView e fica no nível C. O snapshot americano tem teto de 3 MB: campo novo por linha é medido antes.
 - **Taxa (Selic, CDI, IPCA, Tesouro, Fed, Treasury…):** só entra em `src/shared/taxas-registro-v1699.js`, com fonte, faixa, prazo e segunda conta. Nas telas, `DiarioDados.macro`. Valor fixo de reserva é proibido (`tests/v1699-taxas-registro.test.cjs`).
 - **PDF novo com número de empresa:** `DiarioCertificadoPDF.fotografar()` e `anexar()`. Ronda em `scripts/fiscal-dados.mjs`, dias úteis; o resultado aparece em Conselho › Saúde Dados.
 - **Código calcula, IA interpreta:** `src/analysis/evidencias-engine.js` e `cloudflare/diario-screeners/aurea-qualidade-v1048.mjs`.

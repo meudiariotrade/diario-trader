@@ -4,7 +4,7 @@
 (function (w) {
   'use strict';
   if (w.DiarioCertificadoPDF) return;
-  const CAMPOS_US = ['market_cap_usd', 'pl', 'pvp', 'roe', 'roic', 'margem_liquida', 'price_sales', 'fcf_yield', 'fcf_margin', 'ev_ebitda', 'ev_fcf', 'dividend_yield', 'peg_ratio', 'net_debt_ebitda', 'payout_implicito', 'data_competencia_balanco', 'documento_balanco_tipo'];
+  const CAMPOS_US = ['market_cap_usd', 'pl', 'pvp', 'roe', 'roic', 'margem_liquida', 'price_sales', 'fcf_yield', 'fcf_margin', 'ev_ebitda', 'ev_fcf', 'dividend_yield', 'peg_ratio', 'net_debt_ebitda', 'payout_implicito', 'preco_referencia', 'data_competencia_balanco', 'documento_balanco_tipo'];
   const FS = () => w.DiarioFiscal || null, n = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
   /** Linha americana como veio da coleta, só com o que as provas usam. */
   function linhaUS(row) { if (!row || !FS()) return null; const b = FS().desfazer(row), o = {}; for (const k of CAMPOS_US) o[k] = /data_|tipo/.test(k) ? (b[k] ? String(b[k]).slice(0, 10) : null) : n(b[k]); return o; }
@@ -12,7 +12,7 @@
   /** Foto congelada de uma lista de ativos, com o preço que o relatório imprime (precos: {ticker: {px, em, fonte}}). */
   async function fotografar(tickers, precos = {}) {
     const F = FS(), D = w.DiarioDados, AP = w.DiarioAnalisesPlus; if (!F || !D) return null;
-    await Promise.all([D.carregarFiscal?.().catch(() => null), D.carregar?.().catch(() => null)]);
+    const temUS = (tickers || []).some((t) => !ehBR(String(t || '').toUpperCase().replace(/\.SA$/, ''))); await Promise.all([D.carregarFiscal?.().catch(() => null), temUS ? D.carregarFiscalUS?.().catch(() => null) : null, D.carregar?.().catch(() => null)]);
     const tks = [...new Set((tickers || []).map((t) => String(t || '').toUpperCase().replace(/\.SA$/, '')).filter(Boolean))].slice(0, 80), A = [];
     for (const tk of tks) {
       const br = ehBR(tk), mk = br ? 'BR' : 'US'; if (br && /11$/.test(tk) && !D.fichaFiscal(tk)) continue; // FII e ETF não têm balanço de empresa
@@ -20,7 +20,7 @@
       if (!q) { const p = D.preco?.(tk, mk); if (p?.px > 0) q = { px: p.px, em: p.at, fonte: p.fonte }; }
       if (br) { try { raw = AP?.rowsMap?.()?.get?.(tk)?.raw || AP?.avaliarAtivo?.(tk)?.raw || null; } catch { /* sem Rankings */ } } else { try { us = await AP?.linhaUS?.(tk); } catch { /* sem base americana */ } if (!us) continue; }
       const px = n(q?.px) ?? n(raw?.preco_referencia) ?? n(us?.preco_referencia);
-      A.push({ tk, mk, preco: px, preco_em: q?.em || raw?.updated_at || us?.updated_at || null, preco_fonte: q?.fonte || null, ficha: br ? F.limparFicha(D.fichaFiscal(tk)) : null, tv: br && raw ? F.segundaFonte(raw) : {}, row: us ? linhaUS(us) : null });
+      A.push({ tk, mk, preco: px, preco_em: q?.em || raw?.updated_at || us?.updated_at || null, preco_fonte: q?.fonte || null, ficha: F.limparFicha(br ? D.fichaFiscal(tk) : D.fichaFiscalUS?.(tk)), tv: br && raw ? F.segundaFonte(raw) : {}, row: us ? linhaUS(us) : null });
     }
     return A.length ? F.certificar(A, { taxas: D.macro?.taxas?.() || null }) : null;
   }

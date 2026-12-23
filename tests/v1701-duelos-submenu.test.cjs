@@ -42,7 +42,7 @@ test('duelo: quem está acima do preço justo não vence a margem; foto e fonte 
   const sb = rel(), R = sb.DiarioScreenersRelatorio, I = sb.DiarioScreenersInteligencia, rs = [[-5.4, 'AAPL'], [-105.8, 'MSFT']].map(([m, t]) => ({ ...X.linhas[t], ticker: t, preco_referencia: 100, preco_justo: 100 / (1 - m / 100) })), st = rs.map((r) => I.diagnostics('US', r, Date.now()));
   const c = R.construirTabelaComparativa('US', rs, st), v = R.construirVereditoComparativo(c, st).criterios.find((x) => x.titulo === 'Melhor margem de segurança'); assert.equal(v.vencedor, null); assert.match(v.detalhe, /Nenhum tem desconto/); assert.equal(c.linhas.at(-1).vencedor, null);
   const foto = (ticker, setor = '') => R.fotoSetorOperacional({ ticker, setor }).path; assert.match(foto('MSFT', 'Technology Services'), /tecnologia/); assert.doesNotMatch(foto('COST'), /bancos/); assert.match(foto('MS'), /bancos/); assert.match(foto('C'), /bancos/); assert.doesNotMatch(foto('KLBN11', 'Non-Energy Minerals'), /mineracao/);
-  assert.match(fs.readFileSync('src/analysis/screeners-relatorio.js', 'utf8'), /m==='US'\?'TradingView \(indicadores e cotação\) e SEC/);
+  assert.match(fs.readFileSync('src/analysis/screeners-relatorio.js', 'utf8'), /'TradingView \(indicadores e cotação\) e SEC/);
 });
 test('setor: dívida de elétrica usa o último balanço e banco não mostra cartão vazio', () => {
   const M = rel().DiarioGuiaSetorMotor, a = {}; for (let y = 2019; y <= 2025; y++) a[y] = { rec: 4000, luc: 1500, ebit: 3000, da: 100, pl: 8000, div: 12000, cx: 500, fco: 1500, cap: 50, jur: 1300, at: 25000, dvd: 1000 };

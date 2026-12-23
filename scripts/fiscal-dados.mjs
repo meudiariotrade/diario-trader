@@ -14,7 +14,7 @@ const ler = (f) => { try { return JSON.parse(fs.readFileSync(path.join(RAIZ, 'da
 export const { CNPJ_EXTRA } = req('./fichas-completas-br.cjs');
 
 export function lerFontes() {
-  return { cvm12: ler('cvm-12m.json'), completas: ler('fichas-completas-br.json'), extras: ler('fichas-extras-br.json'), hist: ler('cvm-historico.json'), sec: ler('sec-fundamentos.json'), macroFiscal: ler('macro-fiscal.json'), fred: ler('fred-eua.json'), ntnb: ler('ntnb-tesouro.json') };
+  return { cvm12: ler('cvm-12m.json'), completas: ler('fichas-completas-br.json'), extras: ler('fichas-extras-br.json'), hist: ler('cvm-historico.json'), sec: ler('sec-fundamentos.json'), sec12: ler('sec-12m.json'), macroFiscal: ler('macro-fiscal.json'), fred: ler('fred-eua.json'), ntnb: ler('ntnb-tesouro.json') };
 }
 export const cnpjDe = (row, f) => row.emissor_cnpj || f.hist?.tickers?.[row.ticker] || CNPJ_EXTRA[row.ticker] || null;
 export function fichaDe(row, f, hoje) {
@@ -34,10 +34,10 @@ export function ronda(rowsBR, rowsUS, f, agora = Date.now()) {
     comFicha++; br[row.ticker] = F;
     if (Number(row.preco_referencia) > 0) conta(row.ticker, 'BR', Fiscal.provar(F, Number(row.preco_referencia), Fiscal.segundaFonte(row), { hoje }));
   }
-  for (const row of rowsUS) conta(row.ticker, 'US', Fiscal.provarUS(Fiscal.desfazer(row), f.sec?.tickers?.[row.ticker]));
+  let usFicha = 0; for (const r of rowsUS) { const row = Fiscal.desfazer(r), R = Fiscal.provarUS(row, f.sec?.tickers?.[row.ticker], Fiscal.fichaUS(row.ticker, f.sec12?.empresas?.[row.ticker]), null, { hoje }); if (R.ficha) usFicha++; conta(row.ticker, 'US', R); }
   const taxas = Taxas.ler({ macroFiscal: f.macroFiscal, fred: f.fred, ntnb: f.ntnb }, agora);
-  return { versao: 1699, formulas: Fiscal.FORMULAS_VERSAO, gerado_em: new Date(agora).toISOString(), fontes: { cvm12: f.cvm12?.gerado_em || null, trimestres: f.completas?.gerado_em || null, acoes: f.extras?.gerado_em || null, macro: f.macroFiscal?.gerado_em || null },
-    taxas, resumo: { br: rowsBR.length, com_ficha: comFicha, us: rowsUS.length, indicadores: st, provas: prova, taxas: Taxas.resumo(taxas) }, sem_ficha: sem, falhas, br };
+  return { versao: 1699, formulas: Fiscal.FORMULAS_VERSAO, gerado_em: new Date(agora).toISOString(), fontes: { cvm12: f.cvm12?.gerado_em || null, sec12: f.sec12?.gerado_em || null, trimestres: f.completas?.gerado_em || null, acoes: f.extras?.gerado_em || null, macro: f.macroFiscal?.gerado_em || null },
+    taxas, resumo: { br: rowsBR.length, com_ficha: comFicha, us: rowsUS.length, us_com_ficha: usFicha, indicadores: st, provas: prova, taxas: Taxas.resumo(taxas) }, sem_ficha: sem, falhas, br };
 }
 /* Só o que o app precisa: tira o que é nulo para o arquivo ficar leve. */
 const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v !== null && k !== 'fontes' && k !== 'link'));
@@ -45,7 +45,7 @@ const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const dir = process.env.SCREENERS_DIR || '/tmp/screeners', linhas = (m) => { const j = JSON.parse(fs.readFileSync(path.join(dir, m + '.json'), 'utf8')); return j.universe_rows || j.rows || []; };
   const f = lerFontes(), R = ronda(linhas('BR'), linhas('US'), f);
-  console.log(JSON.stringify(R.resumo.indicadores), 'com ficha', R.resumo.com_ficha + '/' + R.resumo.br, 'sem', R.sem_ficha.join(' '));
+  console.log(JSON.stringify(R.resumo.indicadores), 'com ficha', R.resumo.com_ficha + '/' + R.resumo.br, 'EUA', R.resumo.us_com_ficha + '/' + R.resumo.us, 'sem', R.sem_ficha.join(' '));
   for (const [k, p] of Object.entries(R.resumo.provas)) console.log(k, p.nome, 'ok', p.ok, 'falha', p.falha, 'não testada', p.nt);
   for (const t of Object.values(R.taxas)) console.log('taxa', t.id, t.v, t.data, t.st, t.motivo);
   if (R.resumo.com_ficha < R.resumo.br * 0.7) throw Error('Menos de 70% das ações com ficha oficial');

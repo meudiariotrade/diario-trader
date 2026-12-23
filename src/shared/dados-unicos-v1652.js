@@ -157,10 +157,19 @@
     vooF = jget('dados-publicos/fiscal-dados.json', 15000).then((j) => { if (j?.br) { cache.fiscal = j; cache.fiscalEm = Date.now(); } return cache.fiscal; }).finally(() => { vooF = null; });
     return vooF;
   }
+  /* v1702: 12 meses da SEC das ações dos EUA. Só carrega quando um relatório ou um duelo americano pede. */
+  let vooUS = null;
+  function carregarFiscalUS() {
+    if (cache.sec12 && Date.now() - (cache.sec12Em || 0) < 6 * 3600e3) return Promise.resolve(cache.sec12);
+    if (vooUS) return vooUS;
+    vooUS = jget('dados-publicos/sec-12m.json', 20000).then((j) => { if (j?.empresas) { cache.sec12 = j; cache.sec12Em = Date.now(); } return cache.sec12 || null; }).finally(() => { vooUS = null; });
+    return vooUS;
+  }
+  const fichaFiscalUS = (tk) => { const t = String(tk || '').toUpperCase(), x = cache.sec12?.empresas?.[t]; return x && w.DiarioFiscal?.fichaUS ? w.DiarioFiscal.fichaUS(t, x) : null; };
   /** Linha de Ranking com os números conferidos. Brasil: ficha da CVM; EUA: contas da coleta entre si e com a SEC. */
   function certificarLinha(row, mk = 'BR') {
     const F = w.DiarioFiscal; if (!F || !row) return row;
-    try { if (mk === 'US') return row.fiscal ? row : F.aplicarUS(row, null); const f = fichaFiscal(row.ticker); return f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row; } catch { return row; }
+    try { if (mk === 'US') { const f = fichaFiscalUS(row.ticker); return row.fiscal && !(f && !row.fiscal.of) ? row : F.aplicarUS(row, null, f); } const f = fichaFiscal(row.ticker); return f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row; } catch { return row; }
   }
 
   let voo = null;
@@ -186,7 +195,7 @@
   }
   /** Para testes e para o Terminal, que já tem os arquivos carregados: injeta as fontes. */
   function alimentar(o = {}) {
-    if (o.juros) cache.juros = o.juros; if (o.fred) cache.fred = o.fred.series ? o.fred : { series: o.fred }; if (o.jur) cache.jur = o.jur; if (o.macroFiscal) cache.mf = o.macroFiscal; if (o.ntnb) cache.ntnb = o.ntnb; if (o.fiscal) { cache.fiscal = o.fiscal; cache.fiscalEm = Date.now(); } memo = null;
+    if (o.juros) cache.juros = o.juros; if (o.fred) cache.fred = o.fred.series ? o.fred : { series: o.fred }; if (o.jur) cache.jur = o.jur; if (o.macroFiscal) cache.mf = o.macroFiscal; if (o.ntnb) cache.ntnb = o.ntnb; if (o.sec12) { cache.sec12 = o.sec12; cache.sec12Em = Date.now(); } if (o.fiscal) { cache.fiscal = o.fiscal; cache.fiscalEm = Date.now(); } memo = null;
     cache.em = Date.now();
     return api;
   }
@@ -195,7 +204,7 @@
     versao: VERSAO, escolherPreco, preco, px, garantirPrecos,
     LIMITES, multiplos, reprecificar, fundamentosUS,
     macro: Object.freeze({ selic, cdi, ipca12, focus12m, ntnb, juroReal, fed, us10y, us2y, valor, taxas, taxa }),
-    fiscal, fichaFiscal, carregarFiscal, certificarLinha,
+    fiscal, fichaFiscal, carregarFiscal, carregarFiscalUS, fichaFiscalUS, certificarLinha,
     carregar, alimentar, fmt, _cache: cache
   });
   return api;
