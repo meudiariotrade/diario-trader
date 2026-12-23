@@ -168,7 +168,10 @@ function multUnico1652(m,row){
  try{return D.multiplos({...row,preco_referencia:p0,preco_base1652:p0},px)}catch{return null}
 }
 function pxUnico1652(m,row){const mm=multUnico1652(m,row);const p0=fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);return mm&&mm.preco>0?mm.preco:p0}
+/* v1697: no duelo Brasil × EUA cada lado usa a própria moeda, a própria base e o próprio nome de métrica. */
+const mercadoDe1697=(m,row)=>row?.mercado1697||(m==='MISTO'?(/^[A-Z]{4}\d{1,2}$/.test(String(row?.ticker||''))?'BR':'US'):m);
 function extrairIndicadoresComparativo(m,row,study,opts={}){
+ m=mercadoDe1697(m,row);
  const cur=m==='US'?'US$':'R$';
  const mm1652=multUnico1652(m,row); // v1652
  const preco=mm1652&&mm1652.preco>0?mm1652.preco:fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
@@ -225,6 +228,7 @@ function construirTabelaComparativa(m,rows,studies,opts={}){
  const tkA=String(rA.ticker).toUpperCase(),tkB=String(rB.ticker).toUpperCase();
  const a=extrairIndicadoresComparativo(m,rA,sA,opts);
  const b=extrairIndicadoresComparativo(m,rB,sB,opts);
+ const misto=a.cur!==b.cur;
  const fX=v=>v==null?'N/D':num(v,2)+'x';
  const fP=v=>v==null?'N/D':num(Math.abs(v)<.05?0:v,1)+'%';
  const fM=(v,cur)=>v==null?'N/D':cur+' '+num(v,2);
@@ -239,7 +243,8 @@ function construirTabelaComparativa(m,rows,studies,opts={}){
   {label:'Dividend yield',a:fP(a.dy),b:fP(b.dy),...compararMetricas(tkA,tkB,a.dy,b.dy,'maior')},
   {label:'Endividamento (Dív. Líq./EBITDA)',a:fX(a.divEbitda),b:fX(b.divEbitda),...compararMetricas(tkA,tkB,a.divEbitda,b.divEbitda,'menor')},
   {label:'Geração de caixa (FCF Yield)',a:fP(a.fcf),b:fP(b.fcf),...compararMetricas(tkA,tkB,a.fcf,b.fcf,'maior_pos')},
-  {label:m==='US'?'Lucro por ação, último ano':'Lucro, média de 3 anos (a.a.)',a:fP(a.cresc),b:fP(b.cresc),...compararMetricas(tkA,tkB,a.cresc,b.cresc,'maior_pos')},
+  misto?{label:'Lucro (B3: 3 anos a.a. · EUA: último ano)',a:fP(a.cresc),b:fP(b.cresc),vencedor:null,texto:'Períodos diferentes',info:true}
+   :{label:m==='US'?'Lucro por ação, último ano':'Lucro, média de 3 anos (a.a.)',a:fP(a.cresc),b:fP(b.cresc),...compararMetricas(tkA,tkB,a.cresc,b.cresc,'maior_pos')},
   {label:'Preço justo',a:fM(a.justo,a.cur),b:fM(b.justo,b.cur),vencedor:null,texto:'Comparado na margem',info:true},
   {label:'Margem de segurança',a:fP(a.margemSeg),b:fP(b.margemSeg),...compararMetricas(tkA,tkB,a.margemSeg,b.margemSeg,'maior')}
  ];
@@ -306,7 +311,7 @@ function construirVereditoComparativo(comp,studies){
  const temG=a.gPts!=null&&b.gPts!=null,gMelhor=a.gPts>b.gPts?a:b;
  const fundWin=temG?(a.gPts===b.gPts||gMelhor.gVer==='Cautela'?null:gMelhor===a?tkA:tkB):votar([[a.score,b.score,'maior'],[a.roe,b.roe,'maior_pos'],[a.roic,b.roic,'maior_pos'],[a.mgEbitda,b.mgEbitda,'maior']]);
  const valWin=votar([[a.pl,b.pl,'menor_pos'],[a.evEbitda,b.evEbitda,'menor_pos'],[a.pvp,b.pvp,'menor_pos']]);
- const crescWin=scorePair(a.cresc,b.cresc,'maior_pos');
+ const misto=a.cur!==b.cur,crescWin=misto?null:scorePair(a.cresc,b.cresc,'maior_pos');
  const caixaWin=scorePair(a.fcf,b.fcf,'maior_pos');
  const rentWin=votar([[a.roic,b.roic,'maior_pos'],[a.roe,b.roe,'maior_pos'],[a.mgLiq,b.mgLiq,'maior_pos']]);
  const algumBanco=a.banco||b.banco,nd=(v,c,s)=>v==null?null:num(v,c)+s,junta=(...l)=>l.filter(Boolean).join(' · ');
@@ -315,11 +320,11 @@ function construirVereditoComparativo(comp,studies){
 
  const criterios=[
   {titulo:'Melhor empresa em fundamentos',vencedor:fundWin,
-   detalhe:fundWin?fundWin+' leva vantagem no julgamento de Graham, o mesmo da tela'+((fundWin===tkA?a.score:b.score)!=null?' (nota quantitativa '+num((fundWin===tkA?a.score:b.score)/10,1)+'/10)':'')+'.':temG&&gMelhor.gVer==='Cautela'?'Sem vantagem: os dois ativos estão em cautela no julgamento de Graham.':'Sem vantagem conclusiva: os fundamentos disponíveis estão equilibrados ou incompletos.'},
+   detalhe:fundWin?fundWin+(temG?' leva vantagem no julgamento de Graham, o mesmo da tela':' leva vantagem na contagem de nota, ROE, ROIC e margem')+((fundWin===tkA?a.score:b.score)!=null?' (nota quantitativa '+num((fundWin===tkA?a.score:b.score)/10,1)+'/10)':'')+'.':temG&&gMelhor.gVer==='Cautela'?'Sem vantagem: os dois ativos estão em cautela no julgamento de Graham.':'Sem vantagem conclusiva: os fundamentos disponíveis estão equilibrados ou incompletos.'},
   {titulo:'Melhor valuation',vencedor:valWin,
    detalhe:valWin?valWin+' negocia a múltiplos mais comprimidos ('+junta((v=>v&&'P/L '+v)(nd(valWin===tkA?a.pl:b.pl,1,'x')),(v=>v&&'P/VP '+v)(nd(valWin===tkA?a.pvp:b.pvp,2,'x')),(v=>v&&'EV/EBITDA '+v)(nd(valWin===tkA?a.evEbitda:b.evEbitda,1,'x')))+').':'Sem vantagem conclusiva nos múltiplos de valuation disponíveis.'},
   {titulo:'Maior crescimento do lucro',vencedor:crescWin,
-   detalhe:crescWin?crescWin+' teve o maior crescimento do lucro ('+num(crescWin===tkA?a.cresc:b.cresc,1)+'%, '+(a.cur==='US$'?'no último ano':'média ao ano em 3 anos')+').':a.cresc!=null&&b.cresc!=null&&a.cresc<=0&&b.cresc<=0?'Sem vantagem: o lucro dos dois está menor que o de antes ('+tkA+' '+num(a.cresc,1)+'%, '+tkB+' '+num(b.cresc,1)+'%).':'Sem vantagem conclusiva: dados de crescimento indisponíveis ou equivalentes.'},
+   detalhe:crescWin?crescWin+' teve o maior crescimento do lucro ('+num(crescWin===tkA?a.cresc:b.cresc,1)+'%, '+(a.cur==='US$'?'no último ano':'média ao ano em 3 anos')+').':misto?'Não se compara: a base da B3 traz a média de 3 anos e a dos EUA, o último ano.':a.cresc!=null&&b.cresc!=null&&a.cresc<=0&&b.cresc<=0?'Sem vantagem: o lucro dos dois está menor que o de antes ('+tkA+' '+num(a.cresc,1)+'%, '+tkB+' '+num(b.cresc,1)+'%).':'Sem vantagem conclusiva: dados de crescimento indisponíveis ou equivalentes.'},
   {titulo:'Melhor geração de caixa',vencedor:caixaWin,
    detalhe:caixaWin?caixaWin+' lidera em conversão de fluxo de caixa livre (FCF Yield de '+num(caixaWin===tkA?a.fcf:b.fcf,1)+'%).':algumBanco?'Não se compara: fluxo de caixa livre não vale para banco ou seguradora.':'Sem vantagem conclusiva em geração de caixa com os dados disponíveis.'},
   {titulo:'Melhor rentabilidade',vencedor:rentWin,
@@ -344,7 +349,7 @@ function desenharPaginaAberturaComparativa(L,m,rows,studies,comp,fotos){
  const [rA,rB]=rows,[sA,sB]=studies;
  const tkA=comp.tkA,tkB=comp.tkB;
  const refDate=date(rA.updated_at||rB.updated_at||new Date().toISOString().slice(0,10));
- L.blankPage(144,'DUELO COMPARATIVO DE ATIVOS  •  '+(m==='US'?'NYSE / NASDAQ':'B3 · BRASIL'));
+ L.blankPage(144,'DUELO COMPARATIVO DE ATIVOS  •  '+(m==='MISTO'?'B3 × NYSE / NASDAQ':m==='US'?'NYSE / NASDAQ':'B3 · BRASIL'));
  L.write(tkA+'  ×  '+tkB,L.M,54,{font:'serif',size:30,color:L.C.white});
  L.wrap((rA.empresa||rA.company_name||tkA)+'  vs.  '+(rB.empresa||rB.company_name||tkB),L.M,93,L.CW,{font:'bold',size:11.5,color:L.C.gold,maxLines:2});
  L.write('Relatório Comparativo Institucional  •  Data de referência: '+refDate,L.M,118,{size:8.5,color:L.C.white});
@@ -677,7 +682,7 @@ function individual(L,m,row,st,i,total,opts={}){
  L.write(opts.automatic?'NOTA NO RANKING AUTOMÁTICO':'NOTA QUANTITATIVA',L.M,L.y,{font:'bold',size:9,color:L.C.gold});
  L.write(st.score===null?'INCOMPLETO':num((opts.automatic?st.modelScore:st.score)/10,1)+' / 10',L.M,L.y+21,{font:'serif',size:22});
  L.write(st.level.toUpperCase(),L.W-L.M,L.y+27,{font:'bold',size:9,right:true,color:st.validated?L.C.green:L.C.red});L.y+=67;
- L.rectangle(L.M,L.y,L.CW,58,L.C.panel);L.y=L.wrap(st.profile||st.interpretation,L.M+12,L.y+11,L.CW-24,{size:9,leading:13,maxLines:3})+26;
+ {const y0=L.y;L.rectangle(L.M,y0,L.CW,58,L.C.panel);L.wrap(st.profile||st.interpretation,L.M+12,y0+11,L.CW-24,{size:9,leading:13,maxLines:3});L.y=y0+76}
  L.write('POR QUE A EMPRESA RECEBEU ESTA PONTUAÇÃO',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=24;
  st.parts.forEach(g=>{
   L.bar(g.name+'  ('+g.weight+'% de peso)',g.points==null?null:g.points/10,g.weight/10);
@@ -688,29 +693,23 @@ function individual(L,m,row,st,i,total,opts={}){
  L.y+=5;L.write('PONTOS POSITIVOS OBSERVADOS',L.M,L.y,{font:'bold',size:9,color:L.C.green});L.y+=16;
  for(const v of (st.positives.length?st.positives:['Dados insuficientes para sustentar uma tese positiva.']).slice(0,2)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.5,leading:12,maxLines:2})+4}
  L.y+=6;L.write('ALERTAS / LACUNAS PARA CONFERIR',L.M,L.y,{font:'bold',size:9,color:L.C.red});L.y+=16;
- for(const v of (st.risks.length?st.risks:['Validar preço, demonstrações, riscos e premissas do setor.']).slice(0,3)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.3,leading:12,maxLines:2})+4}
+ for(const v of (l=>l.length?l:['Validar preço, demonstrações, riscos e premissas do setor.'])(st.risks.filter(v=>!/^(Score salvo|Modelo antigo)/.test(v))).slice(0,3)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.3,leading:12,maxLines:2})+4}
  L.y+=10;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=8;
  const confEv=row.evidencia_confianca||(st.coverage>=75?'alta':st.coverage>=45?'media':'baixa');const avisoEv=(st.coverage<50||confEv==='baixa')?' — Cobertura parcial: leitura nao conclusiva.':'';L.y=L.wrap((st.sources.length?'FONTES: '+st.sources.join(', ')+'. ':'')+'Competência do balanço: '+date(st.competence)+'. Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'% (Confiança: '+String(confEv).toUpperCase()+')'+avisoEv,L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
 }
-function individualTecnica(L,row){
- const tec=row?.tecnico||row?.livermore;
- if(!tec)return;
- L.page('Análise Técnica Individual  —  '+String(row.ticker).toUpperCase(),(row.empresa||row.company_name||row.ticker)+'  |  Indicadores gráficos preservados da análise');
- L.logo(row.ticker,L.W-L.M-34,76,34);
- if(tec.veredito){
-  L.write('LEITURA TÉCNICA',L.M,L.y,{font:'bold',size:9,color:L.C.gold});
-  L.write(String(tec.veredito).toUpperCase(),L.M,L.y+18,{font:'serif',size:18,color:L.C.ink});
-  L.y+=50;
- }
- const fatos=(Array.isArray(tec.fatos)?tec.fatos:[]).map(f=>String(f).replace(/^MM200 /,'Distância da média de 200 dias (exponencial, preço de agora): ').replace(/^Momentum (12-1 )?/,'Momentum de 12 meses, sem o último mês: ').replace(/^RSI /,'RSI de 14 dias'+(row.tecnicos_em?' (coleta de '+quando1696(row.tecnicos_em)+')':'')+': '));
- if(fatos.length){
-  L.write('INDICADORES GRÁFICOS E ESTRUTURA',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=20;
-  for(const f of fatos){L.y=L.wrap('•  '+f,L.M,L.y,L.CW,{size:9,leading:13.5})+6}
- }
- if(tec.resumo){
-  L.y+=10;
-  L.rectangle(L.M,L.y,L.CW,76,L.C.panel,L.C.rule);
-  L.wrap(tec.resumo,L.M+12,L.y+12,L.CW-24,{size:8.8,leading:13,maxLines:5});
+/* v1697: os dois ativos na mesma página (eram duas folhas quase vazias). */
+function individualTecnica(L,rows){
+ const lista=rows.filter(r=>r?.tecnico||r?.livermore);if(!lista.length)return;
+ L.page('Análise técnica',lista.map(r=>String(r.ticker).toUpperCase()).join('  ×  ')+'  |  Preço de agora sobre os indicadores da coleta');
+ for(const row of lista){
+  const tec=row.tecnico||row.livermore;
+  L.write(String(row.ticker).toUpperCase()+'  —  '+String(row.empresa||row.company_name||''),L.M,L.y,{font:'bold',size:11,color:L.C.ink});
+  if(tec.veredito)L.write(String(tec.veredito).toUpperCase(),L.W-L.M-90,L.y,{font:'bold',size:11,color:L.C.gold});
+  L.y+=18;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=10;
+  const fatos=(Array.isArray(tec.fatos)?tec.fatos:[]).map(f=>String(f).replace(/^MM200 /,'Distância da média de 200 dias (exponencial, preço de agora): ').replace(/^Momentum (12-1 )?/,'Momentum de 12 meses, sem o último mês: ').replace(/^RSI /,'RSI de 14 dias'+(row.tecnicos_em?' (coleta de '+quando1696(row.tecnicos_em)+')':'')+': '));
+  for(const f of fatos)L.y=L.wrap('•  '+f,L.M,L.y,L.CW,{size:9,leading:13.5})+5;
+  if(tec.resumo){L.y+=4;L.y=L.wrap(tec.resumo,L.M,L.y,L.CW,{size:8.8,leading:13,maxLines:5})+4}
+  L.y+=20;
  }
  L.footer();
 }
@@ -823,7 +822,7 @@ async function build(m,rows,opts={}){
   const {comp}=await renderizarBlocoComparativo(L,doc,m,rows,studies,opts);
   desenharPaginasSetor(L,comp,await carregarSetorDuelo(m,rows));
   rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));
-  rows.forEach(r=>individualTecnica(L,r));
+  individualTecnica(L,rows);
   if(m==='BR')valuationPage(L,rows,opts);
   methodology(L,m,opts);
  }else{
@@ -852,7 +851,7 @@ async function desenharAberturaComparativaNoDoc(doc,P,fonts,m,rows,opts={}){
  if(!Array.isArray(rows)||rows.length!==2||!intelligence())return false;
  const L=drawing(doc,P,{sans:fonts.sans,bold:fonts.bold,serif:fonts.serif||fonts.bold});
  L.logos.map=await (w.DiarioPDFLogos?.carregar(doc,rows.map(r=>r.ticker))||new Map());
- const studies=rows.map(r=>intelligence().diagnostics(m||'BR',notaDeAgora1696(m||'BR',r),Date.now(),opts.medians||null));
+ const studies=rows.map(r=>{const k=mercadoDe1697(m||'BR',r);return intelligence().diagnostics(k,notaDeAgora1696(k,r),Date.now(),opts.medians||null)});
  await renderizarBlocoComparativo(L,doc,m||'BR',rows,studies,opts);
  return true;
 }

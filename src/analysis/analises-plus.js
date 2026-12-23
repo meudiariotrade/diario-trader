@@ -693,7 +693,9 @@ function rankSwitcher(){
   '<button type="button" class="'+(st.rankTipo==='acoes'?'on':'')+'" data-ap-ranktipo="acoes">Ações BR</button>'+
   '<button type="button" class="'+(st.rankTipo==='us'?'on':'')+'" data-ap-ranktipo="us">Ações EUA</button>'+
   '<button type="button" class="'+(st.rankTipo==='fiis'?'on':'')+'" data-ap-ranktipo="fiis">FIIs (B3)</button>'+
-  '<button type="button" class="'+(st.rankTipo==='etfs'?'on':'')+'" data-ap-ranktipo="etfs">ETFs</button></div>';
+  '<button type="button" class="'+(st.rankTipo==='etfs'?'on':'')+'" data-ap-ranktipo="etfs">ETFs</button>'+
+  '<button type="button" class="'+(st.rankTipo==='bdr'?'on':'')+'" data-ap-ranktipo="bdr">BDRs</button>'+
+  '<button type="button" class="'+(st.rankTipo==='reit'?'on':'')+'" data-ap-ranktipo="reit">REITs</button></div>';
 }
 const PRESETS_US={
  quality:{n:'Quality Compounders',d:'ROIC ≥ 15%, ROE ≥ 18% e FCF Margin ≥ 10%',f:r=>N(r.roic)>=15&&N(r.roe)>=18&&(N(r.fcf_margin)===null||N(r.fcf_margin)>=10)},
@@ -799,6 +801,7 @@ function viewRank(){
  if(st.rankTipo==='us')return viewUsRank();
  if(st.rankTipo==='fiis'){if(!st.fiis&&!st.fiiLoading&&!st.fiiErr)setTimeout(()=>carregarFiis(false),0);return viewFiisRank();}
  if(st.rankTipo==='etfs')return viewEtfsRank();
+ if(st.rankTipo==='bdr'||st.rankTipo==='reit')return '<div class="ap-bar" style="margin-bottom:10px">'+rankSwitcher()+'</div>'+(w.DiarioRankBdrReit?.view(st.rankTipo)||'<p class="ap-mut">Módulo não carregado.</p>');
  const f=st.f,l=filtrados(),tot=l.length,pg=f.pg,pages=Math.max(1,Math.ceil(tot/pg));if(f.page>=pages)f.page=0;
  const pag=l.slice(f.page*pg,f.page*pg+pg),setores=Object.keys(st.rows.porSetor).sort(),cols=colsAtivas();
  const nFilt=[f.preset,f.setor,f.porte,f.nota>0,f.liq>0,f.q.trim(),f.cust,f.abaixo].filter(Boolean).length;
@@ -1285,6 +1288,7 @@ function viewFiiAtivo(fii){
  }
  if(!FA_K.has(st.sub)&&(st.sub==='empresa'||st.sub==='div')){const fc=FC()?.htmlFii?.(fii.ticker,st.sub,{preco:fii.cotacao})||'';body=st.sub==='div'?magicoHtml(fii,divM)+fc+body:body+fc}
  if(fii.fonteCvm||pxF)body+='<p class="ap-mut">'+(pxF?'Cotação: '+E(pxF.fonte)+'. ':'')+(fii.fonteCvm?'Segmento, VP'+(fii.vac_ref?', vacância':'')+(fii.rend12!=null?' e DY':'')+' pelos informes da CVM'+(fii.rend12!=null?' e rendimentos da B3':'')+(fii.vp_ref?' (VP de '+E(fii.vp_ref)+')':'')+'.':'')+(fii.vac_duvida!=null?' A vacância do snapshot ('+fmt(fii.vac_duvida,1)+'%) não bate com a renda que o fundo distribui e a CVM deixou de publicar vacância; fica sem número até conferir no relatório gerencial.':'')+'</p>';
+ if(st.sub==='visao'||st.sub==='div')body+=w.DiarioModelosSetor?.htmlFii?.(fii,st.fiis?.gerado_em,()=>render())||''; /* v1697 */
  if(st.sub==='visao'||st.sub==='raiox'||st.sub==='div')body+=faSlot(st.sub);
  return '<div class="ap-ativo">'+barraAtivoTopo(fii.ticker,'FII B3')+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(fii.ticker)+E(fii.ticker)+'</h2><div class="ap-tags"><span class="ap-tag">'+E(fii.tipo)+'</span><span class="ap-tag">'+E(fii.segmento)+'</span><span class="ap-tag st-ativa">Score '+fii.score+'/100</span></div></div>'+
@@ -2031,6 +2035,7 @@ function viewAtivo(){
   '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+(/^https:\/\/www\.rad\.cvm\.gov\.br\//.test(fx?.doc?.link||'')&&fx.doc.link!==r.raw.documento_balanco_url?'<a class="btn s" href="'+E(fx.doc.link)+'" target="_blank" rel="noopener">Último ITR ('+E(mesAno(fx.doc.ref))+') ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>'+gestaoHtml(r);
  /* v1633: resultados trimestrais, proventos com data com, pares do segmento e empresa (fundos, insiders, eventos, debêntures). */
  if(!FA_K.has(st.sub)){const fc=fcBr(r.ticker,st.sub,r.preco);if(fc)body=st.sub==='div'?fc+body:body+fc}
+ if(st.sub==='visao'||st.sub==='div')body+=w.DiarioModelosSetor?.html?.(r,fx,()=>render())||''; /* v1697 */
  if(st.sub==='visao'||st.sub==='raiox'||st.sub==='div')body+=faSlot(st.sub);
  return '<div class="ap-ativo">'+barraAtivoTopo(r.ticker,'Ação B3')+
   '<header class="ap-hero"><div class="ap-hero-l"><div class="ap-hero-t"><h2>'+logo(r.ticker)+r.ticker+'</h2><div class="ap-tags"><span class="ap-tag">'+E(setorPT(r.setor))+'</span>'+(r.porte?'<span class="ap-tag">'+r.porte+' Cap</span>':'')+'</div></div><p class="ap-mut ap-hero-emp">'+E(r.empresa)+'</p>'+
@@ -2955,6 +2960,14 @@ function dueloAtivos(t1,t2){
  return {a,b,vencedorGraham:win(a.graham,b.graham),vencedorLivermore:win(a.livermore,b.livermore),markowitz:mkNota};
 }
 async function garantirDados(){await carregar();return briefing()}
+/* v1697: a mesma linha dos Rankings EUA, com o preço único, para o duelo Brasil × EUA e a foto do relatório. */
+async function linhaUS(tk){const t=String(tk||'').trim().toUpperCase();try{if(!st.usRows?.length)await carregarUS(false)}catch{}
+ const r=st.usRows?.find(x=>String(x?.ticker||'').toUpperCase()===t);if(!r)return null;const base=N(r.preco_referencia??r.preco??r.price);
+ return {...r,ticker:t,mercado1697:'US',empresa:r.empresa||r.company_name||t,setor:r.setor||r.sector||'',preco_referencia:base,preco_justo:r.preco_justo??null}}
+/* v1697: mediana do setor na mesma base dos Rankings, com o tamanho da amostra. */
+function medianasSetor(tk){const t=String(tk||'').toUpperCase(),L=st.rows?.rows||[],r=L.find(x=>String(x.ticker||'').toUpperCase()===t)||null,us=!r&&st.usRows?.find(x=>String(x?.ticker||'').toUpperCase()===t);if(!r&&!us)return null;
+ const se=x=>String(x.setor||x.sector||''),alvo=se(r||us);if(!alvo)return null;const g=(r?L:st.usRows).filter(x=>se(x)===alvo),md=k=>{const v=g.map(x=>N(x[k])).filter(x=>x!=null&&(k==='roe'||x>0)).sort((a,b)=>a-b);return v.length>=5?v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2:null};
+ return {setor:alvo,n:g.length,pl:md('pl'),ev:md('ev_ebitda'),roe:md('roe')}}
 
 function buscarLocal949(raw){
  const norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm(raw).trim(),qClean=q.replace(/\//g,'');if(q.length<2)return [];
@@ -3014,7 +3027,7 @@ function precoJustoAtivo(tk){const r=st.rows?.map?.get(String(tk||'').toUpperCas
  const margemSeguranca=r.justo>0&&r.preco>0?((r.justo-r.preco)/r.justo)*100:null;
  return {graham:r.graham,bazin:r.bazin,gordon:r.gordon,proprio:r.proprio,precoJustoPB:r.precoJustoPB,justo:r.justo,preco:r.preco,
   upside,margemSeguranca,margem:margemSeguranca,motivoIndisponivel:r.motivoIndisponivel||null,periodo:r.valDin?.periodo||SI?.periodoIndicador?.(r,'justo')||'12M (TTM)',metodo:r.valDin?.metodoLabel||null}}
-w.DiarioAnalisesPlus={ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,precosAgora,carteiraSetores,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
+w.DiarioAnalisesPlus={ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,precosAgora,linhaUS,medianasSetor,carteiraSetores,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
 /* v1525 — trazidos do Screener antigo (sem botão desde a v1520) para os Rankings, sem duplicar o que já existe aqui:
  * Top 10 auditado (só entra empresa com documento CVM/SEC, datas e linhagem conferidos) com PDF,
  * seleção de até 10 ativos para o PDF comparativo, lista de observação (★) e filtro de custódia.
