@@ -14,7 +14,7 @@
     b3_fechada: ['B3 FECHADA', 'fechada', 'Próxima fase em'],
     cripto_macro: ['FIM DE SEMANA', 'fechada', 'Próxima fase em']
   };
-  var el = null, ultimo = {}, prox = 0, agLido = 0, agEventos = [], faltaRaiz = null;
+  var el = null, ultimo = {}, prox = 0, proxModo = null, agLido = 0, agEventos = [], faltaRaiz = null;
 
   /* Próximo evento de alto impacto (BR/EUA) da agenda já guardada no aparelho; relido no máximo 1x/min. */
   function proximoEvento(now) {
@@ -63,10 +63,16 @@
   function sessaoNy(S, now) {
     try { var u = S && S.session('NYSE', now); return u && ROT_NY[u.sessao] ? ' · ' + ROT_NY[u.sessao] : ''; } catch (e) { return ''; }
   }
+  /* v1705: a contagem é até a fase mudar. A próxima virada de qualquer bolsa (Nova York abre 11h30) não é o fechamento da B3. */
+  function viradaDaFase(S, now, modo) {
+    var t = now;
+    for (var i = 0; i < 24; i++) { t = S.nextTransition(t); if (S.context(t).mode !== modo) return t; }
+    return t;
+  }
   function dados(now) {
     var S = root.DiarioSessoes, c = S ? S.context(now) : null;
     var f = FASES[c && c.mode] || FASES.b3_fechada;
-    if (!prox || prox <= now) prox = S ? S.nextTransition(now) : 0;
+    if (!prox || prox <= now || (c && c.mode !== proxModo)) { proxModo = c && c.mode; prox = S ? viradaDaFase(S, now, proxModo) : 0; }
     var r = null, st = null;
     try { r = root.DiarioRisco && root.DiarioRisco.hoje(); } catch (e) { r = null; }
     try { st = root.DiarioRisco && root.DiarioRisco.status && root.DiarioRisco.status(); } catch (e) { st = null; }

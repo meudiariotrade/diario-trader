@@ -1179,11 +1179,17 @@
     if (ehAcaoUs(disp)) return precoUnico(disp, 'US') || null;
     return null;
   }
-  function getLivePriceForSym(sym) {
+  /* v1705: fechamento anterior que veio junto com a cotação. A série do gráfico pode vir sem o pregão de ontem, e aí a variação do dia saía errada (IBOV −1,05% no gráfico e −0,19% na tabela). */
+  function antDaCotacao(q) {
+    if (!q) return null;
+    const a = num(q.ant ?? q.fec ?? q.fechamentoAnterior), p = num(q.px ?? q.preco ?? q.ult), d = num(q.d1 ?? q.chg ?? q.var);
+    return a > 0 ? a : p > 0 && d != null && d > -99 ? p / (1 + d / 100) : null;
+  }
+  function getLivePriceForSym(sym, comAnterior = false) {
     if (!sym) return null;
     // v1652: ação da B3/EUA → mesma regra do app (Profit fresco → o mais novo entre Profit salvo e a rota pública)
     const pu = precoUnicoSym(sym);
-    if (pu && pu.px > 0) return pu.px;
+    if (pu && pu.px > 0) return comAnterior ? antDaCotacao(pu) : pu.px;
     const disp = String(sym.disp || '').toUpperCase().trim();
     const cf = String(sym.cf || disp).toUpperCase().trim();
     const baseCrypto = disp.replace(/USDT?$/i, '');
@@ -1200,8 +1206,9 @@
     ];
     for (const hit of candidates) {
       const p = num(hit?.px ?? hit?.preco ?? hit?.ult ?? hit?.c);
-      if (p != null && p > 0) return p;
+      if (p != null && p > 0) return comAnterior ? antDaCotacao(hit) : p;
     }
+    if (comAnterior) return null;
     try {
       const fh = root.useFinnhubTicker?.get?.(disp === 'USDBRL' ? 'USD/BRL' : disp) || root.useFinnhubTicker?.get?.(cf);
       const pf = num(fh?.px);
@@ -2605,6 +2612,7 @@
     const cd = state.chartData;
     const rows = cd?.rows || [];
     if (cd && rows.length) syncLiveCandle(cd);
+    if (cd?.prevDiario && cd.prevClose > 0) { const ant = getLivePriceForSym(sym, true); if (ant > 0 && Math.abs(ant / cd.prevClose - 1) < 0.25) cd.prevClose = ant; }
     const last = rows[rows.length - 1];
     const livePxRaw = getLivePriceForSym(sym);
     // v1652: o "Último" mostra o preço único sempre que existe; os 25% só protegem contra mapeamento errado

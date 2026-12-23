@@ -66,12 +66,14 @@
     const [m, t] = k.split(':');
     const pf = deProfit(t, agora);
     if (pf) return pf;
-    const a = daLeitura(m, t), b = daRota(k);
+    /* v1705: leitura guardada no aparelho com mais de 7 dias não é preço de hoje (a Apple abria com o valor de novembro). */
+    const recente = (q) => { const h = hora(q); return q && h && agora - h > 7 * 864e5 ? null : q; };
+    const a = recente(daLeitura(m, t)), b = daRota(k);
     if (a?.src === 'Profit' && hora(a) && agora - hora(a) < PROFIT_FRESCO) return a;
     // v1652: a mesma regra de DiarioDados.escolherPreco — entre Profit salvo, Cotações e a rota, fica o mais novo.
     const D = root.DiarioDados;
     if (D?.escolherPreco) {
-      const sv = cq()?.saved?.[t];
+      const sv = recente(cq()?.saved?.[t]);
       return D.escolherPreco({ profitSalvo: sv && num(sv.px) > 0 ? { px: num(sv.px), d1: num(sv.d1), em: sv.em } : null, outros: [a, b].filter(Boolean) }, agora);
     }
     if (a && b) { const ha = hora(a), hb = hora(b); return hb && (!ha || hb > ha + 1000) ? b : a; }

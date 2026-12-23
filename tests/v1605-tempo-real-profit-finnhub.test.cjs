@@ -23,7 +23,7 @@ test('v1605 cqPf maps IBOV, B3 indices and DI1 contracts to Profit bridge with f
 
 test('v1605 m606Vivo routes B3 indices to idx group for Profit override', () => {
   const src = read('src/domains/core/13-diagnostico-e-relatorios.js');
-  assert.match(src, /const gM606 = \/\^\(WIN\|WDO\|IND\|DOL\)\$\/\.test\(it\.k\) \? "fut" : \/\^\(IBOV\|IBXX\|SMLL\|IFIX\|IDIV\|\\\^BVSP\)\$\/i\.test\(it\.k\) \? "idx" : "jur"/);
+  assert.match(src, /const gM606 = \/\^\(WIN\|WDO\|IND\|DOL\|CCM\|BGI\)\$\/\.test\(it\.k\) \? "fut" : \/\^\(IBOV\|IBXX\|SMLL\|IFIX\|IDIV\|\\\^BVSP\)\$\/i\.test\(it\.k\) \? "idx" : "jur"/);
 });
 
 test('v1605 Finnhub includes US index ETF proxies and expands WS cap to 50 / REST batch to 18', () => {

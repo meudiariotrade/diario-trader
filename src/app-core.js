@@ -73198,6 +73198,7 @@ const cqPf = (e, t) => {
     const ownerOk = !CQ.owner || (typeof SESS !== 'undefined' && CQ.owner === SESS?.uid);
     const code = String(e.c || '').toUpperCase().replace(/^\^/, '');
     const future = /^(WIN|WDO|IND|DOL)/.exec(code);
+    const agro = /^(CCM|BGI)(?:1!|FUT)?$/.exec(code); // v1705: milho e boi pelo contrato vigente do Profit
     const diMatch = /^DI1([FGHJKMNQUVXZ])(?:20)?(\d{2})$/.exec(code);
     const idxAlias = ({ BVSP: 'IBOV', IBOVESPA: 'IBOV', IBRX: 'IBXX', IBRX100: 'IBXX', IBX100: 'IBXX' })[code] || code;
     const isB3Idx = ['IBOV', 'IBXX', 'SMLL', 'IFIX', 'IDIV'].includes(idxAlias);
@@ -73206,7 +73207,7 @@ const cqPf = (e, t) => {
     const pfKeys = diMatch
       ? [code, 'DI1'+diMatch[1]+diMatch[2], 'DI1'+diMatch[1]+'20'+diMatch[2]]
       : idxAlias === 'IBOV' ? ['IBOV', '^BVSP', 'BVSP', 'IBOVESPA', 'IBOV.SA']
-      : idxAlias === 'IBXX' ? ['IBXX', 'IBRX100', 'IBRX', 'IBX100', 'IBXX.SA'] : [key, code];
+      : idxAlias === 'IBXX' ? ['IBXX', 'IBRX100', 'IBRX', 'IBX100', 'IBXX.SA'] : agro ? [agro[1]+'FUT'] : [key, code];
     const pickPf = (bag) => {
       if (!bag) return null;
       for (const k of pfKeys) if (bag[k] && Number(bag[k].px) > 0) return bag[k];
@@ -74583,9 +74584,9 @@ function m606Vivo(it) {
     if (f) return { ...f, fechado: !1 };
   } catch {}
   try {
-    const gM606 = /^(WIN|WDO|IND|DOL)$/.test(it.k) ? "fut" : /^(IBOV|IBXX|SMLL|IFIX|IDIV|\^BVSP)$/i.test(it.k) ? "idx" : "jur";
+    const gM606 = /^(WIN|WDO|IND|DOL|CCM|BGI)$/.test(it.k) ? "fut" : /^(IBOV|IBXX|SMLL|IFIX|IDIV|\^BVSP)$/i.test(it.k) ? "idx" : "jur";
     const q = cqPf({ c: it.k, s: it.s }, gM606);
-    if (q && q.px > 0) return { px: q.px, d1: q.d1 != null ? q.d1 : it.d1, live: !!q.live, fechado: !!q.fechado };
+    if (q && q.px > 0) return { px: q.px, d1: q.d1 != null ? q.d1 : it.d1, live: !!q.live, fechado: !!q.fechado, em: q.em || null, fec: +q.fec > 0 ? +q.fec : null };
   } catch {}
   return null;
 }
@@ -74619,9 +74620,14 @@ function m606DiHtml() {
   if (!v || !v.di) return "";
   const di = v.di.map((x) => {
     const lv = m606Vivo({ k: x.k, s: "BMFBOVESPA:" + x.k.replace(/(\d\d)$/, "20$1") });
-    return lv && lv.live && x.ant != null ? { ...x, taxa: lv.px, bps: Math.round((lv.px - x.ant) * 1000) / 10, live: !0 } : x;
+    // v1705: taxa do Profit contra o fechamento do Profit. Antes misturava com a referência do TradingView e a variação saía errada.
+    const base = lv && lv.fec ? lv.fec : x.ant;
+    return lv && lv.live && base != null ? { ...x, taxa: lv.px, ant: base, bps: Math.round((lv.px - base) * 1000) / 10, live: !0 } : x;
   });
-  const inc = v.inclinacao, mes = (d) => ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+d.slice(5, 7) - 1] + "/" + d.slice(2, 4);
+  // v1705: inclinação refeita com as mesmas taxas da tabela (Profit), sem misturar com a do TradingView.
+  const em = (campo, anos) => { const L = di.filter((x) => x[campo] > 0 && x.anos > 0).sort((p, q) => p.anos - q.anos), j = L.findIndex((x) => x.anos >= anos); if (j < 1) return null; const p = L[j - 1], q = L[j]; return p[campo] + (q[campo] - p[campo]) * (anos - p.anos) / (q.anos - p.anos); };
+  const r2 = em("taxa", 2), r5 = em("taxa", 5), a2 = em("ant", 2), a5 = em("ant", 5);
+  const inc = di.some((x) => x.live) && [r2, r5, a2, a5].every((x) => x != null) ? { hoje: (r5 - r2) * 100, varBps: Math.round(((r5 - r2) - (a5 - a2)) * 1000) / 10, r2, r5 } : v.inclinacao, mes = (d) => ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+d.slice(5, 7) - 1] + "/" + d.slice(2, 4);
   const corpo = M606.di === "curva"
     ? m606DiCurva(di)
     : `<div class="m606-tab"><div class="m606-row m606-cab"><span>Vértice</span><span>Taxa</span><span>Dia</span></div>${di
@@ -74856,9 +74862,10 @@ function m623Linha(it) {
   if (it.g === "cri") {
     const q = bncQ(it.k);
     q && ((px = q.px), (d1 = q.d1), (em = new Date(q.em).toISOString()), (vivo = "bnc"));
-  } else if (it.g === "fut" && /^(WIN|WDO)$/.test(it.k)) {
+  } else if (/^(WIN|WDO|CCM|BGI|IBOV|IBXX|SMLL|IFIX|IDIV)$/.test(it.k)) {
+    // v1705: índices e agro da B3 também pelo Profit (o IBOV ficava 15 min atrás); a hora é a do último negócio.
     const q = m606Vivo({ k: it.k, s: it.s });
-    q && ((px = q.px), (d1 = q.d1), q.live && ((vivo = "profit"), (em = new Date().toISOString())));
+    q && ((px = q.px), (d1 = q.d1), (em = q.em || em), q.live && (vivo = "profit"));
   } else if (typeof fhAplica === "function") {
     const f = fhAplica(it.k, it.px, it.d1, it.g);
     f && ((px = f.px), (d1 = f.d1), (em = f.em), (vivo = "fh"));
@@ -101039,7 +101046,10 @@ Dados do terminal agora:
             grav: je || "erro",
           }),
         X = (t.pf && t.pf.todas) || [],
-        xe = X.filter((ne) => R - ne.up > 12e4 && R - ne.up < 6 * 36e5);
+        // v1705: papel sem negócio não é ponte parada. Só há problema quando nenhum ativo recebe negócio novo.
+        ponteViva = X.some((ne) => R - ne.up < 9e4),
+        quietos = X.filter((ne) => R - ne.up > 12e4 && R - ne.up < 6 * 36e5),
+        xe = ponteViva ? [] : quietos;
       X.length
         ? (me(
             "pf",
@@ -101048,7 +101058,7 @@ Dados do terminal agora:
             Ye() && xe.length ? "erro" : "ok",
             Ye() ? xe.length : 0,
             Ye()
-              ? "mais de 2 min sem atualizar no pregão"
+              ? ponteViva ? `ponte ao vivo; ${quietos.length} papéis sem negócio há mais de 2 min (normal)` : "mais de 2 min sem atualizar no pregão"
               : "fora do pregão: parar é normal",
           ),
           Ye() &&

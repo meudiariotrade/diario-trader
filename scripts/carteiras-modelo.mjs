@@ -19,7 +19,7 @@ const simb = (tk, mk) => (mk === 'BR' ? tk + '.SA' : tk.replace('.', '-'));
 /** Quanto a posição rendeu entre dois pregões, com proventos. Sem preço no dia, usa o último conhecido. */
 export function fator(serie, de, ate) { if (!serie) return null; const ds = Object.keys(serie).sort(), em = (d) => { let v = null; for (const k of ds) { if (k > d) break; v = serie[k][1]; } return v; }, a = em(de), b = em(ate); return a > 0 && b > 0 ? b / a : null; }
 /** Uma carteira, um pregão. e: estado anterior ou null. Não altera nada que já esteja em hist. */
-export function passo(e, { R, dia, series, mercado, cdiDia, rows, universo, decidir }) {
+export function passo(e, { R, dia, series, mercado, cdiDia, rows, universo, decidir, decEm = dia }) {
   const c = e ? structuredClone(e) : { id: R.id, regras: C.REGRAS_VERSAO, pos: [], fechadas: [], trocas: [], hist: [], pend: null, uni: null }, ult = c.hist.at(-1)?.[0] || null;
   if (!ult || dia > ult) {
     let cota = c.hist.at(-1)?.[1] ?? 100, mer = c.hist.at(-1)?.[2] ?? 100, uni = c.hist.at(-1)?.[3] ?? 100, cdi = c.hist.at(-1)?.[4] ?? 100;
@@ -40,11 +40,14 @@ export function passo(e, { R, dia, series, mercado, cdiDia, rows, universo, deci
     }
     if (c.pos.length) c.hist.push([dia, cota, mer, uni, cdi]);
   }
-  if (decidir && !c.pend) { const L = C.escolher(R, rows, c.pos.map((p) => p.tk)); c.pend = { dec: dia, regras: C.REGRAS_VERSAO, pos: L.map((x) => ({ tk: x.tk, emp: x.emp.slice(0, 60), setor: x.setor, pq: C.porque(R, x) })), uni: universo }; }
+  if (decidir && !c.pend) { const L = C.escolher(R, rows, c.pos.map((p) => p.tk)); c.pend = { dec: decEm > dia ? decEm : dia, regras: C.REGRAS_VERSAO, pos: L.map((x) => ({ tk: x.tk, emp: x.emp.slice(0, 60), setor: x.setor, pq: C.porque(R, x) })), uni: universo }; }
   c.fechadas = c.fechadas.slice(-400); return c;
 }
 /** Hora de escolher de novo: carteira nova, mês novo ou regra nova. */
 export const precisa = (c, dia) => !c || (!c.pend && (!c.trocas.length || c.regras !== C.REGRAS_VERSAO || c.trocas.at(-1).d.slice(0, 7) < dia.slice(0, 7) && (c.dec || '') < dia.slice(0, 7)));
+
+/** Escolha feita com regra antiga que ainda não entrou em pregão nenhum: refaz, porque não há resultado a preservar. */
+export const naoEstreou = (c) => !!c && !c.hist?.length && !c.pos?.length && !!c.pend && (c.pend.regras !== C.REGRAS_VERSAO || !!process.env.REFAZER_ESTREIA);
 
 async function main() {
   const dir = process.env.SCREENERS_DIR || '/tmp/screeners', linhas = (m) => { const j = JSON.parse(fs.readFileSync(path.join(dir, m + '.json'), 'utf8')); return j.universe_rows || j.rows || []; };
@@ -58,8 +61,9 @@ async function main() {
     console.log(mk, 'preços', Object.keys(series).length, 'de', fila.length); if (Object.keys(series).length < fila.length * 0.7) { console.warn('AVISO: poucos preços', mk, '— nada gravado'); continue; }
     const pregoes = Object.keys(mercado).sort();
     for (const R of regras) {
-      let c = est.carteiras[R.id] || null; const ult = c?.hist?.at(-1)?.[0] || c?.pend?.dec || null, dias = ult ? pregoes.filter((d) => d > ult) : [pregoes.at(-1)];
-      for (const dia of dias.length ? dias : []) { const fim = dia === pregoes.at(-1), dec = fim && precisa(c, dia); c = passo(c, { R, dia, series, mercado, cdiDia, rows, universo, decidir: dec }); if (dec && c.pend) c.dec = dia.slice(0, 7); }
+      let c = est.carteiras[R.id] || null; if (naoEstreou(c)) c = null; const ult = c?.hist?.at(-1)?.[0] || c?.pend?.dec || null, dias = ult ? pregoes.filter((d) => d > ult) : [pregoes.at(-1)];
+      /* A fonte pode estar um pregão atrasada: a escolha vale do dia em que foi feita (ate), nunca antes. */
+      for (const dia of dias.length ? dias : []) { const fim = dia === pregoes.at(-1), dec = fim && precisa(c, dia); c = passo(c, { R, dia, series, mercado, cdiDia, rows, universo, decidir: dec, decEm: ate }); if (dec && c.pend) c.dec = dia.slice(0, 7); }
       est.carteiras[R.id] = c; const p = C.placar(c); console.log(R.id, c.pend ? 'entra no próximo pregão: ' + c.pend.pos.map((x) => x.tk).join(' ') : c.pos.map((x) => x.tk + ' ' + x.ret + '%').join(' '), p.pregoes ? `carteira ${p.ret}% mercado ${p.mercado}% média ${p.media}%` : '');
     }
   }
