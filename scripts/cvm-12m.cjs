@@ -102,7 +102,7 @@ const fecha = (x) => {
   if (!x) return x;
   for (const p of [x.atual, x.anterior]) {
     if (p.luc == null && p.luc2 != null) p.luc = p.luc2; delete p.luc2;
-    if (p.lucc != null && p.luc != null && Math.abs(p.lucc + (p.lucm || 0) - p.luc) > Math.max(2000, Math.abs(p.luc) * 0.01)) delete p.lucc;
+    if (p.lucc != null && p.luc != null && Math.abs(p.lucc + (p.lucm || 0) - p.luc) > Math.max(2000, Math.abs(p.luc) * 0.01)) { p.semAbertura = [p.luc, p.lucc, p.lucm ?? null]; delete p.lucc; }
     delete p.lucm;
   }
   return x;
@@ -166,6 +166,7 @@ async function main() {
   const L = Object.values(empresas), n = (k) => L.filter((x) => x[k] != null).length;
   const resumo = { empresas: L.length, ...Object.fromEntries([...FLUXOS, 'pl', 'plm', 'cx', 'div', 'reap'].map((k) => [k, n(k)])) };
   console.log(JSON.stringify(resumo), advert.join(' | '));
+  if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.lucc == null && listados.has(c)) console.log('sem controlador', c, JSON.stringify([fl.ITR.get(c)?.atual, fl.ITR.get(c)?.anterior, fl.DFP.get(c)?.atual].map((x) => x && [x.luc, x.lucc ?? null, x.semAbertura || null])));
   if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.capex == null && listados.has(c)) console.log('sem capex', c, [...new Set(semCapex.get(c) || [])].slice(0, 12).join(' ; '));
   if (resumo.luc < 300 || resumo.pl < 300) throw Error('Coleta incompleta: ' + JSON.stringify(resumo) + ' · ' + advert.slice(0, 6).join(' | '));
   fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
