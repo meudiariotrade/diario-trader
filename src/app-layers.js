@@ -50370,11 +50370,13 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   /* ---------- tela ---------- */
   function temaAtual() { try { const e = w.getComputedStyle(w.document.getElementById('app') || w.document.body), v = (k) => e.getPropertyValue('--gf-' + k).trim(), o = { bg: v('bg'), l1: v('l1'), l2: v('l2'), bd: v('bd'), tx: v('tx'), tx2: v('tx2'), ac: v('ac'), ink: v('ac-ink') }; return Object.values(o).every(Boolean) ? o : ESCURO; } catch { return ESCURO; } }
   const BT = 'type="button"';
+  /* v1710: a tela se redesenha quando a conta entra; o último mapa volta já pronto, sem o quadro vazio que piscava. */
+  let ultimoMapa = null;
   /** Bloco do capítulo: mapa desenhado na largura da tela e os botões de compartilhar. */
   function secao(id) {
     css(); const W = w.document ? Math.min(1100, Math.max(280, (w.DiarioTela?.largura?.() || w.innerWidth) - 1)) : 360;
     w.setTimeout?.(monta, 0);
-    return '<section class="cm-sec" data-mapa-cap="' + esc(id) + '"><h3 tabindex="-1">Mapa mental</h3><div class="cm-mapa" data-mapa-w="' + W + '"></div><h4>Compartilhar este capítulo</h4><div class="cm-bts"><button ' + BT + ' data-cm-img="carrossel" class="pr" style="background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:var(--gf-ac-ink)!important">Carrossel com 6 cards</button><button ' + BT + ' data-cm-img="mapa">Mapa mental</button>' + Object.entries(FORMATOS).map(([k, [n]]) => '<button ' + BT + ' data-cm-img="' + k + '">' + n + '</button>').join('') + '</div><p class="cm-st" role="status"></p></section>';
+    return '<section class="cm-sec" data-mapa-cap="' + esc(id) + '"><h3 tabindex="-1">Mapa mental</h3><div class="cm-mapa" data-mapa-w="' + W + '"' + (ultimoMapa?.id === id && ultimoMapa.w === W ? ' data-feito="' + ultimoMapa.larg + '">' + ultimoMapa.html : '>') + '</div><h4>Compartilhar este capítulo</h4><div class="cm-bts"><button ' + BT + ' data-cm-img="carrossel" class="pr" style="background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:var(--gf-ac-ink)!important">Carrossel com 6 cards</button><button ' + BT + ' data-cm-img="mapa">Mapa mental</button>' + Object.entries(FORMATOS).map(([k, [n]]) => '<button ' + BT + ' data-cm-img="' + k + '">' + n + '</button>').join('') + '</div><p class="cm-st" role="status"></p></section>';
   }
   const dadosDe = (id) => w.DiarioCursos?.paraCard?.(id);
   /** Quanto o texto mais largo passou da folha (0 se nenhum passou). */
@@ -50382,7 +50384,7 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   function monta() {
     const s = [...(w.document?.querySelectorAll('.cm-sec') || [])], larg = s.map((e) => Math.floor(e.querySelector('.cm-mapa').clientWidth));
     if (w.document?.fonts?.status === 'loading') { w.document.fonts.ready.then(monta); return; }
-    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 6; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q); if (!e) break; fator *= e; } } finally { fam = FONTE; fator = 1; } });
+    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 6; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q); if (!e) break; fator *= e; } if (q.firstElementChild) ultimoMapa = { id: e.dataset.mapaCap, w: Number(q.dataset.mapaW), larg: larg[i], html: q.innerHTML }; } finally { fam = FONTE; fator = 1; } });
   }
   async function paraPng({ svg, W, H }) {
     const im = new w.Image(); im.width = W; im.height = H; const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -52381,9 +52383,9 @@ w.MentorFiguras={todas,pronta,origem,medir};
  * Áudio guardado no aparelho (Cache Storage) para tocar de novo sem gastar a chave. */
 ;(function(w){
 'use strict';
-const URL_VOZ='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/voz',CACHE='aulas-voz-ia-v1649',VOZ='Charon';
+const URL_VOZ='https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/voz',CACHE='aulas-voz-ia-v1710',VOZ='Charon';
 // v1649: o áudio antigo podia ter a instrução da voz lida em voz alta; descarta o cache anterior.
-try{if(typeof caches!=='undefined')caches.delete('aulas-voz-ia-v863').catch(()=>{})}catch{}
+try{if(typeof caches!=='undefined')for(const n of ['aulas-voz-ia-v863','aulas-voz-ia-v1649'])caches.delete(n).catch(()=>{})}catch{}
 let atual=null;const pend=new Map();
 function pedacos(t){const out=[];let cur='';for(const f of String(t).split(/(?<=[.!?;:])\s+/)){if((cur+' '+f).length>1800&&cur){out.push(cur);cur=f}else cur=cur?cur+' '+f:f}if(cur)out.push(cur);return out.flatMap(x=>x.length>2400?x.match(/[\s\S]{1,2400}/g):[x])}
 async function juntarWav(bs){const arr=await Promise.all(bs.map(b=>b.arrayBuffer().then(x=>new Uint8Array(x))));const d=arr.map(b=>b.slice(44)),n=d.reduce((s,x)=>s+x.length,0),o=new Uint8Array(44+n);o.set(arr[0].slice(0,44));const v=new DataView(o.buffer);v.setUint32(4,36+n,true);v.setUint32(40,n,true);let k=44;for(const x of d){o.set(x,k);k+=x.length}return new Blob([o],{type:'audio/wav'})}
