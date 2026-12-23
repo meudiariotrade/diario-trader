@@ -1,0 +1,51 @@
+[lucro-br] 16 arquivos; mudou: nada [
+  {
+    t: '2025-09-30',
+    n: 349,
+    agora: 347734,
+    antes: 461885,
+    semAgora: 240471,
+    semAntes: 328460,
+    sobem: 54
+  },
+  {
+    t: '2025-12-31',
+    n: 345,
+    agora: 373588,
+    antes: 357996,
+    semAgora: 251172,
+    semAntes: 290556,
+    sobem: 55
+  },
+  {
+    t: '2026-03-31',
+    n: 337,
+    agora: 375580,
+    antes: 392971,
+    semAgora: 253708,
+    semAntes: 314169,
+    sobem: 51
+  },
+  {
+    t: '2026-06-30',
+    n: 331,
+    agora: 397302,
+    antes: 426481,
+    semAgora: 254855,
+    semAntes: 320789,
+    sobem: 51
+  },
+  {
+    t: '2026-09-30',
+    n: 323,
+    agora: 478526,
+    antes: 390427,
+    semAgora: 337278,
+    semAntes: 283164,
+    sobem: 53
+  }
+]
+
+real	0m10.883s
+user	0m8.490s
+sys	0m0.848s

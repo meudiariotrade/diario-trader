@@ -1,0 +1,5 @@
+[macro-eua] 131 séries, 119 documentos do Fed, 378 KB. Faltam: nenhuma. Erros: {}
+
+real	1m10.969s
+user	0m1.681s
+sys	0m0.229s
