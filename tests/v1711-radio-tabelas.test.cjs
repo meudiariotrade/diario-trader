@@ -16,7 +16,7 @@ test('hora falada', () => { assert.equal(E.horaFalada('13:00'), 'São treze hora
 test('coluna de texto vai para a esquerda, número fica à direita', () => {
   const A = require('../src/shared/tabelas-alinhadas-v1711.js');
   assert.equal(A.lado(['Todos os mercados', 'Títulos e ações'], 'right'), 'e'); assert.equal(A.lado(['+1,2%', '—', '−3,4%'], 'right'), 'd'); assert.equal(A.lado(['R$ 5,65', 'US$ 1.200,00'], 'right'), 'd');
-  assert.equal(A.lado(['22/12/2026', '10:30'], 'end'), 'd'); assert.equal(A.lado(['Neutra'], 'center'), 'c'); assert.equal(A.lado(['1,2'], 'left'), 'e'); assert.equal(A.lado([], 'right'), 'd');
+  assert.equal(A.lado(['22/12/2026', '10:30'], 'end'), 'd'); assert.equal(A.lado(['Neutra'], 'center'), 'c'); assert.equal(A.lado(['1,2'], 'left'), 'e'); assert.equal(A.lado([], 'right'), 'd'); assert.equal(A.lado(['PETR4', 'VALE3'], 'right'), 'e'); assert.equal(A.lado(['5 de 8', '7 de 8'], 'right'), 'd');
   for (const f of ['src/index.html', 'src/terminal.html', 'src/service-worker.js']) assert.match(ler(f), /tabelas-alinhadas-v1711/);
 });
 test('no navegador: título na reta da coluna, também depois de trocar as linhas e de ordenar', { timeout: 180000 }, async () => {

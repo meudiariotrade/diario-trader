@@ -17,7 +17,7 @@
     if (!v.length) return a;
     const uteis = v.filter((t) => !/^[—–\-\s·]+$/.test(t)), base = uteis.length ? uteis : v, n = base.filter(ehNumero).length / base.length;
     if (n >= 0.6 || a !== 'd') return a;
-    return base.some((t) => /\d/.test(t)) && base.every((t) => t.length <= 24) ? a : 'e';
+    return base.some((t) => /\d/.test(t)) && base.every((t) => t.length <= 24 && !/^(?!R\$|US\$)[a-zà-ú]/i.test(t)) ? a : 'e';
   }
   const linhaTitulo = (t) => { const L = t.tHead ? [...t.tHead.rows] : t.rows.length ? [t.rows[0]] : [], r = L[L.length - 1]; return r && r.cells.length > 1 && r.cells.length <= COLS && [...r.cells].filter((c) => c.tagName === 'TH').length >= 2 && ![...r.cells].some((c) => c.colSpan > 1 || c.rowSpan > 1) ? r : null; };
   function ler(t) {
@@ -35,7 +35,7 @@
     x.t.__al1711 = x.sig; if (!m) return;
     for (const c of [...x.t.classList]) if (/^al1711/.test(c)) x.t.classList.remove(c);
     x.t.classList.add('al1711', ...m.map((q, i) => 'al1711-' + (i + 1) + q.l));
-    m.forEach((q, i) => { const h = x.h.cells[i]; h.style.setProperty('padding-left', q.e, 'important'); h.style.setProperty('padding-right', q.d, 'important'); h.classList.toggle('al1711-dir', q.l === 'd'); });
+    m.forEach((q, i) => { const h = x.h.cells[i]; h.style.setProperty('padding-left', q.e, 'important'); h.style.setProperty('padding-right', q.d, 'important'); h.classList.toggle('al1711-dir', q.l !== 'e'); });
   }
   /** Lê tudo antes de escrever: nada de medir e pintar alternado. */
   function varrer(raiz) { const T = [...(raiz || d).querySelectorAll('table')].map(ler).filter(Boolean), M = T.map(medir); T.forEach((x, i) => aplicar(x, M[i])); if (T.length && !raiz) reconfere(T); return T.length; }
@@ -49,7 +49,7 @@
     // #app#app nas regras de tela tem peso de id: o :is(#x,*) iguala sem depender de onde a tabela está.
     const peso = (s) => s.split(',html').map((p, i) => (i ? 'html' : '') + p).map((p) => p.replace(' body ', ' body:not(#a#b#c#d#e) ')).join(',');
     return Object.entries(LADOS).map(([k, v]) => `${peso(por(k))}{text-align:${v}!important}`).join('')
-      // A seta de ordenar reservava 12 px à direita e empurrava o título: na coluna da direita ela fica antes do texto.
+      // A seta de ordenar reservava 12 px à direita e empurrava o título: na coluna da direita ou do centro ela fica antes do texto.
       + 'table.uim-ord th.uim-th.al1711-dir::after{content:none!important}table.uim-ord th.uim-th.al1711-dir[aria-sort]::before{display:inline-block;margin-right:4px;font-size:10px;color:var(--gf-amb-tx,#F59E0B)}table.uim-ord th.al1711-dir[aria-sort=ascending]::before{content:"▲"}table.uim-ord th.al1711-dir[aria-sort=descending]::before{content:"▼"}';
   }
   function iniciar() {
