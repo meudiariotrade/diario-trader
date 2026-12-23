@@ -62,7 +62,8 @@ async function main() {
     const pregoes = Object.keys(mercado).sort();
     for (const R of regras) {
       let c = est.carteiras[R.id] || null; if (naoEstreou(c)) c = null; const ult = c?.hist?.at(-1)?.[0] || c?.pend?.dec || null, dias = ult ? pregoes.filter((d) => d > ult) : [pregoes.at(-1)];
-      for (const dia of dias.length ? dias : []) { const fim = dia === pregoes.at(-1), dec = fim && precisa(c, dia); c = passo(c, { R, dia, series, mercado, cdiDia, rows, universo, decidir: dec, decEm: ate }); // a fonte pode estar um pregão atrasada: a escolha vale do dia em que foi feita if (dec && c.pend) c.dec = dia.slice(0, 7); }
+      /* A fonte pode estar um pregão atrasada: a escolha vale do dia em que foi feita (ate), nunca antes. */
+      for (const dia of dias.length ? dias : []) { const fim = dia === pregoes.at(-1), dec = fim && precisa(c, dia); c = passo(c, { R, dia, series, mercado, cdiDia, rows, universo, decidir: dec, decEm: ate }); if (dec && c.pend) c.dec = dia.slice(0, 7); }
       est.carteiras[R.id] = c; const p = C.placar(c); console.log(R.id, c.pend ? 'entra no próximo pregão: ' + c.pend.pos.map((x) => x.tk).join(' ') : c.pos.map((x) => x.tk + ' ' + x.ret + '%').join(' '), p.pregoes ? `carteira ${p.ret}% mercado ${p.mercado}% média ${p.media}%` : '');
     }
   }
