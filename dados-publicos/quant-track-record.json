@@ -1,6 +1,6 @@
 {
   "versao": "v1694",
-  "atualizadoEm": "2026-12-22T21:52:40.618Z",
+  "atualizadoEm": "2026-12-23T01:49:26.828Z",
   "mesRef": "2026-12",
   "modeloVer": "v1241",
   "criadaEm": "2026-12-11T11:12:38.323Z",
@@ -155,8 +155,8 @@
       "precoEntrada": 3.05,
       "precoAtual": 3.08,
       "retornoPct": 0.98,
-      "dyCarryPct": 0.94,
-      "retornoTotalPct": 1.92,
+      "dyCarryPct": 0.95,
+      "retornoTotalPct": 1.93,
       "saude5": 4.43,
       "fscore": 6,
       "scoreMensal": 71.6
@@ -253,7 +253,7 @@
     {
       "d": "2026-12-22",
       "cart": 98.02,
-      "ibov": 98.71,
+      "ibov": 99.57,
       "cdi": 100.4611
     }
   ],
@@ -263,13 +263,13 @@
     "downsideVolPct": 16,
     "sharpe": -4.68,
     "sortino": -5.44,
-    "beta": 0.87,
-    "infoRatio": -3.7,
+    "beta": 0.89,
+    "infoRatio": -7.78,
     "maxDdPct": 3.26,
     "totalReturnPct": -1.98,
-    "ibovPct": -1.29,
+    "ibovPct": -0.43,
     "cdiPct": 0.46,
-    "alphaIbov": -0.69,
+    "alphaIbov": -1.55,
     "ibovFonte": "Ibovespa, fechamento (Yahoo)",
     "selicRef": 13.75
   },
