@@ -84,3 +84,7 @@ test('v1710: abrindo direto no relógio, os juros são pedidos uma vez e o DI sa
   vm.runInNewContext('let pediuJuros=false;' + pega('precoVivo') + pega('pedirJuros') + 'pedirJuros();pedirJuros();this.di=precoVivo("DI1F28");this.nada=precoVivo("DI1F31");', c);
   assert.deepEqual(ped, ['taxas', 'jur']); assert.equal(c.di.px, 13.42); assert.equal(c.nada, null);
 });
+
+test('v1710: o cartão do Japão nunca mostra o juro dos EUA', () => {
+  const js = ler('src/market/extremos-ui-v1329.js'); assert.doesNotMatch(js, /% \(US10Y\)/); assert.match(js, /x\.s === 'TVC:JP10Y'/);
+});

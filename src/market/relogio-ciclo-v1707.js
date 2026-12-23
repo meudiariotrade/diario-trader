@@ -68,7 +68,7 @@
   }
   /* v1708: preço único do app (DiarioMarketData e DiarioPreco; Treasury pelo registro de taxas). TRM.melhorPx não conhece índice, juro nem câmbio. */
   function precoVivo(k) {
-    if (k === 'US10Y') { const t = w.DiarioDados?.macro?.us10y?.(); return t?.v > 0 ? { px: t.v } : null; }
+    if (k === 'US10Y') { try { const r = ((typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.jur?.itens || []).find((x) => x.s === 'TVC:US10Y'); if (r?.px > 0) return { px: +r.px }; } catch {} const t = w.DiarioDados?.macro?.us10y?.(); return t?.v > 0 ? { px: t.v } : null; }
     if (/^DI1/.test(k)) { // v1710: a lista de juros de Cotações traz o contrato como DI1F28 ou DI1F2028
       try { const L = (typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.jur?.itens || [], longo = k.slice(0, 4) + '20' + k.slice(4), r = L.find((x) => [x.c, x.s].some((v) => { const t = String(v || '').toUpperCase().split(':').pop(); return t === k || t === longo; })); if (r?.px > 0) return { px: +r.px }; } catch {}
     }
