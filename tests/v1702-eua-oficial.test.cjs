@@ -60,3 +60,7 @@ test('arquivo americano cabe nos 3 MB da borda depois de certificado', () => {
   const extra = Object.entries(X.linhas).filter(([t]) => X.contas[t]).map(([t]) => JSON.stringify(ap(t)).length - JSON.stringify(X.linhas[t]).length); assert.ok(extra.reduce((a, b) => a + b, 0) / extra.length < 1100, 'cresceu demais por linha: ' + extra);
   assert.match(fs.readFileSync(path.join(__dirname, '../scripts/screeners-publicos-v897.cjs'), 'utf8'), /fiscal\?\.of&&r\.linhagem_indicadores\?\.fcf_margin/);
 });
+test('Brasil × EUA: cada lado usa a própria base de setor, moeda e juro', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../src/analysis/screeners-relatorio.js'), 'utf8'), f = s.slice(s.indexOf('async function carregarSetorDuelo('), s.indexOf('function desenharPaginasSetor'));
+  assert.match(f, /for\(const row of rows\)\{\s*const m=mercadoDe1697\(m0,row\),juro=juroDe\(m\)/); assert.match(s, /reais\(a\.caixa\.sobra,a\.cur\)/);
+});

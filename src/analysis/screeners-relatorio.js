@@ -568,14 +568,16 @@ function desenharPaginaVeredito(L,comp,studies){
 }
 
 /* ==================== v1687: O SETOR DE CADA EMPRESA (mesma conta e mesmo texto da aba Setor da ficha) ==================== */
-async function carregarSetorDuelo(m,rows){
+async function carregarSetorDuelo(m0,rows){
  const G=w.DiarioGuiaSetor,M=w.DiarioGuiaSetorMotor;
  if(!M?.GUIAS||typeof G?.casoAtivo!=='function')return null;
- const juro=fin(m==='US'?w.DiarioDados?.macro?.fed?.()?.v:w.DiarioDados?.macro?.selic?.()?.v);
+ /* v1702: em Brasil × EUA cada lado usa a própria base, moeda e juro */
+ const juroDe=m=>fin(m==='US'?w.DiarioDados?.macro?.fed?.()?.v:w.DiarioDados?.macro?.selic?.()?.v);
  const itens=[];
  for(const row of rows){
+  const m=mercadoDe1697(m0,row),juro=juroDe(m);
   const tk=String(row?.ticker||'').toUpperCase(),mm=multUnico1652(m,row);
-  const o={ticker:tk,mercado:m==='US'?'US':'BR',setor:row?.setor||row?.sector||'',segmento:(m==='BR'?w.DiarioFichasCompletas?.segmento?.(tk):'')||row?.segmento||'',sic:row?.sic||'',
+  const o={ticker:tk,mercado:m==='US'?'US':'BR',setor:row?.setor||row?.sector||'',segmento:(m==='BR'?w.DiarioFichasCompletas?.segmento?.(tk):'')||row?.segmento||'',sic:row?.sic||(m==='US'?w.DiarioDados?.fichaFiscalUS?.(tk)?.sic:'')||'',
    preco:pxUnico1652(m,row),cap:mm?.cap??fin(row?.valor_mercado_brl??row?.market_cap_usd??row?.market_cap??row?.cap),
    pl:mm&&fin(row?.pl)!=null?mm.pl:fin(row?.pl),dy:mm&&fin(row?.dividend_yield??row?.dy)!=null?mm.dy:fin(row?.dividend_yield??row?.dy),pvp:mm&&fin(row?.pvp)!=null?mm.pvp:fin(row?.pvp),juro:juro>0?juro:null};
   let r=null;try{r=await G.casoAtivo(o)}catch(e){console.warn('PDF setor',tk,e)}
