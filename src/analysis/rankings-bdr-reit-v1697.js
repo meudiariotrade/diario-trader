@@ -6,7 +6,7 @@
   const pos = (v) => v > 0, naoNeg = (v) => v >= 0;
   const CRITERIOS = {
     bdr: [
-      { k: 'roe', n: 'ROE', peso: 25, maior: true, vale: pos },
+      { k: 'roe', n: 'ROE', peso: 25, maior: true, vale: (v) => v > 0 && v <= 150},
       { k: 'pl', n: 'P/L', peso: 20, maior: false, vale: pos },
       { k: 'pvp', n: 'P/VP', peso: 15, maior: false, vale: pos },
       { k: 'perf1a', n: 'Desempenho 1 ano', peso: 15, maior: true, vale: pos },
