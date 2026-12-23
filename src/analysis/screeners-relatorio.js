@@ -374,7 +374,8 @@ function desenharPaginaAberturaComparativa(L,m,rows,studies,comp,fotos){
  const refDate=date(rA.updated_at||rB.updated_at||new Date().toISOString().slice(0,10));
  L.blankPage(144,'DUELO COMPARATIVO DE ATIVOS  •  '+(m==='MISTO'?'B3 × NYSE / NASDAQ':m==='US'?'NYSE / NASDAQ':'B3 · BRASIL'));
  L.write(tkA+'  ×  '+tkB,L.M,54,{font:'serif',size:30,color:L.C.white});
- L.wrap((rA.empresa||rA.company_name||tkA)+'  vs.  '+(rB.empresa||rB.company_name||tkB),L.M,93,L.CW,{font:'bold',size:11.5,color:L.C.gold,maxLines:2});
+ {const curto=(r,t)=>String(r.empresa||r.company_name||t).replace(/ (Ctf|Cert)\w* de Dep.*$| Units?$/i,''),nomes=curto(rA,tkA)+'  vs.  '+curto(rB,tkB),sz=[11.5,10,8.8].find(z=>L.lines(nomes,L.CW,{font:'bold',size:z})<=1)||8; // v1701: uma linha só; a segunda caía em cima da data
+  L.wrap(nomes,L.M,93,L.CW,{font:'bold',size:sz,color:L.C.gold,maxLines:1})}
  L.write('Relatório Comparativo Institucional  •  Data de referência: '+refDate,L.M,118,{size:8.5,color:L.C.white});
 
  const gap=15,cardW=(L.CW-gap)/2,topY=160,cardH=430;
