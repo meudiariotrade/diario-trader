@@ -1,0 +1,20 @@
+name: sonda-v1707
+on: { push: { branches: ['tmp/v1707-sonda'], paths: ['sonda/run.txt'] } }
+permissions: { contents: write }
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          (time node scripts/atualizar-macro-eua.mjs) > sonda/a.txt 2>&1 || true
+          (time node scripts/relogio-lucro-br.cjs) > sonda/b.txt 2>&1 || true
+          (time node scripts/atualizar-relogio-ciclo.mjs) > sonda/c.txt 2>&1 || true
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add -f sonda dados-publicos
+          git commit -qm "sonda saida real"
+          git push
