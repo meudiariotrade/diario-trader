@@ -1,7 +1,7 @@
 name: Fiscal dos Dados (12 meses da CVM, taxas e provas)
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
     paths:
       - scripts/cvm-12m.cjs
       - scripts/fiscal-dados.mjs
