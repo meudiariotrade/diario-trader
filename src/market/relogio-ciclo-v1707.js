@@ -82,12 +82,13 @@
     a.push(`o índice de condições ${u.x < 0 ? 'cair abaixo' : 'subir acima'} de ${nb(p.vira, 2)} (hoje ${nb(p.nivel, 2)})`);
     return `<p><b style="color:var(--gf-tx)">Muda de fase se:</b> ${a.join(', ou se ')}.${f === 'as' ? ' O alarme é o lucro cair com o dinheiro ainda apertado.' : ''}</p>`;
   }
+  const corSeg = (on) => `border-radius:999px!important;background:var(${on ? '--gf-ac' : '--gf-l2'})!important;color:var(${on ? '--gf-ac-ink' : '--gf-tx'})!important`;
   function html() {
     carregar(); const p = P();
     if (!p) return `<style>${CSS}</style><div class="rc"><section><p>${ST.erro ? 'Não consegui abrir o relógio. Confira a internet e toque em Atualizar.' : 'Carregando o relógio do ciclo…'}</p></section></div>`;
     const br = ST.pais === 'br', n = p.pontos, u = n[n.length - 1], i = atual(p), F = p.teste, f = fase(u.x, u.y), mx = Math.min(...Object.values(F.fases).map((x) => x.q)), v = vivo(), ini = n.find((x) => fin(x.q)), fim = [...n].reverse().find((x) => fin(x.q));
-    return `<style>${CSS}</style><div class="rc" data-rc-raiz>
-      <div><div class="rc-seg" role="group" aria-label="País"><button type="button" data-rc-pais="eua" aria-pressed="${!br}">Estados Unidos</button><button type="button" data-rc-pais="br" aria-pressed="${br}">Brasil</button></div></div>
+    return `<style>${CSS}</style><div class="rc" data-rc-raiz data-noclaro>
+      <div><div class="rc-seg" role="group" aria-label="País"><button type="button" data-rc-pais="eua" aria-pressed="${!br}" style="${corSeg(!br)}">Estados Unidos</button><button type="button" data-rc-pais="br" aria-pressed="${br}" style="${corSeg(br)}">Brasil</button></div></div>
       <div class="rc-duo"><section><h3>Relógio do ciclo · ${br ? 'Brasil' : 'Estados Unidos'}</h3><p>Lucro das empresas em 12 meses (altura) e condições financeiras (lado), mês a mês desde ${n[0].m.slice(0, 4)}.</p>${relogio(p)}
         <div class="rc-ctl"><button type="button" class="rc-play" style="background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;border-radius:999px!important" data-rc-play aria-label="Tocar a linha do tempo">${ST.tm ? 'Pausar' : 'Tocar'}</button><input type="range" min="0" max="${n.length - 1}" value="${i}" data-rc-barra aria-label="Mês do relógio" aria-valuetext="${mes(n[i].m)}"><span class="rc-mes" data-rc-mes>${mes(n[i].m)}</span></div>
         <small data-rc-leg>${legenda(n[i])}</small></section>

@@ -25636,9 +25636,10 @@ const IC = (e) =>
     const variacao = v.chg == null || v.chg === "" ? null : Number(v.chg);
     const m = Number.isFinite(variacao) ? variacao : null;
     const positivo = m == null || m >= 0;
-    const classe = positivo ? "up" : "dn";
-    const seta = m == null ? "" : positivo ? "▲" : "▼";
-    const percentual = m == null ? "—" : (positivo ? "+" : "") + f2(m) + "%";
+    const zero = m != null && Math.abs(m) < 0.005; // v1709: 0,00% não é alta
+    const classe = zero ? "" : positivo ? "up" : "dn";
+    const seta = m == null || zero ? "" : positivo ? "▲" : "▼";
+    const percentual = m == null ? "—" : (zero ? "0,00" : (positivo ? "+" : "") + f2(m)) + "%";
     return `<span>${nome} <span class="${classe}">${seta}</span></span><span class="${classe}"><span class="ti-px">${pxTape(v.px)}</span> <b>${percentual}</b></span>`;
   };
   let _ultTapeMs = 0;

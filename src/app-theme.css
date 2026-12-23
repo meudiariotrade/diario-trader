@@ -4297,7 +4297,7 @@ html:root body:not([data-v4route=term]) #dt393-global-head .dt393-topactions{ord
  html:root body.mkt549 #app .card button.btn.s,
  html:root body.mkt549 #app .v4-card button.btn.s{
   background:rgba(255,255,255,.04)!important;border:1px solid rgba(255,255,255,.11)!important;
-  color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important
+  color:#cbd5e1!important;-webkit-text-fill-color:currentColor!important
  }
  /* Transforma grupos com muitos chips de filtro (Notícias / Agenda / Análises) em carrossel horizontal compacto */
  html:root body.mkt549 #app .card > div:has(> button + button + button):not(.us-rank-grid):not(.us-bars):not(.dt970-ls-quick):not(.mt1341-tl):not(.mt1341-fases):not(.mt1341-subtabs):not(.tech-opp-board),
