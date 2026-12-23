@@ -74,3 +74,7 @@ test('tema claro: painel do motor no Técnico não usa as cores do escuro', () =
 test('carteira que ainda não estreou refaz a escolha quando a regra muda; a que já foi medida, não', async () => {
   const M = await import('../scripts/carteiras-modelo.mjs'), v = { pend: { regras: 'C0' }, hist: [], pos: [] }; assert.equal(M.naoEstreou(v), true); assert.equal(M.naoEstreou({ ...v, hist: [['2026-12-23', 100, 100, 100, 100]] }), false); assert.equal(M.naoEstreou(null), false);
 });
+test('fonte atrasada um pregão: a escolha de hoje não entra pelo fechamento de ontem', async () => {
+  const M = await import('../scripts/carteiras-modelo.mjs'), C = require('../src/shared/carteiras-modelo-v1703.js'), T = Array.from({ length: 12 }, (_, i) => 'A' + String.fromCharCode(65 + i) + 'AA3'), rows = T.map((t, i) => ({ ticker: t, setor: 'S' + i % 6, preco_referencia: 10, liquidez_diaria_brl: 1e8, fiscal: { ate: '2026-09-30' }, pl: 8, score_quant_br: 90 - i })), dias = ['2026-12-21', '2026-12-22', '2026-12-23'], se = Object.fromEntries(T.map((t) => [t, Object.fromEntries(dias.map((d, k) => [d, [10 + k, 10 + k]]))])), z = { R: C.regra('br-nota'), series: se, mercado: Object.fromEntries(dias.map((d) => [d, [1, 1]])), cdiDia: 0, rows, universo: T };
+  let c = M.passo(null, { ...z, dia: dias[0], decidir: true, decEm: dias[1] }); assert.equal(c.pend.dec, dias[1]); c = M.passo(c, { ...z, dia: dias[1] }); assert.equal(c.pos.length, 0); c = M.passo(c, { ...z, dia: dias[2] }); assert.equal(c.pos[0].em, dias[2]);
+});
