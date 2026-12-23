@@ -88,6 +88,7 @@ function fluxos(texto, docs, arquivo, grupo, qual, saida) {
   const somas = new Map();
   for (const r of linhas(texto)) {
     if (!doDoc(r, docs, arquivo)) continue;
+    if (VER.has(cnpj(r.CNPJ_CIA)) && qual === contaDre) console.log('DRE', arquivo, grupo, ordem(r).slice(0, 3), r.DT_INI_EXERC, r.DT_FIM_EXERC, r.CD_CONTA, r.DS_CONTA, r.VL_CONTA);
     const k = qual(r); if (!k) continue;
     const n = numero(r.VL_CONTA); if (n == null) continue;
     const quem = ordem(r) === 'ultimo' ? 'atual' : ordem(r) === 'penultimo' ? 'anterior' : null; if (!quem) continue;
@@ -129,6 +130,7 @@ function saldos(texto, docs, arquivo, grupo, saida) {
   for (const r of linhas(texto)) {
     if (!doDoc(r, docs, arquivo) || ordem(r) !== 'ultimo') continue;
     const c = cnpj(r.CNPJ_CIA), cur = saida.get(c); if (cur && cur.g !== grupo) continue;
+    if (VER.has(c) && /^2\.\d{2}(\.\d{2})?$/.test(r.CD_CONTA)) console.log('BPP', arquivo, grupo, r.CD_CONTA, r.DS_CONTA, r.VL_CONTA);
     const cd = r.CD_CONTA, ds = norm(r.DS_CONTA), n = numero(r.VL_CONTA); if (n == null) continue;
     const e = cur || { g: grupo }; const x = n * escala(r);
     const anota = (k) => { const t = (e.cs = e.cs || {}); t[k] = t[k] ? t[k] + '+' + cd : cd; };
