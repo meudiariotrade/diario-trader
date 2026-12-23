@@ -83,6 +83,8 @@ test('P-06: seleção contextual por país + classe e filtro de ativos inativos 
 
 test('P-07: contexto macro JP expõe defasagem temporal, ausência de ex ante, meta BOJ 2% e proxy de juro real ex post (-0,91%)', () => {
   const macroGlobal = JSON.parse(fs.readFileSync('dados-publicos/macro-global.json', 'utf8'));
+  // v1699: Japão congelado; o arquivo muda quando o BoJ decide (subiu para 1,50% em 12/2026) e derrubava o teste.
+  Object.assign(macroGlobal.paises['392'], { juros: { v: 1.25, ant: 1.25, per: '2026-11', fonte: 'BIS', idade_meses: 1, status: 'atualizado' }, infl: { v: 2.1, ant: 1.89, per: '2026-09', fonte: 'BIS', idade_meses: 3, status: 'defasado' }, juroReal: { ...macroGlobal.paises['392'].juroReal, v: -0.83, per: '2026-09' } });
   const ctxJp = extrairContextoPaisV1551('JP', macroGlobal, null);
 
   assert.equal(ctxJp.juros_basicos_pct, 1.25);

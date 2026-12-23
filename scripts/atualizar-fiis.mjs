@@ -6,15 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const OUT = path.resolve('dados-publicos/fiis.json');
+/* v1699: a taxa sai do registro único. Antes lia campos que não existem no arquivo e ficava sempre em 6,8%. */
+import { createRequire } from 'node:module';
+const Taxas = createRequire(import.meta.url)('../src/shared/taxas-registro-v1699.js');
 function lerNtnbRef() {
-  try {
-    const j = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/ntnb-tesouro.json'), 'utf8'));
-    const v = Number(j?.ntnb_longa_pct ?? j?.taxa_real_pct ?? j?.referencia ?? j?.atual?.taxa);
-    if (Number.isFinite(v) && v > 2 && v < 15) return Number(v.toFixed(2));
-  } catch {}
-  return 6.8;
+  const t = Taxas.ler({ ntnb: JSON.parse(fs.readFileSync(path.resolve('dados-publicos/ntnb-tesouro.json'), 'utf8')) }).ntnb;
+  if (t?.v == null) throw new Error('NTN-B de 10 anos sem valor oficial: ' + t?.motivo);
+  return t.v;
 }
-const NTNB_REF = lerNtnbRef(); // referência dinâmica de dados-publicos/ntnb-tesouro.json (fallback 6.8%)
+const NTNB_REF = lerNtnbRef(); // referência dinâmica de dados-publicos/ntnb-tesouro.json
 
 function parseBrNum(raw) {
   const s = String(raw || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/%/g, '').trim();

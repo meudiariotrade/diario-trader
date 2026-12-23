@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/macro-teste.cjs'); // v1699
 const test=require('node:test'),assert=require('node:assert/strict');
 const intel=require('../src/analysis/screeners-inteligencia.js');
 const inst=require('../src/analysis/institutional-v781.js');

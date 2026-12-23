@@ -39,7 +39,7 @@ export async function pesquisar(cmd:any,env:Env,fetcher=fetch,jwtUsuario='',perm
    const r=await fetcher(url+'/functions/v1/macro',{method:'POST',headers,body:JSON.stringify({modo:'agenda',semana:0}),signal:AbortSignal.timeout(15000)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error('agenda HTTP '+r.status+(j.error?' — '+j.error:''));eventos=(j.eventos||[]).filter((e:any)=>{if(!e||e.rotina||/auction|leil[aã]o/i.test(String(e.t||''))||!['BR','US','CN','EU'].includes(e.p)||!(e.imp===1||(e.imp===0&&e.p==='BR')))return false;const d=new Date(e.em).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});return d>=seg&&d<=dom}).slice(0,60);fontes.push({titulo:'Agenda econômica do app (TradingView)',url:'https://br.tradingview.com/economic-calendar/'})}}catch(e){falhas.push('Agenda: '+String((e as Error).message).slice(0,160))}
   dados.agenda={de:seg,ate:dom,eventos,vencimentos:vencimentos(seg,dom)};fontes.push({titulo:'B3 · calendário de vencimentos',url:'https://www.b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/calendario-de-negociacao/vencimentos/'});
  }
- return {versao:1697,texto:'',metadados:{},metricas:[],dados,falhas,fontes:fontes.map((f,i)=>({id:i+1,...f})),consultas:[],consultado_em:em};
+ return {versao:1699,texto:'',metadados:{},metricas:[],dados,falhas,fontes:fontes.map((f,i)=>({id:i+1,...f})),consultas:[],consultado_em:em};
 }
 
 let DOLAR:{t:number,v:number[][]}|null=null;
@@ -163,6 +163,15 @@ export function validarNumerosIA(texto:string,payload:string){
 }
 
 
+/** v1699: o que o texto da IA não pode contradizer: indicadores conferidos e a correlação medida com o dólar. */
+const contextoFiscal=(cmd:any,p:any,c:any)=>({ativos:Object.fromEntries((cmd.tickers||[]).map((t:string)=>{const f=p?.dados?.[t]||{},x=(c?.tecnico||[]).find((q:any)=>q.ticker===t),n=(v:any,m=1)=>typeof v==='number'&&Number.isFinite(v)?v*m:null;
+ return [t,{corr:n(x?.corrDolar),ind:{roe:n(f.roe,100),fcf_yield:n(f.fcl)!=null&&f.valor_mercado>0?f.fcl/f.valor_mercado*100:null,div_liq_ebitda:n(f.div_liq_ebitda)}}]}))});
+/** v1699: foto congelada do relatório: entrada, fórmulas, indicadores e resultado de cada prova, com código próprio. */
+export function certificado(cmd:any,p:any,em:string){
+ const F=(globalThis as any).DiarioFiscal;if(!F||cmd.modo==='AGENDA')return null;
+ const A=(cmd.tickers||[]).filter((t:string)=>p.dados?.[t]&&!p.dados[t].etf).map((t:string)=>{const f=p.dados[t],q=cmd.foto?.[t]||{};return {tk:t,mk:f.mercado==='B3'?'BR':'US',preco:f.preco,preco_em:f.hora||null,preco_fonte:f.preco_fonte||'Yahoo Finance',ficha:q.cert?.ficha||null,tv:q.cert?.tv||{},row:q.us||null}});
+ return A.length?F.certificar(A,{em,taxas:cmd.foto?._taxas||null}):null;
+}
 /** v1696: barra elogio a método cuja margem saiu negativa (ex.: "métricas positivas" num DCF de −500%). Só quando TODOS os ativos com esse método estão negativos ou a frase cita o ativo negativo. */
 export function contradizValuation(texto:string,tecnico:any[]){
  const M:[string,RegExp][]=[['dcf',/\bDCF\b|fluxo de caixa descontado|fluxo descontado/i],['graham',/\bGraham\b/i],['bazin',/\bBazin\b/i]];
@@ -244,7 +253,7 @@ ${dados.slice(0,24000)}`,env,{ate,fetcher,livermoreEUA,reservaIA,validar(texto){
      if(candidata.length<160)return 'Resposta da IA curta demais.';
      const narrativa=semIdentificadoresPesquisa(candidata,dados,cmd.tickers||[]);
      if(/\d/.test(narrativa))return 'A leitura deve ser qualitativa; valores numéricos estão nas tabelas.';
-     const contra=contradizValuation(candidata,c?.tecnico||[]);if(contra)return contra;
+     const contra=contradizValuation(candidata,c?.tecnico||[])||(globalThis as any).DiarioFiscal?.contradiz?.(candidata,contextoFiscal(cmd,p,c));if(contra)return contra;
      const v=validarNumerosIA(narrativa,dados+'\nHoje: '+hoje());
      return v.ok?null:'IA citou valores sem correspondência nos dados calculados.';
    }});
@@ -263,7 +272,7 @@ ${dados.slice(0,24000)}`,env,{ate,fetcher,livermoreEUA,reservaIA,validar(texto){
  const texto=abertura+(introducao?'## Leitura do ativo\n\n'+introducao+'\n\n':falhaVisivel?falhaVisivel+'\n\n':'')+'# Dados e cálculos\n\n'+dados+`\n\nData dos dados: ${horaBR(p.consultado_em)}, horário de Brasília\n\n${AVISO}`;
  const atualidade=confirmarAtualidade(cmd,p,Date.now());
   const precos=Object.fromEntries((cmd.tickers||[]).filter((t:string)=>p.dados?.[t]?.preco>0).map((t:string)=>[t,{px:p.dados[t].preco,em:p.dados[t].hora||null,fonte:p.dados[t].preco_fonte||'Yahoo Finance'}]));
-  return {texto,precos,sem_ia:!!semIA,referencias_cerebro:[...new Set(refsCerebro)],fontes:p.fontes,documentos:[],
+  return {texto,certificado:certificado(cmd,p,gerado),precos,sem_ia:!!semIA,referencias_cerebro:[...new Set(refsCerebro)],fontes:p.fontes,documentos:[],
   graficos_pdf:(c?.tecnico||[]).filter((t:any)=>t.serie_pdf).map((t:any)=>({
    ticker:String(t.ticker).slice(0,12),...t.serie_pdf,
    referencias:{preco:t.valuation?.preco??null,
@@ -271,7 +280,7 @@ ${dados.slice(0,24000)}`,env,{ate,fetcher,livermoreEUA,reservaIA,validar(texto){
     dcf:t.valuation?.dcf?.preco??null,dcf_motivo:t.valuation?.dcfMotivo??null},
    moeda:t.valuation?.moeda||null,
    proveniencia:{fonte_ohlcv:t.serie_pdf.fonte,periodo:t.serie_pdf.referencia_ohlcv,
-    estado_financeiro:'Indicadores derivados de dados Yahoo Finance/brapi; documento oficial individual não confirmado neste relatório'}
+    estado_financeiro:p.dados?.[t.ticker]?.cert?'Indicadores da ficha oficial: '+p.dados[t.ticker].base_fundamentos:'Indicadores derivados de dados Yahoo Finance/brapi; documento oficial individual não confirmado neste relatório'}
   })).slice(0,5),
   atualidade_confirmada:atualidade.estado,atualidade_por_ativo:atualidade.ativos,consultado_em:p.consultado_em,gerado_em:gerado,modelo,disclaimer:AVISO,ia_erro:iaErro?falhaVisivel:null,estado_dados:leitura?'Dados e cálculos de mercado produzidos pelo código, com leitura qualitativa validada.':falhaVisivel};
 }

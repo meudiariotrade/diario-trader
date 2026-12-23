@@ -1130,11 +1130,12 @@ function montarCenariosFuturos(bcb, focus) {
 
   const prim1 = focus?.primario?.[a1]?.mediana ?? -0.4;
   const prim2 = focus?.primario?.[a2]?.mediana ?? -0.2;
-  const ipca1 = focus?.ipca?.[a1]?.mediana ?? 5.3;
-  const ipca2 = focus?.ipca?.[a2]?.mediana ?? 4.8;
+  const ipca1 = focus?.ipca?.[a1]?.mediana ?? bcb?.ipca_12m?.valor;
+  const ipca2 = focus?.ipca?.[a2]?.mediana ?? ipca1;
   const pib1 = focus?.pib?.[a1]?.mediana ?? 1.0;
   const pib2 = focus?.pib?.[a2]?.mediana ?? 1.5;
-  const selicAtual = bcb?.selic_meta?.valor ?? 13.75;
+  const selicAtual = bcb?.selic_meta?.valor;
+  if (!Number.isFinite(selicAtual) || !Number.isFinite(ipca1)) throw new Error('Sem Selic ou IPCA oficiais: cenário fiscal não calculado'); // v1699
   const selic1 = focus?.selic?.[a1]?.mediana ?? selicAtual;
   const selic2 = focus?.selic?.[a2]?.mediana ?? Math.max(10.5, selic1 - 1.5);
 

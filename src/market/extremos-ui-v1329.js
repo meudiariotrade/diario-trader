@@ -1121,11 +1121,11 @@
     const plCheio = b.pl_cheio_1y * factor;
     const plEx = b.pl_ex_comm_mid * factor;
     const ey = 100 / Math.max(0.1, plCheio);
-    const ntnb = b.ntnb_real;
+    const MU = window.DiarioDados?.macro, ntnb = MU?.valor?.('ntnb') ?? b.ntnb_real; // v1699: a do dia
     const erp = ey - ntnb;
     const topo = Math.max(vc.topo_historico?.ibov || 209067, ibov);
     const dd = ((ibov - topo) / topo) * 100;
-    return { ibov, selic: b.selic, ntnb, plCheio, plEx, ey, erp, dd };
+    return { ibov, selic: MU?.valor?.('selic') ?? b.selic, ntnb, plCheio, plEx, ey, erp, dd };
   }
 
   function renderValuationCrisesV1579() {

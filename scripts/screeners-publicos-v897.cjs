@@ -226,6 +226,19 @@ function enrichBRFromCvm(rows){
  return {updates,companies:Object.keys(cvm.tickers).length,asOf:cvm.gerado_em||null};
 }
 
+/* v1699: Fiscal dos Dados na saída da coleta. Todos que leem o snapshot (app, Workers, PDFs, notas) recebem a linha conferida.
+ * O valor bruto fica em _bruto1699; na próxima rodada a linha volta ao bruto antes de receber a coleta nova. */
+const Fiscal=require('../src/shared/dados-certificados-v1699.js');
+function voltarAoBruto(rows){rows.forEach((r,i)=>{if(r?._bruto1699)rows[i]=Fiscal.desfazer(r)});return rows}
+function certificarSaida(m,rows){
+ const f=m==='BR'?readJson('dados-publicos/fiscal-dados.json'):readJson('dados-publicos/sec-fundamentos.json');let n=0;
+ const out=rows.map(row=>{try{
+  const x=m==='BR'?f?.br?.[row.ticker]:f?.tickers?.[row.ticker];if(m==='BR'&&!x)return row;
+  const r=m==='BR'?Fiscal.aplicar(row,x):Fiscal.aplicarUS(row,x);n++;
+  const sc=score(m,r);if(sc?.total!=null){r[m==='BR'?'score_quant_br':'score_quant_us']=sc.total;if(typeof sc.model==='string')r.score_model_version=sc.model}
+  return r}catch{return row}});
+ return {rows:out,certificadas:n};
+}
 function enrichUS(rows){
  const sec=readJson('dados-publicos/sec-fundamentos.json');
  if(!sec?.tickers||!sec.gerado_em)return {updates:0,reason:'SEC público ausente'};
@@ -399,6 +412,7 @@ async function main(){
  fs.mkdirSync(output,{recursive:true});
  const mode=process.env.SCREENERS_MODE||'rotina';
  const br=await bootstrap('BR'),us=await bootstrap('US');
+ for(const d of [br,us])voltarAoBruto(d.universe_rows);
  const src={BR:br,US:us},metrics={};
  let changedBR=0,changedUS=0;
  if(['rotina','fundamentos','enriquecer','precos'].includes(mode)){
@@ -441,6 +455,7 @@ async function main(){
    fs.writeFileSync(path.join(output,'catalogo.json'),JSON.stringify(cats));
   metrics.catalogo={BR:cats.markets.BR?.length||0,US:cats.markets.US?.length||0};
  }
+ const cb=certificarSaida('BR',br.universe_rows),cu=certificarSaida('US',us.universe_rows);br.universe_rows=cb.rows;us.universe_rows=cu.rows;metrics.fiscal={BR:cb.certificadas,US:cu.certificadas};
  const bFinal=computeSnapshot(br,'BR',changedBR),uFinal=computeSnapshot(us,'US',changedUS);
  if(!valid(bFinal,'BR',br.universe_rows.length)||!valid(uFinal,'US',us.universe_rows.length))
   throw Error('Snapshot de saída incompleto; não alterar nenhum mercado');
@@ -456,4 +471,4 @@ async function main(){
  console.log(JSON.stringify(status));
 }
 if(require.main===module)main().catch(e=>{console.error('COLETA BLOQUEADA: '+String(e.message||e));process.exitCode=1});
-module.exports={valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};
+module.exports={certificarSaida,voltarAoBruto,valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};

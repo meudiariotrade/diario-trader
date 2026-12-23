@@ -21,7 +21,7 @@ test('servidor: ROIC, dívida, mediana do setor, macro e o que faria a leitura m
   const D = await import('../supabase/functions/pesquisa/dados.ts'), T = await import('../supabase/functions/pesquisa/relatorio.ts');
   const a = D.aplicarFoto(F, D.validarFoto({ PETR4: { px: 40.8, em: HOJE, fund } }, ['PETR4']).PETR4), b = { ...F, ticker: 'ITUB4', financeiro: true, setor: 'Financial Services', industria: 'Banks', preco: 40, lpa: 4, vpa: 20, roic: .1, div_liq_ebitda: 2 };
   const calc = { PETR4: { valuation: T.valuation(a, {}), corrDolar: .19 }, ITUB4: { valuation: T.valuation(b, {}) } }, md = T.compareMd([a, b], calc, { selic: 13.75, us10y: 4.98 });
-  assert.match(md, /\| ROIC \| 18,2% \| não aplicável \|/); assert.match(md, /\| Dívida líquida ÷ EBITDA \| 1,00x \| não aplicável \|/); assert.match(md, /\| P\/L mediano do setor \| 5,20 \(9 empresas\) \| n\/d \|/);
+  assert.match(md, /\| ROIC \| 18,2% \| não se aplica \|/); assert.match(md, /\| Dívida líquida ÷ EBITDA \| 1,00x \| não se aplica \|/); assert.match(md, /\| P\/L mediano do setor \| 5,20 \(9 empresas\) \| n\/d \|/);
   assert.match(md, /Selic 13,75% · Treasury de 10 anos 4,98%/); assert.match(md, /\*\*PETR4\*\*: preço do petróleo e dólar\. Correlação com o dólar de 0,19 em 120 pregões \(fraca\)/); assert.match(md, /\*\*ITUB4\*\*: juros/);
   assert.match(md, /## O que faria a leitura mudar\n### PETR4\n- Acima de R\$ 98,49 acaba a margem de segurança por Graham\./); assert.doesNotMatch(md.split('### ITUB4')[1], /EBITDA/); assert.doesNotMatch(md, /undefined|NaN|null/);
 });

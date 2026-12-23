@@ -3577,7 +3577,7 @@ try {
         K: 40,
         du: 21,
         // v1652: juros iniciais = CDI do módulo central (o mesmo das outras telas); 14 só sem o módulo.
-        ju: (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 14; } catch { return 14; } })(),
+        ju: (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0; } catch { return 0; } })(),
         vol: 35,
         q: 0,
         pm: "",
@@ -6669,7 +6669,7 @@ Dados do terminal agora:
       Oe = e.omon[E] && ye.includes(e.omon[E]) ? e.omon[E] : ye[0],
       De = G.series.filter((it) => it.m === Oe),
       Ne = [...new Set(De.map((it) => it.k))].sort((it, xt) => it - xt),
-      _e = Math.log(1 + ((b("copom").v || {}).cdi || 14) / 100),
+      _e = Math.log(1 + ((b("copom").v || {}).cdi || window.DiarioDados?.macro?.valor?.("cdi") || 0) / 100),
       lt =
         (De.find((it) => it.v) || {}).v ||
         (typeof opVencMes == "function" ? opVencMes(Oe) : null),
@@ -6723,7 +6723,7 @@ Dados do terminal agora:
               du: 21,
               vol: 35,
               // v1652: sem o CDI da curva, o CDI do módulo central (não mais 14 fixo).
-              ju: (b("copom").v || {}).cdi || (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? v : 14; } catch { return 14; } })(),
+              ju: (b("copom").v || {}).cdi || (() => { try { const v = window.DiarioDados?.macro?.valor?.("cdi"); return Number.isFinite(v) ? v : 0; } catch { return 0; } })(),
             }),
       Oe = ye.du / 252,
       De = Math.log(1 + ye.ju / 100),

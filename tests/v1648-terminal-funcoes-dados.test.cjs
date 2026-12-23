@@ -128,9 +128,9 @@ test('v1648 TRA: base do período é o fechamento anterior e não há "com prove
   const l6 = tra.match(/6M [^%]+% [^%]+% R\$ (\d+,\d\d)/);
   assert.ok(l6, '6M com proventos');
   assert.ok(Number(l6[1].replace(',', '.')) < 1.5, 'unit sem dobrar os proventos: ' + l6[1]);
-  // Unit sem proventos na base (TAEE11) diz por que a coluna fica em branco.
+  // v1699: a base da B3 passou a trazer os proventos da TAEE11 (o CNPJ vinha sem os zeros da frente).
   const taee = await abrir(m, 'TAEE11 TRA');
-  assert.match(taee, /Retorno com proventos em branco: a base da B3 não trouxe proventos deste papel/);
+  assert.match(taee, /1A [+-−]?\d+,\d\d% [+-−]?\d+,\d\d% R\$ \d+,\d\d/);
   limpo(tra); limpo(taee);
 });
 
@@ -233,7 +233,7 @@ test('v1648 HVT: Selic ao vivo de /v1/juros e aviso quando cai no valor de reser
   assert.match(a, /Selic de 13,75% como juro \(juros ao vivo\)/);
   m.st.cache.juros = null; m.st.cache.macroFiscal = null;
   const b = await abrir(m, 'PETR4 HVT');
-  assert.match(b, /Selic de 14,25% como juro \(valor de reserva/);
+  assert.match(b, /A Selic ainda não chegou do Banco Central: a volatilidade implícita não é calculada/); assert.doesNotMatch(b, /Implícita no dinheiro/); // v1699
   limpo(a); limpo(b);
 });
 

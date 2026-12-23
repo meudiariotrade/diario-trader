@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const SRC_DIR = path.join(__dirname, '..', 'src');
 const PRO = fs.readFileSync(path.join(SRC_DIR, 'terminal-pro-v1563.js'), 'utf8');
 const FUN = fs.readFileSync(path.join(SRC_DIR, 'navigation', 'terminal-funcoes-v1644.js'), 'utf8');
+const TAXAS = fs.readFileSync(path.join(SRC_DIR, 'shared', 'taxas-registro-v1699.js'), 'utf8');
 const DADOS = fs.readFileSync(path.join(SRC_DIR, 'shared', 'dados-unicos-v1652.js'), 'utf8');
 const PRECO = fs.readFileSync(path.join(SRC_DIR, 'shared', 'preco-unico.js'), 'utf8');
 
@@ -47,6 +48,7 @@ const FRED = {
 function novoTerminal({ cqExistente = null } = {}) {
   const ctx = vm.createContext({ console, Intl, fetch: async () => ({ ok: false, json: async () => null }) });
   if (cqExistente) ctx.CQ = cqExistente;
+  vm.runInContext(TAXAS, ctx, { filename: 'taxas-registro-v1699.js' });
   vm.runInContext(DADOS, ctx, { filename: 'dados-unicos-v1652.js' });
   vm.runInContext(PRECO, ctx, { filename: 'preco-unico.js' });
   const pedacos = [
@@ -185,7 +187,7 @@ test('v1652 Treasuries, Selic, CDI e IPCA únicos no WB, ECST, COPOM e valuation
   assert.match(PRO, /CDI acumulado 12 meses/);
   assert.match(PRO, /CDI \(taxa atual, a\.a\.\)/);
   assert.match(PRO, /const selicVal = dadosUnicos\(\) \? num\(macroUnico\('selic'\)\?\.v\)/);
-  assert.match(PRO, /dadosUnicos\(\)\.macro\.valor\('selic'\)/, 'computeValuationLive: reserva única');
+  assert.match(PRO, /dadosUnicos\(\)\?\.macro\?\.valor\?\.\('selic'\)/, 'computeValuationLive: reserva única');
   // o Terminal alimenta o DiarioDados com o que já carregou
   for (const k of ['ensureJuros', 'ensureFred', 'ensureFiscal']) assert.match(recorta(PRO, 'async function ' + k + '('), /alimentarDadosUnicos\(\)/, k);
   assert.match(recorta(PRO, 'async function ensureCotacoes('), /alimentarDadosUnicos\(\)/);
@@ -202,17 +204,15 @@ test('v1652 Treasury 10 anos: WB e ECST leem o mesmo valor do DiarioDados (cota�
   assert.equal(ctx.DiarioDados.macro.us2y().v, 4.79);
 });
 
-test('v1652 (d) selicInfo (HVT/WPE) = Selic do DiarioDados; sem ela, a reserva única (não 14,25 fixo)', () => {
+test('v1652 (d) selicInfo (HVT/WPE) = Selic do DiarioDados; sem nenhuma fonte, vazio (v1699: não há valor fixo)', () => {
   const ctx = vm.createContext({ console, Intl });
-  vm.runInContext(DADOS, ctx);
+  vm.runInContext(TAXAS, ctx); vm.runInContext(DADOS, ctx);
   vm.runInContext('const root = globalThis;\n' + recorta(FUN, 'function selicInfo(api) {') + '\nglobalThis.selicInfo = selicInfo;', ctx);
   const num = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
   const api = { num, state: { cache: { juros: { selic: { v: 15 } }, macroFiscal: null } } };
-  // sem Selic carregada no DiarioDados: reserva única do módulo
-  const r0 = ctx.selicInfo(api);
-  assert.equal(r0.v, ctx.DiarioDados.macro.valor('selic'));
-  assert.equal(r0.reserva, true);
-  assert.notEqual(r0.v, 14.25);
+  assert.equal(ctx.selicInfo(api).v, 15, 'sem Selic no módulo, vale a que o Terminal carregou');
+  const r0 = ctx.selicInfo({ num, state: { cache: { juros: null, macroFiscal: null } } });
+  assert.equal(r0.v, null); assert.equal(r0.reserva, true);
   ctx.DiarioDados.alimentar({ juros: { selic: { v: 13.75, d: '2026-12-10' }, cdi: { v: 13.65 } } });
   const r = ctx.selicInfo(api);
   assert.equal(r.v, ctx.DiarioDados.macro.selic().v);

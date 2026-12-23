@@ -852,6 +852,8 @@
     const ind = saved.i;
     const out = { ...row };
     const preenchidos = {};
+    /* v1699: linha com ficha do Fiscal não é completada: vazio ali é prejuízo, banco ou prova que falhou, não buraco. */
+    if (row.fiscal?.ate) return row;
     const preencherSeFaltar = (campo, indKey) => {
       if (num(out[campo]) == null && ind[indKey] && num(ind[indKey].v) != null) {
         out[campo] = ind[indKey].v;
@@ -2500,17 +2502,22 @@
     return `<section id="data-health-v1409" style="margin-top:10px;padding:14px;border-radius:14px;background:var(--card,var(--bg2,#fff));border:1px solid var(--bd,rgba(128,128,128,.25));color:var(--tx,inherit);box-shadow:0 2px 12px rgba(0,0,0,.06)">
       <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <div>
-          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,var(--gf-amb-tx,#9a6b16));font-weight:700">DATA HEALTH CENTER · RECOVERY ENGINE v${VERSAO}</div>
-          <h2 style="margin:2px 0 4px;font-size:17px">Central de Saúde dos Dados Fundamentalistas</h2>
-          <div style="font-size:11.5px;opacity:.8">${esc(r?.cobertura_real || 'Pronto para auditar e recuperar Brasil (CVM/B3/FIIs) e EUA (SEC EDGAR/NYSE/Nasdaq) em lotes.')}</div>
+          <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac,var(--gf-amb-tx,#9a6b16));font-weight:700">SAÚDE DOS DADOS</div>
+          <h2 style="margin:2px 0 4px;font-size:17px">Central de Saúde dos Dados</h2>
+          <div style="font-size:11.5px;opacity:.8">Confere taxas, balanços e fórmulas antes de um número chegar aos Rankings e aos PDFs.</div>
         </div>
+      </header>
+      ${w.DiarioPainelFiscal?.html?.() || ''}
+      <details data-dhc-cob ${ui.cobAberta ? 'open' : ''}><summary style="min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:600">Cobertura: o que falta e pode ser recuperado</summary>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 10px">
+        <div style="font-size:11.5px">Data Health Center · Recovery Engine v${VERSAO} · ${esc(r?.cobertura_real || 'Pronto para auditar Brasil (CVM/B3/FIIs) e EUA (SEC) em lotes.')}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="btn s" data-dhc-run="diag" ${ui.carregando ? 'disabled' : ''} style="touch-action:manipulation;cursor:pointer">🔍 Diagnóstico</button>
           <button type="button" class="btn an-conselho-cta" data-dhc-run="rec" ${ui.carregando ? 'disabled' : ''} style="padding:6px 12px;font-size:12px;touch-action:manipulation;cursor:pointer">⚡ Recuperar Ausentes</button>
           ${r && r.falhas_pendentes > 0 ? `<button type="button" class="btn s" data-dhc-run="pend" ${ui.carregando ? 'disabled' : ''} style="touch-action:manipulation;cursor:pointer">↻ Reprocessar Pendentes</button>` : ''}
           ${r ? '<button type="button" class="btn s" data-dhc-export="1" style="touch-action:manipulation;cursor:pointer">⬇ Exportar JSON</button>' : ''}
         </div>
-      </header>
+      </div>
 
       ${ui.carregando ? `<div style="padding:10px;border-radius:8px;background:var(--bg2,rgba(128,128,128,.08));font-size:12.5px;margin-bottom:10px">⏳ ${esc(ui.progresso || 'Executando varredura em lotes…')}</div>` : ''}
       ${!ui.carregando && ui.alertaFontes ? `<div style="padding:9px 10px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);font-size:12px;line-height:1.4;margin-bottom:8px">⚠️ ${esc(ui.alertaFontes)}</div>` : ''}
@@ -2619,6 +2626,7 @@
             </table></div>`
           : '<p style="font-size:13px;opacity:.85">Clique em <b>⚡ Recuperar Ausentes</b> para varrer todo o universo cadastrado em lotes, classificar as causas das ausências e armazenar os indicadores automaticamente para o Research.</p>'
       }
+      </details>
     </section>`;
   }
 
@@ -2724,6 +2732,7 @@
 
   const doc = w.document;
   if (doc && doc.addEventListener) {
+    doc.addEventListener('toggle', (e) => { if (e.target?.matches?.('[data-dhc-cob]')) ui.cobAberta = e.target.open; }, true); // v1699
     doc.addEventListener('click', (e) => {
       const t = e.target;
       if (t?.closest?.('[data-an-cmodo],[data-an-membro],[data-inv-abrir]')) {

@@ -2,6 +2,8 @@
 // B3: ticker com número no fim (PETR4, BBAS3, MXRF11, ROXO34, BOVA11) → Yahoo "<TK>.SA" + brapi (reserva).
 // Exterior: só letras (AAPL, NVDA, IAU, IVV, SPY, EWZ) → Yahoo.
 type Env = (key: string) => string | undefined;
+// v1699: DiarioFiscal entra por relatorio.ts (src/shared/dados-certificados-v1699.js).
+const FISCAL = (): any => (globalThis as any).DiarioFiscal || null;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
 export const ehB3 = (t: string) => /^[A-Z]{4}\d{1,2}$/.test(t);
@@ -119,8 +121,33 @@ export function validarFoto(foto: any, tickers: string[], agora = Date.now()) {
     const F = q.fund && typeof q.fund === 'object' ? q.fund : null, M = F?.med && typeof F.med === 'object' ? F.med : null;
     if (F) o[t].fund = { pl: n(F.pl, 0.01, 1000), pvp: n(F.pvp, 0.01, 500), ev: n(F.ev, 0.01, 500), roe: n(F.roe, -500, 500), roic: n(F.roic, -500, 500), ml: n(F.ml, -1000, 1000), me: n(F.me, -1000, 1000), de: n(F.de, -200, 200), base: /^\d{4}-\d{2}-\d{2}$/.test(String(F.base || '')) ? F.base : null, med: M ? { n: n(M.n, 5, 5000), pl: n(M.pl, 0.01, 1000), ev: n(M.ev, 0.01, 500), roe: n(M.roe, -500, 500) } : null };
   }
+  // v1699: ficha oficial (CVM/B3) e linha dos EUA. O aparelho manda a entrada; a conta e as provas são refeitas aqui.
+  for (const t of Object.keys(o)) {
+    const c = foto[t]?.cert, FS = FISCAL(); if (!FS) break;
+    if (c?.ficha) { const ficha = FS.limparFicha(c.ficha); if (ficha && ficha.tk === t) { const tv: any = {}; for (const k of ['cap', 'pl', 'pvp', 'roe', 'margem_liquida', 'fcf_yield', 'ev_ebitda', 'dy']) tv[k] = typeof c.tv?.[k] === 'number' && Number.isFinite(c.tv[k]) ? c.tv[k] : null; o[t].cert = { ficha, tv }; } }
+    const u = foto[t]?.us; if (u && typeof u === 'object') { const row: any = {}; for (const k of ['market_cap_usd', 'pl', 'pvp', 'roe', 'roic', 'margem_liquida', 'price_sales', 'fcf_yield', 'fcf_margin', 'ev_ebitda', 'ev_fcf', 'dividend_yield', 'peg_ratio', 'net_debt_ebitda', 'payout_implicito']) row[k] = typeof u[k] === 'number' && Number.isFinite(u[k]) ? u[k] : null; for (const k of ['data_competencia_balanco', 'documento_balanco_tipo']) row[k] = typeof u[k] === 'string' && u[k].length <= 12 ? u[k] : null; o[t].us = row; }
+  }
+  if (Object.keys(o).length && foto._taxas && typeof foto._taxas === 'object') { const T: any = {}; for (const [k, x] of Object.entries(foto._taxas).slice(0, 20) as any) if (/^[a-z0-9]{2,12}$/i.test(k) && x) T[k] = { v: typeof x.v === 'number' && Number.isFinite(x.v) ? x.v : null, data: /^\d{4}-\d{2}-\d{2}$/.test(String(x.data)) ? x.data : null, st: /^[a-z_]{4,14}$/.test(String(x.st)) ? x.st : 'ausente' }; o._taxas = T; }
   if (Object.keys(o).length && foto._macro && typeof foto._macro === 'object') { const m = (k: string) => { const v = foto._macro[k]; return typeof v === 'number' && Number.isFinite(v) && v > -20 && v < 100 ? v : null; }; o._macro = { selic: m('selic'), ipca12: m('ipca12'), fed: m('fed'), us10y: m('us10y') }; }
   return Object.keys(o).length ? o : null;
+}
+/** v1699: tudo o que o relatório imprime de fundamento sai da ficha oficial, em reais e em 12 meses. Reprovado fica nulo
+ *  com o motivo em f.fiscal; a coleta de mercado não preenche o buraco. */
+function certificada(q: any): any {
+  const FS = FISCAL(); if (!FS) return null;
+  if (q.us) { const R = FS.provarUS(q.us, null), v = (k: string, m = 1) => (R.I[k]?.v == null ? null : R.I[k].v * m), o: any = { fiscal: FS.selo(R, { ate: q.us.data_competencia_balanco }) }; for (const k of ['pl', 'roe', 'margem_liquida']) if (R.I[k]?.st && R.I[k].st !== 'ok' && R.I[k].st !== 'cob') o[k] = v(k); if (R.I.fcf_yield?.st === 'conf') o.fcf_conferencia = R.I.fcf_yield.motivo; return o; }
+  const c = q.cert; if (!c?.ficha) return null;
+  const F = c.ficha, R = FS.provar(F, q.px, c.tv || {}), I = R.I, B = R.base, v = (k: string, m = 1) => (I[k]?.v == null ? null : I[k].v * m), ok = (k: string) => I[k]?.st === 'ok';
+  const serie = (k: string) => F.tri.filter((x: any) => x[k] != null).map((x: any) => ({ data: x.t, valor: x[k], moeda: 'BRL' })).reverse(), anual = (k: string) => F.anos.filter((x: any) => x[k] != null).map((x: any) => ({ data: x.a + '-12-31', valor: x[k], moeda: 'BRL' }));
+  return {
+    fiscal: FS.selo(R, F), cert: { ficha: F, tv: c.tv }, base_fundamentos: `CVM, 12 meses até ${F.ate.split('-').reverse().join('/')}`,
+    lpa: v('lpa'), vpa: v('vpa'), acoes: ok('vpa') || ok('lpa') ? B.acoes / (F.unit || 1) : null, valor_mercado: B.cap,
+    pl: v('pl'), pvp: v('pvp'), ev_ebitda: v('ev_ebitda'), roe: v('roe', .01), roic: v('roic', .01), margem_liquida: v('margem_liquida', .01), margem_ebitda: v('margem_ebitda', .01), div_liq_ebitda: v('div_liq_ebitda'),
+    dy: v('dividend_yield', .01), payout: v('payout', .01), dividendos_12m: F.prov12 != null && ok('dividend_yield') ? F.prov12 : null, dividendos_12m_base: F.prov12 != null ? 'B3, pela data com' : null,
+    divida_total: F.fin ? null : F.div, caixa: F.fin ? null : F.cx, fco: F.fin ? null : F.fco, fcl: F.fin || !ok('fcf_yield') ? null : B.fcl, lucro_12m: F.luc, dl_ficha: B.dl,
+    moeda_balanco: 'BRL', moeda_serie: 'BRL', cvm_divergencia: null, lucro_mediana: FS.medianaAnos(F, 'luc'), fcl_mediana: FS.medianaAnos(F, 'fcl'),
+    trimestral: { totalRevenue: serie('rec'), netIncome: serie('luc') }, anual: { totalRevenue: anual('rec'), netIncome: anual('luc'), freeCashFlow: anual('fcl') },
+  };
 }
 export function aplicarFoto(f: Ficha, q: any): Ficha {
   if (!f || !q || !(f.preco > 0) || Math.abs(q.px / f.preco - 1) > 0.2) return f;
@@ -132,7 +159,8 @@ export function aplicarFoto(f: Ficha, q: any): Ficha {
     if (F.roe != null && F.roe < 0) fu.pl = null; // prejuízo não tem P/L
     fu.base_fundamentos = 'Rankings do app' + (F.base ? ' · ' + F.base.split('-').reverse().join('/') : ''); fu.setor_med = F.med;
   }
-  return { ...f, preco: q.px, hora: q.em, preco_fonte: q.fonte, variacao_dia: q.d1 ?? f.variacao_dia, valor_mercado: x(f.valor_mercado, k), pl: x(f.pl, k), pvp: x(f.pvp, k), dy, ...(q.dy != null || q.prov12 != null ? div : {}), ...(q.fin != null ? { financeiro: q.fin } : {}), ...(q.setor ? { setor_app: q.setor } : {}), ...fu };
+  const cert = certificada(q); if (cert) for (const k of Object.keys(fu)) if (k in cert) delete fu[k];
+  return { ...f, preco: q.px, hora: q.em, preco_fonte: q.fonte, variacao_dia: q.d1 ?? f.variacao_dia, valor_mercado: x(f.valor_mercado, k), pl: x(f.pl, k), pvp: x(f.pvp, k), dy, ...(q.dy != null || q.prov12 != null ? div : {}), ...(q.fin != null ? { financeiro: q.fin } : {}), ...(q.setor ? { setor_app: q.setor } : {}), ...fu, ...(cert || {}) };
 }
 
 /** Ficha completa de um ativo: cotação, perfil, múltiplos, balanços trimestrais/anuais, proventos e ETF. */

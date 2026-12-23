@@ -64,7 +64,7 @@ async function gerarMensagem(tipo) {
     const rowsUS = Array.isArray(us?.universe_rows) ? us.universe_rows : [];
     const rowsFii = Array.isArray(fiis?.rows) ? fiis.rows : [];
     if (rowsBR.length) {
-      teses.syncMesaQuant(rowsBR, { market: 'BR', fiis: rowsFii, ntnb: fiis?.ntnb_ref || 6.8, us: rowsUS });
+      teses.syncMesaQuant(rowsBR, { market: 'BR', fiis: rowsFii, ntnb: fiis?.ntnb_ref ?? null, us: rowsUS });
     }
     const rel = teses.gerarRelatorioPeriodo(tipo);
     return { titulo: `Boletim ${tipo === 'mensal' ? 'Mensal' : 'Semanal'} · Mesa Quant`, texto: rel.texto };

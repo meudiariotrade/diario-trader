@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {withApp}=require('./helpers/app.cjs');
-test('Dossiê Técnico Top 10: 42 páginas, 30 gráficos Canvas reais com médias, Fibo e ZigZag',{timeout:200000},async()=>withApp(async(browser,base)=>{
+test('Dossiê Técnico Top 10: 43 páginas, 30 gráficos Canvas reais com médias, Fibo e ZigZag',{timeout:200000},async()=>withApp(async(browser,base)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await page.goto(base+'/?demo=1');
  await page.locator('#splash').waitFor({state:'hidden'});
@@ -36,7 +36,7 @@ test('Dossiê Técnico Top 10: 42 páginas, 30 gráficos Canvas reais com média
   return {pages:pdf.pages,bytes:pdf.blob.size,header:await pdf.blob.slice(0,8).text(),name:pdf.name,reject};
  });
  assert.match(result.reject,/exatamente 10/);
- assert.equal(result.pages,42,'capa + 10 fichas + 30 páginas gráficas + metodologia');
+ assert.equal(result.pages,43,'capa + 10 fichas + 30 páginas gráficas + metodologia + origem dos dados (v1699)');
  assert.ok(result.bytes>90000,'PDF com 30 imagens Canvas deve conter conteúdo real');
  assert.match(result.header,/%PDF-/);
  assert.match(result.name,/Dossie-Tecnico-Brasil/);

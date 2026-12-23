@@ -6,6 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+const Taxas = createRequire(import.meta.url)('../src/shared/taxas-registro-v1699.js');
 
 const FILE_PATH = path.resolve('dados-publicos/valuation-crises-b3.json');
 const MACRO_FISCAL_PATH = path.resolve('dados-publicos/macro-fiscal.json');
@@ -51,7 +53,7 @@ export function computeHistoricalAffinity(crises, cur) {
     .filter((c) => c.era === 'pos2003')
     .map((c) => {
       const dPl = Math.abs((c.pl_ex || 8.5) - cur.pl_ex) / 3.0;
-      const dSelic = Math.abs((c.selic || 13.75) - cur.selic) / 10.0;
+      const dSelic = Math.abs((c.selic ?? cur.selic) - cur.selic) / 10.0;
       const dist = Math.sqrt(dPl * dPl * 0.65 + dSelic * dSelic * 0.35);
       const afinidade = Math.max(10, Math.min(99, Math.round((1 - Math.min(1, dist)) * 100)));
       return {
@@ -77,9 +79,10 @@ export async function run({ offline = false } = {}) {
 
   const liveIbov = offline ? null : await fetchLiveIbov();
   const ibov = liveIbov || lastPt.ibov || base.ibov;
-  const selicRaw = Number(macroFiscal?.selic_meta?.valor ?? macroFiscal?.selic?.valor);
-  const selic = Number.isFinite(selicRaw) && selicRaw > 0 ? selicRaw : (lastPt.selic ?? base.selic);
-  const ntnb = lastPt.ntnb ?? base.ntnb_real;
+  // v1699: as duas taxas saem do registro. A Selic era lida de um caminho que não existe e a NTN-B repetia o último ponto.
+  const taxas = Taxas.ler({ macroFiscal, ntnb: readJsonSafe(path.resolve('dados-publicos/ntnb-tesouro.json')) });
+  const selic = taxas.selic.v ?? lastPt.selic ?? base.selic;
+  const ntnb = taxas.ntnb.v ?? lastPt.ntnb ?? base.ntnb_real;
 
   const factor = ibov / base.ibov;
   const plCheio = round2(base.pl_cheio_1y * factor);

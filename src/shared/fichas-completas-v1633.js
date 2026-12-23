@@ -105,6 +105,7 @@
   /** Proventos da classe do ticker (B3). preco: para o DY dos últimos 12 meses. */
   function proventosBr(tk) {
     const e = empresaBr(tk); if (!e?.prov) return [];
+    if (w.DiarioFiscal?.proventosDoCodigo) return w.DiarioFiscal.proventosDoCodigo(e.prov, String(tk).toUpperCase()); // v1699: a mesma regra da ficha certificada
     const c = cls(tk);
     const daClasse = e.prov.filter((p) => !p.cl || p.cl === c);
     return daClasse.length ? daClasse : (c === '11' ? [] : e.prov.filter((p) => !p.cl));

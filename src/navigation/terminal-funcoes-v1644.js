@@ -383,29 +383,26 @@
     return (lo + hi) / 2 * 100;
   }
   // v1648: Selic na ordem que o resto do Terminal usa: /v1/juros ao vivo (selic.v), depois a meta do Banco Central
-  // em macro-fiscal.json; os 14,25% fixos só entram quando nenhuma das duas carregou, e aí a tela avisa.
+  // em macro-fiscal.json. v1699: sem nenhuma das duas, a taxa fica vazia e a tela avisa.
   function selicInfo(api) {
     const ok = (v) => { const n = api.num(v); return n != null && n > 0 && n < 60 ? n : null; };
-    // v1652: Selic única do app (DiarioDados.macro.selic(): /v1/juros → macro-fiscal.json); sem ela, a reserva única
-    // DiarioDados.macro.valor('selic') no lugar dos 14,25% fixos. HVT (juro do Black-Scholes) e WPE leem daqui.
+    // v1652: Selic única do app (DiarioDados.macro.selic(), do registro de taxas). HVT (juro do Black-Scholes) e WPE leem daqui.
     const D = root.DiarioDados;
     if (D?.macro?.selic) {
       let s = null;
       try { s = D.macro.selic(); } catch { s = null; }
       if (s && ok(s.v) != null) return { v: ok(s.v), fonte: s.fonte || 'Banco Central', reserva: false };
-      const r = api.num(D.macro.valor ? D.macro.valor('selic') : null);
-      if (r != null) return { v: r, fonte: 'valor de reserva (sem a Selic carregada)', reserva: true };
     }
     const j = api.state.cache.juros, mf = api.state.cache.macroFiscal;
     const vivo = ok(j?.selic?.v ?? j?.selic?.valor ?? (typeof j?.selic === 'number' ? j.selic : null));
     if (vivo != null) return { v: vivo, fonte: 'juros ao vivo', reserva: false };
     const meta = ok(mf?.brasil?.selic_meta?.valor);
     if (meta != null) return { v: meta, fonte: 'meta do Banco Central', reserva: false };
-    return { v: 14.25, fonte: 'valor de reserva (sem a Selic carregada)', reserva: true };
+    return { v: null, fonte: 'a Selic ainda não chegou do Banco Central', reserva: true };
   }
   const selic = (api) => selicInfo(api).v;
   function superficie(api, d) {
-    if (!d || !Array.isArray(d.series) || !(api.num(d.spot) > 0)) return null;
+    if (!d || !Array.isArray(d.series) || !(api.num(d.spot) > 0) || selic(api) == null) return null; // v1699: sem a Selic oficial, sem volatilidade implícita
     const S = api.num(d.spot), r = Math.log(1 + selic(api) / 100);
     const base = Date.parse((d.data || api.hojeIso()) + 'T17:00:00-03:00');
     const pts = [];
@@ -476,7 +473,7 @@
       return tela(api, {
         titulo: `HVT · Volatilidade · ${E(sym.disp)}`, badge: sup ? `à vista ${fmtN(sup.S, 2)} · opções de ${E(dCurta(api, sup.data))}` : E(sym.nome || ''),
         barras: menuAtivo(api, 'HVT'), corpo: rows.length ? corpo : vazio(api, cd ? 'Sem velas para calcular.' : 'Carregando as velas…'),
-        nota: `Histórica = desvio dos retornos diários (log) × √252. ${ehBR(api, tk) ? (opc ? `Implícita por Black-Scholes no último preço de cada opção (B3, COTAHIST), Selic de ${fmtN(selic(api), 2)}% como juro (${E(selicInfo(api).fonte)}${selicInfo(api).reserva ? '; confira a IV' : ''}); opção com pouco negócio pode ter preço velho.` : `${E(tk)} não tem opções líquidas na base da B3.`) : 'Implícita só para opções da B3; para SPX, SPY, QQQ e EWZ use o GEX.'}`,
+        nota: `Histórica = desvio dos retornos diários (log) × √252. ${ehBR(api, tk) ? (opc && selic(api) == null ? 'A Selic ainda não chegou do Banco Central: a volatilidade implícita não é calculada.' : opc ? `Implícita por Black-Scholes no último preço de cada opção (B3, COTAHIST), Selic de ${fmtN(selic(api), 2)}% como juro (${E(selicInfo(api).fonte)}${selicInfo(api).reserva ? '; confira a IV' : ''}); opção com pouco negócio pode ter preço velho.` : `${E(tk)} não tem opções líquidas na base da B3.`) : 'Implícita só para opções da B3; para SPX, SPY, QQQ e EWZ use o GEX.'}`,
         lateral
       });
     }

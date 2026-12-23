@@ -31,11 +31,12 @@ async function montar({ d1 = null } = {}) {
   const app = win.DiarioTerminalProApp;
   const st = app.state;
   const agora = Math.floor(Date.now() / 1000);
+  const meio = Math.floor((agora - 3 * 3600) / DIA) * DIA + 20 * 3600; // v1699: 17h de Brasília; perto da meia-noite as velas caíam em dois dias e o teste quebrava
   // Velas diárias de 5 anos (PETR4 com volume; IBOV, SPX e USDBRL como referências) e 5 min de hoje.
   const serie = (n, base, passo, ruido, vol, fase = 0) => Array.from({ length: n }, (_, i) => { const c = base * (1 + passo * i + ruido * Math.sin(i * 0.7 + fase)); return { t: agora - (n - 1 - i) * DIA, o: c * 0.995, h: c * 1.012, l: c * 0.988, c, v: vol }; });
   const velas = { PETR4: serie(1300, 30, 0.0004, 0.03, 2e7), IBOV: serie(1300, 120000, 0.0003, 0.02, 0, 0.1), SPX: serie(1300, 5000, 0.0004, 0.015, 0, 2), USDBRL: serie(1300, 5.2, 0.0001, 0.02, 0, 4), AAPL: serie(1300, 180, 0.0004, 0.02, 5e7, 1) };
   for (const [k, rows] of Object.entries(velas)) for (const iv of ['1d', '1d5a', '1d10a']) st.cache.candles.set(k + '|' + iv, { sym: { cf: k, disp: k }, iv, all: rows, ts: Date.now() });
-  st.cache.candles.set('PETR4|5m', { sym: { cf: 'PETR4', disp: 'PETR4' }, iv: '5m', all: Array.from({ length: 80 }, (_, i) => ({ t: agora - (80 - i) * 300, o: 40, h: 40.4 + (i % 7) * 0.05, l: 39.7 + (i % 5) * 0.04, c: 40 + Math.sin(i / 6) * 0.3, v: 1000 + (i % 9) * 400 })), ts: Date.now() });
+  st.cache.candles.set('PETR4|5m', { sym: { cf: 'PETR4', disp: 'PETR4' }, iv: '5m', all: Array.from({ length: 80 }, (_, i) => ({ t: meio - (80 - i) * 300, o: 40, h: 40.4 + (i % 7) * 0.05, l: 39.7 + (i % 5) * 0.04, c: 40 + Math.sin(i / 6) * 0.3, v: 1000 + (i % 9) * 400 })), ts: Date.now() });
   const fichasBr = ler('fichas-extras-br.json');
   st.cache.fichasBr = fichasBr;
   st.cache.fundBr = ler('fundamentos-complemento-br.json');

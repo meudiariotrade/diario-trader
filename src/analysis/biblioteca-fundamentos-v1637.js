@@ -102,7 +102,7 @@ const ITENS=[
 {id:'f-earnings-yield',grupo:'valuation',nome:'Earnings yield e prêmio sobre a NTN-B',
  oque:'O lucro que a ação entrega por real investido, comparado com o juro real do Tesouro.',
  formula:['Earnings yield = 100 ÷ P/L','Prêmio = earnings yield − NTN-B real','Terminal: earnings yield do Ibovespa = 100 ÷ P/L do índice; prêmio de risco = earnings yield − NTN-B.'],
- dados:['P/L: snapshot. NTN-B: macro-fiscal.json; sem ela, juro real passado ou 7,2%.'],
+ dados:['P/L: snapshot. NTN-B: macro-fiscal.json; sem ela, juro real passado.'],
  exemplo:['P/L 8: earnings yield = 12,5%.','NTN-B 7,5%: prêmio = 5 p.p.'],
  telas:'Análises › Screener, Terminal (prêmio de risco do Ibovespa)',atencao:[]},
 {id:'f-peg',grupo:'valuation',nome:'PEG',
@@ -115,7 +115,7 @@ const ITENS=[
 {id:'f-fii-teto',grupo:'valuation',nome:'Teto dos FIIs',
  oque:'Preço-teto de um fundo imobiliário pela média de três referências.',
  formula:['Teto pelo yield = DPA ÷ yield mínimo (Papel 11%, demais 9%)','Teto pelo spread = DPA ÷ (NTN-B + spread mínimo; Papel 3,5 p.p., demais 2,5 p.p.)','Teto pelos pares = VP por cota × P/VP mediano dos pares (pelo menos 3)','Teto médio = média dos que existirem'],
- dados:['Cotação, DY e P/VP: fiis.json (Fundamentus, atualizado no GitHub Actions). DPA = cota × DY ÷ 100.','NTN-B: ntnb_ref do mesmo arquivo; reserva 6,8%.'],
+ dados:['Cotação, DY e P/VP: fiis.json (Fundamentus, atualizado no GitHub Actions). DPA = cota × DY ÷ 100.','NTN-B: Tesouro IPCA+ de 10 anos, do registro de taxas do app.'],
  exemplo:['FII de Tijolo, cota R$ 100, DY 9%: DPA R$ 9,00.','Yield: 9 ÷ 0,09 = R$ 100. Spread (NTN-B 7%): 9 ÷ 0,095 = R$ 94,74.','Pares: VP R$ 105 × 0,95 = R$ 99,75. Teto médio = R$ 98,16.'],
  telas:'Rankings › FIIs › ficha do fundo',atencao:[]},
 /* ---------------- QUALIDADE ---------------- */
