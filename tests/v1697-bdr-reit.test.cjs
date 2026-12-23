@@ -94,3 +94,12 @@ test('ganchos, e a tela em 390 px sem rolagem lateral, com busca e ordem', async
     assert.equal(pedidos, 1);
   });
 });
+
+test('BDR usa os múltiplos da ação de origem; o P/L 1.000 vezes maior da fonte não passa', async () => {
+  const C = await import('../scripts/atualizar-bdr-reit.mjs'), cols = ['name', 'description', 'close', 'average_volume_30d_calc', 'price_earnings_ttm', 'return_on_equity', 'market_cap_basic'];
+  const br = [{ d: ['NVDC34', 'NVIDIA Corporation Shs Unsponsored Brazilian Depository Receipt Repr 0.02083 Sh', 15.85, 1e7, 15850, 112, 1.9e13] }, { d: ['XYZW34', 'Sem Par Inc. Shs Unsponsored BDR', 10, 1e6, 17000, 20, 1e9] }, { d: ['BIAU39', 'iShares Gold Trust', 50, 1e6, null, null, null] }];
+  const m = C.mapaOrigem([{ d: ['NVDA', 'NVIDIA Corporation', 1e8, 3.5e12, 30, .02, 41, 90] }]);
+  const r = C.normalizarBdr(br, cols, m); assert.equal(r.length, 2);
+  assert.deepEqual([r[0].origem, r[0].pl, r[0].roe, r[0].pvp, r[0].moedaValor], ['NVDA', 41, 90, 30, 'US$']); assert.equal(r[1].pl, null); assert.equal(r[1].origem, null);
+  for (const [a, b] of [['Berkshire Hathaway Inc. B Unsponsored BDR', 'Berkshire Hathaway Inc. New'], ['JPMorgan Chase & Co. Shs Unsponsored', 'JP Morgan Chase & Co.'], ['Alphabet Inc Shs A Unsponsored', 'Alphabet Inc.']]) assert.equal(C.nomeBase(a), C.nomeBase(b));
+});

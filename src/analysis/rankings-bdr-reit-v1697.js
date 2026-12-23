@@ -114,7 +114,7 @@
     if (k === 'var' || k === 'perf1a') return '<span class="' + cor(r[k]) + '">' + sinal(r[k]) + '</span>';
     if (k === 'roe' || k === 'dy') return pct(r[k]) + (k === 'dy' && r.dy > 15 ? ' <small class="rbr-mut">conferir</small>' : '');
     if (k === 'volume') return r.volume === null ? '—' : m + curto(r.volume);
-    if (k === 'valorMercado') return curto(r.valorMercado);
+    if (k === 'valorMercado') return r.valorMercado == null ? '—' : (r.moedaValor || 'US$') + ' ' + curto(r.valorMercado);
     return fmt(r[k]);
   }
   const lista = (tipo) => est.cache[tipo] || (est.cache[tipo] = pontuar(est.dados?.[tipo] || [], tipo));
@@ -146,7 +146,7 @@
       '<p class="rbr-mut">Fonte: ' + E(est.dados.fonte || 'TradingView Scanner') + ' · coletado em ' + (Number.isFinite(quando.getTime()) ? quando.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : 'Conferir') +
       (liq ? ' · só entra quem negocia ao menos ' + (tipo === 'bdr' ? 'R$ ' : 'US$ ') + curto(liq) + ' por dia (média de 30 dias)' : '') + '.</p>' +
       '<details class="rbr-crit"><summary>Como a nota é calculada</summary><p>De 0 a 100: posição do ativo dentro do grupo em cada critério, pesada. Sem dado ou negativo vale 0 ponto. Com menos de ' + COBERTURA_MINIMA + '% do peso informado, fica sem nota.' +
-      (tipo === 'reit' ? ' A fonte não traz FFO: usamos preço ÷ fluxo de caixa operacional (12 meses). O subsetor é classificação do app; hipotecas são comparadas só entre si.' : ' A fonte não informa o código da ação de origem. O valor de mercado aparece na moeda da fonte, sem conversão.') +
+      (tipo === 'reit' ? ' A fonte não traz FFO: usamos preço ÷ fluxo de caixa operacional (12 meses). O subsetor é classificação do app; hipotecas são comparadas só entre si.' : ' Os múltiplos e o valor de mercado são os da ação de origem, achada pelo nome da empresa; sem par, aparece “—”. BDR de ETF (final 39) não entra.') +
       '</p><ul>' + CRITERIOS[tipo].map((c) => '<li>' + c.n + ': peso ' + c.peso + ' (' + (c.maior ? 'maior' : 'menor') + ' é melhor)</li>').join('') + '</ul></details>' +
       '<div class="rbr-barra"><input type="search" data-rbr-q value="' + E(est.q) + '" placeholder="Buscar ativo" aria-label="Buscar código ou empresa"><select data-rbr-ord aria-label="Ordenar por">' +
       COLS[tipo].filter(([k]) => k !== 'var').map(([k, n]) => '<option value="' + k + '"' + (est.sort[tipo] === k ? ' selected' : '') + '>Ordenar: ' + n + '</option>').join('') + '</select></div><div data-rbr-lista>' + corpoLista() + '</div>';

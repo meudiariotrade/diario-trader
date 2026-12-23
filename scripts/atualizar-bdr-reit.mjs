@@ -16,6 +16,7 @@ const OBRIGATORIAS = ['name', 'description', 'close', 'average_volume_30d_calc']
 const COMUNS = ['change', 'market_cap_basic', 'price_book_fq', 'dividends_yield_current', 'Perf.Y'];
 const COLUNAS = {
   bdr: [...OBRIGATORIAS, ...COMUNS, 'price_earnings_ttm', 'return_on_equity', 'fundamental_currency_code'],
+  origem: ['name', 'description', 'average_volume_30d_calc', 'market_cap_basic', 'price_book_fq', 'dividends_yield_current', 'price_earnings_ttm', 'return_on_equity'],
   reit: [...OBRIGATORIAS, ...COMUNS, 'cash_f_operating_activities_ttm', 'debt_to_equity', 'type', 'typespecs'],
 };
 
@@ -34,13 +35,28 @@ function base(it, d) {
   };
 }
 
-export function normalizarBdr(data, cols = COLUNAS.bdr) {
+/* O lucro por recibo da fonte é arredondado e o P/L dos BDRs sai 1.000 vezes maior (NVDC34: 15.850). Os múltiplos vêm da
+ * ação de origem, achada pelo nome da empresa. Sem par único, P/L absurdo fica vazio. */
+export function nomeBase(s) {
+  return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\s+(?:(?:un)?sponsored\b|brazilian dep|bdr\b|gdr\b|shs\b|ads\b|adr\b|american depositary).*$/, '')
+    .replace(/[.,'()]/g, ' ').replace(/\b(?:incorporated|inc|corporation|corp|company|co|ltd|limited|plc|holdings?|group|the|sa|nv|ag|se|n v|s a|class [a-c]|cl [a-c]|common stock|new)\b/g, ' ').replace(/\s-[abc]-?(?=\s|$)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/ [abc]$/, '').replace(/ /g, '');
+}
+export function mapaOrigem(data, cols = COLUNAS.origem) {
+  const m = new Map();
+  for (const it of data || []) {
+    const d = linha(it, cols), k = nomeBase(d.description); if (!k || !d.name) continue;
+    const a = m.get(k); if (!a || (num(d.average_volume_30d_calc) || 0) > (num(a.average_volume_30d_calc) || 0)) m.set(k, d); // duas classes: a mais negociada
+  }
+  return m;
+}
+export function normalizarBdr(data, cols = COLUNAS.bdr, origens = new Map()) {
   const out = [];
   for (const it of data || []) {
     const d = linha(it, cols), b = base(it, d);
-    if (!/^[A-Z0-9]{4}3[1-9]$/.test(b.tk) || !(b.preco > 0) || !(b.volume >= LIQUIDEZ.bdr)) continue;
-    // A fonte não informa o código da ação de origem: fica null, sem adivinhar.
-    out.push({ ...b, origem: null, pl: r2(d.price_earnings_ttm), roe: r2(d.return_on_equity), moeda: d.fundamental_currency_code || null });
+    if (!/^[A-Z0-9]{4}3[1-5]$/.test(b.tk) /* final 39 é BDR de ETF: sem balanço, não entra na nota */ || !(b.preco > 0) || !(b.volume >= LIQUIDEZ.bdr)) continue;
+    const o = origens.get(nomeBase(b.empresa)), pl = num(d.price_earnings_ttm), roe = num(d.return_on_equity);
+    if (o) out.push({ ...b, valorMercado: num(o.market_cap_basic) === null ? null : Math.round(o.market_cap_basic), moedaValor: 'US$', pvp: r2(o.price_book_fq), dy: r2(o.dividends_yield_current), origem: o.name, pl: r2(o.price_earnings_ttm), roe: r2(o.return_on_equity), moeda: 'USD' });
+    else out.push({ ...b, moedaValor: 'R$', origem: null, pl: pl !== null && pl >= 1 && pl <= 300 ? r2(pl) : null, roe: r2(roe), moeda: d.fundamental_currency_code || null });
   }
   return out;
 }
@@ -71,19 +87,19 @@ export function validar(novo, anterior) {
 }
 
 /* Coluna opcional que o scanner não conhece é retirada (vira "—" na tela); as obrigatórias derrubam a coleta. */
-export async function escanear(mercado, filtro, colunas, buscar = fetch) {
+export async function escanear(mercado, filtro, colunas, buscar = fetch, limite = 2000) {
   let cols = [...colunas];
   for (let tentativa = 0; tentativa < 6; tentativa++) {
     const r = await buscar(`https://scanner.tradingview.com/${mercado}/scan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'User-Agent': UA, Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' },
-      body: JSON.stringify({ filter: filtro, columns: cols, sort: { sortBy: 'average_volume_30d_calc', sortOrder: 'desc' }, range: [0, 2000] }),
+      body: JSON.stringify({ filter: filtro, columns: cols, sort: { sortBy: 'average_volume_30d_calc', sortOrder: 'desc' }, range: [0, limite] }),
       signal: AbortSignal.timeout(30000),
     });
     if (r.ok) {
       const j = await r.json();
       if (!Array.isArray(j?.data)) throw new Error(`TradingView ${mercado}: resposta sem dados`);
-      if (num(j.totalCount) > j.data.length && j.data.length < 2000) throw new Error(`TradingView ${mercado}: veio ${j.data.length} de ${j.totalCount}`);
+      if (num(j.totalCount) > j.data.length && j.data.length < limite) throw new Error(`TradingView ${mercado}: veio ${j.data.length} de ${j.totalCount}`);
       return { data: j.data, cols };
     }
     const txt = await r.text().catch(() => '');
@@ -101,22 +117,25 @@ export async function escanear(mercado, filtro, colunas, buscar = fetch) {
 export async function coletar({ buscar = fetch, saida = OUT } = {}) {
   let anterior = null;
   try { anterior = JSON.parse(fs.readFileSync(saida, 'utf8')); } catch {}
-  const [b, r] = await Promise.all([
+  const [b, r, us] = await Promise.all([
     escanear('brazil', [{ left: 'type', operation: 'equal', right: 'dr' }], COLUNAS.bdr, buscar),
     escanear('america', [
       { left: 'industry', operation: 'equal', right: 'Real Estate Investment Trusts' },
       { left: 'exchange', operation: 'in_range', right: ['NYSE', 'NASDAQ', 'AMEX'] },
     ], COLUNAS.reit, buscar),
+    escanear('america', [{ left: 'market_cap_basic', operation: 'greater', right: 1e9 }, { left: 'type', operation: 'in_range', right: ['stock', 'dr'] }, { left: 'exchange', operation: 'in_range', right: ['NYSE', 'NASDAQ', 'AMEX'] }], COLUNAS.origem, buscar, 4000)
+      .catch((e) => { console.warn('Origem dos BDRs indisponível:', e.message); return null; }),
   ]);
+  const origens = us ? mapaOrigem(us.data, us.cols) : new Map();
   const novo = {
     versao: 1, atualizado_em: new Date().toISOString(), fonte: 'TradingView Scanner', liquidez_minima: LIQUIDEZ,
-    bdr: normalizarBdr(b.data, b.cols), reit: normalizarReit(r.data, r.cols),
+    bdr: normalizarBdr(b.data, b.cols, origens), reit: normalizarReit(r.data, r.cols),
   };
   validar(novo, anterior);
   fs.mkdirSync(path.dirname(saida), { recursive: true });
   fs.writeFileSync(saida + '.tmp', JSON.stringify(novo));
   fs.renameSync(saida + '.tmp', saida);
-  console.log(`bdr-reit.json: ${novo.bdr.length} BDRs, ${novo.reit.length} REITs`);
+  console.log(`bdr-reit.json: ${novo.bdr.length} BDRs (${novo.bdr.filter((x) => x.origem).length} com a ação de origem), ${novo.reit.length} REITs`);
   return novo;
 }
 
