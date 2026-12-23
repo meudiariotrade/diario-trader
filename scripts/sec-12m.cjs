@@ -35,7 +35,7 @@ const S = {
   plm: ['MinorityInterest'], plr: ['RedeemableNoncontrollingInterestEquityCarryingAmount', 'RedeemableNoncontrollingInterestEquityCommonCarryingAmount'],
   prefv: ['PreferredStockValue', 'PreferredStockValueOutstanding'],
   cx: ['CashAndCashEquivalentsAtCarryingValue', 'Cash', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'], cxst: ['CashCashEquivalentsAndShortTermInvestments'],
-  apl: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'AvailableForSaleSecuritiesCurrent'],
+  apl: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'DebtSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'AvailableForSaleSecuritiesCurrent'],
 };
 const DIV = {
   tot: ['DebtLongtermAndShorttermCombinedAmount', 'DebtAndCapitalLeaseObligations'],
