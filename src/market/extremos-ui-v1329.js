@@ -2137,10 +2137,10 @@
         </div>
         <p class="sm mut" style="margin:8px 0 0">Zero Supabase: liquidez via FRED/BCB (<code>macro-fiscal.json</code>) + preços ao vivo (Profit, TradingView, Finnhub e Binance).</p>
       </section>
-      ${w.DiarioCicloPringUI?.html?.() || ''}`; // v1693: ciclo em 6 estágios com quatro verificações
+      ${w.DiarioCicloPringUI?.html?.() || ''}`; // v1694: representação canônica única do ciclo em 6 estágios
   }
 
-  /* ---------- v1676: Curva de Estágio da Economia (Estágios 1–6 · Modelo de Pring) ---------- */
+  /* ---------- v1676/v1694: Gerador PNG do card Cadeia Macro (a curva na tela é unificada em DiarioCicloPringUI) ---------- */
   function gerarCardCadeiaMacroPng(D, cm) {
     const W = 1080, H = 1350;
     const cv = d.createElement('canvas'); cv.width = W; cv.height = H;
