@@ -271,7 +271,7 @@ export async function radioAureaV1406(request,env){
  // v1425 (auditoria 360): generate() em modo JSON só aceita {"resultado":{...}}. O contrato antigo
  // ({manchete,roteiro} no topo) era recusado por todos os provedores e a Rádio nunca usava a IA.
  const ini=Date.now();
- const gerar=p=>generate(env,p,'radio',radioResultadoValidoV1425,{sistemaMotor,json:true});
+ const gerar=prompt=>generate(env,prompt,'radio',radioResultadoValidoV1425,{sistemaMotor,json:true});
  const lerSaida=o=>{try{let x=JSON.parse(String(o?.text||'').replace(/^```json\s*/i,'').replace(/```$/,'').trim());if(x&&typeof x.resultado==='object'&&x.resultado)x=x.resultado;return x}catch{return null}};
  let output=await gerar(prompt);
  if(output.error)return respond({erro:'Não foi possível gerar a transmissão da Rádio agora.'},503);
