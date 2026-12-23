@@ -38,10 +38,13 @@
   return {selic,ipca,juroReal:ntnb??jr,central:true};
  }
  const weights={
-  BR:[{id:'qualidade',name:'Qualidade',weight:30,fields:['roe','roic']},
-      {id:'valuation',name:'Valuation',weight:30,fields:['pl','ev_ebitda','fcf_yield']},
-      {id:'dividendos',name:'Dividendos',weight:25,fields:['dividend_yield','payout_implicito']},
-      {id:'momentum',name:'Momentum',weight:15,fields:['momentum_12_1']}],
+  /* v1704 — seis pilares de peso igual. Peso igual de propósito: nenhum foi escolhido para agradar o teste (scripts/backtest-nota-carteira.mjs). */
+  BR:[{id:'qualidade',name:'Qualidade',weight:17,fields:['roe','roic','margem_liquida']},
+      {id:'valuation',name:'Valuation',weight:17,fields:['pl','ev_ebitda']},
+      {id:'caixa',name:'Caixa',weight:17,opcional:true,fields:['conversao_caixa']},
+      {id:'estabilidade',name:'Estabilidade',weight:17,opcional:true,fields:['volatilidade_12m']},
+      {id:'dividendos',name:'Dividendos',weight:16,fields:['dividend_yield']},
+      {id:'momentum',name:'Momentum',weight:16,fields:['momentum_12_1']}],
   US:[{id:'qualidade',name:'Crescimento e qualidade',weight:30,fields:['roic','roe','fcf_margin','eps_growth_yoy','revenue_growth_yoy']},
       {id:'valuation',name:'Valuation',weight:30,fields:['forward_pe','peg_ratio','ev_fcf']},
       {id:'momentum',name:'Momentum e tendência',weight:25,fields:['momentum_12_1','dist_mm200_pct']},
@@ -61,10 +64,11 @@
   return /(?:\bbanc(?:o|os|orp)?\b|\bunibanco\b|\bitau\b|\bbradesco\b|\bsantander\b|\bbtg\s+pactual\b|\bbanrisul\b|\bporto\s+seguro\b|\bcaixa\s+seguridade\b|\bbb\s+seguridade\b|\birb\b|\bsulamerica\b|\bbank(?:ing|s)?\b|\bsegur(?:o|os|adora|adoras|idade)?\b|\bresseguros?\b|\binsur(?:ance|er|ers)?\b|\bfinancial\s+holdings?\b|\bholdings?\s+financeiras?\b|\bbco\b|\bjpmorgan\b|\bmorgan\s+stanley\b|\bgoldman\s+sachs\b|\bwells\s+fargo\b|\bcitigroup\b|\bcapital\s+one\b|\bpnc\s+financial\b|\bchubb\b|\bprogressive\s+corporation\b|\ballstate\s+corporation\b|\btravelers\s+companies\b)/i.test(detail);
  }
  const financeWeights={
-  BR:[{id:'qualidade',name:'Qualidade financeira',weight:30,fields:['roe']},
-      {id:'valuation',name:'Valuation financeiro',weight:30,fields:['pl','pvp']},
-      {id:'dividendos',name:'Dividendos',weight:25,fields:['dividend_yield','payout_implicito']},
-      {id:'momentum',name:'Momentum',weight:15,fields:['momentum_12_1']}],
+  BR:[{id:'qualidade',name:'Qualidade financeira',weight:20,fields:['roe']},
+      {id:'valuation',name:'Valuation financeiro',weight:20,fields:['pl','pvp']},
+      {id:'estabilidade',name:'Estabilidade',weight:20,opcional:true,fields:['volatilidade_12m']},
+      {id:'dividendos',name:'Dividendos',weight:20,fields:['dividend_yield']},
+      {id:'momentum',name:'Momentum',weight:20,fields:['momentum_12_1']}],
   US:[{id:'qualidade',name:'Qualidade financeira',weight:30,fields:['roe']},
       {id:'valuation',name:'Valuation financeiro',weight:30,fields:['forward_pe','pvp']},
       {id:'momentum',name:'Momentum e tendência',weight:25,fields:['momentum_12_1','dist_mm200_pct']},
@@ -81,6 +85,9 @@
   dividend_yield:['Dividend Yield','%', 'Dividendo histórico; não garante pagamento futuro'],
   payout_implicito:['Payout','%', 'Parcela estimada do lucro distribuída'],
   momentum_12_1:['Momentum 12-1','%', 'Retorno de 12 meses excluindo o mês mais recente'],
+  margem_liquida:['Margem líquida','%','Lucro do controlador sobre a receita, 12 meses'],
+  conversao_caixa:['Caixa ÷ lucro','x','Quanto do lucro virou caixa nas operações; empresa com prejuízo recebe zero'],
+  volatilidade_12m:['Oscilação 12 meses','%','Quanto o preço balança por ano; quanto menor, mais estável'],
   dist_mm200_pct:['Distância MM200','%','Variação do preço em relação à média móvel de 200 sessões'],
   revenue_growth_yoy:['Crescimento de receita','%','Variação de receita anual'],
   eps_growth_yoy:['Crescimento EPS','%', 'Variação anual de lucro por ação'],
@@ -110,13 +117,14 @@
   return val.scoreActive?base*.8+val.scoreValuation*.2:base;
  }
  function item(m,row){
+  const perde=value(row,'roe')!==null&&value(row,'roe')<0,plBR=()=>perde&&value(row,'pl')===null?0:scale(value(row,'pl'),4,30,true),estavel=()=>value(row,'volatilidade_12m')===null?null:100-scale(value(row,'volatilidade_12m'),18,70);
   const v=k=>value(row,k);
   if(financialSubtype(row)){
    if(m==='BR')return [
-    scale(v('roe'),5,25),
-    blendValuationBR(avg([scale(v('pl'),5,25,true),scale(v('pvp'),.6,3,true)]),row),
-    avg([scale(v('dividend_yield'),0,12),
-      v('payout_implicito')===null?null:(v('payout_implicito')>=20&&v('payout_implicito')<=80?90:25)]),
+    scale(v('roe'),0,30),
+    blendValuationBR(avg([plBR(),scale(v('pvp'),.6,3,true)]),row),
+    estavel(),
+    scale(v('dividend_yield'),0,10),
     scale(v('momentum_12_1'),-30,50)
    ];
    return [
@@ -128,9 +136,11 @@
    ];
   }
   if(m==='BR')return [
-   avg([scale(v('roe'),5,25),scale(v('roic'),5,22)]),
-   blendValuationBR(avg([scale(v('pl'),5,25,true),scale(v('ev_ebitda'),4,18,true),scale(v('fcf_yield'),0,12)]),row),
-   avg([scale(v('dividend_yield'),0,12),v('payout_implicito')===null?null:(v('payout_implicito')>=20&&v('payout_implicito')<=80?90:25)]),
+   avg([scale(v('roe'),0,30),scale(v('roic'),0,25),scale(v('margem_liquida'),0,25)]),
+   blendValuationBR(avg([plBR(),scale(v('ev_ebitda'),3,18,true)]),row),
+   perde?0:scale(v('conversao_caixa'),.2,1.5),
+   estavel(),
+   scale(v('dividend_yield'),0,10),
    scale(v('momentum_12_1'),-30,50)
   ];
   return [
@@ -281,18 +291,21 @@
 
  function diagnostics(market,row,now=Date.now(),medians=null){
   const m=market==='US'?'US':'BR',groups=groupsFor(m,row),vs=item(m,row),all=allRequired(m,row);
-  const parts=groups.map((g,i)=>({id:g.id,name:g.name,weight:g.weight,score:vs[i]===null?null:Math.round(vs[i]*10)/10,
-    points:vs[i]===null?null:Math.round(vs[i]*g.weight/100*100)/100,
-    covered:g.fields.filter(k=>value(row,k)!==null).length,total:g.fields.length,
-    missing:g.fields.filter(k=>value(row,k)===null).map(k=>defs[k]?.[0]||k),
+  const perde=m==='BR'&&value(row,'roe')!==null&&value(row,'roe')<0,tem=k=>value(row,k)!==null||perde&&(k==='pl'||k==='conversao_caixa'); // prejuízo: P/L e Caixa valem zero, não são falta de dado
+  /* v1704: sem Caixa ou Estabilidade, os outros pilares dividem o peso; o peso mostrado é o que valeu na conta. */
+  const nota=vs.every((x,i)=>x!==null||groups[i].opcional),peso=groups.reduce((t,g,i)=>t+(vs[i]===null?0:g.weight),0),pesoDe=(g,i)=>!nota||vs[i]===null||peso===100?g.weight:Math.round(g.weight/peso*1000)/10;
+  const parts=groups.map((g,i)=>({id:g.id,name:g.name,weight:pesoDe(g,i),score:vs[i]===null?null:Math.round(vs[i]*10)/10,
+    points:vs[i]===null?null:Math.round(vs[i]*(nota?g.weight/peso:g.weight/100)*100)/100,
+    covered:g.fields.filter(tem).length,total:g.fields.length,
+    missing:g.fields.filter(k=>!tem(k)).map(k=>defs[k]?.[0]||k),
     metrics:g.fields.map(k=>({key:k,label:defs[k]?.[0]||k,unit:defs[k]?.[1]||'',number:value(row,k),note:defs[k]?.[2]||''}))}));
-  const model=vs.every(x=>x!==null)?Math.round(vs.reduce((total,x,i)=>total+x*groups[i].weight/100,0)*100)/100:null;
+  const model=nota?Math.round(vs.reduce((total,x,i)=>x===null?total:total+x*groups[i].weight/peso,0)*100)/100:null;
   const key=m==='BR'?'score_quant_br':'score_quant_us',official=value(row,key);
-  const eligible=all.filter(k=>value(row,k)!==null).length;
+  const eligible=all.filter(tem).length;
   const coverage=all.length?Math.round(eligible/all.length*100):0;
   const diff=official!==null&&model!==null?Math.abs(official-model):null;
   const oldFund=age(row?.sec_facts_at||row?.fundamentais_em,now);
-  const version=m==='BR'&&vs[1]!==null&&valuationBR(row).scoreActive?(financialSubtype(row)?'v2.2-fin-val':'v2.2-val'):financialSubtype(row)?(m==='BR'?'v2.1-fin':'us_v2.1-fin'):(m==='BR'?'v2.0':'us_v2.0');const expected=String(row?.score_model_version||'legado');
+  const version=m==='BR'&&vs[1]!==null&&valuationBR(row).scoreActive?(financialSubtype(row)?'v3.0-fin-val':'v3.0-val'):financialSubtype(row)?(m==='BR'?'v3.0-fin':'us_v2.1-fin'):(m==='BR'?'v3.0':'us_v2.0');const expected=String(row?.score_model_version||'legado');
   const competence=row?.data_competencia_balanco||null;
   const oldTech=age(row?.tecnicos_em,now);
   const concerns=[],supports=[];

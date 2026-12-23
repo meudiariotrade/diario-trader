@@ -6,7 +6,7 @@
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioCarteirasModelo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const REGRAS_VERSAO = 'C1703.1', N_ACOES = 10, POR_SETOR = 3, FOLGA = 20;
+  const REGRAS_VERSAO = 'C1704.1', N_ACOES = 10, POR_SETOR = 3, FOLGA = 20;
   const num = (x) => (x === null || x === undefined || x === '' || typeof x === 'boolean' || !Number.isFinite(Number(x)) ? null : Number(x));
   const LIQ = { BR: 5e6, US: 2e7 };
   /** Campos com um nome só nos dois mercados. */

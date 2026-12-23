@@ -190,8 +190,11 @@ const ateDe=row=>row?.fiscal?.ate||null;
 function coberturaNota(study){const G=study?.parts||[];return {validas:G.reduce((t,g)=>t+g.covered,0),previstas:G.reduce((t,g)=>t+g.total,0),grupos:Object.fromEntries(G.map(g=>[g.id,{validas:g.covered,previstas:g.total}]))}}
 const deMetricas=g=>g.covered+' de '+g.total+(g.total===1?' métrica':' métricas');
 /* Por que a métrica ficou de fora, com as palavras do Fiscal. */
-function foraDaMedia(row,g){const st=row?.fiscal?.st||{},mot=row?.fiscal?.mot||{},K={payout_implicito:'payout'};
- return g.metrics.filter(x=>x.number==null).map(x=>{const k=K[x.key]||x.key;return x.label+(st[k]==='na'?' não se aplica ('+String(mot[k]||'').replace(/^./,c=>c.toLowerCase())+')':' sem dado')})}
+/* v1704: no Brasil, prejuízo zera P/L e Caixa ÷ lucro na nota. */
+const valeZero=(row,x)=>x.number==null&&!ehUS(row)&&row?.roe!=null&&Number(row.roe)<0&&(x.key==='pl'||x.key==='conversao_caixa');
+const zerados=(row,g)=>g.metrics.filter(x=>valeZero(row,x)).map(x=>x.label);
+function foraDaMedia(row,g){const st=row?.fiscal?.st||{},mot=row?.fiscal?.mot||{},K={payout_implicito:'payout',conversao_caixa:'conversao'};
+ return g.metrics.filter(x=>x.number==null&&!valeZero(row,x)).map(x=>{const k=K[x.key]||x.key;return x.label+(st[k]==='na'?' não se aplica ('+String(mot[k]||'').replace(/^./,c=>c.toLowerCase())+')':' sem dado')})}
 function ajustarEstudo(row,study){
  const por=new Map((study?.parts||[]).map(g=>[g.name,g]));
  return {...study,positives:(study.positives||[]).map(p=>{const g=por.get(String(p).split(':')[0]);return g&&/ pontos\.$/.test(p)?p.replace(/\.$/,', com '+deMetricas(g)+(g.total===1?' válida.':' válidas.')):p})};
@@ -714,9 +717,10 @@ function individual(L,m,row,st,i,total,opts={}){
  {const y0=L.y;L.rectangle(L.M,y0,L.CW,58,L.C.panel);L.wrap(st.profile||st.interpretation,L.M+12,y0+11,L.CW-24,{size:9,leading:13,maxLines:3});L.y=y0+76}
  L.write('POR QUE A EMPRESA RECEBEU ESTA PONTUAÇÃO',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=24;
  st.parts.forEach(g=>{
-  L.bar(g.name+'  ('+g.weight+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
+  L.bar(g.name+'  ('+num(g.weight,g.weight%1?1:0)+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
   const metrics=g.metrics.filter(x=>x.number!=null).map(x=>x.label+': '+num(x.number,1)+(x.unit==='%'?'%':x.unit==='x'?'x':''));
   if(g.id==='dividendos'&&row.fiscal&&Number(row.dividend_yield)===0){const c=caixaDe(row);if(c?.dvd>0)metrics.push('sem data com em 12 meses, mas pagou '+reais(c.dvd,moedaDe(row))+' declarados antes')}
+  const zr=zerados(row,g);if(zr.length)metrics.push(zr.join(' e ')+': vale zero (prejuízo em 12 meses)');
   if(!metrics.length){L.write('Não há dados suficientes para este critério.',L.M+3,L.y,{size:8,color:L.C.red});L.y+=17}
   else{L.y=L.wrap(metrics.join('   •   '),L.M+3,L.y,L.CW-6,{size:8,color:L.C.muted,leading:11,maxLines:2})+12;
    const f=foraDaMedia(row,g);if(f.length)L.y=L.wrap('Fora da média, sem virar zero: '+f.join('; ')+'.'+(g.points>=g.weight-.05?' '+num(g.points/10,1)+' de '+num(g.weight/10,g.weight%10?1:0)+' é a nota das métricas válidas, não cobertura completa.':''),L.M+3,L.y-6,L.CW-6,{size:7.6,color:L.C.red,leading:10.5,maxLines:2})+10}
@@ -754,7 +758,7 @@ function methodology(L,m,opts={}){
   L.y=L.wrap(opts.method||'Notas conferidas. Liquidez, datas e qualidade de indicadores verificadas.',L.M,L.y,L.CW,{size:8.6,leading:12})+15;
  }
  for(const p of [
-  'Cada métrica disponível é normalizada numa escala interna de 0 a 100. Dentro de cada grupo, o modelo usa a média das métricas presentes: a que não se aplica (P/L com prejuízo) sai da média, e a página da empresa mostra quantas das previstas entraram. A contribuição do grupo é essa média multiplicada pelo peso da categoria; o score total é a soma das quatro contribuições.',
+  'Cada métrica disponível é normalizada numa escala interna de 0 a 100. Dentro de cada grupo, o modelo usa a média das métricas presentes: a que não se aplica sai da média, '+(m==='BR'?'prejuízo em 12 meses vale zero em P/L e em Caixa, ':'')+'e a página da empresa mostra quantas das previstas entraram. A contribuição do grupo é essa média multiplicada pelo peso da categoria; o score total é a soma das contribuições.',
   'A validação de fórmula exige consistência da pontuação salva com o cálculo, cobertura adequada e datas recentes; não substitui uma auditoria independente das fontes. Valores ausentes nunca são substituídos por números inventados; se faltar uma categoria inteira, não se deve interpretar o resultado como score completo.',
   'A comparação entre setores requer cuidado: bancos, seguradoras, empresas cíclicas e negócios sem lucro podem não ser adequadamente representados por todos os múltiplos. As notas são um filtro, não um valuation ou preço-alvo.',
   'Para discutir se compensa comprar, verificar as demonstrações e notas, eventos extraordinários, concorrentes do mesmo setor, governança, dívida, valuation, preço atual, liquidez, cenário e tolerância pessoal ao risco.',
