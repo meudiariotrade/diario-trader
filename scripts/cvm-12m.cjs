@@ -41,12 +41,14 @@ function ultimosDocs(indice, saida = new Map(), form = 'ITR', arquivo = '') {
 const doDoc = (r, docs, arquivo) => { const d = docs.get(cnpj(r.CNPJ_CIA)); return d && d.arquivo === arquivo && r.DT_REFER === d.ref && Number(r.VERSAO) === d.versao ? d : null; };
 
 /* Mudou a leitura do balanço? Suba: a trava de mudança brusca aceita a diferença uma vez. */
-const COLETA = 1703;
+const COLETA = 1704;
 const RE_DA = /deprecia|exaust|amortiza/, RE_DA_NAO = /emprestim|financiament|debentur|capta|transac|juros|premio|desconto|valor presente|agio|desagio|bonus|custo|tribut|imposto|arrendamento financeiro a pagar/;
 function contaDre(r) {
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
   if (cd === '3.01') return 'rec';
   if (cd === '3.05' && /^resultado antes do resultado financeiro/.test(ds)) return 'ebit';
+  if (cd === '3.09' && /^resultado liquido das operacoes continuadas/.test(ds)) return 'cont';
+  if (cd === '3.10' && /operacoes descontinuadas/.test(ds)) return 'desc';
   if (cd === '3.11') return 'luc';
   if (/^3\.\d{2}\.\d{2}$/.test(cd) && /^atribuido a? ?(os )?socios da empresa controladora/.test(ds)) return 'lucc';
   if (/^3\.\d{2}\.\d{2}$/.test(cd) && /^atribuido a? ?(os )?socios nao controladores/.test(ds)) return 'lucm';
@@ -162,11 +164,28 @@ const fecha = (x) => {
     if (p.luc == null && p.luc2 != null) p.luc = p.luc2; delete p.luc2;
     // Há quem publique a fatia dos não controladores com o sinal trocado: fecha do mesmo jeito.
     if (p.lucc != null && p.lucm < 0 && p.luc != null && Math.abs(p.lucc - p.lucm - p.luc) <= Math.max(2000, Math.abs(p.luc) * 0.001)) p.lucm = -p.lucm;
-    if (p.lucc != null && p.luc != null && Math.abs(p.lucc + (p.lucm || 0) - p.luc) > Math.max(2000, Math.abs(p.luc) * 0.01)) { p.semAbertura = [p.luc, p.lucc, p.lucm ?? null]; delete p.lucc; }
-    delete p.lucm;
+    // v1704: controlador zerado com a fatia dos sócios preenchida (Grupo Mateus): o controlador é o total menos os sócios.
+    if (p.lucc === 0 && p.lucm && p.luc && Math.abs(p.lucm) < Math.abs(p.luc) * 0.2) { p.lucc = p.luc - p.lucm; if (p.ct) p.ct.lucc = '3.11+3.11.02'; }
+    const dif = p.lucc != null && p.luc != null ? Math.abs(p.lucc + (p.lucm || 0) - p.luc) : 0, grande = dif > Math.max(2000, Math.abs(p.luc) * 0.01), soContinuada = !!p.desc && p.cont != null && dif > 2000 && Math.abs(p.lucc + (p.lucm || 0) - p.cont) <= Math.max(2000, Math.abs(p.cont) * 0.001);
+    if (grande || soContinuada) { p.semAbertura = [p.luc, p.lucc, p.lucm ?? null, p.cont ?? null, p.desc ?? null, !grande]; delete p.lucc; }
+    delete p.lucm; delete p.cont; delete p.desc;
   }
   return x;
 };
+/* v1704: formulário preenchido errado pela companhia, provado com outro número dela mesma.
+ * descontinuada(): a abertura soma só as operações continuadas (Eneva). A parte vendida volta ao controlador quando o balanço original do ano anterior mostra isso.
+ * outraSoma(): total digitado errado (Tenda, Santander). Devolve os 12 meses pela soma das partes; quem decide é a soma dos trimestres, na ficha. */
+function descontinuada(itr, vo, dfp = null) {
+  { const p = dfp?.atual; if (p?.semAbertura?.[5]) { p.lucc = p.semAbertura[1]; delete p.semAbertura; } }
+  const a = itr?.anterior, h = itr?.atual, q = a?.semAbertura, z = h?.semAbertura, tol = (x) => Math.max(2000, Math.abs(x) * 0.001), so = (s) => s && s[4] && s[1] && s[3] != null && Math.abs(s[1] + (s[2] || 0) - s[3]) <= tol(s[3]) && Math.abs(s[3] + s[4] - s[0]) <= tol(s[0]);
+  if (!so(q) || vo?.atual?.lucc == null || vo.atual.ini !== a.ini || vo.atual.fim !== a.fim || Math.abs(q[1] + q[4] - vo.atual.lucc) > tol(vo.atual.lucc)) { for (const p of [a, h]) if (p?.semAbertura?.[5]) { p.lucc = p.semAbertura[1]; delete p.semAbertura; } return false; } // sem prova: diferença pequena continua valendo como antes
+  a.lucc = q[1] + q[4]; delete a.semAbertura; if (so(z)) { h.lucc = z[1] + z[4]; delete h.semAbertura; } return true;
+}
+function outraSoma(itr, dfp) {
+  const P = [dfp?.atual, itr?.atual, itr?.anterior]; if (P.some((p) => !p) || !P.some((p) => p.semAbertura)) return null; if (P.some((p) => p.semAbertura && !(p.semAbertura[1] && p.semAbertura[2] != null)) || dozeMeses(itr, dfp, 'luc') == null) return null;
+  const v = (p) => (p.semAbertura ? [p.semAbertura[1] + p.semAbertura[2], p.semAbertura[1]] : [p.luc, p.lucc]), [d, h, a] = P.map(v); if ([d, h, a].some((x) => x[0] == null || x[1] == null)) return null;
+  return { luc: Math.round(d[0] + h[0] - a[0]), lucc: Math.round(d[1] + h[1] - a[1]) };
+}
 /** Demonstração entregue em branco (tudo zero): acontece no consolidado de quem não tem controlada. Não é resultado zero. */
 const vazio = (p) => !!p && !p.rec && !p.luc && !p.luc2 && !p.ebit;
 const emBranco = (x) => !x || vazio(x.atual) || vazio(x.anterior);
@@ -223,6 +242,7 @@ async function main() {
     const di = docs.ITR.get(c), dd = docs.DFP.get(c), d = !di || (dd && dd.ref >= di.ref) ? dd : di; if (!d) continue;
     const e = { ate: d.ref, form: d.form, v: d.versao, em: d.receb || undefined, g: (itr || dfp).g };
     if (/^https?:\/\/www\.rad\.cvm\.gov\.br\//.test(d.link)) e.link = d.link.replace(/^http:/, 'https:');
+    descontinuada(itr, velho.get(c), dfp); { const o = outraSoma(itr, dfp); if (o) e.alt = o; }
     for (const k of FLUXOS) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(x); }
     // v1700: memória do caixa livre (parcelas e contas) e destino do caixa.
     const usos = DESTINO.filter((k) => [itr?.atual, itr?.anterior, dfp?.atual].some((p) => p?.[k] != null)); comZeros(itr, usos); comZeros(dfp, usos);
@@ -256,4 +276,4 @@ async function main() {
   fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, coleta: COLETA, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { dividaDe, vazio, emBranco, fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };
+module.exports = { fechaPartes: fecha, descontinuada, outraSoma, dividaDe, vazio, emBranco, fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };

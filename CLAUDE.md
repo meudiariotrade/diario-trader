@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1703)
+# CLAUDE.md — Diário de Trader (v1704)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -85,6 +85,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - **Fiscal dos Dados (v1699):** todo número de empresa em PDF, ranking ou nota sai de `src/shared/dados-certificados-v1699.js` (ficha oficial, uma fórmula por indicador, provas). Reprovado fica vazio com motivo: não aparece e não vota. Fluxo é de 12 meses, saldo é do último balanço; anual nunca entra no lugar de 12 meses. Mudou fórmula, suba `FORMULAS_VERSAO`. EUA (v1702): `scripts/sec-12m.cjs` lê 10-K e 10-Q; o que a SEC não traz vem do TradingView e fica no nível C. O snapshot americano tem teto de 3 MB: campo novo por linha é medido antes.
 - **Confiança (v1703):** `scripts/conferencia-geral.mjs` compara todas as ações com uma terceira fonte; conta que fica sozinha contra as outras duas sai da tela (provas `F5*`). `travar()` retém mudança brusca sem documento novo. Selo da origem: `DiarioSeloDados`.
 - **Escolhas do app (v1703):** regras em `src/shared/carteiras-modelo-v1703.js`, medição diária em `scripts/carteiras-modelo.mjs`. A escolha entra no pregão seguinte e o histórico gravado nunca é refeito. Mudou regra, suba `REGRAS_VERSAO`. Só diga que funciona com 12 meses e t ≥ 2 contra a média das ações.
+- **Nota do Brasil (v1704):** seis pilares de peso igual em `screeners-inteligencia.js` (`v3.0`). Mudou a nota, rode `scripts/backtest-nota-carteira.mjs` e compare as duas metades do período; não ajuste peso para o teste ficar bonito. **Preço justo dos EUA:** `src/shared/preco-justo-eua-v1704.js` (SEC + juro do dia); sem base, sai o motivo.
 - **Taxa (Selic, CDI, IPCA, Tesouro, Fed, Treasury…):** só entra em `src/shared/taxas-registro-v1699.js`, com fonte, faixa, prazo e segunda conta. Nas telas, `DiarioDados.macro`. Valor fixo de reserva é proibido (`tests/v1699-taxas-registro.test.cjs`).
 - **PDF novo com número de empresa:** `DiarioCertificadoPDF.fotografar()` e `anexar()`. Ronda em `scripts/fiscal-dados.mjs`, dias úteis; o resultado aparece em Conselho › Saúde Dados.
 - **Código calcula, IA interpreta:** `src/analysis/evidencias-engine.js` e `cloudflare/diario-screeners/aurea-qualidade-v1048.mjs`.

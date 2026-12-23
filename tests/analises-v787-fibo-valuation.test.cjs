@@ -34,12 +34,12 @@ const fixture=()=>({roe:23,roic:19,pl:9,ev_ebitda:6,fcf_yield:8,
  preco_referencia:8.5,lucro_projetado_brl:14613000000,total_acoes:5730834040,
  payout_projetado:25,dpa_12m:.84,dpa_media_consistente_5a:.75,lpa:3.5,vpa:15,
  valuation_insumos_conferidos:true});
-test('v787: quatro métodos certificados entram em 20% do pilar Valuation (30% total)',()=>{
+test('v787: quatro métodos certificados entram em 20% do pilar Valuation',()=>{
  const row=fixture(),val=I.valuationBR(row),groups=I.calculate('BR',row);
  assert.equal(val.scoreActive,true);assert.ok(val.compositeMargin!==null);
  const legacy=I.calculate('BR',{...row,valuation_insumos_conferidos:false});
  assert.ok(Math.abs(groups[1]-(legacy[1]*.8+val.scoreValuation*.2))<1e-8);
- assert.equal(I.diagnostics('BR',{...row,score_model_version:'v2.2-val'}).expectedVersion,'v2.2-val');
+ assert.equal(I.diagnostics('BR',{...row,score_model_version:'v3.0-val'}).expectedVersion,'v3.0-val');
 });
 test('v787: sem prova completa mantém score anterior, sem inventar DPA/lucro',()=>{
  const row=fixture();delete row.dpa_media_consistente_5a;

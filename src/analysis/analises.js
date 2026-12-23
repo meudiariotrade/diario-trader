@@ -1179,7 +1179,7 @@ function detail(m,s){
  (valuation.margins[key]==null?'Margem N/D':'Margem '+fmt(valuation.margins[key],1)+'%')+
  (valuation.reasons[key]?' · '+E(valuation.reasons[key]):'')+'</small></div>').join('')+
  '</div><p class="scr-hint">Margem composta: '+(valuation.compositeMargin===null?'N/D':fmt(valuation.compositeMargin,1)+'%')+
-  '. '+(valuation.scoreActive?'Aplicada a 20% do pilar Valuation (pilar pesa 30% da nota).':'Sem inclusão na nota até auditoria dos quatro métodos.')+
+  '. '+(valuation.scoreActive?'Aplicada a 20% do pilar Valuation.':'Sem inclusão na nota até auditoria dos quatro métodos.')+
   ' Base da fórmula própria: '+E(valuation.lucroBase||'N/D')+
   '. O cálculo da nota usa yield padrão de 7%; seletor de yield altera apenas a simulação exibida. Preço-teto é estimativa condicional, não cotação-alvo.</p>':'';
  const ins=valuation?.insumosProprio||{},man=m==='br'?tetoManual(row.ticker):null,yv=man?.yield||ins.yield||Number(s.yieldAceitavel)||.07;

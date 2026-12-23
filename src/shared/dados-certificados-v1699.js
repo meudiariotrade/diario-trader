@@ -15,7 +15,7 @@
   if (root) root.DiarioFiscal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const FORMULAS_VERSAO = 'F1703.1';
+  const FORMULAS_VERSAO = 'F1704.1';
   const DIA = 864e5, IR = 0.34, IR_US = 0.21;
   const num = (x) => { if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
   const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
@@ -72,6 +72,8 @@
     F.tri = tri.map((q) => ({ t: q.t, rec: num(q.rec), luc: num(q.luc), pl: num(q.pl) }));
     F.rec_tri = t4 ? soma(tri, 0, 4, 'rec') : null; F.luc_tri = t4 ? soma(tri, 0, 4, 'luc') : null;
     F.rec_ant = t8 ? soma(tri, 4, 8, 'rec') : null; F.luc_ant = t8 ? soma(tri, 4, 8, 'luc') : null;
+    /* v1704: total digitado errado pela companhia (Tenda, Santander): vale a soma das partes quando os quatro trimestres confirmam. */
+    if (num(c?.alt?.luc) != null && num(c.alt.lucc) != null && F.luc_tri && F.luc != null) { const d = (v) => Math.abs(v / F.luc_tri - 1), n = d(c.alt.luc); if (n <= 0.01 && n < d(F.luc) / 3 && d(F.luc) > 0.02) { F.luc = c.alt.luc; F.lucc = c.alt.lucc; F.partes = 1; } }
     if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje); F.prov12 = r(p.itens.reduce((s, q) => s + num(q.v), 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
     // Exercícios fechados, do mais antigo ao mais novo: só servem de histórico (mediana), nunca de 12 meses.
     F.anos = Object.keys(a.anual || {}).sort().slice(-5).map((y) => { const q = a.anual[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
@@ -89,7 +91,7 @@
   function fichaUS(tk, x, o = {}) {
     if (!x || !x.ate) return null;
     const F = { tk, mk: 'US', moeda: 'USD', cnpj: null, cik: x.cik || null, ate: x.ate, form: x.form || null, doc_v: null, doc_em: x.em || null, doc: x.doc || null, grupo: 'con', sic: num(x.sic), fin: o.financeiro === true || finUS(x.sic), unit: 1 };
-    for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'pref', 'imp', 'cx', 'div', 'arro', 'desc']) F[k] = num(x[k]);
+    for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'pref', 'imp', 'cx', 'div', 'arro', 'desc', 'sbc']) F[k] = num(x[k]);
     F.plc = F.pl == null ? null : F.pl - (F.plm || 0) - (F.pref || 0);
     F.acoes = num(x.acoes) > 0 ? x.acoes : null; F.acoes_em = x.acoes_em || null; F.acoes_fre = num(x.dil) > 0 ? x.dil : null;
     const tri = (x.tri || []).slice(0, 8), t4 = seguidos(tri, 4), t8 = seguidos(tri, 8);
@@ -227,6 +229,7 @@
     for (const k of Object.keys(AF)) if (cf[k] && !(F.fin && k === 'rec')) pv.push(P('F5' + k, 'fontes', NC[k] + ' igual na terceira fonte', cf[k] === 'sozinho' ? false : cf[k] === 'igual' ? true : null, cf[k] === 'sozinho' ? 'TradingView e Yahoo concordam entre si e o número lido do balanço não' : '', AF[k]));
     if (F.ret) pv.push(P('F6', 'fontes', 'Sem mudança brusca sem documento novo', false, 'Leitura nova diferente da anterior no mesmo documento: vale a anterior até confirmar', [], false));
     for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
+    if (!us) for (const [k, v] of [['pl', tv.pl], ['pvp', tv.pvp], ['roe', tv.roe], ['margem_liquida', tv.margem_liquida], ['lpa', num(tv.pl) > 0 ? preco / tv.pl : null], ['vpa', num(tv.pvp) > 0 ? preco / tv.pvp : null]]) if ((I[k]?.st === 'conf' && /^F5/.test(I[k].prova || '') || I[k]?.st === 'cob' && F.lucc == null && F.luc > 0) && num(v) != null) I[k] = { v: r(v), st: 'ok', motivo: '', sec: true };
     return { I, provas: pv, base: { acoes: n, acoes_fonte: A.fonte, cap: r(cap, 0), acoes_sec: !!A.sec, cap_fonte: A.capOk || !(n > 0 && u) ? 'TradingView' : us ? 'cotação × ações da SEC' : 'cotação × ações da CVM', lpa, vpa, ebitda, dl, fcl, ebit: F.ebit } };
   }
 
@@ -236,14 +239,21 @@
   /** v1702: a ficha serve? Precisa ser tão nova quanto o último balanço que a coleta conhece. */
   const fichaServe = (F, row) => !!(F?.ate && F.mk === 'US' && !(row?.data_competencia_balanco && (Date.parse(row.data_competencia_balanco) - Date.parse(F.ate)) / DIA > 20));
   /** Ação dos EUA. Com a ficha da SEC, os indicadores saem dela, em 12 meses; o que a SEC não traz vem da coleta, marcado (sec). */
+  /* v1704: PEG do app = P/L ÷ crescimento médio do lucro nos 3 últimos exercícios da SEC, a mesma conta do Brasil. Sem 4 exercícios, null (vale o da coleta). */
+  function pegProprio(F, pl) {
+    const A = (F.anos || []).filter((x) => num(x.luc) != null), z = A.at(-1), a = z && A.find((x) => x.a === z.a - 3); if (!a || pl?.st !== 'ok' || pl.sec) return null;
+    if (A.some((x) => x.a >= a.a && x.luc <= 0)) return { v: null, st: 'na', motivo: 'Prejuízo em algum dos 4 últimos exercícios' }; const g = ((z.luc / a.luc) ** (1 / 3) - 1) * 100;
+    return g <= 0 ? { v: null, st: 'na', motivo: 'O lucro não cresceu em 3 anos' } : g > 50 ? { v: null, st: 'na', motivo: 'Lucro cresceu mais de 50% ao ano: ritmo que não se repete, o PEG enganaria' } : { v: r(pl.v / g), st: 'ok', motivo: '' };
+  }
   function provarUS(row, sec, F = null, preco = null, o = {}) {
     const L = provarColetaUS(row, sec), px = num(preco) ?? num(row?.preco_referencia); if (!fichaServe(F, row) || !(px > 0)) return L;
     const res = provar(F, px, tvUS(row), o), B = res.base, I = { ...res.I }, cl = B.fcl, st = I.fcf_yield;
     const der = (k, v, faltou) => { if (st.st !== 'ok') I[k] = { v: null, st: st.st, motivo: st.motivo, ...(st.prova ? { prova: st.prova } : {}) }; else I[k] = v == null ? { v: null, st: 'na', motivo: faltou } : { v: r(v), st: 'ok', motivo: '', ...(cl < 0 ? { desf: true } : {}) }; };
     der('fcf_margin', F.rec > 0 && I.margem_liquida.st === 'ok' ? cl / F.rec * 100 : null, 'Receita em conferência'); der('ev_fcf', cl > 0 && B.dl != null && B.cap > 0 && I.ev_ebitda.st !== 'conf' ? (B.cap + (F.plm || 0) + (F.pref || 0) + B.dl) / cl : null, cl <= 0 ? 'Caixa livre negativo em 12 meses' : 'Dívida em conferência');
-    I.peg_ratio = F.lucc <= 0 ? { v: null, st: 'na', motivo: 'Prejuízo em 12 meses' } : { ...L.I.peg_ratio, sec: true };
+    I.peg_ratio = F.lucc <= 0 ? { v: null, st: 'na', motivo: 'Prejuízo em 12 meses' } : pegProprio(F, I.pl) || { ...L.I.peg_ratio, sec: true };
     const CAP = ['pl', 'pvp', 'lpa', 'vpa', 'ev_ebitda', 'fcf_yield', 'ev_fcf', 'dividend_yield', 'payout', 'graham'];
-    for (const k of Object.keys(I)) { if (I[k].st === 'cob' && L.I[k]?.st === 'ok' && !(F.fin && I[k].st === 'na')) I[k] = { ...L.I[k], sec: true }; else if (B.acoes_sec && I[k].st === 'ok' && CAP.includes(k)) I[k] = { ...I[k], sec: true }; }
+    /* v1704: oficial sozinho contra duas fontes que concordam: mostra o número delas, marcado como fonte secundária. */
+    for (const k of Object.keys(I)) { if (I[k].st === 'conf' && /^F5/.test(I[k].prova || '') && L.I[k]?.st === 'ok') I[k] = { ...L.I[k], sec: true }; else if (I[k].st === 'cob' && L.I[k]?.st === 'ok' && !(F.fin && I[k].st === 'na')) I[k] = { ...L.I[k], sec: true }; else if (B.acoes_sec && I[k].st === 'ok' && CAP.includes(k)) I[k] = { ...I[k], sec: true }; }
     return { I, provas: res.provas, base: B, ficha: true };
   }
   function provarColetaUS(row, sec) {
@@ -330,6 +340,7 @@
     o.anos = L(x.anos, 5, (q) => ({ a: n(q?.a), rec: n(q?.rec), luc: n(q?.luc), fcl: n(q?.fcl) }));
     o.fin = x.fin === true; o.reap = x.reap && typeof x.reap === 'object' ? { luc: n(x.reap.luc), rec: n(x.reap.rec) } : null;
     // v1700: campos novos só entram quando existem, para a foto antiga continuar com o mesmo código.
+    if (US && n(x.sbc) > 0) o.sbc = x.sbc;
     for (const k of DESTINO) if (n(x[k]) != null && x[k] >= 0 && x[k] < 1e14) o[k] = x[k];
     const C = (c) => (c && typeof c === 'object' ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z0-9]{2,6}$/.test(k) && (US ? /^[\w:+>÷ çõ-]{1,170}$/ : /^[\d.+]{1,60}$/).test(String(v))).slice(0, 30)) : null), D = (d) => ((US ? /^\d{10}-\d{2}-\d{6}$/ : /^\d{1,10}$/).test(String(d ?? '')) ? String(d) : null);
     if (US && /^\d{1,10}$/.test(String(x.cik ?? ''))) o.cik = String(x.cik);
@@ -359,12 +370,12 @@
 
   /* ------------------------------------------------- PROVENIÊNCIA DE CADA INDICADOR (v1700) */
   /** Parcelas de cada indicador. cotação e valor de mercado são dado de mercado, não documento. */
-  const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'], fcf_margin: ['fco', 'capex', 'rec'], ev_fcf: ['cap', 'div', 'cx', 'fco', 'capex'] });
+  const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'], fcf_margin: ['fco', 'capex', 'rec'], ev_fcf: ['cap', 'div', 'cx', 'fco', 'capex'], peg_ratio: ['cotacao', 'lucc', 'acoes'] });
   const FALTA_RASTRO = Object.freeze({ acoes: 'nº de ações sem conta', cotacao: 'cotação de mercado', cap: 'valor de mercado do TradingView', prov: 'proventos da B3 sem protocolo', tri: 'trimestres anteriores sem documento guardado' });
   /** Um indicador aprovado: a parte contábil é oficial? Cada parcela tem documento e conta? */
   function rastro(a, k) {
     const x = a?.indicadores?.[k], F = a?.entrada?.ficha; if (!x || x.st !== 'ok') return null;
-    if (!F || x.sec) return { oficial: false, completa: false, falta: [F ? 'número do TradingView: a SEC não traz a linha' : 'coleta de uma fonte secundária'] };
+    if (!F || x.sec) return { oficial: false, completa: false, falta: [F ? 'número do TradingView: o balanço não traz a linha ou não bateu com duas fontes' : 'coleta de uma fonte secundária'] };
     const us = a.mk === 'US', falta = [], capTv = !/^cotação ×/.test(a.base?.cap_fonte || ''), fluxo = ['lucc', 'luc', 'ebit', 'da', 'rec', 'fco', 'capex'];
     let oficial = true;
     for (const p of PARCELAS[k] || []) {

@@ -49,7 +49,7 @@ test('ficha mais velha que o último balanço, ou empresa sem 10-Q, volta para a
 });
 test('certificado: níveis somam, foto reproduz e ficha limpa não muda a conta', () => {
   const A = ['AAPL', 'MSFT'].map((t) => ({ tk: t, mk: 'US', preco: X.linhas[t].preco_referencia, row: X.linhas[t], ficha: F.limparFicha(ficha(t)) })), c = F.certificar(A, { em: hoje + 'T12:00:00Z' }), p = F.proveniencia(c);
-  assert.ok(p.fecha); assert.equal(p.completos, 24); assert.equal(p.soOficiais, 16); assert.equal(p.secundarios, 2, 'só o PEG vem de fora'); assert.ok(F.reproduz(c)); assert.ok(F.reproduz(JSON.parse(JSON.stringify(c))));
+  assert.ok(p.fecha); assert.equal(p.completos, 24); assert.equal(p.soOficiais, 18); assert.equal(p.secundarios, 0, 'v1704: o PEG também sai da SEC'); assert.ok(F.reproduz(c)); assert.ok(F.reproduz(JSON.parse(JSON.stringify(c))));
   perto(c.ativos[0].indicadores.pl.v, ap('AAPL').pl, 0.001); assert.doesNotMatch(JSON.stringify(F.textoCertificado(c)), /CVM|B3/);
 });
 test('memória do caixa: nos EUA o juro pago já saiu das operações', () => {

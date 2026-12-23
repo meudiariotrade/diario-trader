@@ -190,8 +190,11 @@ const ateDe=row=>row?.fiscal?.ate||null;
 function coberturaNota(study){const G=study?.parts||[];return {validas:G.reduce((t,g)=>t+g.covered,0),previstas:G.reduce((t,g)=>t+g.total,0),grupos:Object.fromEntries(G.map(g=>[g.id,{validas:g.covered,previstas:g.total}]))}}
 const deMetricas=g=>g.covered+' de '+g.total+(g.total===1?' métrica':' métricas');
 /* Por que a métrica ficou de fora, com as palavras do Fiscal. */
-function foraDaMedia(row,g){const st=row?.fiscal?.st||{},mot=row?.fiscal?.mot||{},K={payout_implicito:'payout'};
- return g.metrics.filter(x=>x.number==null).map(x=>{const k=K[x.key]||x.key;return x.label+(st[k]==='na'?' não se aplica ('+String(mot[k]||'').replace(/^./,c=>c.toLowerCase())+')':' sem dado')})}
+/* v1704: no Brasil, prejuízo zera P/L e Caixa ÷ lucro na nota. */
+const valeZero=(row,x)=>x.number==null&&!ehUS(row)&&row?.roe!=null&&Number(row.roe)<0&&(x.key==='pl'||x.key==='conversao_caixa');
+const zerados=(row,g)=>g.metrics.filter(x=>valeZero(row,x)).map(x=>x.label);
+function foraDaMedia(row,g){const st=row?.fiscal?.st||{},mot=row?.fiscal?.mot||{},K={payout_implicito:'payout',conversao_caixa:'conversao'};
+ return g.metrics.filter(x=>x.number==null&&!valeZero(row,x)).map(x=>{const k=K[x.key]||x.key;return x.label+(st[k]==='na'?' não se aplica ('+String(mot[k]||'').replace(/^./,c=>c.toLowerCase())+')':' sem dado')})}
 function ajustarEstudo(row,study){
  const por=new Map((study?.parts||[]).map(g=>[g.name,g]));
  return {...study,positives:(study.positives||[]).map(p=>{const g=por.get(String(p).split(':')[0]);return g&&/ pontos\.$/.test(p)?p.replace(/\.$/,', com '+deMetricas(g)+(g.total===1?' válida.':' válidas.')):p})};
@@ -203,7 +206,8 @@ function extrairIndicadoresComparativo(m,row,study,opts={}){
  const preco=mm1652&&mm1652.preco>0?mm1652.preco:fin(row?.preco_referencia??row?.preco??row?.cotacao??row?.price);
  // v1700: Brasil = só o consolidado do motor; EUA e telas sem o motor = o campo da linha.
  const pj=m==='BR'?precoJustoConsolidado(row,opts):null;
- const justo=pj?fin(pj.justo):fin(row?.preco_justo??row?.justo??row?.fair_value);
+ const ju=m==='US'?w.DiarioPrecoJustoEUA?.deLinha?.(row,preco):null; // v1704
+ const justo=pj?fin(pj.justo):ju?fin(ju.justo):fin(row?.preco_justo??row?.justo??row?.fair_value);
  const margemSeg=margemDoPdf(justo,preco); // v1700: refeita com os centavos impressos
  // v1652: P/L, P/VP, EV/EBITDA e DY centrais (refeitos pelo preço único, com os LIMITES); sem o campo, o de antes.
  const pl=mm1652&&fin(row?.pl)!=null?mm1652.pl:fin(row?.pl??row?.forward_pe??row?.pe);
@@ -221,7 +225,7 @@ function extrairIndicadoresComparativo(m,row,study,opts={}){
  const cresc=m!=='US'&&roe!=null&&roe<0?null:fin(m==='US'?row?.fiscal?.of?row?.cresc_lucro_12m:row?.eps_growth_yoy:row?.crescimento_lucro_3a);
  // v1696: banco e seguradora não têm EBITDA, dívida líquida, fluxo de caixa livre nem ROIC comparáveis.
  const banco=intelligence()?.sectorProfile?.(row)?.id==='bancos_seguros',so=v=>banco?null:v;
- return {banco,ate:ateDe(row),semJusto:justo==null?pj?.motivoIndisponivel||(m==='US'?'o app ainda não tem método de preço justo para ações dos EUA':null):null,caixa:banco?null:caixaDe(row),prejuizo:row?.fiscal?.st?.pl==='na',gPts:fin(row?.graham_pts),gVer:row?.graham_veredito||null,cur,preco,justo,margemSeg,pl:roe!=null&&roe<0?null:pl,pvp,evEbitda:so(evEbitda),roe,roic:so(roic),mgEbitda:so(mgEbitda),mgLiq:banco&&mgLiq>100?null:mgLiq,dy,divEbitda:so(divEbitda),fcf:so(fcf),cresc,crescNome:m==='US'?row?.fiscal?.of?'em 12 meses':'no último ano':'ao ano, em média de 3 anos',score:study?.score??null};
+ return {banco,ate:ateDe(row),semJusto:justo==null?pj?.motivoIndisponivel||ju?.motivo||null:null,caixa:banco?null:caixaDe(row),prejuizo:row?.fiscal?.st?.pl==='na',gPts:fin(row?.graham_pts),gVer:row?.graham_veredito||null,cur,preco,justo,margemSeg,pl:roe!=null&&roe<0?null:pl,pvp,evEbitda:so(evEbitda),roe,roic:so(roic),mgEbitda:so(mgEbitda),mgLiq:banco&&mgLiq>100?null:mgLiq,dy,divEbitda:so(divEbitda),fcf:so(fcf),cresc,crescNome:m==='US'?row?.fiscal?.of?'em 12 meses':'no último ano':'ao ano, em média de 3 anos',score:study?.score??null};
 }
 
 function compararMetricas(tkA,tkB,vA,vB,modo){
@@ -714,9 +718,10 @@ function individual(L,m,row,st,i,total,opts={}){
  {const y0=L.y;L.rectangle(L.M,y0,L.CW,58,L.C.panel);L.wrap(st.profile||st.interpretation,L.M+12,y0+11,L.CW-24,{size:9,leading:13,maxLines:3});L.y=y0+76}
  L.write('POR QUE A EMPRESA RECEBEU ESTA PONTUAÇÃO',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=24;
  st.parts.forEach(g=>{
-  L.bar(g.name+'  ('+g.weight+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
+  L.bar(g.name+'  ('+num(g.weight,g.weight%1?1:0)+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
   const metrics=g.metrics.filter(x=>x.number!=null).map(x=>x.label+': '+num(x.number,1)+(x.unit==='%'?'%':x.unit==='x'?'x':''));
   if(g.id==='dividendos'&&row.fiscal&&Number(row.dividend_yield)===0){const c=caixaDe(row);if(c?.dvd>0)metrics.push('sem data com em 12 meses, mas pagou '+reais(c.dvd,moedaDe(row))+' declarados antes')}
+  const zr=zerados(row,g);if(zr.length)metrics.push(zr.join(' e ')+': vale zero (prejuízo em 12 meses)');
   if(!metrics.length){L.write('Não há dados suficientes para este critério.',L.M+3,L.y,{size:8,color:L.C.red});L.y+=17}
   else{L.y=L.wrap(metrics.join('   •   '),L.M+3,L.y,L.CW-6,{size:8,color:L.C.muted,leading:11,maxLines:2})+12;
    const f=foraDaMedia(row,g);if(f.length)L.y=L.wrap('Fora da média, sem virar zero: '+f.join('; ')+'.'+(g.points>=g.weight-.05?' '+num(g.points/10,1)+' de '+num(g.weight/10,g.weight%10?1:0)+' é a nota das métricas válidas, não cobertura completa.':''),L.M+3,L.y-6,L.CW-6,{size:7.6,color:L.C.red,leading:10.5,maxLines:2})+10}
@@ -726,7 +731,7 @@ function individual(L,m,row,st,i,total,opts={}){
  L.y+=6;L.write('ALERTAS / LACUNAS PARA CONFERIR',L.M,L.y,{font:'bold',size:9,color:L.C.red});L.y+=16;
  for(const v of (l=>l.length?l:['Validar preço, demonstrações, riscos e premissas do setor.'])(st.risks.filter(v=>!/^(Score salvo|Modelo antigo)/.test(v))).slice(0,3)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.3,leading:12,maxLines:2})+4}
  L.y+=10;L.line(L.M,L.y,L.W-L.M,L.y);L.y+=8;
- const confEv=(row.fiscal?.ate?null:row.evidencia_confianca)||(st.coverage>=75?'alta':st.coverage>=45?'media':'baixa');const avisoEv=(st.coverage<50||confEv==='baixa')?' — Cobertura parcial: leitura nao conclusiva.':'';L.y=L.wrap((ateDe(row)?'FONTES: '+(m==='US'?row.fiscal?.of?'SEC (10-K e 10-Q) e TradingView (cotação, P/L projetado e PEG)':'TradingView (indicadores e cotação) e SEC ('+(row.documento_balanco_tipo||'balanço')+')':'CVM (balanço), B3 (proventos) e TradingView (cotação e valor de mercado)')+'. Resultado: 12 meses até '+date(ateDe(row))+'; saldos dessa data.':(st.sources.length?'FONTES: '+st.sources.join(', ')+'. ':'')+'Competência do balanço: '+date(st.competence)+'.')+' Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'% (Confiança: '+String(confEv).toUpperCase()+')'+avisoEv,L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
+ const confEv=(row.fiscal?.ate?null:row.evidencia_confianca)||(st.coverage>=75?'alta':st.coverage>=45?'media':'baixa');const avisoEv=(st.coverage<50||confEv==='baixa')?' — Cobertura parcial: leitura nao conclusiva.':'';L.y=L.wrap((ateDe(row)?'FONTES: '+(m==='US'?row.fiscal?.of?'SEC (10-K e 10-Q) e TradingView (cotação e P/L projetado)':'TradingView (indicadores e cotação) e SEC ('+(row.documento_balanco_tipo||'balanço')+')':'CVM (balanço), B3 (proventos) e TradingView (cotação e valor de mercado)')+'. Resultado: 12 meses até '+date(ateDe(row))+'; saldos dessa data.':(st.sources.length?'FONTES: '+st.sources.join(', ')+'. ':'')+'Competência do balanço: '+date(st.competence)+'.')+' Coleta: '+date(st.fundamentals_at)+'. Técnico: '+date(st.technical_at)+'. Cobertura: '+num(st.coverage,0)+'% (Confiança: '+String(confEv).toUpperCase()+')'+avisoEv,L.M,L.y,L.CW,{size:7.7,color:L.C.muted,leading:11,maxLines:3});L.footer();
 }
 /* v1697: os dois ativos na mesma página (eram duas folhas quase vazias). */
 function individualTecnica(L,rows){
@@ -754,7 +759,7 @@ function methodology(L,m,opts={}){
   L.y=L.wrap(opts.method||'Notas conferidas. Liquidez, datas e qualidade de indicadores verificadas.',L.M,L.y,L.CW,{size:8.6,leading:12})+15;
  }
  for(const p of [
-  'Cada métrica disponível é normalizada numa escala interna de 0 a 100. Dentro de cada grupo, o modelo usa a média das métricas presentes: a que não se aplica (P/L com prejuízo) sai da média, e a página da empresa mostra quantas das previstas entraram. A contribuição do grupo é essa média multiplicada pelo peso da categoria; o score total é a soma das quatro contribuições.',
+  'Cada métrica disponível é normalizada numa escala interna de 0 a 100. Dentro de cada grupo, o modelo usa a média das métricas presentes: a que não se aplica sai da média, '+(m==='BR'?'prejuízo em 12 meses vale zero em P/L e em Caixa, ':'')+'e a página da empresa mostra quantas das previstas entraram. A contribuição do grupo é essa média multiplicada pelo peso da categoria; o score total é a soma das contribuições.',
   'A validação de fórmula exige consistência da pontuação salva com o cálculo, cobertura adequada e datas recentes; não substitui uma auditoria independente das fontes. Valores ausentes nunca são substituídos por números inventados; se faltar uma categoria inteira, não se deve interpretar o resultado como score completo.',
   'A comparação entre setores requer cuidado: bancos, seguradoras, empresas cíclicas e negócios sem lucro podem não ser adequadamente representados por todos os múltiplos. As notas são um filtro, não um valuation ou preço-alvo.',
   'Para discutir se compensa comprar, verificar as demonstrações e notas, eventos extraordinários, concorrentes do mesmo setor, governança, dívida, valuation, preço atual, liquidez, cenário e tolerância pessoal ao risco.',
@@ -764,6 +769,19 @@ function methodology(L,m,opts={}){
 }
 
 /* v1700: de onde sai o FCF Yield e o que ele não diz. Ocupa o espaço livre da página do preço justo. */
+/* v1704: preço justo em dólar, com as premissas escritas e a faixa. */
+function precoJustoEUA(L,rows){
+ const J=w.DiarioPrecoJustoEUA,US=J?rows.filter(ehUS):[];if(!US.length||!US.some(r=>w.DiarioDados?.fichaFiscalUS?.(r.ticker)))return;
+ L.page('Preço justo em dólar','Conta do app com o balanço da SEC e o juro americano do dia');
+ for(const r of US){const px=pxUnico1652('US',r)>0?pxUnico1652('US',r):fin(r.preco_referencia),v=J.deLinha(r,px);
+  L.write(String(r.ticker),L.M,L.y,{font:'bold',size:13});L.write('Cotação US$ '+num(px,2),L.W-L.M,L.y+3,{size:9,right:true,color:L.C.muted});L.y+=24;
+  if(v.justo!=null){const c=[['PESSIMISTA',v.pess],['BASE',v.justo],['OTIMISTA',v.otim]],W=(L.CW-20)/3;c.forEach(([n,x],i)=>{const X=L.M+i*(W+10),mg=margemDoPdf(x,px);L.rectangle(X,L.y,W,52,L.C.panel);L.write(n,X+9,L.y+8,{font:'bold',size:7.2,color:L.C.muted});L.write('US$ '+num(x,2),X+9,L.y+20,{font:'bold',size:12});L.write(mg==null?'':'Margem '+num(mg,1)+'%',X+9,L.y+38,{size:7.6,color:mg>=0?L.C.green:L.C.red})});L.y+=64}
+  else{L.write('Preço justo N/D',L.M,L.y,{font:'bold',size:10,color:L.C.red});L.y+=16}
+  L.y=L.wrap(J.explica(v),L.M,L.y,L.CW,{size:8.6,leading:12.5,maxLines:5})+22;
+ }
+ L.y=L.wrap('Pessimista: caixa 10% menor, metade do crescimento e desconto 1 ponto maior. Otimista: caixa 10% maior, crescimento maior e desconto meio ponto menor. Em banco muda o retorno sobre o patrimônio. O resultado depende mais dessas premissas do que da conta: serve para comparar, não é preço-alvo nem recomendação.',L.M,L.y,L.CW,{size:7.8,leading:10.8,color:L.C.muted,maxLines:5});
+ L.footer();
+}
 function memoriaCaixaPdf(L,rows){
  const M=rows.map(r=>[r,caixaDe(r)]);if(!M.some(([,c])=>c))return;
  let curM='R$ ';const din=v=>reais(v,curM);
@@ -892,6 +910,7 @@ async function build(m,rows,opts={}){
   rows.forEach((r,i)=>individual(L,mercadoDe1697(m,r),r,studies[i],i,rows.length,opts));
   individualTecnica(L,rows);
   if(m==='BR')valuationPage(L,rows,opts);else if(rows.some(r=>caixaDe(r))){L.page('Caixa livre, conta por conta','De onde sai o caixa e o que sobra depois das obrigações');memoriaCaixaPdf(L,rows);L.footer()}
+  precoJustoEUA(L,rows);
   for(const k of m==='MISTO'?['BR','US']:[m])methodology(L,k,opts);
  }else{
   cover(L,m,rows,studies,opts);rows.forEach((r,i)=>individual(L,m,r,studies[i],i,rows.length,opts));methodology(L,m,opts);if(m==='BR')valuationPage(L,rows,opts);

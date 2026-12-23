@@ -24,7 +24,7 @@ test('trava: número que muda muito sem documento novo fica retido e só passa d
 });
 test('Fiscal: conta que ficou sozinha tira o indicador da tela; receita não reprova banco', () => {
   const ap = (t, cf) => F.aplicarUS(X.linhas[t], null, F.fichaUS(t, { ...X.contas[t], cf }), { hoje });
-  const n = ap('AAPL', { lucc: 'sozinho' }), b = ap('AAPL', { lucc: 'igual' }); assert.ok(b.pl > 0); assert.equal(n.pl, null); assert.ok(n.fiscal.fora > b.fiscal.fora); assert.equal(n.pvp, b.pvp, 'o que não depende do lucro continua');
+  const n = ap('AAPL', { lucc: 'sozinho' }), b = ap('AAPL', { lucc: 'igual' }); assert.ok(b.pl > 0); assert.notEqual(n.pl, b.pl); assert.ok(n.fiscal.sec.includes('pl'), 'v1704: entra o número das duas fontes, marcado'); assert.ok(n.fiscal.fora > b.fiscal.fora); assert.equal(n.pvp, b.pvp, 'o que não depende do lucro continua');
   assert.equal(ap('JPM', { rec: 'sozinho' }).fiscal.fora, ap('JPM', {}).fiscal.fora);
 });
 test('EUA: guarda as outras receitas oficiais para a terceira fonte apontar a certa', () => {
