@@ -165,6 +165,12 @@ function graficoPDF(asset,kind){
    '. Invalidação '+safe(tech.invalidacao?.v)+'. Rótulos P1…P6 são pivôs observados, não contagem certificada.';
  return {png:canvas.toDataURL('image/png'),explanation,title};
 }
+/* v1696: a abertura usa o preço do próprio relatório. Antes cada parte buscava o seu e o mesmo PDF saía com três preços. */
+function precoDoRelatorio(job,tk){const r=job?.resultado||{},p=r.precos?.[tk],g=(r.graficos_pdf||[]).find(x=>x?.ticker===tk);const px=Number(p?.px??g?.referencias?.preco);return px>0?{px,em:p?.em||r.consultado_em||null,fonte:p?.fonte||''}:null}
+function noPrecoDoRelatorio(row,q){
+ if(!q||!row)return row;const base=Number(row.preco_referencia),f=base>0?q.px/base:1,x=(v,k)=>v==null||!Number.isFinite(Number(v))?v:Number(v)*k;
+ return {...row,preco_referencia:q.px,preco_fixo:true,preco_em:q.em,preco_fonte:q.fonte||null,pl:x(row.pl,f),pvp:x(row.pvp,f),dividend_yield:x(row.dividend_yield,1/f),dy:x(row.dy,1/f),valor_mercado_brl:x(row.valor_mercado_brl,f),dist_mm200_pct:row.dist_mm200_pct==null?null:((1+Number(row.dist_mm200_pct)/100)*f-1)*100};
+}
 async function build(job){
  const r=job?.resultado;
  if(!r?.texto)throw Error('Não confirmado / Não calculável: pesquisa sem relatório.');
@@ -206,8 +212,8 @@ async function build(job){
      // v1652: av.raw já vem com o preço único (DiarioDados.preco via aplicaProfit) e P/L, P/VP, DY refeitos por ele;
      // sem preço do Research, o preço único do módulo central; o retrato só como última reserva. O PDF (screeners-relatorio)
      // aplica DiarioDados.multiplos com os mesmos LIMITES antes de imprimir.
-     return {...(av.raw||{}),ticker:av.ticker||tk,empresa:av.empresa||tk,setor:av.setor||'',preco_referencia:av.preco??w.DiarioDados?.px?.(av.ticker||tk,'BR',av.raw?.preco_referencia)??av.raw?.preco_referencia,
-      pontos_positivos:av.graham?.fatos||[],pontos_negativos:av.munger?.riscos||[],tecnico:av.livermore||null};
+     return noPrecoDoRelatorio({...(av.raw||{}),ticker:av.ticker||tk,empresa:av.empresa||tk,setor:av.setor||'',preco_referencia:av.preco??w.DiarioDados?.px?.(av.ticker||tk,'BR',av.raw?.preco_referencia)??av.raw?.preco_referencia,
+      pontos_positivos:av.graham?.fatos||[],pontos_negativos:av.munger?.riscos||[],tecnico:av.livermore||null},precoDoRelatorio(job,av.ticker||tk));
     }).filter(Boolean);
    if(rowsComp.length===2){
     const mkComp=rowsComp.every(x=>/^[A-Z]{4}\d{1,2}$/.test(String(x.ticker||'')))?'BR':'US';

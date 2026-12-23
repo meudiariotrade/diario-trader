@@ -44,6 +44,11 @@ module.exports = {
   'weg-exigido': lin('WEG: o preço pede perto de 24% ao ano, e só na taxa mais baixa', ['16%', '18%', '20%', '22%', '24%'], [['WACC 12,5%', [30.25, 34.06, 38.4, 43.32, 48.91]], ['WACC 14,5%', [21.31, 23.62, 26.23, 29.16, 32.46]], ['WACC 17%', [14.98, 16.29, 17.75, 19.36, 21.15]]], { un: 'R$', n: [[47.64, 'Preço atual']] }),
   'ggbr-faixa': bar('Gerdau: a margem escolhida decide o resultado', ['Margem 8%', '10,7%', '14%'], [['WACC 12%', [13.63, 19.63, 26.79]], ['WACC 14%', [9.73, 14.4, 19.97]], ['WACC 17%', [6.32, 9.82, 13.99]]], { un: 'R$', n: [[24.49, 'Preço atual']] }),
   'lucros-comparados': lin('Lucro em dez anos: tendência na WEG, ciclo na Gerdau', A10, [['WEG', [1.13, 1.14, 1.34, 1.63, 2.4, 3.66, 4.27, 5.87, 6.32, 6.78]], ['Gerdau', [-2.89, -0.34, 2.33, 1.22, 2.39, 15.56, 11.48, 7.54, 4.6, 1.42]]], { un: 'R$ bi', fonte: 'CVM', zero: 1 }),
+  'lucro-economico': bar('Lucro econômico: a WEG ficou acima do custo, a Gerdau virou', A5, [['WEG', [0.92, 1.34, 2.29, 2.36, 2.98]], ['Gerdau', [6.62, 3.96, -1.05, -4.27, -6.47]]], { un: 'R$ bi', fonte: 'CVM' }),
+  'retorno-base100': lin('Preço da WEG e do índice, partindo de 100', ['01/24', '06/24', '12/24', '06/25', '12/25', '06/26', '12/26'], [['WEGE3', [100, 115.4, 144.3, 117, 132.6, 128.3, 129.4]], ['BOVA11', [100, 93.5, 91.1, 105.5, 122.7, 131.3, 126]]], { un: 'início = 100', fonte: 'B3' }),
+  'diversificacao': bar('A cesta balança menos que cada ação dela', ['WEGE3', 'GGBR4', 'PETR4', 'VALE3', 'ITUB4', 'Cesta', 'BOVA11'], [['Volatilidade', [29.4, 29.4, 28, 25.9, 24.8, 16.2, 19]]], { un: '% ao ano', fonte: 'B3' }),
+  'beta-b3': bar('O beta muda com o ano escolhido', ['WEGE3', 'ITUB4', 'GGBR4', 'PETR4', 'VALE3'], [['2025', [0.57, 1.03, 0.91, 0.71, 0.71]], ['2026', [0.35, 1.08, 0.44, 0.5, 0.42]]], { un: 'beta', fonte: 'B3', n: [[1, 'Mercado']] }),
+  'cambio-margem': bar('Real 10% mais forte: a margem depende do custo em moeda', ['Nada', '30%', '60%'], [['Margem EBIT', [14.5, 17.1, 19.6]]], { un: '%' }),
 };
 
 for (const k of ['weg-cenarios', 'weg-exigido', 'ggbr-faixa']) module.exports[k].nota = 'Estimativa com as premissas do texto. Não é recomendação';

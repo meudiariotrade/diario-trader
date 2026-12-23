@@ -2000,7 +2000,9 @@ Risco em USD e efeito cambial:
             (n._conflicts = n._conflicts.filter((o) => o.id !== a)),
             !0);
       }
-      w.DiarioDados = {
+      /* v1696: nome próprio. Como "DiarioDados" ele ocupava o lugar da central de preço, juros e múltiplos (v1652),
+       * que por isso nunca entrava no app. */
+      w.DiarioDiasSync = {
         observe: k,
         reset: z,
         stamp: x,
@@ -2275,8 +2277,8 @@ Risco em USD e efeito cambial:
           d[g] = Math.max(+h || 0, +d[g] || 0);
         p.del = d;
         for (const g of U) (t[g] || s[g]) && (p[g] = v(t[g], s[g], d));
-        ((p.days = w.DiarioDados
-          ? w.DiarioDados.mergeDays(t.days, s.days)
+        ((p.days = w.DiarioDiasSync
+          ? w.DiarioDiasSync.mergeDays(t.days, s.days)
           : z(t.days || {}, s.days || {})),
           (t.cart || s.cart) &&
             ((p.cart = z(t.cart || {}, s.cart || {})),
@@ -2477,13 +2479,13 @@ Risco em USD e efeito cambial:
           S = JSON.stringify(N) === O ? D : k(N, D);
           for (const [R, K] of g) M[R] = K;
           return (
-            w.DiarioDados?.reset(S.days),
+            w.DiarioDiasSync?.reset(S.days),
             save(),
             "Backup restaurado: diário, operações, carteira, preferências e anexos mesclados. Registros locais mais recentes foram preservados."
           );
         } catch (s) {
           return (
-            w.DiarioDados?.reset(diarioDaysCanonical()),
+            w.DiarioDiasSync?.reset(diarioDaysCanonical()),
             typeof persist == "function" && LOCAL_SAVE.pending && persist(),
             "Backup não restaurado. " +
               (s instanceof SyntaxError ? "JSON inválido." : s.message)

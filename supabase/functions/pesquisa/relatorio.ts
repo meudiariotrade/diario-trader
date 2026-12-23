@@ -15,24 +15,27 @@ const grande = (v: any, moeda: string) => {
   const a = Math.abs(v), [d, s] = a >= 1e12 ? [1e12, ' tri'] : a >= 1e9 ? [1e9, ' bi'] : a >= 1e6 ? [1e6, ' mi'] : [1, ''];
   return (moeda === 'USD' ? 'US$ ' : 'R$ ') + fmt(v / d, 2) + s;
 };
+export const horaBR = (t: any) => { const x = Date.parse(t || ''); return Number.isFinite(x) ? new Date(x).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '') : ''; };
 const dm = (d: any) => (d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) + '/' + String(d).slice(0, 4) : 'n/d');
 
 /** Premissas padrão do app quando o usuário não preenche as Premissas de DCF. */
 export const premissasPadrao = (mercado: string) => (mercado === 'B3' ? { wacc: 0.14, crescimento: 0.05, perpetuidade: 0.04, anos: 5 } : { wacc: 0.09, crescimento: 0.06, perpetuidade: 0.025, anos: 5 });
 
-export function valuation(f: any, premissas: any) {
+/** cambioBalanco (v1696): reais por unidade da moeda do balanço, quando a série anual vem em outra moeda. */
+export function valuation(f: any, premissas: any, cambioBalanco: number | null = null) {
   if (!f || f.etf) return null;
   const moeda = f.moeda, px = f.preco, setorTxt = String(f.setor || '') + ' ' + String(f.industria || '');
-  const financeiro = /financial|bank|banco|seguro|insurance/i.test(setorTxt);
+  const financeiro = typeof f.financeiro === 'boolean' ? f.financeiro : /financial|bank|banco|seguro|insurance/i.test(setorTxt); // v1696: o cadastro do app manda (HAPV3 não é seguradora)
   const ciclico = /energy|oil|gas|petr|mining|miner|steel|sider|metal|pulp|paper|celulos|commodit|basic materials/i.test(setorTxt);
   const graham = ok(f.lpa) && ok(f.vpa) && f.lpa > 0 && f.vpa > 0 ? Math.sqrt(22.5 * f.lpa * f.vpa) : null;
-  const div12 = ok(f.dividendos_12m) ? f.dividendos_12m : ok(f.dy) && ok(px) ? f.dy * px : null;
+  const div12 = ok(f.dividendos_12m) ? f.dividendos_12m : null; // v1696: sem confirmação entre as contas, Bazin fica sem valor
   const bazin = ok(div12) && div12 > 0 ? div12 / 0.06 : null;
   const P = premissas && Object.keys(premissas).length ? { ...premissas, origem: 'suas premissas' } : { ...premissasPadrao(f.mercado), origem: 'premissas padrão do app' };
   let dcf: any = null, dcfMotivo = '';
   const moedaBal = f.moeda_balanco && f.moeda_balanco !== moeda ? f.moeda_balanco : null;
   // Para cíclicas com histórico anual de FCL (>=3 anos positivos), usa a mediana para evitar projetar 1 ano de pico.
-  const fclAnual = Array.isArray(f.anual?.freeCashFlow) ? f.anual.freeCashFlow.map((x: any) => x?.valor).filter((x: any) => ok(x) && x > 0).sort((a: number, b: number) => a - b) : [];
+  const outraMoeda = f.moeda_serie && f.moeda_serie !== moeda, cam = outraMoeda ? cambioBalanco : 1;
+  const fclAnual = outraMoeda && !(ok(cam) && cam! > 0) ? [] : Array.isArray(f.anual?.freeCashFlow) ? f.anual.freeCashFlow.map((x: any) => (ok(x?.valor) ? x.valor * (cam as number) : null)).filter((x: any) => ok(x) && x > 0).sort((a: number, b: number) => a - b) : [];
   const fclMediana = fclAnual.length >= 3 ? fclAnual[Math.floor(fclAnual.length / 2)] : null;
   const fclBase = ciclico && fclMediana != null ? fclMediana : f.fcl;
   const fclUsouMediana = ciclico && fclMediana != null;
@@ -56,7 +59,7 @@ export function valuation(f: any, premissas: any) {
     else {
       const cons = calcDcf(fclBase * 0.85, P.wacc + 0.015, Math.max(0, P.crescimento - 0.01), P.perpetuidade, P.anos, liq, f.acoes);
       const otim = calcDcf(fclBase * 1.15, Math.max(P.perpetuidade + 0.01, P.wacc - 0.015), P.crescimento + 0.01, P.perpetuidade, P.anos, liq, f.acoes);
-      dcf = { preco: base.preco, ev: base.ev, divida_liquida: liq, fcl: fclBase, ciclico: fclUsouMediana, faixa: { conservador: cons?.preco ?? null, base: base.preco, otimista: otim?.preco ?? null } };
+      dcf = { preco: base.preco, ev: base.ev, divida_liquida: liq, fcl: fclBase, ciclico: fclUsouMediana, cambio: fclUsouMediana && outraMoeda ? cam : null, faixa: { conservador: cons?.preco ?? null, base: base.preco, otimista: otim?.preco ?? null } };
     }
   }
   const margem = (v: any) => (ok(v) && v > 0 ? (v - px) / v : null);
@@ -65,7 +68,7 @@ export function valuation(f: any, premissas: any) {
 
 /** Filtros objetivos de qualidade do lucro e saúde financeira (anti-value trap). */
 export function qualidadeLucro(f: any) {
-  const lucro12m = ok(f?.lpa) && ok(f?.acoes) && f.acoes > 0 ? f.lpa * f.acoes : (Array.isArray(f?.anual?.netIncome) && f.anual.netIncome.length ? f.anual.netIncome.at(-1).valor : null);
+  const lucro12m = ok(f?.lpa) && ok(f?.acoes) && f.acoes > 0 ? f.lpa * f.acoes : (Array.isArray(f?.anual?.netIncome) && f.anual.netIncome.length && !(f.moeda_serie && f.moeda_serie !== f.moeda) ? f.anual.netIncome.at(-1).valor : null);
   const conversaoCaixa = ok(f?.fco) && ok(lucro12m) && lucro12m > 0 ? f.fco / lucro12m : null;
   const divLiq = ok(f?.divida_total) && ok(f?.caixa) ? f.divida_total - f.caixa : null;
   const divLiqFco = ok(divLiq) && ok(f?.fco) && f.fco > 0 ? divLiq / f.fco : null;
@@ -86,18 +89,26 @@ export function qualidadeLucro(f: any) {
   return { conversaoCaixa, divLiq, divLiqFco, tendenciaLucro, alertas };
 }
 
+/** v1696: variação do lucro. De prejuízo para lucro (e vice-versa) não existe porcentagem que se leia: vira texto. */
+export function variacaoLucro(atual: any, antes: any): number | string | null {
+  if (!ok(atual) || !ok(antes) || antes === 0) return null;
+  if (antes < 0 && atual >= 0) return 'virou lucro';
+  if (antes > 0 && atual < 0) return 'virou prejuízo';
+  if (antes < 0) return atual < antes ? `prejuízo ${fmt((atual / antes - 1) * 100, 1)}% maior` : `prejuízo ${fmt((1 - atual / antes) * 100, 1)}% menor`;
+  return (atual / antes - 1) * 100;
+}
+
 /** Evolução dos últimos trimestres (receita e lucro) com variação trimestre a trimestre e ano a ano. */
 export function trimestres(f: any) {
   const R = f?.trimestral?.totalRevenue || [], L = f?.trimestral?.netIncome || [];
   const allDatas = [...new Set([...R, ...L].map((x: any) => x.data))].sort();
   const v = (s: any[], d: string) => s.find((x: any) => x.data === d)?.valor ?? null;
-  return allDatas.map((d, i) => ({
-    data: d,
-    receita: v(R, d),
-    lucro: v(L, d),
-    qoq: i > 0 && v(L, d) != null && v(L, allDatas[i - 1]) ? (v(L, d) / Math.abs(v(L, allDatas[i - 1])) - 1) * 100 * Math.sign(v(L, allDatas[i - 1])) : null,
-    yoy: i >= 4 && v(L, d) != null && v(L, allDatas[i - 4]) ? (v(L, d) / Math.abs(v(L, allDatas[i - 4])) - 1) * 100 * Math.sign(v(L, allDatas[i - 4])) : null,
-  })).slice(-5);
+  // v1696: casa pela DATA. Antes comparava com a posição na lista: faltando um trimestre, "ano a ano" virava 5 trimestres.
+  const volta = (d: string, meses: number) => { const [y, m] = d.split('-').map(Number), t = Date.UTC(y, m - meses, 0); return allDatas.find((x) => Math.abs(Date.parse(x + 'T00:00:00Z') - t) <= 20 * 864e5) || null; };
+  return allDatas.map((d) => {
+    const L0 = v(L, d), q = volta(d, 3), a = volta(d, 12);
+    return { data: d, receita: v(R, d), lucro: L0, qoq: variacaoLucro(L0, q ? v(L, q) : null), yoy: variacaoLucro(L0, a ? v(L, a) : null) };
+  }).slice(-5);
 }
 
 export function correlacao(a: number[][], b: number[][]) {
@@ -261,7 +272,7 @@ function tecnicoMd(tk: string, e: any, moeda: string) {
 function fundamentosMd(f: any, v: any) {
   const m = f.moeda;
   const L = [
-    ['Cotação', `${din(f.preco, m)} · ${f.hora ? dm(f.hora) : ''}`], ['Valor de mercado', grande(f.valor_mercado, m)], ['Setor / indústria', `${f.setor || 'n/d'} / ${f.industria || 'n/d'}`],
+    ['Cotação', `${din(f.preco, m)} · ${horaBR(f.hora)}${f.preco_fonte ? ' · ' + f.preco_fonte : ''}`], ['Valor de mercado', grande(f.valor_mercado, m)], ['Setor / indústria', f.setor_app || `${f.setor || 'n/d'} / ${f.industria || 'n/d'}`],
     ['P/L · P/VP · EV/EBITDA', `${fmt(f.pl)} · ${fmt(f.pvp)} · ${v?.financeiro ? 'não aplicável (financeira)' : fmt(f.ev_ebitda)}`], ['LPA · VPA', `${din(f.lpa, m)} · ${din(f.vpa, m)}`],
     ['ROE · margem líquida · margem EBITDA', `${pct(f.roe)} · ${pct(f.margem_liquida)} · ${v?.financeiro ? 'não aplicável' : pct(f.margem_ebitda)}`],
     ['Dividend yield · payout', `${pct(f.dy)} · ${pct(f.payout)}`], ['Proventos últimos 12 meses (por ação)', din(f.dividendos_12m, m)],
@@ -281,16 +292,16 @@ function fundamentosMd(f: any, v: any) {
   if (v) {
     const P = v.premissas;
     const faixaTxt = v.dcf?.faixa ? `Conservador ${din(v.dcf.faixa.conservador, m)} · Base ${din(v.dcf.faixa.base, m)} · Otimista ${din(v.dcf.faixa.otimista, m)}` : '';
-    const dcfForm = v.dcf ? `FCL ${grande(v.dcf.fcl, m)}${v.dcf.ciclico ? ' (mediana histórica · setor cíclico)' : ''}, WACC ${pct(P.wacc)}, cresc. ${pct(P.crescimento)}, perp. ${pct(P.perpetuidade)}, ${P.anos} anos (${P.origem})` : v.dcfMotivo;
+    const dcfForm = v.dcf ? `FCL ${grande(v.dcf.fcl, m)}${v.dcf.ciclico ? ` (mediana histórica · setor cíclico${v.dcf.cambio ? ' · convertida a ' + fmt(v.dcf.cambio) + ' por dólar' : ''})` : ''}, WACC ${pct(P.wacc)}, cresc. ${pct(P.crescimento)}, perp. ${pct(P.perpetuidade)}, ${P.anos} anos (${P.origem})` : v.dcfMotivo;
     out += `\n\n### Preço justo (${m === 'USD' ? 'US$' : 'R$'})\n` + tabela(['Método', 'Preço justo', 'Margem de segurança', 'Fórmula'], [
       ['Graham', din(v.graham, m), pct(v.margens.graham), '√(22,5 × LPA × VPA)'],
-      ['Bazin', din(v.bazin, m), pct(v.margens.bazin), 'proventos 12m ÷ 6%'],
+      ['Bazin', din(v.bazin, m), pct(v.margens.bazin), v.bazin == null ? 'sem proventos de 12 meses confirmados' : 'proventos 12m ÷ 6%'],
       ['DCF (Base)', v.dcf ? din(v.dcf.preco, m) : 'não calculável', pct(v.margens.dcf), dcfForm],
       ...(faixaTxt ? [['Faixa DCF (3 cenários)', faixaTxt, 'Sensibilidade ±15% FCL / ±1,5 p.p. WACC', 'Conservador · Base · Otimista']] : []),
     ]) + '\n\nMargem de segurança = (preço justo − cotação) ÷ preço justo. Estimativas condicionais, não preço-alvo.';
   }
-  const T = trimestres(f);
-  if (T.length) out += '\n\n### Últimos trimestres\n' + tabela(['Trimestre', 'Receita', 'Lucro líquido', 'Lucro QoQ', 'Lucro YoY'], T.map((q) => [dm(q.data), grande(q.receita, f.moeda_balanco || m), grande(q.lucro, f.moeda_balanco || m), q.qoq == null ? '—' : pp(q.qoq, 1), q.yoy == null ? '—' : pp(q.yoy, 1)]));
+  const T = trimestres(f), mb = f.moeda_serie || f.moeda_balanco || m, vl = (x: any) => (x == null ? '—' : typeof x === 'string' ? x : pp(x, 1));
+  if (T.length) out += '\n\n### Últimos trimestres\n' + tabela(['Trimestre', 'Receita', 'Lucro líquido', 'Lucro QoQ', 'Lucro YoY'], T.map((q) => [dm(q.data), grande(q.receita, mb), grande(q.lucro, mb), vl(q.qoq), vl(q.yoy)])) + (mb !== m ? `\n\nBalanço divulgado em ${mb === 'USD' ? 'dólar' : mb} pela fonte; valores trimestrais nessa moeda.` : '');
   if (f.dividendos?.length) out += '\n\n### Proventos recentes\n' + tabela(['Data', 'Valor por ação'], f.dividendos.slice(-6).reverse().map((d: any) => [dm(d.data), din(d.valor, m)]));
   return out;
 }
@@ -319,16 +330,18 @@ export function ativoMd(modo: string, f: any, calc: any) {
   return partes.join('\n\n');
 }
 
+/** v1696: Dow da tabela = o do texto e dos gráficos (motor Livermore). Dois motores davam "lateral" e "baixa" no mesmo PDF. */
+const dowPrimaria = (x: any) => /tendência primária ([\p{L}]+)/u.exec(x?.serie_pdf?.mapa?.leituras?.structure || '')?.[1] || x?.estudo?.tech?.dow?.primaria || 'n/d';
 export function compareMd(fs: any[], calcs: Record<string, any>) {
   const c = (f: any) => calcs[f.ticker] || {};
   const lin = (rot: string, fn: (f: any) => any) => [rot, ...fs.map(fn)];
   return '## Comparação lado a lado\n' + tabela(['Indicador', ...fs.map((f) => f.ticker)], [
     lin('Mercado · tipo', (f) => `${f.mercado} · ${f.etf ? 'ETF' : 'Ação'}`), lin('Cotação', (f) => din(f.preco, f.moeda)), lin('Valor de mercado', (f) => grande(f.valor_mercado, f.moeda)),
-    lin('P/L', (f) => fmt(f.pl)), lin('P/VP', (f) => fmt(f.pvp)), lin('EV/EBITDA', (f) => fmt(f.ev_ebitda)), lin('ROE', (f) => pct(f.roe)), lin('Margem líquida', (f) => pct(f.margem_liquida)),
+    lin('P/L', (f) => fmt(f.pl)), lin('P/VP', (f) => fmt(f.pvp)), lin('EV/EBITDA', (f) => (c(f).valuation?.financeiro ? 'não aplicável' : fmt(f.ev_ebitda))), lin('ROE', (f) => pct(f.roe)), lin('Margem líquida', (f) => pct(f.margem_liquida)),
     lin('Dividend yield', (f) => pct(f.dy)), lin('Payout', (f) => pct(f.payout)), lin('Graham · margem', (f) => (c(f).valuation ? `${din(c(f).valuation.graham, f.moeda)} · ${pct(c(f).valuation.margens.graham)}` : 'n/a')),
     lin('Bazin · margem', (f) => (c(f).valuation ? `${din(c(f).valuation.bazin, f.moeda)} · ${pct(c(f).valuation.margens.bazin)}` : 'n/a')),
-    lin('Estrutura diária / semanal', (f) => (c(f).estudo ? `${c(f).estudo.dailyTrend} / ${c(f).estudo.weeklyTrend}` : 'n/d')), lin('Dow primária', (f) => c(f).estudo?.tech?.dow?.primaria || 'n/d'),
-    lin('RSI 14', (f) => fmt(c(f).estudo?.rsi, 1)), lin('Elástico MM20', (f) => pp(c(f).estudo?.tech?.elastico20)), lin('Elliott', (f) => c(f).estudo?.tech?.elliott?.tipo || 'n/d'),
+    lin('Estrutura diária / semanal', (f) => (c(f).estudo ? `${c(f).estudo.dailyTrend} / ${c(f).estudo.weeklyTrend}` : 'n/d')), lin('Dow primária', (f) => dowPrimaria(c(f))),
+    lin('RSI 14 (preço ajustado por proventos)', (f) => fmt(c(f).estudo?.rsi, 1)), lin('Elástico MM20', (f) => pp(c(f).estudo?.tech?.elastico20)), 
     lin('Correlação com o dólar', (f) => (c(f).corrDolar != null ? fmt(c(f).corrDolar, 2) : 'n/d')),
   ]) + '\n\nMoedas nativas mantidas (R$ para B3, US$ para EUA); compare múltiplos, não preços.';
 }

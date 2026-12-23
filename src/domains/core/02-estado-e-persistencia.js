@@ -198,7 +198,7 @@ const inPer = (e) => noPeriodo(e.slice(0, 10), PER, loc().slice(0, 10)),
   },
   save = () => {
     (window.TraderWorkflow?.beforeSave(),
-      window.DiarioDados?.stamp(diarioDaysCanonical(), Date.now()),
+      window.DiarioDiasSync?.stamp(diarioDaysCanonical(), Date.now()),
       (S.mt = Date.now()),
       (SV = Date.now()),
       persist(),
@@ -2458,7 +2458,7 @@ function adopt(e, opcoes = {}) {
   const livros = new Map([...(e.books || []), ...(S.books || [])].filter(b => b && b.id).map(b => [b.id, b]));
   ((S = { trades: [], days: {}, rules: [], seed: 1, ...e, ...t, books: [...livros.values()], st: e.mt }),
     opcoes.exato || preservaPodadosV1427(S, antigoV1427),
-    window.DiarioDados?.reset(S.days),
+    window.DiarioDiasSync?.reset(S.days),
     persist());
 }
 function diarioDaysCanonical() {
@@ -2488,8 +2488,8 @@ function mergeInV1427(e) {
     s = { ...(e.days || {}) };
   for (const [p, u] of Object.entries(S.days || {}))
     (!s[p] || (u.u || 0) >= (s[p].u || 0)) && (s[p] = u);
-  if (typeof window < "u" && window.DiarioDados) {
-    const p = window.DiarioDados.mergeDays(S.days, e.days);
+  if (typeof window < "u" && window.DiarioDiasSync) {
+    const p = window.DiarioDiasSync.mergeDays(S.days, e.days);
     for (const u of Object.keys(s)) delete s[u];
     Object.assign(s, p);
   }

@@ -42,7 +42,19 @@
     "src/studies/cursos/mercado.json": "Curso de Mercado e futuros (aberto sob demanda)",
     "src/studies/cursos/mercado-e-futuros.pdf": "PDF do curso de Mercado e futuros",
     "src/studies/cursos/universidade_commodities.json": "Curso de Commodities (aberto sob demanda)",
-    "src/studies/cursos/commodities.pdf": "PDF do curso de Commodities"
+    "src/studies/cursos/commodities.pdf": "PDF do curso de Commodities",
+    "src/studies/cursos/candles.json": "Curso de Candles na prática (aberto sob demanda)",
+    "src/studies/cursos/candles.pdf": "PDF do curso de Candles na prática",
+    "src/studies/cursos/vpa.json": "Curso de Volume e preço (VPA) (aberto sob demanda)",
+    "src/studies/cursos/volume-e-preco.pdf": "PDF do curso de Volume e preço (VPA)",
+    "src/studies/cursos/derivativos.json": "Curso de Derivativos e proteção (aberto sob demanda)",
+    "src/studies/cursos/derivativos.pdf": "PDF do curso de Derivativos e proteção",
+    "src/studies/cursos/crises.json": "Curso de Bolhas, pânicos e crises (aberto sob demanda)",
+    "src/studies/cursos/bolhas-e-crises.pdf": "PDF do curso de Bolhas, pânicos e crises",
+    "src/studies/cursos/setups.json": "Curso de Zonas, setups e rotina (aberto sob demanda)",
+    "src/studies/cursos/zonas-e-setups.pdf": "PDF do curso de Zonas, setups e rotina",
+    "src/studies/cursos/evidencia.json": "Curso de Indicadores e evidência (aberto sob demanda)",
+    "src/studies/cursos/indicadores-e-evidencia.pdf": "PDF do curso de Indicadores e evidência"
   },
   "directories": {
     "assets": "Identidades de ativos e recursos visuais referenciados dinamicamente",

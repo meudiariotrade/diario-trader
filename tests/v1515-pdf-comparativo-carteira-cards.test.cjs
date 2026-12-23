@@ -68,7 +68,7 @@ test('v1515 PDF Comparativo: gera PRIO3 x PETR4 com abertura visual, 13 indicado
 
   // Teste sem dados suficientes -> "Sem vantagem conclusiva"
   const semDados = api.construirTabelaComparativa('BR', [{ ticker: 'AAAA3' }, { ticker: 'BBBB3' }], [{}, {}]);
-  assert.ok(semDados.linhas.every(x => x.texto === 'Sem vantagem conclusiva'));
+  assert.ok(semDados.linhas.every(x => x.info || x.texto === 'Sem vantagem conclusiva')); // v1696: o preço justo é só informado; a margem é que compara
 
   // Veredito comparativo (7 critérios + síntese equilibrada)
   const ver = api.construirVereditoComparativo(comp, studies);

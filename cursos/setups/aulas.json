@@ -1,0 +1,92 @@
+[
+ [
+  "limpo",
+  "Gráfico limpo",
+  "Gráfico limpo é a tela só com candles, zonas marcadas por regra e uma medida de tamanho. O indicador de preço é conta sobre o passado, por isso chega depois. Tirar não faz acertar mais: reduz o que interpretar.",
+  "Uma média de 5 marca 52,40 quando o preço já está em 56: mostrou só parte da alta que começou em 50.",
+  "Achar que três indicadores do mesmo fechamento são três provas diferentes da mesma ideia.",
+  "Amplitude média de 0,60 e queda de 1,20 no dia. A queda foi grande em relação ao normal?",
+  "Sim. Foi 2 vezes a amplitude média do ativo, o dobro do que ele costuma andar."
+ ],
+ [
+  "zonas",
+  "Marcar zonas",
+  "Zona é uma faixa de preço feita com topos e fundos já confirmados e próximos entre si. A largura segue a amplitude média. A receita escrita deixa outra pessoa chegar ao mesmo desenho. Serve para esperar, pôr o stop e escolher o alvo.",
+  "Na véspera de 06/10/2026, dez topos e fundos de GGBR4 formavam a faixa de 24,04 a 24,77.",
+  "Desenhar a faixa depois de ver para onde o preço foi e usar essa figura como prova.",
+  "Grupo de 30,10 a 30,38 com amplitude média de 0,80. Qual a faixa final?",
+  "De 30,04 a 30,44, porque a largura mínima é meia amplitude, mantendo o centro."
+ ],
+ [
+  "reteste",
+  "Volta à zona",
+  "O preço fecha além da faixa e, em até 10 pregões, volta a tocá-la e fecha do lado novo. Só então há sinal. Nos seis ativos, a volta foi a favor primeiro em 55% dos casos, contra 49% de um dia comum: diferença pequena.",
+  "ITUB4 rompeu a faixa em 10/09/2026 e voltou em 14/09, fechando a 42,35, acima dela.",
+  "Contar como rompimento uma máxima que passou da faixa e fechou de volta dentro dela.",
+  "O candle que volta à faixa fecha dentro dela. Há sinal pela regra do curso?",
+  "Não. Ele precisa fechar fora da faixa, do lado do rompimento, para valer."
+ ],
+ [
+  "reversao",
+  "Reversão na zona",
+  "Duplo toque pede duas visitas à faixa e um fechamento além do ponto entre elas. Candle grande pede tamanho de 1,3 amplitude e fechamento na ponta. Os dois pagam pela confirmação com um stop mais largo.",
+  "WEGE3 confirmou em 48,18 com stop em 44,81: risco de 3,37 por ação para alcançar o alvo.",
+  "Comprar um candle enorme achando que o tamanho garante a continuação do movimento.",
+  "Entrada a 48,18 e stop a 44,81. Onde fica o alvo de 1 vez o risco?",
+  "Em 51,55, que é a entrada somada à distância até o stop, de 3,37."
+ ],
+ [
+  "rejeicao",
+  "Pavio de rejeição",
+  "Pavio de compra: 60% ou mais da amplitude embaixo, fechamento no alto e tamanho de ao menos 0,8 da média. Nos dados do curso, o pavio dentro de zona não se saiu melhor. O extremo dele serve de referência para o stop.",
+  "GGBR4 em 20/12/2024 passou nos três testes, com 71% de pavio, e foi ao stop no dia seguinte.",
+  "Entrar antes de o candle fechar, quando o formato ainda pode desaparecer.",
+  "Pavio de 80% num candle com metade da amplitude média. Passa na regra?",
+  "Não. O tamanho mínimo é de 0,8 vez a amplitude média, e ele tem só 0,5."
+ ],
+ [
+  "abertura",
+  "Abertura",
+  "Antes da abertura há leilão e o preço teórico pode mudar. Divida o gap pela amplitude média. Nos seis ativos, gap pequeno costumou fechar no dia e gap grande quase sempre não. A faixa inicial é regra de espera, ainda sem teste.",
+  "BOVA11 abriu 16,2% abaixo em 26/10/2026: um stop perto da véspera sairia muito pior.",
+  "Operar contra um gap grande só porque alguém disse que todo gap fecha.",
+  "Qual o risco de 2 contratos de WIN com stop a 460 pontos da entrada?",
+  "R$ 184, porque cada ponto vale R$ 0,20 por contrato, antes de custos."
+ ],
+ [
+  "media200",
+  "Média de 200",
+  "A média simples de 200 fechamentos resume o contexto longo. Testada como filtro, separou pouco. Como alvo, foi alcançada tantas vezes quanto um ponto à mesma distância do outro lado. Use como informação, não como motivo de entrada.",
+  "VALE3 estava 10,5 amplitudes acima da média no fim de 2025 e ainda subiu por semanas.",
+  "Vender só porque o preço está longe da média, contando com a volta.",
+  "O preço está em 40 e a média em 43. Qual é o ponto espelhado?",
+  "Em 37, a mesma distância de 3 para o lado oposto, que serve de comparação."
+ ],
+ [
+  "saidas",
+  "Saídas",
+  "Alvo fixo, alvo na próxima faixa, parcial e stop móvel dão resultados diferentes com a mesma entrada. Nenhum transformou entrada fraca em forte. Escreva a saída antes da ordem e escolha a que você consegue cumprir.",
+  "Em ITUB4, a mesma compra foi de 0,24 de perda no stop móvel a 5,2 vezes o risco no prazo.",
+  "Escolher a saída pelo último caso e trocar de novo depois da operação seguinte.",
+  "Com risco de R$ 200, quanto é um ganho de 1,5 vez o risco?",
+  "R$ 300 antes de custos, porque 200 multiplicado por 1,5 dá 300."
+ ],
+ [
+  "teste",
+  "Testar à mão",
+  "Escreva a regra, esconda o futuro e registre todos os sinais. Calcule a margem de sorte: com 30 casos ela é de uns 18 pontos. Quem testa muitas regras acha alguma boa por acaso, então prove a escolhida em dados não usados.",
+  "Comprar no dia 6 do mês deu 68% em 2024 e 2025, por pura busca, e caiu para 57% em 2026.",
+  "Mudar a regra no meio do teste até o resultado ficar bonito.",
+  "Qual a margem aproximada de 100 casos com taxa perto de 50%?",
+  "Cerca de 10 pontos para cada lado, em 95 de cada 100 amostras."
+ ],
+ [
+  "rotina",
+  "Rotina e sistema",
+  "Antes do pregão, atualize zonas e limites. Durante, passe o checklist. Depois, registre e dê nota pela execução. Um sistema próprio cabe em uma página e começa com um sinal só. Não operar também é decisão do plano.",
+  "Em GGBR4, 12/11/2026, o alvo pagava 0,4 vez o risco: o checklist mandou não entrar.",
+  "Apertar o stop só para a conta do checklist passar e a entrada acontecer.",
+  "Alvo que paga 0,8 vez o risco antes da próxima faixa. O curso manda entrar?",
+  "Não. O corte do checklist é pagar ao menos 1 vez o risco."
+ ]
+]

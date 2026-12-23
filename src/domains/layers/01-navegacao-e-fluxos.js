@@ -2454,7 +2454,7 @@ try {
                   (E.className = "btn s"),
                   (E.textContent = "Manter esta versão"),
                   E.addEventListener("click", () => {
-                    window.DiarioDados.resolve(
+                    window.DiarioDiasSync.resolve(
                       diarioDaysCanonical()[N],
                       e.id,
                       z,

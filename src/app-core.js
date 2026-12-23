@@ -2212,7 +2212,9 @@ Risco em USD e efeito cambial:
             (n._conflicts = n._conflicts.filter((o) => o.id !== a)),
             !0);
       }
-      w.DiarioDados = {
+      /* v1696: nome próprio. Como "DiarioDados" ele ocupava o lugar da central de preço, juros e múltiplos (v1652),
+       * que por isso nunca entrava no app. */
+      w.DiarioDiasSync = {
         observe: k,
         reset: z,
         stamp: x,
@@ -2487,8 +2489,8 @@ Risco em USD e efeito cambial:
           d[g] = Math.max(+h || 0, +d[g] || 0);
         p.del = d;
         for (const g of U) (t[g] || s[g]) && (p[g] = v(t[g], s[g], d));
-        ((p.days = w.DiarioDados
-          ? w.DiarioDados.mergeDays(t.days, s.days)
+        ((p.days = w.DiarioDiasSync
+          ? w.DiarioDiasSync.mergeDays(t.days, s.days)
           : z(t.days || {}, s.days || {})),
           (t.cart || s.cart) &&
             ((p.cart = z(t.cart || {}, s.cart || {})),
@@ -2689,13 +2691,13 @@ Risco em USD e efeito cambial:
           S = JSON.stringify(N) === O ? D : k(N, D);
           for (const [R, K] of g) M[R] = K;
           return (
-            w.DiarioDados?.reset(S.days),
+            w.DiarioDiasSync?.reset(S.days),
             save(),
             "Backup restaurado: diário, operações, carteira, preferências e anexos mesclados. Registros locais mais recentes foram preservados."
           );
         } catch (s) {
           return (
-            w.DiarioDados?.reset(diarioDaysCanonical()),
+            w.DiarioDiasSync?.reset(diarioDaysCanonical()),
             typeof persist == "function" && LOCAL_SAVE.pending && persist(),
             "Backup não restaurado. " +
               (s instanceof SyntaxError ? "JSON inválido." : s.message)
@@ -20150,7 +20152,7 @@ const inPer = (e) => noPeriodo(e.slice(0, 10), PER, loc().slice(0, 10)),
   },
   save = () => {
     (window.TraderWorkflow?.beforeSave(),
-      window.DiarioDados?.stamp(diarioDaysCanonical(), Date.now()),
+      window.DiarioDiasSync?.stamp(diarioDaysCanonical(), Date.now()),
       (S.mt = Date.now()),
       (SV = Date.now()),
       persist(),
@@ -22410,7 +22412,7 @@ function adopt(e, opcoes = {}) {
   const livros = new Map([...(e.books || []), ...(S.books || [])].filter(b => b && b.id).map(b => [b.id, b]));
   ((S = { trades: [], days: {}, rules: [], seed: 1, ...e, ...t, books: [...livros.values()], st: e.mt }),
     opcoes.exato || preservaPodadosV1427(S, antigoV1427),
-    window.DiarioDados?.reset(S.days),
+    window.DiarioDiasSync?.reset(S.days),
     persist());
 }
 function diarioDaysCanonical() {
@@ -22440,8 +22442,8 @@ function mergeInV1427(e) {
     s = { ...(e.days || {}) };
   for (const [p, u] of Object.entries(S.days || {}))
     (!s[p] || (u.u || 0) >= (s[p].u || 0)) && (s[p] = u);
-  if (typeof window < "u" && window.DiarioDados) {
-    const p = window.DiarioDados.mergeDays(S.days, e.days);
+  if (typeof window < "u" && window.DiarioDiasSync) {
+    const p = window.DiarioDiasSync.mergeDays(S.days, e.days);
     for (const u of Object.keys(s)) delete s[u];
     Object.assign(s, p);
   }
@@ -27289,7 +27291,7 @@ function render0() {
     clearInterval(SCA); SCA = null;
   }
   if (typeof mdoAutoCiclo === "function") mdoAutoCiclo();
-  (fixS(), window.DiarioDados?.observe(diarioDaysCanonical()));
+  (fixS(), window.DiarioDiasSync?.observe(diarioDaysCanonical()));
   const e = $("#app");
   window.DiarioScrollAbas?.capture(e);
   // Laboratório é local: não desmontar formulários/controles durante repinturas
@@ -107234,6 +107236,8 @@ Validação do app: atenção a ` +
                   v: Q === "US" ? R.q * R.pa : R.v,
                   lu: Q === "US" ? R.q * R.pa - R.c : R.lu,
                   pc: R.pc,
+                  peso: R.peso, // v1696: % da carteira inteira, em reais
+                  setor: R.setor,
                 })),
               ie = h()
                 .filter((R) => R.tp === "P" && (R.mk === "US") == (Q === "US"))
