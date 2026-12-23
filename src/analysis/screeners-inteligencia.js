@@ -27,9 +27,9 @@
   const D=dd1652(),M=D?.macro,fin=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
   const b=macro?.brasil||{};
   if(!M?.valor){
-   const selic=fin(b.selic_meta?.valor)??14.25,ipca=fin(b.ipca_12m?.valor)??4.8;
+   const selic=fin(b.selic_meta?.valor),ipca=fin(b.ipca_12m?.valor); // v1699: sem taxa oficial não há número inventado
    const ntnb=fin(b.ntnb_real?.valor??b.ntnb_real);
-   return {selic,ipca,juroReal:ntnb??fin(b.juro_real_expost)??(selic-ipca),central:false};
+   return {selic,ipca,juroReal:ntnb??fin(b.juro_real_expost)??(selic!=null&&ipca!=null?selic-ipca:null),central:false};
   }
   const selic=fin(M.valor('selic'))??fin(b.selic_meta?.valor),ipca=fin(M.valor('ipca12'))??fin(b.ipca_12m?.valor);
   let ntnb=null;try{ntnb=fin(M.ntnb?.()?.v)}catch{}ntnb=ntnb??fin(b.ntnb_real?.valor??b.ntnb_real);
@@ -703,11 +703,11 @@
   const dy=fin(row.dividend_yield??row.dy),roe=fin(row.roe),ev=finitePositive(row.ev_ebitda);
   const prof=sectorProfile(row);
   // v1652: Selic, IPCA e juro real de DiarioDados.macro (valor('selic'), valor('ipca12'), NTN-B ou juroReal() por Fisher);
-  // a reserva é a última leitura guardada no aparelho (macro.RESERVA). 14,25/4,8 só sem o módulo central.
+  // v1699: sem a taxa oficial, os métodos que dependem de juros ficam sem valor (Graham não depende).
   const mu=macroUnico1652(macro);
-  const selic=clamp(mu.selic??14.25,6,22);
-  const ipca=clamp(mu.ipca??4.8,1,15);
-  const juroReal=clamp(mu.juroReal??(selic-ipca),2,12);
+  const semTaxa=mu.selic==null||mu.juroReal==null;
+  const selic=semTaxa?NaN:clamp(mu.selic,1,40);
+  const juroReal=semTaxa?NaN:clamp(mu.juroReal,2,12);
   const keRealPct=Number(clamp(juroReal+4.5,8.5,16).toFixed(2));
   const keNominalPct=Number(clamp(selic+3.5,11.5,22).toFixed(2));
   const yieldBazin=clamp((juroReal+1.5)/100,0.06,0.11);
@@ -719,6 +719,10 @@
   const dpa=preco&&dy&&dy>0?preco*dy/100:finitePositive(row.dpa_12m);
 
   const graham=lpa&&vpa?grahamValor(lpa,vpa):null;
+  const medPL=finitePositive(sectorStats?.medPL),medEV=finitePositive(sectorStats?.medEV);
+  const relativoPLPct=pl&&medPL?Number((((pl/medPL)-1)*100).toFixed(1)):null;
+  const relativoEVPct=ev&&medEV?Number((((ev/medEV)-1)*100).toFixed(1)):null;
+  if(semTaxa)return {keNominalPct:null,keRealPct:null,yieldBazinPct:null,graham,bazinDin:null,gordonDin:null,justifiedPB:null,precoJustoPB:null,justo:null,relativoPLPct,relativoEVPct,semTaxa:true,metodoLabel:'N/D · Sem a Selic e o juro real oficiais'};
   const bazinDin=dpa?dpa/yieldBazin:null;
   const gordonDin=dpa?dpa*(1+gordonG)/(gordonKe-gordonG):null;
 
@@ -747,9 +751,6 @@
    metodoLabel='Graham + Bazin/Gordon (Ke '+keNominalPct.toFixed(1)+'%)';
   }
   const justo=met.length?met.reduce((a,b)=>a+b,0)/met.length:null;
-  const medPL=finitePositive(sectorStats?.medPL),medEV=finitePositive(sectorStats?.medEV);
-  const relativoPLPct=pl&&medPL?Number((((pl/medPL)-1)*100).toFixed(1)):null;
-  const relativoEVPct=ev&&medEV?Number((((ev/medEV)-1)*100).toFixed(1)):null;
 
   return {
    keNominalPct,keRealPct,yieldBazinPct:Number((yieldBazin*100).toFixed(2)),
@@ -858,8 +859,8 @@
   let justo=dv.justo,precoJustoPB=dv.precoJustoPB,justifiedPB=dv.justifiedPB,metodo=dv.metodoLabel,cicloEvEbitda=null,motivoIndisponivel=null;
   if(isBanco){
    // Bancos/seguradoras nunca usam Graham industrial nem EV/EBITDA; só P/VP justificado + dividendos.
-   if(justo==null&&vpa>0&&roe!=null&&roe>4.5){
-    const ke=dv.keNominalPct||14.5,gB=4.5,pbvJ=(roe-gB)/(ke-gB);
+   if(justo==null&&dv.keNominalPct>4.5&&vpa>0&&roe!=null&&roe>4.5){
+    const ke=dv.keNominalPct,gB=4.5,pbvJ=(roe-gB)/(ke-gB);
     if(pbvJ>0&&pbvJ<8){justifiedPB=+pbvJ.toFixed(2);precoJustoPB=+(pbvJ*vpa).toFixed(2);justo=precoJustoPB;metodo='P/VP justificado (Ke '+ke.toFixed(1)+'%)'}
    }
   }else if(prof?.id==='construcao_aereas_educacao'||prof?.id==='varejo_consumo_ciclico'){
@@ -916,6 +917,8 @@
   }catch{}
   const ok=x=>x!=null&&Number.isFinite(x)&&x>0?x:null;
   justo=ok(justo);
+  /* v1699: com prejuízo em 12 meses, Graham não existe e sobra só o dividendo, que não mede a empresa (BRAV3 dava R$ 1,24). */
+  if(justo!=null&&!isBanco&&row.fiscal?.st?.pl==='na'&&!(cicloEvEbitda>0)){justo=null;metodo='N/D · Prejuízo em 12 meses';motivoIndisponivel='Prejuízo em 12 meses: lucro e dividendo não sustentam um preço justo'}
   if(justo!=null&&preco!=null){
    const uCheck=sanitizarIndicador('upside',calcUpside(justo,preco),row);
    if(!uCheck.ok&&uCheck.absurdo){

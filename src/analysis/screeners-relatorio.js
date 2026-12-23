@@ -197,7 +197,8 @@ function extrairIndicadoresComparativo(m,row,study,opts={}){
  const divEbitda=fin(row?.div_liq_ebitda??row?.net_debt_ebitda??row?.divida_liquida_ebitda);
  const fcf=fin(row?.fcf_yield);
  // v1696: a métrica tem nome e é a mesma dos dois lados: lucro médio de 3 anos (B3) ou do último ano (EUA).
- const cresc=fin(m==='US'?row?.eps_growth_yoy:row?.crescimento_lucro_3a);
+ // v1699: com prejuízo em 12 meses, a média de 3 anos até o último exercício não descreve a empresa de hoje.
+ const cresc=m!=='US'&&roe!=null&&roe<0?null:fin(m==='US'?row?.eps_growth_yoy:row?.crescimento_lucro_3a);
  // v1696: banco e seguradora não têm EBITDA, dívida líquida, fluxo de caixa livre nem ROIC comparáveis.
  const banco=intelligence()?.sectorProfile?.(row)?.id==='bancos_seguros',so=v=>banco?null:v;
  return {banco,gPts:fin(row?.graham_pts),gVer:row?.graham_veredito||null,cur,preco,justo,margemSeg,pl:roe!=null&&roe<0?null:pl,pvp,evEbitda:so(evEbitda),roe,roic:so(roic),mgEbitda:so(mgEbitda),mgLiq:banco&&mgLiq>100?null:mgLiq,dy,divEbitda:so(divEbitda),fcf:so(fcf),cresc,score:study?.score??null};
@@ -229,20 +230,22 @@ function construirTabelaComparativa(m,rows,studies,opts={}){
  const a=extrairIndicadoresComparativo(m,rA,sA,opts);
  const b=extrairIndicadoresComparativo(m,rB,sB,opts);
  const misto=a.cur!==b.cur;
- const fX=v=>v==null?'N/D':num(v,2)+'x';
- const fP=v=>v==null?'N/D':num(Math.abs(v)<.05?0:v,1)+'%';
+ /* v1699: célula sem número diz o motivo (não se aplica, em conferência, faltam dados). */
+ const falta=(i,k)=>{const x=(i?rB:rA)?.fiscal?.st?.[k];return x&&x!=='desf'&&x!=='unica'?(w.DiarioFiscal?.ROTULO?.[x]||'N/D').replace(/^./,c=>c.toUpperCase()):(i?b:a).banco&&k?'Não se aplica':'N/D'};
+ const fX=(v,i=0,k='')=>v==null?falta(i,k):num(v,2)+'x';
+ const fP=(v,i=0,k='')=>v==null?falta(i,k):num(Math.abs(v)<.05?0:v,1)+'%';
  const fM=(v,cur)=>v==null?'N/D':cur+' '+num(v,2);
  const linhas=[
-  {label:'P/L',a:fX(a.pl),b:fX(b.pl),...compararMetricas(tkA,tkB,a.pl,b.pl,'menor_pos')},
-  {label:'P/VP',a:fX(a.pvp),b:fX(b.pvp),...compararMetricas(tkA,tkB,a.pvp,b.pvp,'menor_pos')},
-  {label:'EV/EBITDA',a:fX(a.evEbitda),b:fX(b.evEbitda),...compararMetricas(tkA,tkB,a.evEbitda,b.evEbitda,'menor_pos')},
-  {label:'ROE',a:fP(a.roe),b:fP(b.roe),...compararMetricas(tkA,tkB,a.roe,b.roe,'maior_pos')},
-  {label:'ROIC',a:fP(a.roic),b:fP(b.roic),...compararMetricas(tkA,tkB,a.roic,b.roic,'maior_pos')},
-  {label:'Margem EBITDA',a:fP(a.mgEbitda),b:fP(b.mgEbitda),...compararMetricas(tkA,tkB,a.mgEbitda,b.mgEbitda,'maior')},
-  {label:'Margem líquida',a:fP(a.mgLiq),b:fP(b.mgLiq),...compararMetricas(tkA,tkB,a.mgLiq,b.mgLiq,'maior_pos')},
+  {label:'P/L',a:fX(a.pl,0,'pl'),b:fX(b.pl,1,'pl'),...compararMetricas(tkA,tkB,a.pl,b.pl,'menor_pos')},
+  {label:'P/VP',a:fX(a.pvp,0,'pvp'),b:fX(b.pvp,1,'pvp'),...compararMetricas(tkA,tkB,a.pvp,b.pvp,'menor_pos')},
+  {label:'EV/EBITDA',a:fX(a.evEbitda,0,'ev_ebitda'),b:fX(b.evEbitda,1,'ev_ebitda'),...compararMetricas(tkA,tkB,a.evEbitda,b.evEbitda,'menor_pos')},
+  {label:'ROE',a:fP(a.roe,0,'roe'),b:fP(b.roe,1,'roe'),...compararMetricas(tkA,tkB,a.roe,b.roe,'maior_pos')},
+  {label:'ROIC',a:fP(a.roic,0,'roic'),b:fP(b.roic,1,'roic'),...compararMetricas(tkA,tkB,a.roic,b.roic,'maior_pos')},
+  {label:'Margem EBITDA',a:fP(a.mgEbitda,0,'margem_ebitda'),b:fP(b.mgEbitda,1,'margem_ebitda'),...compararMetricas(tkA,tkB,a.mgEbitda,b.mgEbitda,'maior')},
+  {label:'Margem líquida',a:fP(a.mgLiq,0,'margem_liquida'),b:fP(b.mgLiq,1,'margem_liquida'),...compararMetricas(tkA,tkB,a.mgLiq,b.mgLiq,'maior_pos')},
   {label:'Dividend yield',a:fP(a.dy),b:fP(b.dy),...compararMetricas(tkA,tkB,a.dy,b.dy,'maior')},
-  {label:'Endividamento (Dív. Líq./EBITDA)',a:fX(a.divEbitda),b:fX(b.divEbitda),...compararMetricas(tkA,tkB,a.divEbitda,b.divEbitda,'menor')},
-  {label:'Geração de caixa (FCF Yield)',a:fP(a.fcf),b:fP(b.fcf),...compararMetricas(tkA,tkB,a.fcf,b.fcf,'maior_pos')},
+  {label:'Endividamento (Dív. Líq./EBITDA)',a:fX(a.divEbitda,0,'div_liq_ebitda'),b:fX(b.divEbitda,1,'div_liq_ebitda'),...compararMetricas(tkA,tkB,a.divEbitda,b.divEbitda,'menor')},
+  {label:'Geração de caixa (FCF Yield)',a:fP(a.fcf,0,'fcf_yield'),b:fP(b.fcf,1,'fcf_yield'),...compararMetricas(tkA,tkB,a.fcf,b.fcf,'maior_pos')},
   misto?{label:'Lucro (B3: 3 anos a.a. · EUA: último ano)',a:fP(a.cresc),b:fP(b.cresc),vencedor:null,texto:'Períodos diferentes',info:true}
    :{label:m==='US'?'Lucro por ação, último ano':'Lucro, média de 3 anos (a.a.)',a:fP(a.cresc),b:fP(b.cresc),...compararMetricas(tkA,tkB,a.cresc,b.cresc,'maior_pos')},
   {label:'Preço justo',a:fM(a.justo,a.cur),b:fM(b.justo,b.cur),vencedor:null,texto:'Comparado na margem',info:true},
@@ -269,9 +272,9 @@ function derivarProsContras(row,study,ind){
  if(Array.isArray(study?.positives)){
   for(const p of study.positives)if(p&&!pros.includes(p))pros.push(p);
  }
- if(ind.roic!=null&&ind.roic>=14)pros.push('Rentabilidade sobre capital: ROIC de '+num(ind.roic,1)+'% indica alocação eficiente de capital.');
+ if(ind.roic!=null&&ind.roic>=14)pros.push('Rentabilidade sobre capital: ROIC de '+num(ind.roic,1)+'% no capital que a empresa usa (sócios e dívida).');
  if(ind.roe!=null&&ind.roe>=15)pros.push('Retorno ao acionista: ROE de '+num(ind.roe,1)+'% sustenta geração de valor sobre o patrimônio.');
- if(ind.mgEbitda!=null&&ind.mgEbitda>=35)pros.push('Eficiência operacional: margem EBITDA de '+num(ind.mgEbitda,1)+'% reflete forte controle de custos.');
+ if(ind.mgEbitda!=null&&ind.mgEbitda>=35)pros.push('Margem operacional alta: de cada '+(ind.cur||'R$')+' 100 de receita sobram '+num(ind.mgEbitda,0)+' antes de juros, impostos e depreciação.');
  if(ind.fcf!=null&&ind.fcf>=8)pros.push('Geração de caixa: FCF Yield de '+num(ind.fcf,1)+'% amplia flexibilidade para dividendos, recompras ou desalavancagem.');
  if(ind.cresc!=null&&ind.cresc>=10)pros.push('Lucro: crescimento de '+num(ind.cresc,1)+'% '+(ind.cur==='US$'?'no último ano.':'ao ano, em média de 3 anos.'));
  if(ind.dy!=null&&ind.dy>=6)pros.push('Retorno em proventos: Dividend Yield de '+num(ind.dy,1)+'% contribui para o retorno total.');
@@ -795,11 +798,14 @@ async function build(m,rows,opts={}){
   if(invalid.length)throw Error('Documento/score não homologado: '+invalid.map(r=>r.ticker).join(', ').slice(0,90));
  }
  const hash=await hashSnapshot({tipo:'fundamental',m,metodo:'quant_v2_score / app v798',rows,automatic:!!opts.automatic,medianas:opts.medians||null,yieldAceitavel:opts.yieldAceitavel||.07});
+ /* v1699: a foto é tirada antes de desenhar; sem o mínimo conferido, o PDF não sai. */
+ const CP=w.DiarioCertificadoPDF,cert=CP?await CP.fotografar(rows.map(r=>r.ticker),Object.fromEntries(rows.map(r=>[String(r.ticker).toUpperCase(),{px:pxUnico1652(m,r),em:r.preco_em||null,fonte:r.preco_fonte||null}]))):null;
+ if(cert)CP.exigir(cert);
  const P=await libs(),doc=await P.PDFDocument.create();
  const ehComparativo=opts.comparativo===true&&!opts.automatic&&rows.length===2;
  doc.setTitle((ehComparativo?'Comparativo '+rows[0].ticker+' x '+rows[1].ticker:opts.automatic?'Top 10 automático':'Dossiê de ações')+' '+m+' - Diário de Trader');doc.setAuthor('Diário de Trader');
  doc.setSubject('Rastreabilidade do snapshot: SHA-256 '+hash+'; fonte quant_v2_score; metodologia v798');
- doc.setKeywords(['quant_v2_score','sha256:'+hash,'v798','cálculo determinístico']);
+ const chaves=['quant_v2_score','sha256:'+hash,'v798','cálculo determinístico'];doc.setKeywords(chaves);
  doc.registerFontkit(w.fontkit);
  const loaded=await Promise.all(['pdf-sans.ttf','pdf-sans-bold.ttf','pdf-serif-bold.ttf'].map(async name=>{
   const r=await fetch(name,{cache:'force-cache'});if(!r.ok)throw Error('Fonte PDF indisponível: '+name);
@@ -836,10 +842,12 @@ async function build(m,rows,opts={}){
   }
   L.footer();
  }
+ if(cert)CP.anexar(doc,P,{sans:loaded[0],bold:loaded[1],serif:loaded[2]},cert);
  for(const pg of doc.getPages()){
   pg.drawText(ehComparativo?'Diário de Trader · Comparativo de Ativos':'Diário de Trader · Dossiê Quantitativo',{
    x:43,y:20,font:loaded[0],size:6,color:P.rgb(.38,.42,.46)});
  }
+ if(cert)doc.setKeywords([...chaves,cert.id,cert.formulas]);
  const fname=ehComparativo
   ?('Comparativo-'+String(rows[0].ticker)+'-x-'+String(rows[1].ticker)+'-'+new Date().toISOString().slice(0,10)+'.pdf')
   :((opts.automatic?'Top10-Quantitativo-':'Dossie-')+m+'-'+new Date().toISOString().slice(0,10)+'-'+rows.length+'-acoes.pdf');

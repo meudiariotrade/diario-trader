@@ -6,6 +6,12 @@
    Zero Supabase, zero chave paga. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const Taxas = createRequire(import.meta.url)('../src/shared/taxas-registro-v1699.js');
+/** v1699: a API do Tesouro Direto recusa o GitHub; vale o arquivo diário do Tesouro Transparente, pelo registro de taxas. */
+function ntnbDoArquivo() {
+  try { const t = Taxas.ler({ ntnb: JSON.parse(fs.readFileSync(path.resolve('dados-publicos/ntnb-tesouro.json'), 'utf8')) }).ntnb; return t.v != null ? { valor: t.v, data: t.data, titulo: t.fonte } : null; } catch { return null; }
+}
 
 const OUT = path.resolve('dados-publicos/macro-fiscal.json');
 
@@ -463,7 +469,7 @@ async function main() {
       ibc_br_12m: ibcBr || pb.ibc_br_12m || null,
       igpm_12m: igpm12 || pb.igpm_12m || null,
       dolar_ptax: ptax || pb.dolar_ptax || null,
-      ntnb_real: ntnbReal || pb.ntnb_real || null,
+      ntnb_real: ntnbDoArquivo() || ntnbReal || null,
       juro_real_expost: juroReal,
       juro_real_metodologia: 'fisher_expost_v2',
       juro_real_exante: juroRealExAnte,

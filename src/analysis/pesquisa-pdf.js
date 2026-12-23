@@ -294,6 +294,10 @@ async function build(job){
   line('Este estudo ainda não possui histórico diário suficiente para desenhar os gráficos técnicos.');
  }
  if(w.DiarioFiboVisual?.appendPDF)await w.DiarioFiboVisual.appendPDF({doc,P,tickers:job?.comando?.tickers||[]});
+ /* v1699: certificado do servidor (foto congelada no próprio relatório); relatório antigo ou só técnico recebe o do aparelho. */
+ const CP=w.DiarioCertificadoPDF,cert=job?.comando?.modo==='AGENDA'||job?.comando?.modo==='EXPLIQUE'?null:r.certificado||(CP?await CP.fotografar(job?.comando?.tickers||[],r.precos||{}).catch(()=>null):null);
+ if(cert&&!r.certificado)CP.exigir(cert);
+ CP?.anexar(doc,P,{sans:normal,bold,serif:serif||bold},cert,{rodape:false});
  if(K)K.rodapes(inicioKit);
  else for(const pg of doc.getPages()){
   pg.drawText('Diário de Trader',{x:M,y:24,font:normal,size:6.5,color:P.rgb(.38,.42,.46)});

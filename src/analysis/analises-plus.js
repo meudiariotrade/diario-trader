@@ -24,6 +24,9 @@ const st={tab:'rankpro',rankTipo:'acoes',rows:null,loading:false,erro:'',ref:nul
  f:Object.assign({q:'',preset:'',setor:'',porte:'',nota:0,liq:0,sort:'nota',dir:-1,pg:30,page:0},ls.get(K_FILT,{})),
  fiis:ls.get(K_FIIS,null),fiiLoading:false,fiiErr:'',fiiF:{q:'',tipo:'',preset:'score',liq:500000},fiiSel:'',
  radarPorte:'',radarSetor:'',rot:ls.get(K_ROT,null),rotLoading:false,serie:{},teseEdit:null,excluir:''};
+/* v1699: uma NTN-B só no app inteiro (Tesouro IPCA+ de 10 anos do registro de taxas). O arquivo dos FIIs ficou meses preso em 6,8%. */
+function ntnbRef(){const v=N(w.DiarioDados?.macro?.valor?.('ntnb'));return v>0?v:N(st.fiis?.ntnb_ref)}
+function comNtnb(f){const n=N(w.DiarioDados?.macro?.valor?.('ntnb'));if(!(n>0)||!Array.isArray(f?.rows))return f;return {...f,ntnb_ref:n,rows:f.rows.map(r=>N(r.dy)==null?r:{...r,spread_ntnb:+(r.dy-n).toFixed(2)})}}
 async function carregarFiis(force){
  if(st.fiiLoading)return st.fiis;
  if(!force&&st.fiis?.rows?.length&&Date.now()-(st.fiis._at||0)<4*3600000)return st.fiis;
@@ -31,11 +34,14 @@ async function carregarFiis(force){
  const urls=[URL_FIIS,'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/fiis.json'];
  for(const u of urls){
   try{const r=await fetch(u,{signal:AbortSignal.timeout(12000)});if(!r.ok)continue;const j=await r.json();
-   if(Array.isArray(j?.rows)&&j.rows.length){st.fiis={...j,_at:Date.now()};ls.set(K_FIIS,st.fiis);fcAjustarListaFii();st.fiiLoading=false;render();try{d.dispatchEvent(new CustomEvent('diario:busca-pronta'))}catch(_){}return st.fiis;}}catch(_){}
+   if(Array.isArray(j?.rows)&&j.rows.length){st.fiis=comNtnb({...j,_at:Date.now()});ls.set(K_FIIS,st.fiis);fcAjustarListaFii();st.fiiLoading=false;render();try{d.dispatchEvent(new CustomEvent('diario:busca-pronta'))}catch(_){}return st.fiis;}}catch(_){}
  }
  st.fiiLoading=false;if(!st.fiis?.rows?.length)st.fiiErr='Não foi possível carregar os FIIs agora.';render();return st.fiis;
 }
 w.DiarioFiis=()=>st.fiis;
+/* v1699: se as taxas ou a ficha oficial chegam depois dos Rankings, as linhas são refeitas uma vez só. */
+w.addEventListener?.('diario:dados',()=>{const L=st.rows?.rows;if(!L?.length||!st.linhasBase||st.loading)return;const semTaxa=L.some(r=>/Sem a Selic/.test(r.valDin?.metodoLabel||''))&&w.DiarioDados?.macro?.valor?.('selic')!=null&&w.DiarioDados?.macro?.valor?.('juroReal')!=null;
+ if(semTaxa||(w.DiarioDados?.fiscal?.()&&!L.some(r=>r.fiscal?.ate))){st.rows=enrich(st.linhasBase,st.X,st.CVM);render()}});
 const ESSENTIAL_COLS=['nota','cons','plroe','preco','justo','pl','dy','roe','div_liq_ebitda','crowded'];
 const COLS=[
  ['nota','Nota Raio-X',1],['cons','Consolidado',1],['plroe','P/L × ROE',1],['rkMag','F. Mágica',0],['setor','Setor',1],['porte','Porte',1],['crowded','Crowded',1],['preco','Preço',1],
@@ -51,7 +57,7 @@ const colsAtivas=()=>{const x=COLS_RK[st.f?.sort]||[],l=COLS.filter(c=>(st.colMo
 function historicoLucro(tk,CVM){
  const a=CVM?.empresas?.[CVM?.tickers?.[tk]]?.a;if(!a)return {};
  const anos=Object.keys(a).filter(y=>a[y]?.luc!=null).sort();if(anos.length<3)return {};
- const u=anos[anos.length-1],com=anos.filter(y=>a[y].luc>0).length,b=a[+u-5],f=a[u],tx=(x,y)=>x>0&&y>0?+((Math.pow(x/y,1/5)-1)*100).toFixed(1):null;
+ const u=anos[anos.length-1],com=anos.filter(y=>a[y].luc>0).length,mudou=[1,2,3,4,5].some(k=>{const x=a[+u-k+1]?.rec,y=a[+u-k]?.rec;return x>0&&y>0&&(x/y>2.2||x/y<.45)}),b=mudou?null:a[+u-5],f=a[u],tx=(x,y)=>x>0&&y>0?+((Math.pow(x/y,1/5)-1)*100).toFixed(1):null;
  return {anosLucro:com,anosBal:anos.length,nuncaPrej:com===anos.length&&anos.length>=8,cagr5:b&&b.luc>=1e7?tx(f.luc,b.luc):null,cagr5r:b?tx(f.rec,b.rec):null,cresc5:b&&b.luc>=1e7&&f.luc>b.luc?tx(f.rec,b.rec):null};
 }
 const PRESETS={
@@ -81,23 +87,17 @@ function cvmRecuperarLinha(tk,r,CVM){
  const ano3=anos.length>=4?(emp.a[anos[anos.length-4]]||null):null;
  const preco=N(r.preco_referencia),cap=N(r.valor_mercado_brl),isUnit=/11$/.test(tk);
  const out={ano:ultAno,setorCvm:emp.s||'',nomeCvm:emp.n||'',recuperado:false};
- if(N(r.roe)==null&&ult.luc!=null&&ult.pl>0){out.roe=+(ult.luc/ult.pl*100).toFixed(2);out.recuperado=true;}
- if(N(r.margem_liquida)==null&&ult.luc!=null&&ult.rec>0){out.margem_liquida=+(ult.luc/ult.rec*100).toFixed(2);out.recuperado=true;}
- if(ult.luc>0&&ant&&ant.luc>0){out.g1=+((ult.luc/ant.luc-1)*100).toFixed(1);out.recuperado=true;}
- if(ult.luc>0&&ano3&&ano3.luc>0){out.cagr3=+((Math.pow(ult.luc/ano3.luc,1/3)-1)*100).toFixed(1);out.recuperado=true;}
- if(N(r.pl)==null&&ult.luc>0){
-  if(cap>0){out.pl=+(cap/ult.luc).toFixed(2);out.recuperado=true;}
-  else if(preco>0&&ult.acoes>0&&!isUnit){out.pl=+(preco/(ult.luc/ult.acoes)).toFixed(2);out.recuperado=true;}
- }
- if(N(r.pvp)==null&&ult.pl>0){
+ /* v1699: resultado ANUAL não entra no lugar do de 12 meses. Era assim que BRAV3, com prejuízo, ganhava P/L 3,6 e preço
+  * justo de 28 reais. Só o patrimônio (saldo do balanço) ainda completa o P/VP de quem não tem ficha do Fiscal. */
+ /* v1699: crescimento só compara a mesma empresa. Receita que muda de tamanho de um ano para o outro (fusão, venda) anula a conta. */
+ const salto=k=>{for(let i=anos.length-k;i<anos.length;i++){const x=emp.a[anos[i]]?.rec,y=emp.a[anos[i-1]]?.rec;if(x>0&&y>0&&(x/y>2.2||x/y<.45))return true}return false};
+ out.saltou1=salto(1);out.saltou3=anos.length>=4&&salto(3);
+ if(!out.saltou1&&ult.luc>0&&ant&&ant.luc>0){out.g1=+((ult.luc/ant.luc-1)*100).toFixed(1);out.recuperado=true;}
+ if(!out.saltou3&&ult.luc>0&&ano3&&ano3.luc>0){out.cagr3=+((Math.pow(ult.luc/ano3.luc,1/3)-1)*100).toFixed(1);out.recuperado=true;}
+ if(!r.fiscal?.ate&&N(r.pvp)==null&&ult.pl>0){
   if(cap>0){out.pvp=+(cap/ult.pl).toFixed(2);out.recuperado=true;}
   else if(preco>0&&ult.acoes>0&&!isUnit){out.pvp=+(preco/(ult.pl/ult.acoes)).toFixed(2);out.recuperado=true;}
  }
- if(N(r.dividend_yield)==null&&ult.dvd>0){
-  if(cap>0){out.dy=+(ult.dvd/cap*100).toFixed(2);out.recuperado=true;}
-  else if(preco>0&&ult.acoes>0&&!isUnit){out.dy=+((ult.dvd/ult.acoes)/preco*100).toFixed(2);out.recuperado=true;}
- }
- if(N(r.payout_implicito)==null&&ult.dvd>0&&ult.luc>0){out.payout=+(ult.dvd/ult.luc*100).toFixed(1);out.recuperado=true;}
  return out;
 }
 /* v1519: Rankings P/L × ROE, Fórmula Mágica, DY e Consolidado (mesma fórmula v1518 para BR e EUA)
@@ -251,16 +251,14 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
  const macro=w.DiarioMacroFiscal||{};
  const rows=raw.filter(r=>r&&r.ticker).map(r=>{
   const tkU=String(r.ticker).toUpperCase();
+  r=w.DiarioDados?.certificarLinha?w.DiarioDados.certificarLinha({...r,ticker:tkU},'BR'):r; // v1699: Fiscal dos Dados
   const recCvm=CVM?cvmRecuperarLinha(tkU,r,CVM):null;
   const preco=N(r.preco_referencia),cap=N(r.valor_mercado_brl),liq=N(r.liquidez_diaria_brl);
-  const pl=N(r.pl)??recCvm?.pl??null;
+  const pl=N(r.pl);
   const pvp=N(r.pvp)??recCvm?.pvp??null;
-  const dy=N(r.dividend_yield)??recCvm?.dy??null;
-  const roeVal=N(r.roe)??recCvm?.roe??null;
-  const mlVal=N(r.margem_liquida)??recCvm?.margem_liquida??null;
-  const payVal=N(r.payout_implicito)??recCvm?.payout??null;
+  const dy=N(r.dividend_yield),roeVal=N(r.roe),mlVal=N(r.margem_liquida),payVal=N(r.payout_implicito);
   const rRec=recCvm?.recuperado?{...r,pl:pl??r.pl,pvp:pvp??r.pvp,dividend_yield:dy??r.dividend_yield,roe:roeVal??r.roe,margem_liquida:mlVal??r.margem_liquida,payout_implicito:payVal??r.payout_implicito}:r;
-  const lpa=preco&&pl>0?preco/pl:null,vpa=preco&&pvp>0?preco/pvp:null,dpa=preco&&dy>0?preco*dy/100:null;
+  const lpa=N(r.lpa)??(preco&&pl>0?preco/pl:null),vpa=N(r.vpa)??(preco&&pvp>0?preco/pvp:null),dpa=N(r.dpa_12m)??(preco&&dy>0?preco*dy/100:null);
   const prof=SI?.sectorProfile?SI.sectorProfile(rRec):null;
   const isBanco=ehBancoPerfilV1425(prof,String(r.setor||r.sector||'')+' '+String(recCvm?.setorCvm||'')+' '+String(r.empresa||r.company_name||''),rRec);
   /* v1429: preço justo da fonte única (DiarioScreenersInteligencia.precoJustoAcao), o mesmo dos PDFs e das Análises. */
@@ -278,9 +276,9 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
    justifiedPB,precoJustoPB,keNominalPct:vd?.keNominalPct??null,valDin:vd,motivoIndisponivel:pj?.motivoIndisponivel||null,margemSeguranca:pj?.margemSeguranca??null,upside:pj?.upside??null,
    ev_ebitda:evEb,payout:payVal,
    roe:roeVal,roic:N(r.roic),margem_liquida:mlVal,fcf_yield:N(r.fcf_yield),div_liq_ebitda:dlEb,
-   periodoNota:recCvm&&recCvm.ano?'DFP anual '+recCvm.ano+' (sem TTM disponível)':'TTM (12m)',
+   periodoNota:r.fiscal?.ate?'12 meses até '+r.fiscal.ate.split('-').reverse().join('/')+' (CVM)':'12 meses (uma fonte só)',fiscal:r.fiscal||null,
    momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||(recCvm?.ano?recCvm.ano+'-12-31':''),porte:porte(cap),
-   giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[tkU];const g1=c?.g1??recCvm?.g1??null;const cagr3=c?.cagr3??recCvm?.cagr3??null;
+   giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[tkU];const g1=recCvm?.saltou1?null:c?.g1??recCvm?.g1??null;const cagr3=recCvm?.saltou3?null:c?.cagr3??recCvm?.cagr3??null;
    const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;return {g1,cagr3,pegC}})()};
  });
  const mg=median(rows.map(r=>r.giro));rows.forEach(r=>r.crowded=r.giro!=null&&mg?r.giro/mg*100:null);
@@ -499,6 +497,7 @@ async function carregarUS(forcar=false){
   if(!j)throw Error(erro||'Base americana indisponível');
   if(typeof w.DiarioScreeners?.enriquecerSEC==='function'){try{j=await w.DiarioScreeners.enriquecerSEC(j);}catch{}}
   const motor=w.DiarioResearchTeses?.rebalancearCarteiraUS;if(typeof motor!=='function')throw Error('Motor de seleção indisponível');
+  if(w.DiarioDados?.certificarLinha)j.universe_rows=j.universe_rows.map(r=>w.DiarioDados.certificarLinha(r,'US')); // v1699
   const carteira=motor(j.universe_rows,{forcar,reference:j.last_update});
   st.usRows=j.universe_rows;st.usReference=j.last_update;st.usLoadedAt=Date.now();st.usEligible=carteira?.posicoes?.length||0;if(carteira?.ultimaFalha)st.usErr=carteira.ultimaFalha;
   return carteira;
@@ -534,7 +533,7 @@ async function carregar(force){
   if(!res?.rows?.length)throw Error('Snapshot dos Rankings indisponível');
   st.ref=res.reference||res.last_update||null;
   st.snapshotEm=res.last_update||(typeof st.ref==='string'?st.ref:null);
-  const [X,CVM]=await Promise.all([extra(),cvmHistorico()]);st.X=X;st.CVM=CVM;st.rows=enrich(res.rows,X,CVM);
+  const [X,CVM]=await Promise.all([extra(),cvmHistorico(),w.DiarioDados?.carregarFiscal?.().catch(()=>null),Promise.race([w.DiarioDados?.carregar?.().catch(()=>null),new Promise(ok=>setTimeout(ok,4000))])]);st.X=X;st.CVM=CVM;st.linhasBase=res.rows;st.rows=enrich(res.rows,X,CVM);
   st.loadedAt=Date.now();
   const ra=rotacaoArquivo(st.rows,X);if(ra)st.rot=ra;
  }catch(e){st.erro=e.message||String(e)}
@@ -778,7 +777,7 @@ function viewFiisRank(){
  const sw='<div class="ap-bar" style="margin-bottom:10px">'+rankSwitcher()+'<button type="button" class="btn s" data-ap-fiirf>↻ Atualizar FIIs</button></div>';
  if(st.fiiLoading&&!st.fiis?.rows?.length)return sw+'<section class="ap-card ap-vazio"><p class="ap-mut">Carregando Fundos Imobiliários da B3…</p></section>';
  if(!st.fiis?.rows?.length)return sw+'<section class="ap-card ap-vazio"><p>'+(E(st.fiiErr)||'FIIs ainda não carregados.')+'</p><button type="button" class="btn s" data-ap-fiirf>Carregar FIIs</button></section>';
- const f=st.fiiF,qTxt=String(f.q||'').trim().toUpperCase(),ntnb=st.fiis.ntnb_ref||6.8;
+ const f=st.fiiF,qTxt=String(f.q||'').trim().toUpperCase(),ntnb=ntnbRef();
  let list=st.fiis.rows.filter(r=>(!f.tipo||r.tipo===f.tipo)&&(!f.liq||(r.liquidez||0)>=f.liq)&&(!qTxt||r.ticker.includes(qTxt)||String(r.segmento||'').toUpperCase().includes(qTxt)));
  if(f.preset==='pvp')list=list.filter(r=>r.p_vp>0.3).sort((a,b)=>(a.p_vp||99)-(b.p_vp||99));
  else if(f.preset==='dy')list=list.filter(r=>r.dy>0&&r.dy<=17.5).sort((a,b)=>(b.dy||0)-(a.dy||0));
@@ -1138,7 +1137,7 @@ const KQ={'Nota Raio-X':'nota','P/L':'pl','P/VP':'pvp','DY':'dy','ROE':'roe','RO
 /* v1318: a ficha do FII ganha os mesmos blocos da ação (Leitura do Analista, Painel de Indicadores, Estimativas de
  * Preço e Avaliação Geral), com métricas de FII e comparação com os pares do mesmo segmento. Tudo calculado aqui. */
 function fiiCtx(fii){
- const ntnb=st.fiis?.ntnb_ref||6.8,all=st.fiis?.rows||[];
+ const ntnb=ntnbRef(),all=st.fiis?.rows||[];
  const seg=all.filter(x=>x.segmento&&x.segmento===fii.segmento);
  const pares=seg.length>=4?seg:all.filter(x=>x.tipo===fii.tipo),grupo=seg.length>=4?fii.segmento:fii.tipo;
  const pos=v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>0;
@@ -1217,7 +1216,7 @@ function viewFiiAtivo(fii){
  fcPreparar(['fii'],fii.ticker);
  const pxF=pxProfit1633(fii.ticker);
  fii=FC()?.ajustarFii?.(fii,pxF?.px)||(pxF?.px?{...fii,cotacao:pxF.px}:fii);
- const ntnb=st.fiis?.ntnb_ref||6.8;
+ const ntnb=ntnbRef();
  const vpEst=fii.vp_cota>0?fii.vp_cota:fii.cotacao>0&&fii.p_vp>0?fii.cotacao/fii.p_vp:null;
  const uVp=vpEst&&fii.cotacao?(vpEst/fii.cotacao-1)*100:null;
  const dpaEst=fii.cotacao>0&&fii.dy>0?fii.cotacao*(fii.dy/100):null;
@@ -2808,7 +2807,7 @@ function avaliarAtivo(tk){
    if(prof)gFatos.push(prof.nome+' · '+prof.riscoRotulo);
    if(r.nota!=null){gFatos.push('Nota '+fmt(r.nota,2)+'/4'+(r.notaSetor!=null?' (Setor '+fmt(r.notaSetor,1)+'/4)':''));gPts+=r.nota>=2.6?2:r.nota>=1.8?1:-1}
    if(pl>0){gFatos.push('P/L '+fmt(pl,1)+'x'+(r.descontoPLSetorPct!=null?' ('+(r.descontoPLSetorPct<=0?'':'+')+fmt(r.descontoPLSetorPct,0)+'% vs setor)':''));gPts+=pl<=12?1:pl>25?-1:0}
-   if(r.justifiedPB!=null){gFatos.push('P/VP justo '+fmt(r.justifiedPB,2)+'x (Ke '+fmt(r.keNominalPct||17,1)+'%)');if(r.pvp>0&&r.pvp<=r.justifiedPB)gPts+=1}
+   if(r.justifiedPB!=null){gFatos.push('P/VP justo '+fmt(r.justifiedPB,2)+'x (Ke '+fmt(r.keNominalPct,1)+'%)');if(r.pvp>0&&r.pvp<=r.justifiedPB)gPts+=1}
    if(r.roe!=null){gFatos.push('ROE '+pct(r.roe));gPts+=r.roe>=15?1:r.roe<8?-1:0}
    if(r.dy>0){gFatos.push('DY '+pct(r.dy));if(r.dy>=6)gPts+=1}
    if(mg!=null){gFatos.push(ms>=0?'Margem de segurança '+fmt(ms,1)+'%':'Preço '+fmt(acima,0)+'% acima do justo');gPts+=mg>=minMg?1:mg<-20?-1:0}

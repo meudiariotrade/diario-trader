@@ -3,6 +3,10 @@
 // deno-lint-ignore-file
 // v1531: IFR/RVOL/OBV/ATR e Fibonacci rotulados vêm do motor central (src/shared/indicadores-centrais-v1531.js).
 import '../../../src/shared/indicadores-centrais-v1531.js';
+import '../../../src/shared/dados-certificados-v1699.js';
+const FISCAL = (): any => (globalThis as any).DiarioFiscal || null;
+/** v1699: sem número conferido, a célula diz por quê (não se aplica, em conferência, faltam dados), nunca "n/d" solto. */
+const sit = (f: any, k: string, txt: string) => { const s = f?.fiscal?.st?.[k]; return s && s !== 'desf' && s !== 'unica' ? FISCAL()?.ROTULO?.[s] || s : txt; };
 const IC = (): any => (globalThis as any).DiarioIndicadoresCentrais || null;
 const ok = (v: any) => typeof v === 'number' && Number.isFinite(v);
 export const fmt = (v: any, d = 2) => (ok(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/d');
@@ -36,9 +40,10 @@ export function valuation(f: any, premissas: any, cambioBalanco: number | null =
   // Para cíclicas com histórico anual de FCL (>=3 anos positivos), usa a mediana para evitar projetar 1 ano de pico.
   const outraMoeda = f.moeda_serie && f.moeda_serie !== moeda, cam = outraMoeda ? cambioBalanco : 1;
   const fclAnual = outraMoeda && !(ok(cam) && cam! > 0) ? [] : Array.isArray(f.anual?.freeCashFlow) ? f.anual.freeCashFlow.map((x: any) => (ok(x?.valor) ? x.valor * (cam as number) : null)).filter((x: any) => ok(x) && x > 0).sort((a: number, b: number) => a - b) : [];
-  const fclMediana = fclAnual.length >= 3 ? fclAnual[Math.floor(fclAnual.length / 2)] : null;
-  const fclBase = ciclico && fclMediana != null ? fclMediana : f.fcl;
-  const fclUsouMediana = ciclico && fclMediana != null;
+  const fclMediana = f.cert ? (ok(f.fcl_mediana) && f.fcl_mediana > 0 ? f.fcl_mediana : null) : fclAnual.length >= 3 ? fclAnual[Math.floor(fclAnual.length / 2)] : null;
+  // v1699: com a ficha oficial, a mediana só entra quando é menor que o caixa de 12 meses; ela existe para não projetar um ano de pico.
+  const fclUsouMediana = ciclico && fclMediana != null && !(f.cert && ok(f.fcl) && f.fcl <= fclMediana);
+  const fclBase = fclUsouMediana ? fclMediana : f.fcl;
   const calcDcf = (fl0: number, wacc: number, cresc: number, perp: number, anos: number, liq: number, acoes: number) => {
     if (!(wacc > perp) || !(fl0 > 0) || !(acoes > 0)) return null;
     let pv = 0, fl = fl0;
@@ -49,7 +54,7 @@ export function valuation(f: any, premissas: any, cambioBalanco: number | null =
   };
   if (financeiro) dcfMotivo = 'Instituição financeira: fluxo de caixa livre não se aplica; use P/VP, ROE e dividendos.';
   else if (moedaBal) dcfMotivo = `Balanço em ${moedaBal} e cotação em ${moeda}: DCF não calculado para não misturar moedas.`;
-  else if (!(ok(fclBase) && fclBase > 0)) dcfMotivo = 'Fluxo de caixa livre (12 meses) ausente ou negativo.';
+  else if (!(ok(fclBase) && fclBase > 0)) dcfMotivo = ok(fclBase) ? 'Caixa livre negativo em 12 meses.' : sit(f, 'fcf_yield', '') ? `Caixa livre ${sit(f, 'fcf_yield', '')}: ${f.fiscal.mot?.fcf_yield || ''}` : 'Fluxo de caixa livre (12 meses) ausente ou negativo.';
   else if (!(ok(f.acoes) && f.acoes > 0)) dcfMotivo = 'Número de ações ausente.';
   else if (!(P.wacc > P.perpetuidade)) dcfMotivo = 'WACC precisa ser maior que o crescimento na perpetuidade.';
   else {
@@ -60,6 +65,10 @@ export function valuation(f: any, premissas: any, cambioBalanco: number | null =
       const cons = calcDcf(fclBase * 0.85, P.wacc + 0.015, Math.max(0, P.crescimento - 0.01), P.perpetuidade, P.anos, liq, f.acoes);
       const otim = calcDcf(fclBase * 1.15, Math.max(P.perpetuidade + 0.01, P.wacc - 0.015), P.crescimento + 0.01, P.perpetuidade, P.anos, liq, f.acoes);
       dcf = { preco: base.preco, ev: base.ev, divida_liquida: liq, fcl: fclBase, ciclico: fclUsouMediana, cambio: fclUsouMediana && outraMoeda ? cam : null, faixa: { conservador: cons?.preco ?? null, base: base.preco, otimista: otim?.preco ?? null } };
+      // v1699: a conta é refeita por fora; reprovada, não é impressa nem entra no veredito.
+      const pv = FISCAL()?.provarValorJusto?.({ fcl: fclBase, wacc: P.wacc, cresc: P.crescimento, perp: P.perpetuidade, anos: P.anos, dl: liq, acoes: f.acoes, preco: base.preco, faixa: dcf.faixa, moeda_ok: !moedaBal, outraBase: fclUsouMediana }, f.cert ? { acoes_ok: f.acoes, dl: f.dl_ficha, fcl: f.fcl } : null);
+      if (pv && !pv.ok) { dcfMotivo = 'Em conferência: ' + pv.provas.filter((x: any) => x.ok === false).map((x: any) => x.nome).join('; '); dcf = null; }
+      else if (pv) { dcf.sensibilidade = pv.sensibilidade; dcf.premissas = pv.premissas; }
     }
   }
   const margem = (v: any) => (ok(v) && v > 0 ? (v - px) / v : null);
@@ -68,13 +77,17 @@ export function valuation(f: any, premissas: any, cambioBalanco: number | null =
 
 /** Filtros objetivos de qualidade do lucro e saúde financeira (anti-value trap). */
 export function qualidadeLucro(f: any) {
-  const lucro12m = ok(f?.lpa) && ok(f?.acoes) && f.acoes > 0 ? f.lpa * f.acoes : (Array.isArray(f?.anual?.netIncome) && f.anual.netIncome.length && !(f.moeda_serie && f.moeda_serie !== f.moeda) ? f.anual.netIncome.at(-1).valor : null);
+  const lucro12m = ok(f?.lucro_12m) ? f.lucro_12m : ok(f?.lpa) && ok(f?.acoes) && f.acoes > 0 ? f.lpa * f.acoes : (Array.isArray(f?.anual?.netIncome) && f.anual.netIncome.length && !(f.moeda_serie && f.moeda_serie !== f.moeda) ? f.anual.netIncome.at(-1).valor : null);
   const conversaoCaixa = ok(f?.fco) && ok(lucro12m) && lucro12m > 0 ? f.fco / lucro12m : null;
   const divLiq = ok(f?.divida_total) && ok(f?.caixa) ? f.divida_total - f.caixa : null;
   const divLiqFco = ok(divLiq) && ok(f?.fco) && f.fco > 0 ? divLiq / f.fco : null;
   const lucrosA = Array.isArray(f?.anual?.netIncome) ? f.anual.netIncome.map((x: any) => x?.valor).filter(ok) : [];
   let tendenciaLucro: string | null = null;
-  if (lucrosA.length >= 3) {
+  if (f?.cert) {
+    // v1699: lucro de 12 meses contra a mediana dos exercícios da CVM; empresa que mudou de tamanho não tem base.
+    const med = f.lucro_mediana, diff = ok(med) && med > 0 && ok(lucro12m) ? (lucro12m / med - 1) * 100 : null;
+    tendenciaLucro = ok(lucro12m) && lucro12m < 0 ? 'Prejuízo em 12 meses' : diff == null ? 'Sem base comparável (a empresa mudou de tamanho ou faltam anos)' : `${diff >= 10 ? 'Acima' : diff <= -10 ? 'Abaixo' : 'Em linha com'} ${Math.abs(diff) >= 10 ? 'da' : 'a'} mediana de 5 anos (${pp(diff, 1)})`;
+  } else if (lucrosA.length >= 3) {
     const ultimo = lucrosA.at(-1), sorted = lucrosA.slice(0, -1).sort((a: number, b: number) => a - b), med = sorted[Math.floor(sorted.length / 2)];
     if (med > 0) {
       const diff = (ultimo / med - 1) * 100;
@@ -162,17 +175,21 @@ function fibCentralMd(f: any, moeda: string) {
   ].join('\n\n');
 }
 /** Níveis do motor Livermore (os do texto do relatório) rotulados com as âncoras que os geraram. */
-function fibLivermoreMd(mapa: any, moeda: string) {
+function fibLivermoreMd(mapa: any, moeda: string, candles: any[] = []) {
   const fib = mapa?.analysis?.fib, ret = fib?.structuralRetracement || fib?.retracement, proj = fib?.projection, tf = '1d';
   if (!ret?.anchors?.A || !ret?.anchors?.B) return '';
   const d = (a: any) => (a && ok(a.time) ? dm(new Date(a.time < 1e11 ? a.time * 1000 : a.time).toISOString().slice(0, 10)) : 'data n/d');
   const rot = (a: any) => (a ? `${din(a.price, moeda)} em ${d(a)} (pavio ${a.wick === 'high' ? 'máxima' : 'mínima'})` : 'n/d');
   const A = ret.anchors.A, B = ret.anchors.B, C = proj?.anchors?.C || ret.anchors.C, L = Math.abs(B.price - A.price), alta = ret.direction !== 'baixa';
   const rows: any[][] = [];
-  for (const n of ret.levels || []) if (ok(n.price) && n.ratio > 0 && n.ratio < 1) rows.push(['retração', n.label, din(n.price, moeda), `B ${alta ? '−' : '+'} ΔAB × ${fmt(n.ratio, 3)} = ${fmt(B.price)} ${alta ? '−' : '+'} ${fmt(L)} × ${fmt(n.ratio, 3)}`, tf, `A ${d(A)} · B ${d(B)}`]);
+  // v1699: perna que o preço já ultrapassou não gera retração; ponto C do último candle ainda não é pivô confirmado.
+  const dep = candles.filter((q: any) => q[0] > (B.time < 1e11 ? B.time : B.time / 1000)), passou = dep.some((q: any) => (alta ? q[2] > B.price * 1.0001 : q[3] < B.price * 0.9999));
+  const seg = (t: number) => (t < 1e11 ? t : t / 1000), ult = candles.at(-1)?.[0], cProv = C && ok(C.time) && ult && seg(C.time) >= ult;
+  if (!passou) for (const n of ret.levels || []) if (ok(n.price) && n.ratio > 0 && n.ratio < 1) rows.push(['retração', n.label, din(n.price, moeda), `B ${alta ? '−' : '+'} ΔAB × ${fmt(n.ratio, 3)} = ${fmt(B.price)} ${alta ? '−' : '+'} ${fmt(L)} × ${fmt(n.ratio, 3)}`, tf, `A ${d(A)} · B ${d(B)}`]);
   for (const n of proj?.levels || []) if (ok(n.price) && C) rows.push(['projeção', n.label, din(n.price, moeda), `C ${alta ? '+' : '−'} ΔAB × ${fmt(n.ratio, 3)} = ${fmt(C.price)} ${alta ? '+' : '−'} ${fmt(L)} × ${fmt(n.ratio, 3)}`, tf, `A ${d(A)} · B ${d(B)} · C ${d(C)}`]);
-  if (!rows.length) return '';
-  return `**Níveis de Fibonacci citados na leitura do Livermore, com âncoras (ΔAB = |B−A| = ${fmt(L)}):** A ${rot(A)}; B ${rot(B)}; C ${C ? rot(C) : 'não definido'}; timeframe ${tf}.\n\n` + tabela(['Tipo', 'Nível', 'Preço', 'Fórmula', 'Timeframe', 'Âncoras'], rows);
+  const nota = (passou ? `\n\nRetração não calculada: o preço já passou de B (${din(B.price, moeda)}).` : '') + (cProv ? '\n\nO ponto C é do último candle e ainda não está confirmado: a projeção pode mudar no próximo fechamento.' : '');
+  if (!rows.length) return nota.trim();
+  return `**Níveis de Fibonacci citados na leitura do Livermore, com âncoras (ΔAB = |B−A| = ${fmt(L)}):** A ${rot(A)}; B ${rot(B)}; C ${C ? rot(C) : 'não definido'}; timeframe ${tf}.\n\n` + tabela(['Tipo', 'Nível', 'Preço', 'Fórmula', 'Timeframe', 'Âncoras'], rows) + nota;
 }
 function indicadoresCentraisMd(e: any) {
   const c = e?.central;
@@ -212,7 +229,7 @@ function conferenciaMd(e: any, mapa: any) {
   return linhas.length ? tabela(['Indicador', 'Status', 'Explicação'], linhas) : '';
 }
 
-function livermoreMd(mapa: any, moeda: string, estudo: any = null) {
+function livermoreMd(mapa: any, moeda: string, estudo: any = null, candles: any[] = []) {
   const p=mapa.analysis?.fib?.projection;
   const alvo=p?.levels?.find((nivel: any)=>nivel.ratio===1)?.price;
   const op=p?.ready&&p.operationalActive!==false&&p.anchors?.B&&p.anchors?.C&&ok(alvo)
@@ -227,7 +244,7 @@ function livermoreMd(mapa: any, moeda: string, estudo: any = null) {
     'Última barra da série diária: '+mapa.ultimoCandle,
     ...Object.values(mapa.leituras),
     ...(indicadoresCentraisMd(estudo) ? ['### Indicadores (motor central)', indicadoresCentraisMd(estudo)] : []),
-    ...(fibLivermoreMd(mapa, moeda) ? ['### Fibonacci rotulado', fibLivermoreMd(mapa, moeda)] : []),
+    ...(fibLivermoreMd(mapa, moeda, candles) ? ['### Fibonacci rotulado', fibLivermoreMd(mapa, moeda, candles)] : []),
     ...(estudo?.central?.fibonacci ? ['### Fibonacci do motor central (âncoras A/B/C)', fibCentralMd(estudo.central.fibonacci, moeda)] : []),
     ...(conferenciaMd(estudo, mapa) ? ['### Conferência entre módulos', conferenciaMd(estudo, mapa)] : []),
     '### Contexto para estruturação com opções',
@@ -240,7 +257,7 @@ function tecnicoMd(tk: string, e: any, moeda: string) {
   const t = e.tech || {}, D = t.dow || {}, E = t.elliott || {}, o = e.opcoes || {};
   const L = [
     ['Último candle', dm(e.ultimo)], ['Fechamento', fmt(e.close)], ['MM20 · MM50 · MM200 (diário)', `${fmt(e.ma20)} · ${fmt(e.ma50)} · ${fmt(e.ma200)}`],
-    ['MM10s · MM40s (semanal)', `${fmt(e.w10)} · ${fmt(e.w40)}`], ['Estrutura diária / semanal', `${e.dailyTrend} / ${e.weeklyTrend}`], [`IFR 14 (Wilder${e.central?.parcial ? ', só candles fechados' : ''})`, `${fmt(e.rsi, 1)} · ${t.mom || ''}`],
+    ['MM10s · MM40s (semanal)', `${fmt(e.w10)} · ${fmt(e.w40)}`], ['Preço contra as médias (diário / semanal)', `${e.dailyTrend} / ${e.weeklyTrend}`], [`IFR 14 (Wilder${e.central?.parcial ? ', só candles fechados' : ''})`, `${fmt(e.rsi, 1)} · ${t.mom || ''}`],
     ['Dow · primária / secundária', `${D.primaria || 'n/d'} / ${D.secundaria || 'n/d'}`], ['Pivô de reversão (Dow)', D.pivo ? `${fmt(D.pivo.v)} · ${D.pivo.tipo} (${dm(D.pivo.dia)})` : 'n/d'],
     ['Perna dominante', t.perna ? `${t.perna.direcao}: ${fmt(t.perna.de)} → ${fmt(t.perna.ate)}` : 'n/d'],
     [`Fibonacci 38,2% · 50% · 61,8% (retração = B − ΔAB × r, ΔAB = |B−A|; timeframe diário; ${t.perna ? 'A ' + fmt(t.perna.de) + ' em ' + dm(t.perna.inicio) + ' → B ' + fmt(t.perna.ate) + ' em ' + dm(t.perna.fim) + '; ' + (t.perna.origem || 'janela de 40 pregões') : 'âncoras n/d'})`, t.fibo ? t.fibo.map((q: any) => fmt(q.v)).join(' · ') : 'n/d'],
@@ -273,18 +290,18 @@ function fundamentosMd(f: any, v: any) {
   const m = f.moeda;
   const L = [
     ['Cotação', `${din(f.preco, m)} · ${horaBR(f.hora)}${f.preco_fonte ? ' · ' + f.preco_fonte : ''}`], ['Valor de mercado', grande(f.valor_mercado, m)], ['Setor / indústria', f.setor_app || `${f.setor || 'n/d'} / ${f.industria || 'n/d'}`],
-    ['P/L · P/VP · EV/EBITDA', `${fmt(f.pl)} · ${fmt(f.pvp)} · ${v?.financeiro ? 'não aplicável (financeira)' : fmt(f.ev_ebitda)}`], ['LPA · VPA', `${din(f.lpa, m)} · ${din(f.vpa, m)}`],
-    ['ROE · margem líquida · margem EBITDA', `${pct(f.roe)} · ${pct(f.margem_liquida)} · ${v?.financeiro ? 'não aplicável' : pct(f.margem_ebitda)}`],
-    ['Dividend yield · payout', `${pct(f.dy)} · ${pct(f.payout)}`], ['Proventos últimos 12 meses (por ação)', din(f.dividendos_12m, m) + (f.dividendos_12m_base ? ` · ${f.dividendos_12m_base}` : '')],
+    ['P/L · P/VP · EV/EBITDA', `${sit(f, 'pl', fmt(f.pl))} · ${sit(f, 'pvp', fmt(f.pvp))} · ${v?.financeiro ? 'não se aplica (financeira)' : sit(f, 'ev_ebitda', fmt(f.ev_ebitda))}`], ['LPA · VPA', `${din(f.lpa, m)} · ${din(f.vpa, m)}`],
+    ['ROE · margem líquida · margem EBITDA', `${sit(f, 'roe', pct(f.roe))} · ${sit(f, 'margem_liquida', pct(f.margem_liquida))} · ${v?.financeiro ? 'não se aplica' : sit(f, 'margem_ebitda', pct(f.margem_ebitda))}`],
+    ['Dividend yield · payout', `${sit(f, 'dividend_yield', pct(f.dy))} · ${sit(f, 'payout', pct(f.payout))}`], ['Proventos últimos 12 meses (por ação)', din(f.dividendos_12m, m) + (f.dividendos_12m_base ? ` · ${f.dividendos_12m_base}` : '')],
     ['Dívida total · caixa', `${grande(f.divida_total, m)} · ${grande(f.caixa, m)}`], ['FCO · FCL (12 meses)', `${grande(f.fco, m)} · ${grande(f.fcl, m)}`],
     ['Mínima · máxima 52 semanas', `${din(f.min52, m)} · ${din(f.max52, m)}`], ['Próximo resultado · data com', `${dm(f.proximo_resultado)} · ${dm(f.data_com)}`],
   ];
   let out = tabela(['Fundamentos', 'Valor'], L);
   const ql = qualidadeLucro(f);
   const qRows = [
-    ['Conversão de caixa (FCO ÷ Lucro)', ok(ql.conversaoCaixa) ? `${fmt(ql.conversaoCaixa, 2)}x (${ql.conversaoCaixa >= 1 ? 'sólida' : ql.conversaoCaixa >= 0.7 ? 'moderada' : 'atenção'})` : '—'],
+    ['Conversão de caixa (FCO ÷ Lucro)', ok(ql.conversaoCaixa) ? `${fmt(ql.conversaoCaixa, 2)}x (${ql.conversaoCaixa >= 1 ? 'sólida' : ql.conversaoCaixa >= 0.7 ? 'moderada' : 'atenção'})` : sit(f, 'conversao', '—')],
     ['Dívida líquida', ok(ql.divLiq) ? (ql.divLiq < 0 ? `Caixa líquido de ${grande(Math.abs(ql.divLiq), m)}` : grande(ql.divLiq, m)) : '—'],
-    ...(v?.financeiro ? [] : [['ROIC', pct(f.roic)], ['Dívida líquida ÷ EBITDA', ok(f.div_liq_ebitda) ? fmt(f.div_liq_ebitda) + 'x' : '—']]),
+    ...(v?.financeiro ? [] : [['ROIC (EBIT após 34% de imposto ÷ capital investido)', sit(f, 'roic', pct(f.roic))], ['Dívida líquida ÷ EBITDA', ok(f.div_liq_ebitda) ? fmt(f.div_liq_ebitda) + 'x' : sit(f, 'div_liq_ebitda', '—')]]),
     ['Dívida líquida ÷ FCO', ok(ql.divLiqFco) ? (ql.divLiqFco < 0 ? 'Caixa líquido' : `${fmt(ql.divLiqFco, 2)}x`) : '—'],
     ['Lucro vs. mediana histórica', ql.tendenciaLucro || '—'],
   ];
@@ -293,17 +310,17 @@ function fundamentosMd(f: any, v: any) {
   if (v) {
     const P = v.premissas;
     const faixaTxt = v.dcf?.faixa ? `Conservador ${din(v.dcf.faixa.conservador, m)} · Base ${din(v.dcf.faixa.base, m)} · Otimista ${din(v.dcf.faixa.otimista, m)}` : '';
-    const dcfForm = v.dcf ? `FCL ${grande(v.dcf.fcl, m)}${v.dcf.ciclico ? ` (mediana histórica · setor cíclico${v.dcf.cambio ? ' · convertida a ' + fmt(v.dcf.cambio) + ' por dólar' : ''})` : ''}, WACC ${pct(P.wacc)}, cresc. ${pct(P.crescimento)}, perp. ${pct(P.perpetuidade)}, ${P.anos} anos (${P.origem})` : v.dcfMotivo;
+    const dcfForm = v.dcf ? `FCL ${grande(v.dcf.fcl, m)}${v.dcf.ciclico ? ` (${f.cert ? 'mediana de 5 anos da CVM' : 'mediana histórica'} · setor cíclico${v.dcf.cambio ? ' · convertida a ' + fmt(v.dcf.cambio) + ' por dólar' : ''})` : ''}, WACC ${pct(P.wacc)}, cresc. ${pct(P.crescimento)}, perp. ${pct(P.perpetuidade)}, ${P.anos} anos (${P.origem})` : v.dcfMotivo;
     out += `\n\n### Preço justo (${m === 'USD' ? 'US$' : 'R$'})\n` + tabela(['Método', 'Preço justo', 'Margem de segurança', 'Fórmula'], [
-      ['Graham', din(v.graham, m), pct(v.margens.graham), '√(22,5 × LPA × VPA)'],
-      ['Bazin', din(v.bazin, m), pct(v.margens.bazin), v.bazin == null ? 'sem proventos de 12 meses confirmados' : 'proventos 12m ÷ 6%'],
+      ['Graham', v.graham == null ? sit(f, 'graham', 'n/d') : din(v.graham, m), v.graham == null ? '—' : pct(v.margens.graham), '√(22,5 × LPA × VPA)'],
+      ['Bazin (6%)', din(v.bazin, m), pct(v.margens.bazin), v.bazin == null ? 'sem proventos de 12 meses confirmados' : 'proventos 12m ÷ 6%'],
       ['DCF (Base)', v.dcf ? din(v.dcf.preco, m) : 'não calculável', pct(v.margens.dcf), dcfForm],
       ...(faixaTxt ? [['Faixa DCF (3 cenários)', faixaTxt, 'Sensibilidade ±15% FCL / ±1,5 p.p. WACC', 'Conservador · Base · Otimista']] : []),
-    ]) + '\n\nMargem de segurança = (preço justo − cotação) ÷ preço justo. Estimativas condicionais, não preço-alvo.';
+    ]) + '\n\nMargem de segurança = (preço justo − cotação) ÷ preço justo. Estimativas condicionais, não preço-alvo. O preço justo dos Rankings é a média dos métodos do setor e usa em Bazin um yield mínimo que acompanha o juro real; por isso pode ser diferente dos 6% fixos daqui.' + (v.dcf?.sensibilidade ? `\n\nPremissas do DCF: ${v.dcf.premissas}. Se o caixa livre cair 10%, o valor muda ${fmt(v.dcf.sensibilidade.queda, 1)}%; ${fmt(v.dcf.sensibilidade.terminal, 0)}% do valor vem depois do ano ${v.premissas.anos}.${v.dcf.premissas === 'frágeis' ? ' Use como cenário, não como referência.' : ''}` : '');
   }
   const T = trimestres(f), mb = f.moeda_serie || f.moeda_balanco || m, vl = (x: any) => (x == null ? '—' : typeof x === 'string' ? x : pp(x, 1));
   if (T.length) out += '\n\n### Últimos trimestres\n' + tabela(['Trimestre', 'Receita', 'Lucro líquido', 'Lucro QoQ', 'Lucro YoY'], T.map((q) => [dm(q.data), grande(q.receita, mb), grande(q.lucro, mb), vl(q.qoq), vl(q.yoy)])) + (mb !== m ? `\n\nBalanço divulgado em ${mb === 'USD' ? 'dólar' : mb} pela fonte; valores trimestrais nessa moeda.` : '');
-  if (f.dividendos?.length) out += '\n\n### Proventos recentes\n' + tabela(['Data', 'Valor por ação'], f.dividendos.slice(-6).reverse().map((d: any) => [dm(d.data), din(d.valor, m)]));
+  if (f.dividendos?.length) out += '\n\n### Proventos recentes\n' + tabela(['Data ex (dia seguinte à data com)', 'Valor por ação'], f.dividendos.slice(-6).reverse().map((d: any) => [dm(d.data), din(d.valor, m)]));
   return out;
 }
 
@@ -323,7 +340,7 @@ export function ativoMd(modo: string, f: any, calc: any) {
   const v = calc?.valuation, e = calc?.estudo, cab = `## ${f.ticker} · ${f.nome}\n${f.mercado === 'B3' ? 'B3' : 'Exterior (EUA)'} · ${f.etf ? 'ETF' : 'Ação'} · moeda ${f.moeda} · cotação ${din(f.preco, f.moeda)}${ok(f.variacao_dia) ? ` (${pp(f.variacao_dia)} no dia)` : ''}`;
   const partes = [cab];
   if (modo !== 'TECNICO') partes.push('### Fundamentos e valuation\n' + (f.etf ? etfMd(f, calc) : fundamentosMd(f, v)));
-  if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + (calc?.serie_pdf?.mapa ? livermoreMd(calc.serie_pdf.mapa, f.moeda, e) : tecnicoMd(f.ticker, e, f.moeda)));
+  if (modo === 'TECNICO' || modo === 'CARTEIRA') partes.push('### Análise técnica (Dow, Elliott, Fibonacci, price action)\n' + (calc?.serie_pdf?.mapa ? livermoreMd(calc.serie_pdf.mapa, f.moeda, e, calc.serie_pdf.candles || []) : tecnicoMd(f.ticker, e, f.moeda)));
   if(calc?.serie_pdf?.base_preco==='sem_proventos')partes.push('Série diária sem ajuste por proventos. Desdobramentos seguem os preços históricos do provedor.');
   if(modo==='TECNICO'&&calc?.historico?.metodologia)partes.push('_Histórico: '+calc.historico.metodologia+' · '+String(calc.historico.fonte||'')+'_');
   if (f.mercado === 'EUA' && !f.etf && modo !== 'TECNICO') partes.push('**Nota tributária:** ' + NOTA_FISCAL.EUA);
@@ -360,13 +377,13 @@ export function compareMd(fs: any[], calcs: Record<string, any>, macro: any = nu
   const lin = (rot: string, fn: (f: any) => any) => [rot, ...fs.map(fn)];
   return '## Comparação lado a lado\n' + tabela(['Indicador', ...fs.map((f) => f.ticker)], [
     lin('Mercado · tipo', (f) => `${f.mercado} · ${f.etf ? 'ETF' : 'Ação'}`), lin('Cotação', (f) => din(f.preco, f.moeda)), lin('Valor de mercado', (f) => grande(f.valor_mercado, f.moeda)),
-    lin('P/L', (f) => fmt(f.pl)), lin('P/VP', (f) => fmt(f.pvp)), lin('EV/EBITDA', (f) => (c(f).valuation?.financeiro ? 'não aplicável' : fmt(f.ev_ebitda))), lin('ROE', (f) => pct(f.roe)), lin('ROIC', (f) => (c(f).valuation?.financeiro ? 'não aplicável' : pct(f.roic))), lin('Dívida líquida ÷ EBITDA', (f) => (c(f).valuation?.financeiro ? 'não aplicável' : ok(f.div_liq_ebitda) ? fmt(f.div_liq_ebitda) + 'x' : 'n/d')), lin('P/L mediano do setor', (f) => med(f, 'pl')), lin('ROE mediano do setor', (f) => med(f, 'roe')), lin('Margem líquida', (f) => pct(f.margem_liquida)),
-    lin('Dividend yield', (f) => pct(f.dy)), lin('Payout', (f) => pct(f.payout)), lin('Graham · margem', (f) => (c(f).valuation ? `${din(c(f).valuation.graham, f.moeda)} · ${pct(c(f).valuation.margens.graham)}` : 'n/a')),
-    lin('Bazin · margem', (f) => (c(f).valuation ? `${din(c(f).valuation.bazin, f.moeda)} · ${pct(c(f).valuation.margens.bazin)}` : 'n/a')),
-    lin('Estrutura diária / semanal', (f) => (c(f).estudo ? `${c(f).estudo.dailyTrend} / ${c(f).estudo.weeklyTrend}` : 'n/d')), lin('Dow primária', (f) => dowPrimaria(c(f))),
+    lin('P/L', (f) => sit(f, 'pl', fmt(f.pl))), lin('P/VP', (f) => sit(f, 'pvp', fmt(f.pvp))), lin('EV/EBITDA', (f) => (c(f).valuation?.financeiro ? 'não se aplica' : sit(f, 'ev_ebitda', fmt(f.ev_ebitda)))), lin('ROE', (f) => sit(f, 'roe', pct(f.roe))), lin('ROIC', (f) => (c(f).valuation?.financeiro ? 'não se aplica' : sit(f, 'roic', pct(f.roic)))), lin('Dívida líquida ÷ EBITDA', (f) => (c(f).valuation?.financeiro ? 'não se aplica' : ok(f.div_liq_ebitda) ? fmt(f.div_liq_ebitda) + 'x' : sit(f, 'div_liq_ebitda', 'n/d'))), lin('P/L mediano do setor', (f) => med(f, 'pl')), lin('ROE mediano do setor', (f) => med(f, 'roe')), lin('Margem líquida', (f) => sit(f, 'margem_liquida', pct(f.margem_liquida))),
+    lin('Dividend yield', (f) => pct(f.dy)), lin('Payout', (f) => sit(f, 'payout', pct(f.payout))), lin('Graham · margem', (f) => (c(f).valuation ? c(f).valuation.graham == null ? sit(f, 'graham', 'n/d') : `${din(c(f).valuation.graham, f.moeda)} · ${pct(c(f).valuation.margens.graham)}` : 'n/a')),
+    lin('Bazin · margem', (f) => (c(f).valuation ? c(f).valuation.bazin == null ? sit(f, 'bazin', 'n/d') : `${din(c(f).valuation.bazin, f.moeda)} · ${pct(c(f).valuation.margens.bazin)}` : 'n/a')),
+    lin('Preço contra as médias (diário / semanal)', (f) => (c(f).estudo ? `${c(f).estudo.dailyTrend} / ${c(f).estudo.weeklyTrend}` : 'n/d')), lin('Tendência primária (topos e fundos)', (f) => dowPrimaria(c(f))),
     lin('RSI 14 (preço ajustado por proventos)', (f) => fmt(c(f).estudo?.rsi, 1)), lin('Elástico MM20', (f) => pp(c(f).estudo?.tech?.elastico20)), 
     lin('Correlação com o dólar', (f) => (c(f).corrDolar != null ? fmt(c(f).corrDolar, 2) : 'n/d')),
-  ]) + '\n\nMoedas nativas mantidas (R$ para B3, US$ para EUA); compare múltiplos, não preços.' + (fs.some((f) => f.base_fundamentos) ? `\n\nBase dos múltiplos: ${fs.map((f) => `${f.ticker}, ${f.base_fundamentos || 'coleta do relatório'}`).join('; ')}. Fluxo de caixa, dívida total e trimestres vêm da coleta do relatório.` : '') + mudaMd(fs, calcs, macro);
+  ]) + '\n\nMoedas nativas mantidas (R$ para B3, US$ para EUA); compare múltiplos, não preços.' + (fs.some((f) => f.base_fundamentos) ? `\n\nBase dos múltiplos: ${fs.map((f) => `${f.ticker}, ${f.base_fundamentos || 'coleta do relatório'}`).join('; ')}. ${fs.every((f) => f.cert) ? 'Caixa, dívida e trimestres vêm da mesma ficha.' : 'Fluxo de caixa, dívida total e trimestres vêm da coleta do relatório.'}` : '') + mudaMd(fs, calcs, macro);
 }
 
 export function carteiraMd(fs: any[], calcs: Record<string, any>) {

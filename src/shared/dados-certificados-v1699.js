@@ -43,10 +43,17 @@
   const seguidos = (tri, n) => { if (!Array.isArray(tri) || tri.length < n) return false; for (let i = 1; i < n; i++) { const d = (Date.parse(tri[i - 1].t) - Date.parse(tri[i].t)) / DIA; if (d < 80 || d > 100) return false; } return true; };
   const soma = (tri, de, ate, k) => { let s = 0; for (let i = de; i < ate; i++) { const v = num(tri[i]?.[k]); if (v == null) return null; s += v; } return s; };
   /** Proventos por ação, pela data com, 12 meses até hoje. */
+  function proventosDoCodigo(lista, tk) {
+    const cl = (/^[A-Z0-9]{4}(\d{1,2})$/.exec(tk) || [])[1], NUM = { ON: '3', PN: '4', PNA: '5', PNB: '6', PNC: '7', PND: '8', UNT: '11', UNIT: '11' }, classe = (x) => NUM[String(x).toUpperCase()] || String(x);
+    const T = (lista || []).filter((p) => p && p.com && num(p.v) > 0), da = (c) => T.filter((p) => p.cl && classe(p.cl) === c);
+    // Linha sem classe é de outro papel da companhia (recibo) e repete o valor: só vale quando não há a da classe.
+    let L = da(cl); if (!L.length && cl === '11' && UNITS[tk]) L = da('3').map((p) => ({ ...p, v: num(p.v) * UNITS[tk], cl: '11' })); if (!L.length) L = T.filter((p) => !p.cl);
+    // A B3 às vezes repete a linha. Igual em tudo, inclusive no pagamento, conta uma vez; sem data de pagamento pode ser parcela e fica.
+    const vistos = new Set();
+    return L.filter((p) => { if (!p.pag) return true; const k = [p.tipo, p.com, p.pag, p.ap, p.v, p.ref].join('|'); if (vistos.has(k)) return false; vistos.add(k); return true; });
+  }
   function proventos12m(lista, tk, hoje) {
-    const de = new Date(Date.parse(hoje) - 365 * DIA).toISOString().slice(0, 10), cl = (/^[A-Z]{4}(\d{1,2})$/.exec(tk) || [])[1];
-    const NUM = { ON: '3', PN: '4', PNA: '5', PNB: '6', PNC: '7', PND: '8', UNT: '11', UNIT: '11' }, classe = (x) => NUM[String(x).toUpperCase()] || String(x);
-    const L = (lista || []).filter((p) => p && p.com && num(p.v) > 0 && (!p.cl || classe(p.cl) === cl));
+    const de = new Date(Date.parse(hoje) - 365 * DIA).toISOString().slice(0, 10), L = proventosDoCodigo(lista, tk);
     return { itens: L.filter((p) => p.com > de && p.com <= hoje), total: L.length };
   }
   /** Ficha de uma ação da B3. a: {cvm12, completa, extra, proventos (opcional, já do código)}. Tudo em reais. */
@@ -63,6 +70,8 @@
     F.rec_tri = t4 ? soma(tri, 0, 4, 'rec') : null; F.luc_tri = t4 ? soma(tri, 0, 4, 'luc') : null;
     F.rec_ant = t8 ? soma(tri, 4, 8, 'rec') : null; F.luc_ant = t8 ? soma(tri, 4, 8, 'luc') : null;
     if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje); F.prov12 = r(p.itens.reduce((s, q) => s + num(q.v), 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
+    // Exercícios fechados, do mais antigo ao mais novo: só servem de histórico (mediana), nunca de 12 meses.
+    F.anos = Object.keys(a.anual || {}).sort().slice(-5).map((y) => { const q = a.anual[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
     F.reap = c?.reap || null;
     F.fontes = { resultado: 'CVM ' + (F.form || '') + ' · 12 meses até ' + br(F.ate), balanco: 'CVM ' + (F.form || '') + ' de ' + br(F.ate), proventos: 'B3, pela data com', acoes: F.acoes_em ? 'CVM, ' + br(F.acoes_em) : null };
     return F;
@@ -91,7 +100,7 @@
   /** Calcula os indicadores e roda as provas. tv: segunda fonte {cap, pl, pvp, roe, margem_liquida, fcf_yield, ev_ebitda}. */
   function provar(F, preco, tv = {}, o = {}) {
     const hoje = o.hoje || new Date().toISOString().slice(0, 10), pv = [], A = escolheAcoes(F, preco, tv), I = {};
-    const poe = (k, v, st = 'ok', motivo = '', extra = {}) => { I[k] = { v: v == null ? null : r(v, Math.abs(v) < 1 ? 4 : 2), st: v == null && st === 'ok' ? 'cob' : st, motivo: v == null && st === 'ok' ? motivo || 'Faltam dados oficiais' : motivo, ...extra }; };
+    const poe = (k, v, st = 'ok', motivo = '', extra = {}) => { I[k] = { v: v == null ? null : r(v, Math.abs(v) < 1 ? 4 : 2), st: v == null && st === 'ok' ? 'cob' : st, motivo: v == null && st === 'ok' ? motivo || 'Faltam dados oficiais' : st === 'ok' ? '' : motivo, ...extra }; };
     const n = A.n, u = F.unit, porAcao = n > 0 && u ? u / n : null;
     const cap = A.capOk ? num(tv.cap) : n > 0 && u ? preco * n / u : num(tv.cap);
     const lpa = F.lucc != null && porAcao ? F.lucc * porAcao : null, vpa = F.plc != null && porAcao ? F.plc * porAcao : null;
@@ -184,7 +193,11 @@
 
   /* ---------------------------------------------------- LINHA E CERTIFICADO */
   const CAMPO = Object.freeze({ pl: 'pl', pvp: 'pvp', roe: 'roe', roic: 'roic', margem_liquida: 'margem_liquida', margem_ebitda: 'margem_ebitda', ev_ebitda: 'ev_ebitda', div_liq_ebitda: 'div_liq_ebitda', fcf_yield: 'fcf_yield', dividend_yield: 'dividend_yield', payout: 'payout_implicito', lpa: 'lpa', vpa: 'vpa', conversao: 'conversao_caixa', cresc_receita: 'cresc_receita_12m', cresc_lucro: 'cresc_lucro_12m' });
-  const segundaFonte = (row) => { const o = row?._tv1699 || {}; const g = (k, c) => (k in o ? o[k] : num(row?.[c || k])); return { cap: g('cap', 'valor_mercado_brl'), pl: g('pl'), pvp: g('pvp'), roe: g('roe'), margem_liquida: g('margem_liquida'), fcf_yield: g('fcf_yield'), ev_ebitda: g('ev_ebitda'), dy: g('dy', 'dividend_yield') }; };
+  /** Volta a linha ao que veio da coleta. Aplicar duas vezes dá o mesmo resultado que aplicar uma. */
+  function desfazer(row) { if (!row?._bruto1699) return row; const { _bruto1699: b, fiscal: _f, ...o } = row; return { ...o, ...b }; }
+  /** Guarda só o que mudou: o snapshot americano tem limite de tamanho na borda. */
+  const mudou = (bruto, out) => Object.fromEntries(Object.entries(bruto).filter(([k, v]) => v !== (out[k] ?? null)));
+  const segundaFonte = (linha) => { const row = desfazer(linha), g = (k, c) => num(row?.[c || k]); return { cap: g('cap', 'valor_mercado_brl'), pl: g('pl'), pvp: g('pvp'), roe: g('roe'), margem_liquida: g('margem_liquida'), fcf_yield: g('fcf_yield'), ev_ebitda: g('ev_ebitda'), dy: g('dy', 'dividend_yield') }; };
   const nOk = (I) => Object.values(I).filter((x) => x.st === 'ok').length;
   /** Resumo que viaja com a linha: situação e motivo só do que não está liberado. */
   function selo(res, F) {
@@ -195,22 +208,45 @@
   /** Aplica o resultado na linha dos Rankings. Reprovado e não aplicável ficam sem valor: não aparecem e não votam. */
   function aplicar(row, F, o = {}) {
     if (!row) return row;
+    row = desfazer(row);
     const tv = segundaFonte(row), preco = num(o.preco) ?? num(row.preco_referencia) ?? num(row.preco);
     if (!F || !F.ate || !(preco > 0)) return { ...row, fiscal: { v: FORMULAS_VERSAO, ate: null, ok: 0, fora: 0, provas: 0, falhas: [], st: { tudo: 'unica' }, mot: { tudo: 'Sem balanço oficial ligado a este código: os números vêm de uma fonte só' }, avisos: [] } };
-    const res = provar(F, preco, tv, o), out = { ...row, _tv1699: tv };
+    const res = provar(F, preco, tv, o), out = { ...row }, bruto = {};
+    for (const c of [...Object.values(CAMPO), 'dpa_12m', 'valor_mercado_brl', 'data_competencia_balanco']) bruto[c] = row[c] ?? null;
     for (const [k, c] of Object.entries(CAMPO)) if (res.I[k]) out[c] = res.I[k].v;
     out.dpa_12m = F.prov12 > 0 && res.I.dividend_yield.st === 'ok' ? F.prov12 : null;
     if (!(num(out.valor_mercado_brl) > 0) || (res.base.cap > 0 && res.provas.some((p) => p.id === 'M4' && p.ok) && difere(out.valor_mercado_brl, res.base.cap) > 0.3)) out.valor_mercado_brl = res.base.cap;
-    out.data_competencia_balanco = F.ate; out.fiscal = selo(res, F);
+    out.data_competencia_balanco = F.ate; out._bruto1699 = mudou(bruto, out); out.fiscal = selo(res, F);
     return out;
   }
   function aplicarUS(row, sec) {
     if (!row) return row;
-    const base = row._us1699 ? { ...row, ...row._us1699 } : row, res = provarUS(base, sec), out = { ...base }, C = { div_liq_ebitda: 'net_debt_ebitda', payout: 'payout_implicito' };
-    out._us1699 = Object.fromEntries(Object.keys(res.I).map((k) => [C[k] || k, base[C[k] || k] ?? null]));
+    const base = desfazer(row), res = provarUS(base, sec), out = { ...base }, C = { div_liq_ebitda: 'net_debt_ebitda', payout: 'payout_implicito' };
+    out._bruto1699 = Object.fromEntries(Object.keys(res.I).map((k) => [C[k] || k, base[C[k] || k] ?? null]));
     for (const [k, x] of Object.entries(res.I)) if (x.st !== 'ok') out[C[k] || k] = null;
-    out.fiscal = selo(res, { ate: row.data_competencia_balanco || null });
+    out._bruto1699 = mudou(out._bruto1699, out);
+    { const s = selo(res, { ate: base.data_competencia_balanco || null }); if (!Object.keys(s.st).length) { delete s.st; delete s.mot; } if (!s.falhas.length) delete s.falhas; if (!s.avisos.length) delete s.avisos; out.fiscal = s; }
     return out;
+  }
+
+  /** Mediana dos exercícios, só quando a empresa é a mesma (sem salto de receita). k: 'luc' ou 'fcl'. */
+  function medianaAnos(F, k) {
+    const A = F?.anos || []; if (A.length < 3) return null;
+    for (let i = 1; i < A.length; i++) if (A[i].rec > 0 && A[i - 1].rec > 0 && (A[i].rec / A[i - 1].rec > 2.2 || A[i].rec / A[i - 1].rec < 0.45)) return null;
+    const v = A.map((x) => num(x[k])).filter((x) => x != null).sort((p, q) => p - q); if (v.length < 3) return null;
+    return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+  }
+  /** Limpa uma ficha que veio de fora (aparelho → servidor): só campos conhecidos, número finito e texto curto. */
+  function limparFicha(x) {
+    if (!x || typeof x !== 'object') return null;
+    const o = {}, T = ['tk', 'mk', 'moeda', 'cnpj', 'ate', 'form', 'doc_em', 'grupo', 'acoes_em'], N = ['doc_v', 'rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'cx', 'div', 'plc', 'acoes', 'acoes_fre', 'rec_tri', 'luc_tri', 'rec_ant', 'luc_ant', 'prov12', 'prov_n', 'prov_hist', 'unit'];
+    for (const k of T) o[k] = typeof x[k] === 'string' && x[k].length <= 24 ? x[k] : null;
+    for (const k of N) o[k] = typeof x[k] === 'number' && Number.isFinite(x[k]) && Math.abs(x[k]) < 1e14 ? x[k] : null;
+    const L = (l, n, f) => (Array.isArray(l) ? l.slice(0, n).map(f) : []), n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    o.tri = L(x.tri, 8, (q) => ({ t: /^\d{4}-\d{2}-\d{2}$/.test(String(q?.t)) ? q.t : '', rec: n(q?.rec), luc: n(q?.luc), pl: n(q?.pl) })).filter((q) => q.t);
+    o.anos = L(x.anos, 5, (q) => ({ a: n(q?.a), rec: n(q?.rec), luc: n(q?.luc), fcl: n(q?.fcl) }));
+    o.fin = x.fin === true; o.reap = x.reap && typeof x.reap === 'object' ? { luc: n(x.reap.luc), rec: n(x.reap.rec) } : null;
+    return /^\d{4}-\d{2}-\d{2}$/.test(o.ate || '') ? o : null;
   }
 
   /* ------------------------------------------------------- PREÇO JUSTO (DCF) */
@@ -239,7 +275,7 @@
   const congela = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(congela); } return o; };
   /** ativos: [{tk, mk, preco, preco_em, preco_fonte, ficha|row, sec, tv}]. Devolve a foto congelada de uma geração. */
   function certificar(ativos, o = {}) {
-    const em = o.em || new Date().toISOString(), hoje = o.hoje || em.slice(0, 10);
+    const em = o.em || new Date().toISOString(), hoje = o.hoje || new Date(Date.parse(em) - 3 * 36e5).toISOString().slice(0, 10); // dia de Brasília
     const A = (ativos || []).map((a) => {
       const us = a.mk === 'US', res = us ? provarUS(a.row || {}, a.sec) : a.ficha?.ate ? provar(a.ficha, a.preco, a.tv || {}, { hoje }) : null;
       return { tk: a.tk, mk: us ? 'US' : 'BR', moeda: us ? 'USD' : 'BRL', preco: num(a.preco), preco_em: a.preco_em || null, preco_fonte: a.preco_fonte || null, balanco: us ? a.row?.data_competencia_balanco || null : a.ficha?.ate || null, documento: us ? a.row?.documento_balanco_tipo || null : a.ficha?.form ? a.ficha.form + (a.ficha.doc_v > 1 ? ' versão ' + a.ficha.doc_v : '') : null, entrada: us ? { row: a.row || null, sec: a.sec?.balanco || null } : { ficha: a.ficha || null, tv: a.tv || {} }, indicadores: res?.I || {}, provas: res?.provas || [], base: res?.base || null };
@@ -288,6 +324,7 @@
   function contradiz(texto, ctx) {
     const A = ctx?.ativos || {}, tks = Object.keys(A), frases = String(texto || '').split(/(?<=[.!?])\s+|\n+/);
     for (const f of frases) {
+      if (/\b(gest[aã]o de custos|controle de custos|disciplina de capital|vantagem competitiva|qualidade da gest[aã]o)\b/i.test(f) && !/\b(não|sem|falta)\b/i.test(f) && !/\?$/.test(f)) return 'O texto afirma algo que os dados do relatório não mostram.';
       const cit = tks.filter((t) => f.toUpperCase().includes(t)), alvo = cit.length ? cit : tks.length === 1 ? tks : []; if (!alvo.length) continue;
       const neg = /\b(não|nem|sem|apesar|embora|contra|falta|ausência|menos)\b/i.test(f);
       for (const t of alvo) {
@@ -298,9 +335,8 @@
         if (!neg && v('fcf_yield') != null && v('fcf_yield') < 0 && /(forte|s[oó]lida|boa|robusta) gera[cç][aã]o de caixa/i.test(f)) return t + ' teve caixa livre negativo em 12 meses.';
         if (!neg && v('div_liq_ebitda') != null && v('div_liq_ebitda') > 3 && /(baixo endividamento|pouca d[ií]vida|d[ií]vida (baixa|confort[aá]vel|controlada))/i.test(f)) return t + ' tem dívida alta para o EBITDA.';
       }
-      if (/\b(gest[aã]o de custos|controle de custos|disciplina de capital|vantagem competitiva|qualidade da gest[aã]o)\b/i.test(f) && !neg && !/\?$/.test(f)) return 'O texto afirma algo que os dados do relatório não mostram.';
     }
     return null;
   }
-  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, proventos12m, provar, provarUS, aplicar, aplicarUS, segundaFonte, provarValorJusto, certificar, reproduz, minimo, textoCertificado, mostra, contradiz, codigo, difere });
+  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, textoCertificado, mostra, contradiz, codigo, difere });
 });

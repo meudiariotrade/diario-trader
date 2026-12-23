@@ -146,7 +146,9 @@ async function gerar(tk,c,meta={},pos=null){
  const cols=[['Ano',30],['Receita',62],['Lucro',62],['Patrimônio',66],['ROE',44],['Margem',44],['Dív. líq.',62],['Preço',52],['DY',40]];
  const linhasAno=c.serie.map(q=>[String(q.ano),bi(q.rec),bi(q.luc),bi(q.pl),pct(q.roe),pct(q.margem),bi(q.dl),q.preco==null?'—':fmt(q.preco,2),pct(q.dy)]);
  const notaAno='Valores em '+MO.trim()+' extraídos dos relatórios anuais ('+(us?'10-K/20-F da SEC':'DFP da CVM')+'). O valor intrínseco usa a fórmula de Graham e serve só como referência educativa; confira o documento original antes de qualquer decisão.';
- if(K){K.y=y;K.tabela(cols.map(q=>q[0]),linhasAno);K.destaque('',notaAno);pg=K.pg;y=K.y;K.rodapes(0)}
+ if(K){K.y=y;K.tabela(cols.map(q=>q[0]),linhasAno);K.destaque('',notaAno);pg=K.pg;y=K.y;
+  {const CP=w.DiarioCertificadoPDF,f=CP?await CP.fotografar([tk]).catch(()=>null):null;CP?.anexar(doc,P,{sans,bold,serif:serif||bold},f,{rodape:false})} // v1699
+  K.rodapes(0)}
  else{
  let x=M;cols.forEach(([n,wd],i)=>{txt(n,i?x+wd:x,y,{bold:true,size:7.2,color:C.mut,align:i?'right':'left'});x+=wd});y+=12;lin(M,y,W-M,y);y+=4;
  for(const q of c.serie){if(y>H-50){rodape();nova()}
@@ -408,6 +410,7 @@ async function gerarCobertura(d){
  y=wrap('Relatório consolidado localmente com todos os blocos disponíveis da ficha do ativo (Valuation, Pares, Qualidade do Lucro, Insiders, Tese, Indicadores Fundamentalistas, Resultados Trimestrais, Proventos, Eventos, Técnico e Operações). Informativo — não constitui recomendação.',M,y,CW,{size:7.1,color:C.mut});
 
  rodape();
+ {const CP=w.DiarioCertificadoPDF,f=CP?await CP.fotografar([tk]).catch(()=>null):null;CP?.anexar(doc,P,{sans,bold},f)} // v1699
  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Cobertura-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
 }
 async function cobertura(data,ticket=null){

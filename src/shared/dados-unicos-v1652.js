@@ -7,9 +7,8 @@
  * Fundamentos: P/L, P/VP, DY e valor de mercado da coleta, refeitos pelo preço único
  *   (P/L e P/VP sobem com o preço, DY cai). Limites iguais em todas as telas: P/L > 200,
  *   P/VP > 50, EV/EBITDA > 100 e DY > 35% viram "sem dado".
- * Macro: Selic, CDI e IPCA 12 m pelo Banco Central (/v1/juros, reserva macro-fiscal.json);
- *   Fed = faixa do FOMC no FRED (DFEDTARL–DFEDTARU), contas pelo ponto médio;
- *   Treasury 10 e 2 anos = cotação do dia (TradingView) e, sem ela, FRED; juro real = Fisher.
+ * Macro: taxas-registro-v1699.js (uma entrada por taxa: fonte, faixa, prazo e conferência). Sem valor fixo de reserva.
+ * Fundamentos certificados: dados-certificados-v1699.js com a ficha oficial de dados-publicos/fiscal-dados.json.
  * Sem Supabase e sem timer: carrega sob demanda e guarda a última leitura no aparelho.
  */
 (function (root, factory) {
@@ -125,69 +124,44 @@
 
   /* ----------------------------------------------------------------- MACRO */
   const LS = 'diario-dados-unicos-v1652';
-  const cache = { mf: null, juros: null, fred: null, jur: null, em: 0 };
+  const cache = { mf: null, juros: null, fred: null, jur: null, ntnb: null, fiscal: null, em: 0 };
   try { const s = JSON.parse(w.localStorage?.getItem(LS) || 'null'); if (s && typeof s === 'object') Object.assign(cache, s); } catch {}
-  const guarda = () => { try { w.localStorage?.setItem(LS, JSON.stringify({ mf: cache.mf, juros: cache.juros, fred: cache.fred, jur: cache.jur, em: cache.em })); } catch {} };
+  const guarda = () => { try { w.localStorage?.setItem(LS, JSON.stringify({ mf: cache.mf, juros: cache.juros, fred: cache.fred, jur: cache.jur, ntnb: cache.ntnb, em: cache.em })); } catch {} };
   const mf = () => { try { const g = typeof w.DiarioMacroFiscal === 'function' ? w.DiarioMacroFiscal() : w.DiarioMacroFiscal; return (g && g.brasil) ? g : cache.mf; } catch { return cache.mf; } };
-  const ultimo = (serie) => (Array.isArray(serie) && serie.length ? serie[serie.length - 1] : null);
-  const sinal = (v, data, fonte) => (num(v) == null ? null : { v: num(v), data: data || null, fonte });
-  const fredSerie = (id) => cache.fred?.series?.[id] || null;
-  const jurItem = (nomes) => {
-    const l = cache.jur?.itens || cache.jur?.dados || (Array.isArray(cache.jur) ? cache.jur : []);
-    for (const it of l || []) { const k = String(it?.s ?? it?.n ?? it?.nome ?? it?.c ?? '').toUpperCase(); if (nomes.some((n) => k === n || k.endsWith(':' + n))) return it; }
-    return null;
-  };
-
-  function selic() {
-    const j = cache.juros?.selic; const a = num(j?.v ?? j?.valor);
-    if (a > 0 && a < 60) return sinal(a, j.d || j.data, 'Banco Central (SGS 432)');
-    const m = mf()?.brasil?.selic_meta; return m ? sinal(m.valor, m.data, 'Banco Central (SGS 432)') : null;
+  /* v1699: toda taxa vem do registro único (taxas-registro-v1699.js), que confere faixa, prazo e uma segunda conta.
+   * Sem fonte, a taxa fica vazia. O valor fixo que existia aqui escondia a falha e envelhecia calado. */
+  const TX = () => w.DiarioTaxas || (typeof require === 'function' ? require('./taxas-registro-v1699.js') : null);
+  let memo = null;
+  function taxas(agora = Date.now()) {
+    const T = TX(); if (!T) return {};
+    const m = mf(), k = [cache.em, cache.juros, cache.fred, cache.jur, cache.ntnb, m];
+    if (memo && Math.abs(agora - memo.em) < 60000 && memo.k.every((x, i) => x === k[i])) return memo.L;
+    memo = { em: agora, k, L: T.ler({ juros: cache.juros, macroFiscal: m, fred: cache.fred, jur: cache.jur, ntnb: cache.ntnb }, agora) };
+    return memo.L;
   }
-  function cdi() {
-    const j = cache.juros?.cdi; const a = num(j?.v ?? j?.valor);
-    if (a > 0 && a < 60) return sinal(a, j.d || j.data, 'Banco Central (SGS 4389)');
-    const s = selic(); return s ? sinal(Math.round((s.v - 0.10) * 100) / 100, s.data, 'Selic − 0,10 (sem o CDI do dia)') : null;
-  }
-  function ipca12() {
-    const m = mf()?.brasil?.ipca_12m; if (m && num(m.valor) != null) return sinal(m.valor, m.data, 'IBGE via Banco Central');
-    const j = cache.juros?.ipca12; return j ? sinal(j.v, j.d, 'IBGE via Banco Central') : null;
-  }
-  function focus12m() {
-    const m = mf()?.brasil?.focus_ipca_12m; const v = num(m?.valor ?? m);
-    if (v != null) return sinal(v, m?.data, 'Focus (12 meses)');
-    const j = cache.juros?.focus?.ipca12m; return j ? sinal(j.v, j.data, 'Focus (12 meses)') : null;
-  }
-  function ntnb() { const m = mf()?.brasil?.ntnb_real; return m ? sinal(m.valor ?? m, m.data, 'Tesouro (NTN-B)') : null; }
-  /** Juro real ex-post por Fisher: (1+Selic)/(1+IPCA 12 m) − 1. */
-  function juroReal() {
-    const s = selic(), i = ipca12(); if (!s || !i) return null;
-    return sinal(Math.round((((1 + s.v / 100) / (1 + i.v / 100)) - 1) * 10000) / 100, i.data, 'Selic e IPCA 12 m (Fisher)');
-  }
-  /** Fed: faixa do FOMC (FRED DFEDTARL–DFEDTARU); contas pelo ponto médio. */
-  function fed() {
-    const u = ultimo(fredSerie('DFEDTARU')), l = ultimo(fredSerie('DFEDTARL'));
-    const teto = num(u?.[1]), piso = num(l?.[1]);
-    if (teto == null || piso == null) return null;
-    const ef = ultimo(fredSerie('EFFR'));
-    return { v: (teto + piso) / 2, meio: (teto + piso) / 2, piso, teto, efetiva: num(ef?.[1]), data: u[0], fonte: 'Fed (FRED)', texto: fmt(piso) + '–' + fmt(teto) + '%' };
-  }
-  function treasury(nomes, serie) {
-    const it = jurItem(nomes); const v = num(it?.p ?? it?.px ?? it?.preco ?? it?.valor ?? it?.close);
-    const t = hora(it) || hora(cache.jur);
-    if (v != null && v > 0 && v < 30 && (!t || Date.now() - t < 36 * 3600e3)) return { v, data: t ? new Date(t).toISOString() : null, fonte: 'TradingView (dia)', d1: num(it?.v ?? it?.var_pct) };
-    const f = ultimo(fredSerie(serie)); return f ? sinal(f[1], f[0], 'FRED (fechamento)') : null;
-  }
-  const us10y = () => treasury(['US10Y', 'US10A', '^TNX'], 'DGS10');
-  const us2y = () => treasury(['US02Y', 'US2Y', 'US02A'], 'DGS2');
-
-  /** Valor numérico com a mesma reserva para todas as telas (última leitura guardada no aparelho). */
-  const RESERVA = Object.freeze({ selic: 13.75, cdi: 13.65, ipca12: 4.82, fed: 4.125, us10y: 4.5, juroReal: 8.5 });
-  function valor(nome) {
-    const f = { selic, cdi, ipca12, fed, us10y, us2y, juroReal, focus12m, ntnb }[nome];
-    const s = f ? f() : null;
-    return s && num(s.v) != null ? s.v : (RESERVA[nome] ?? null);
-  }
+  /** Taxa com valor, data, fonte e situação (st). Sem valor confiável: null. */
+  const taxa = (id) => { const t = taxas()[id]; return t && num(t.v) != null ? t : null; };
+  const selic = () => taxa('selic'), cdi = () => taxa('cdi'), ipca12 = () => taxa('ipca12'), focus12m = () => taxa('focus12m'), ntnb = () => taxa('ntnb');
+  const juroReal = () => taxa('juroReal'), fed = () => taxa('fed'), us10y = () => taxa('us10y'), us2y = () => taxa('us2y');
+  /** Só o número. Sem fonte oficial: undefined, para Number() não virar zero (a tela mostra que falta). */
+  function valor(nome) { const t = taxa(nome); return t ? t.v : undefined; }
   function fmt(v, d = 2) { const n = num(v); return n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+  /* v1699: ficha oficial de cada ação (ronda do Fiscal dos Dados, dias úteis). Um arquivo, uma leitura por 6 horas. */
+  let vooF = null;
+  const fiscal = () => cache.fiscal;
+  const fichaFiscal = (tk) => cache.fiscal?.br?.[String(tk || '').toUpperCase()] || null;
+  function carregarFiscal() {
+    if (cache.fiscal && Date.now() - (cache.fiscalEm || 0) < 6 * 3600e3) return Promise.resolve(cache.fiscal);
+    if (vooF) return vooF;
+    vooF = jget('dados-publicos/fiscal-dados.json', 15000).then((j) => { if (j?.br) { cache.fiscal = j; cache.fiscalEm = Date.now(); } return cache.fiscal; }).finally(() => { vooF = null; });
+    return vooF;
+  }
+  /** Linha de Ranking com os números conferidos. Brasil: ficha da CVM; EUA: contas da coleta entre si e com a SEC. */
+  function certificarLinha(row, mk = 'BR') {
+    const F = w.DiarioFiscal; if (!F || !row) return row;
+    try { if (mk === 'US') return row.fiscal ? row : F.aplicarUS(row, null); const f = fichaFiscal(row.ticker); return f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row; } catch { return row; }
+  }
 
   let voo = null;
   async function jget(url, ms = 9000) {
@@ -200,10 +174,10 @@
   function carregar(forcar = false) {
     if (voo) return voo;
     if (!forcar && Date.now() - (cache.em || 0) < 600000 && cache.juros && cache.fred) return Promise.resolve(api);
-    voo = Promise.all([jget(CF + 'juros'), jget('dados-publicos/fred-eua.json'), jget(CF + 'macro?modo=cotacoes&aba=jur'), jget('dados-publicos/macro-fiscal.json')])
-      .then(([j, f, jur, m]) => {
+    voo = Promise.all([jget(CF + 'juros'), jget('dados-publicos/fred-eua.json'), jget(CF + 'macro?modo=cotacoes&aba=jur'), jget('dados-publicos/macro-fiscal.json'), jget('dados-publicos/ntnb-tesouro.json')])
+      .then(([j, f, jur, m, nt]) => {
         if (j) cache.juros = j; if (f?.series) cache.fred = { versao: f.versao, gerado_em: f.gerado_em, series: Object.fromEntries(Object.entries(f.series).map(([k, s]) => [k, (s || []).slice(-400)])) };
-        if (jur) cache.jur = jur; if (m?.brasil) cache.mf = m;
+        if (jur) cache.jur = jur; if (m?.brasil) cache.mf = m; if (nt?.titulos) cache.ntnb = nt;
         cache.em = Date.now(); guarda();
         try { w.dispatchEvent?.(new CustomEvent('diario:dados', { detail: { versao: VERSAO } })); } catch {}
         return api;
@@ -212,7 +186,7 @@
   }
   /** Para testes e para o Terminal, que já tem os arquivos carregados: injeta as fontes. */
   function alimentar(o = {}) {
-    if (o.juros) cache.juros = o.juros; if (o.fred) cache.fred = o.fred.series ? o.fred : { series: o.fred }; if (o.jur) cache.jur = o.jur; if (o.macroFiscal) cache.mf = o.macroFiscal;
+    if (o.juros) cache.juros = o.juros; if (o.fred) cache.fred = o.fred.series ? o.fred : { series: o.fred }; if (o.jur) cache.jur = o.jur; if (o.macroFiscal) cache.mf = o.macroFiscal; if (o.ntnb) cache.ntnb = o.ntnb; if (o.fiscal) { cache.fiscal = o.fiscal; cache.fiscalEm = Date.now(); } memo = null;
     cache.em = Date.now();
     return api;
   }
@@ -220,7 +194,8 @@
   const api = Object.freeze({
     versao: VERSAO, escolherPreco, preco, px, garantirPrecos,
     LIMITES, multiplos, reprecificar, fundamentosUS,
-    macro: Object.freeze({ selic, cdi, ipca12, focus12m, ntnb, juroReal, fed, us10y, us2y, valor, RESERVA }),
+    macro: Object.freeze({ selic, cdi, ipca12, focus12m, ntnb, juroReal, fed, us10y, us2y, valor, taxas, taxa }),
+    fiscal, fichaFiscal, carregarFiscal, certificarLinha,
     carregar, alimentar, fmt, _cache: cache
   });
   return api;

@@ -35,7 +35,8 @@ function run(){
    total_acoes:1e9,payout_projetado:25,dpa_12m:.6,dpa_media_consistente_5a:.5,
    lpa:2,vpa:15,roe:23,roic:19,pl:5,ev_ebitda:6,fcf_yield:7,
    dividend_yield:6,payout_implicito:25,momentum_12_1:15,valuation_insumos_conferidos:true};
-  const v=Val.valuationBR(row),parts=Val.calculate('BR',row);
+  const macro={brasil:{selic_meta:{valor:14.25},ipca_12m:{valor:4.8}}}; // v1699: não há mais taxa fixa de reserva
+  const v=Val.valuationBR(row,{macro}),parts=Val.calculate('BR',row);
   assert.equal(v.scoreActive,true);
   assert.equal(Object.values(v.methods).every(x=>Number.isFinite(x)&&x>0),true);
   assert.equal(parts.length,4);

@@ -1,3 +1,4 @@
+require('./helpers/macro-teste.cjs'); // v1699
 const test=require('node:test'),assert=require('node:assert'),fs=require('node:fs'),vm=require('node:vm');
 /* v1501: os módulos antigos do Worker de notícias (index, adrs, analogia, eventos, ewz, extras, fluxo, logos, precos, series)
    foram removidos: o Worker publicado é o producao-snapshot-v894.mjs. As conferências de rota e de comportamento usam ele. */

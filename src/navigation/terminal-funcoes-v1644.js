@@ -383,25 +383,22 @@
     return (lo + hi) / 2 * 100;
   }
   // v1648: Selic na ordem que o resto do Terminal usa: /v1/juros ao vivo (selic.v), depois a meta do Banco Central
-  // em macro-fiscal.json; os 14,25% fixos só entram quando nenhuma das duas carregou, e aí a tela avisa.
+  // em macro-fiscal.json. v1699: sem nenhuma das duas, a taxa fica vazia e a tela avisa.
   function selicInfo(api) {
     const ok = (v) => { const n = api.num(v); return n != null && n > 0 && n < 60 ? n : null; };
-    // v1652: Selic única do app (DiarioDados.macro.selic(): /v1/juros → macro-fiscal.json); sem ela, a reserva única
-    // DiarioDados.macro.valor('selic') no lugar dos 14,25% fixos. HVT (juro do Black-Scholes) e WPE leem daqui.
+    // v1652: Selic única do app (DiarioDados.macro.selic(), do registro de taxas). HVT (juro do Black-Scholes) e WPE leem daqui.
     const D = root.DiarioDados;
     if (D?.macro?.selic) {
       let s = null;
       try { s = D.macro.selic(); } catch { s = null; }
       if (s && ok(s.v) != null) return { v: ok(s.v), fonte: s.fonte || 'Banco Central', reserva: false };
-      const r = api.num(D.macro.valor ? D.macro.valor('selic') : null);
-      if (r != null) return { v: r, fonte: 'valor de reserva (sem a Selic carregada)', reserva: true };
     }
     const j = api.state.cache.juros, mf = api.state.cache.macroFiscal;
     const vivo = ok(j?.selic?.v ?? j?.selic?.valor ?? (typeof j?.selic === 'number' ? j.selic : null));
     if (vivo != null) return { v: vivo, fonte: 'juros ao vivo', reserva: false };
     const meta = ok(mf?.brasil?.selic_meta?.valor);
     if (meta != null) return { v: meta, fonte: 'meta do Banco Central', reserva: false };
-    return { v: 14.25, fonte: 'valor de reserva (sem a Selic carregada)', reserva: true };
+    return { v: null, fonte: 'a Selic ainda não chegou do Banco Central', reserva: true };
   }
   const selic = (api) => selicInfo(api).v;
   function superficie(api, d) {

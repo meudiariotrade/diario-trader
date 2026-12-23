@@ -20,7 +20,7 @@ export const cnpjDe = (row, f) => row.emissor_cnpj || f.hist?.tickers?.[row.tick
 export function fichaDe(row, f, hoje) {
   const c = cnpjDe(row, f); if (!c || !f.cvm12?.empresas?.[c]) return null;
   let fin = false; try { fin = SI.sectorProfile(row)?.id === 'bancos_seguros'; } catch { /* sem setor */ }
-  return Fiscal.fichaBR(row.ticker, { cnpj: c, cvm12: f.cvm12.empresas[c], completa: f.completas?.empresas?.[c], extra: f.extras?.empresas?.[c] }, { financeiro: fin, hoje });
+  return Fiscal.fichaBR(row.ticker, { cnpj: c, cvm12: f.cvm12.empresas[c], completa: f.completas?.empresas?.[c], extra: f.extras?.empresas?.[c], anual: f.hist?.empresas?.[c]?.a }, { financeiro: fin, hoje });
 }
 export function ronda(rowsBR, rowsUS, f, agora = Date.now()) {
   const hoje = new Date(agora).toISOString().slice(0, 10), br = {}, falhas = [], prova = {}, st = { ok: 0, na: 0, conf: 0, cob: 0 };
@@ -34,7 +34,7 @@ export function ronda(rowsBR, rowsUS, f, agora = Date.now()) {
     comFicha++; br[row.ticker] = F;
     if (Number(row.preco_referencia) > 0) conta(row.ticker, 'BR', Fiscal.provar(F, Number(row.preco_referencia), Fiscal.segundaFonte(row), { hoje }));
   }
-  for (const row of rowsUS) conta(row.ticker, 'US', Fiscal.provarUS(row._us1699 ? { ...row, ...row._us1699 } : row, f.sec?.tickers?.[row.ticker]));
+  for (const row of rowsUS) conta(row.ticker, 'US', Fiscal.provarUS(Fiscal.desfazer(row), f.sec?.tickers?.[row.ticker]));
   const taxas = Taxas.ler({ macroFiscal: f.macroFiscal, fred: f.fred, ntnb: f.ntnb }, agora);
   return { versao: 1699, formulas: Fiscal.FORMULAS_VERSAO, gerado_em: new Date(agora).toISOString(), fontes: { cvm12: f.cvm12?.gerado_em || null, trimestres: f.completas?.gerado_em || null, acoes: f.extras?.gerado_em || null, macro: f.macroFiscal?.gerado_em || null },
     taxas, resumo: { br: rowsBR.length, com_ficha: comFicha, us: rowsUS.length, indicadores: st, provas: prova, taxas: Taxas.resumo(taxas) }, sem_ficha: sem, falhas, br };

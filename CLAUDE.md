@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1697)
+# CLAUDE.md — Diário de Trader (v1699)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -82,6 +82,9 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 
 ## 9. Evidência antes de adjetivo
 **Nenhum adjetivo relevante sem evidência. Nenhum número sem contexto. Nenhum cenário sem confirmação e invalidação. Nenhuma estatística sem amostra e período.**
+- **Fiscal dos Dados (v1699):** todo número de empresa em PDF, ranking ou nota sai de `src/shared/dados-certificados-v1699.js` (ficha oficial, uma fórmula por indicador, provas). Reprovado fica vazio com motivo: não aparece e não vota. Fluxo é de 12 meses, saldo é do último balanço; anual nunca entra no lugar de 12 meses. Mudou fórmula, suba `FORMULAS_VERSAO`.
+- **Taxa (Selic, CDI, IPCA, Tesouro, Fed, Treasury…):** só entra em `src/shared/taxas-registro-v1699.js`, com fonte, faixa, prazo e segunda conta. Nas telas, `DiarioDados.macro`. Valor fixo de reserva é proibido (`tests/v1699-taxas-registro.test.cjs`).
+- **PDF novo com número de empresa:** `DiarioCertificadoPDF.fotografar()` e `anexar()`. Ronda em `scripts/fiscal-dados.mjs`, dias úteis; o resultado aparece em Conselho › Saúde Dados.
 - **Código calcula, IA interpreta:** `src/analysis/evidencias-engine.js` e `cloudflare/diario-screeners/aurea-qualidade-v1048.mjs`.
 - **Aba Setor (v1685):** texto e contas em `src/analysis/guia-setor-motor-v1685.js` (também alimenta a Academy e, pelo `DiarioGuiaSetor.casoAtivo`, as páginas de setor do PDF do duelo, v1688); dados semanais por `scripts/guia-setor.cjs` (CVM, Bacen, SUSEP, SEC). Dado ausente aparece como "Conferir", nunca estimado.
 - **Cursos completos (v1686/v1696):** 16 cursos em `cursos/<id>/`: `*.md`, `graficos.cjs`, `provas.md`, `cards.md` (mapa mental e cards, desenhados por `cards-curso-v1692.js`) e `confere.cjs` (refaz as contas). Lista, módulos e ordem dos capítulos em `CURSOS` de `curso-leitor-v1686.js`. Depois: `node scripts/gerar-cursos.cjs <id>` e `gerar-curso-pdf.cjs <id>`. Curso abre dentro de Aulas. Texto próprio, com fontes no fim do capítulo; nada copiado de livro. Número de caso real é conferido por teste contra o pregão da B3. Dado que muda todo dia fica congelado em `cursos/dados-base.json` (v1692).

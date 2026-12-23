@@ -29,6 +29,9 @@ const METODOLOGIA_TECNICO=[
   ['CONFERÊNCIA / ANTIARMADILHA','Selo atesta soma ponderada dos quatro pilares, 100% de pesos e histórico mínimo de candles fechados. O ranking bloqueia sinais esticados, falta de volume ou OBV não confirmado.'],
   ['ESCOPO DO ESTUDO','Leitura técnica condicional gerada localmente sobre candles fechados. Liquidez, custos, ajustes corporativos e gestão de risco devem ser conferidos antes de qualquer decisão.']
 ];
+/* v1699: página de origem dos dados, a mesma dos outros PDFs; estudo técnico só certifica preço e série. */
+function origem(doc,P,fonts,itens){const CP=w.DiarioCertificadoPDF;if(!CP)return;CP.anexar(doc,P,{sans:fonts[0],bold:fonts[1],serif:fonts[2]},CP.fotoTecnica(itens))}
+const itemTecnico=(tk,cs,fonte)=>{const L=Array.isArray(cs)?cs:[],u=L.at(-1),t=Number(u?.t??u?.time??u?.[0]);return {tk,preco:Number(u?.c??u?.close??u?.[4])||null,candles:L.length,ultimo:t>0?new Date(t>1e12?t:t*1000).toLocaleDateString('pt-BR'):null,fonte:String(fonte||'').slice(0,40)}};
 async function build(m,rows,tf='1d'){
  if(!['br','world'].includes(m)||!Array.isArray(rows)||rows.length!==10)
   throw Error('Dossiê PDF Top 10 exige exatamente 10 ativos concretos e validados');
@@ -133,6 +136,7 @@ async function build(m,rows,tf='1d'){
   K.rodapes(0);
   if(w.DiarioFiboVisual?.appendPDF)await w.DiarioFiboVisual.appendPDF({doc,P,tickers:rows.map(r=>r.ticker)});
   doc.setTitle('Dossiê Técnico '+region+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  origem(doc,P,fonts,rows.map(r=>itemTecnico(r.ticker,r.chartCandles,r.fonte)));
   return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Dossie-Tecnico-'+(m==='br'?'Brasil':'EUA-Cripto')+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
  }
  newPage(region,region+' · '+rows.length+' ativos · '+tf,true);
@@ -199,6 +203,7 @@ async function build(m,rows,tf='1d'){
  footer();
  if(w.DiarioFiboVisual?.appendPDF)await w.DiarioFiboVisual.appendPDF({doc,P,tickers:rows.map(r=>r.ticker)});
  doc.setTitle('Dossiê Técnico '+region+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+ origem(doc,P,fonts,rows.map(r=>itemTecnico(r.ticker,r.chartCandles,r.fonte)));
  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Dossie-Tecnico-'+(m==='br'?'Brasil':'EUA-Cripto')+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
 }
 
@@ -510,6 +515,7 @@ async function buildLivermore(ticker,analysis,rawCandles,opts={}){
   K.destaque('','Cenários condicionais calculados dos candles fechados; não são recomendação de investimento.');
   K.rodapes(0);
   doc.setTitle('Livermore Técnico '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+  origem(doc,P,fonts,[itemTecnico(tk,rawCandles,opts.fonte)]);
   return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Livermore-Tecnico-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
  }
  newPage('Análise técnica · último fechamento '+n(x.price,2),'Período '+tf.toUpperCase()+' · Gerado em '+new Date().toLocaleDateString('pt-BR'),true);
@@ -546,6 +552,7 @@ async function buildLivermore(ticker,analysis,rawCandles,opts={}){
  y=wrap('Cenários condicionais calculados dos candles fechados; não são recomendação de investimento.',M,y,W-2*M,8.5,12.5,reg,col.muted,2);
  footer();
  doc.setTitle('Livermore Técnico '+tk+' · Diário de Trader');doc.setAuthor('Diário de Trader');
+ origem(doc,P,fonts,[itemTecnico(tk,rawCandles,opts.fonte)]);
  return {blob:new Blob([await doc.save()],{type:'application/pdf'}),name:'Livermore-Tecnico-'+tk+'-'+new Date().toISOString().slice(0,10)+'.pdf',pages:doc.getPageCount()};
 }
 async function share(m,rows,tf,ticket=null){

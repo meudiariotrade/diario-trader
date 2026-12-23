@@ -25,9 +25,12 @@
    const b=av?.raw||us,n=v=>{const x=Number(v);return v!=null&&Number.isFinite(x)?x:null};if(b&&(av?.reguaDura||us)){const pb=n(b.preco_referencia),k=us&&pb>0?q.px/pb:1,mul=(v,f)=>n(v)==null?null:n(v)*f;
     o[t].fund={pl:mul(b.pl,k),pvp:mul(b.pvp,k),ev:n(b.ev_ebitda),roe:n(b.roe),roic:n(b.roic),ml:n(b.margem_liquida??b.net_margin),me:n(b.margem_ebitda??b.ebitda_margin),de:n(b.div_liq_ebitda??b.net_debt_ebitda),base:String(b.data_competencia_balanco||b.updated_at||'').slice(0,10),med:w.DiarioAnalisesPlus.medianasSetor?.(t)||null};
     if(br)try{const FC=w.DiarioFichasCompletas;await FC?.carregar?.('br');/* v1697: proventos oficiais da B3 pela data com, 12 meses */const hj=new Date().toISOString().slice(0,10),de=new Date(Date.now()-365*864e5).toISOString().slice(0,10),L=(FC?.proventosBr?.(t)||[]).filter(p=>p.com>de&&p.com<=hj&&p.v>0);if(L.length&&Date.now()-Date.parse(FC.dados?.br?.gerado_em||0)<10*864e5)o[t].prov12=Math.round(L.reduce((s,p)=>s+p.v,0)*1e4)/1e4}catch(_){}
+    /* v1699: a ficha oficial vai junto; o servidor refaz os indicadores e as provas com ela. */
+    if(br)try{await w.DiarioDados?.carregarFiscal?.();const f=w.DiarioDados?.fichaFiscal?.(t);if(f&&w.DiarioFiscal)o[t].cert={ficha:w.DiarioFiscal.limparFicha(f),tv:w.DiarioFiscal.segundaFonte(b)}}catch(_){}
+    else if(w.DiarioFiscal&&us)o[t].us=w.DiarioCertificadoPDF?.linhaUS?.(us)||null;
     if(us&&!o[t].setor)o[t].setor=String(us.setor||'').slice(0,40);if(us&&n(us.dividend_yield)!=null)o[t].dy=n(us.dividend_yield)/k}}
-  try{const M=w.DiarioDados?.macro,v=k=>{const x=Number(M?.[k]?.()?.v);return Number.isFinite(x)?x:null};o._macro={selic:v('selic'),ipca12:v('ipca12'),fed:v('fed'),us10y:v('us10y')}}catch(_){}
-  return Object.keys(o).some(k=>k!=='_macro')?o:null}
+  try{const M=w.DiarioDados?.macro,v=k=>{const x=Number(M?.[k]?.()?.v);return Number.isFinite(x)?x:null};o._macro={selic:v('selic'),ipca12:v('ipca12'),fed:v('fed'),us10y:v('us10y')};const T=M?.taxas?.();if(T)o._taxas=Object.fromEntries(Object.entries(T).map(([k,t])=>[k,{v:t.v,data:t.data,st:t.st}]))}catch(_){}
+  return Object.keys(o).some(k=>k[0]!=='_')?o:null}
  function remember(job){if(!job)return;current=job;jobs=[job,...jobs.filter(x=>x.id!==job.id)].slice(0,30);context()?.set('analises.trabalho',job.id)}
  async function history(){syncAccount();if(loading||!SESS||w.DIARIO_DEMO)return;loading=true;update();try{const r=await api({acao:'listar'});jobs=r.trabalhos||[];if(!current){const id=context()?.get('analises.trabalho');current=jobs.find(x=>x.id===id)||null}loadedFor=owner();message=''}catch(e){message=e.message}finally{loading=false;update()}}
  async function run(id){if(busy)return;syncAccount();if(conselhoModo==='especialistas')cmdOrigem1507='';busy=true;message='';const seq=++runId;update();try{let job;if(id){const r=await api({acao:'status',id});job=r.trabalho}else{const cmdTxt=comCarteira(input);const pc1531=M.command(cmdTxt);if(pc1531.auditoria){/* v1531: auditoria não cria trabalho no servidor */message='';void perguntarNaAba1507(String(input||'').trim(),{titulo:'Auditoria técnica: '+pc1531.tickers[0]});return}const newId=crypto.randomUUID(),foto=await foto1696(pc1531.tickers);const r=await api({acao:'criar',id:newId,comando:cmdTxt,...(foto?{foto}:{}),premissas:['wacc','crescimento','perpetuidade'].some(k=>premissas[k]!=='')?Object.fromEntries(Object.entries(premissas).filter(([,v])=>v!=='').map(([k,v])=>[k,k==='anos'?Number(v):Number(String(v).replace(',','.'))/100])):{}});job=r.trabalho}remember(job);update();let count=0;while(!['concluido','cancelado'].includes(job.status)&&count++<18&&seq===runId){const r=await api({acao:'avancar',id:job.id});if(r.ocupado){message='Esta etapa já está sendo processada. O histórico permite atualizar e retomar.';break}job=r.trabalho;remember(job);update()}if(job.status==='concluido')message='Análise salva. Confira a data dos dados e as lacunas.'}catch(e){if(seq!==runId)return;message=e.name==='AbortError'?'A conexão foi interrompida. Use Atualizar histórico e Retomar; as etapas salvas permanecem disponíveis.':e.message;if(current&&current.status!=='concluido')remember({...current,status:'falhou',erro:message});w.DiarioDiagnostico?.incident({endpoint:'pesquisa',ativo:current?.comando?.tickers?.join(','),tentativa:current?.tentativas||1,mensagem:message,estado:'falhou'})}finally{if(seq===runId){busy=false;update()}}}
@@ -563,6 +566,7 @@ function report(){
    K.secao('Munger · '+String(munger.veredito||'Indeterminado'));fatos(munger.riscos);
    K.secao('Fear-setting · Livermore e Munger');
    K.tabela(['Etapa','Resposta'],[['1. Pior cenário',fs.definir],['2. Prevenir',fs.prevenir],['3. Reparar',fs.reparar],['4. Custo da inação',fs.inacao]].map(([a,b])=>[a,String(b||'Não informado')]));
+   {const CP=w.DiarioCertificadoPDF,f=CP?await CP.fotografar([av.ticker],{[String(av.ticker||'').toUpperCase()]:{px:preco,em:av.precoEm||null}}).catch(()=>null):null;CP?.anexar(pdf,P,{sans:normal,bold,serif:serif||bold},f,{rodape:false})} // v1699
    K.rodapes(0);
   }else{
   const W=595.28,H=841.89,M=42,maxW=W-M*2,ink=P.rgb(.13,.15,.19),muted=P.rgb(.39,.42,.48),gold=P.rgb(.70,.50,.23),paper=P.rgb(.97,.96,.93);
@@ -874,11 +878,12 @@ function macroRef1388(){
   const selic=v('selic'),cdi=v('cdi'),ipca=v('ipca12'),jr=v('juroReal'),us10y=v('us10y');
   return {selic,cdi,ipca,ntnb:Number.isFinite(ntnbC)&&ntnbC>0?ntnbC:jr,us10y,cdiMensal:Array.isArray(br.cdi_mensal)?br.cdi_mensal:[]};
  }
- const selic=Number(br.selic_meta?.valor)||13.75;
+ const oficial=v=>{const n=Number(v);return v!=null&&Number.isFinite(n)?n:NaN}; // v1699: taxa ausente não vira número fixo
+ const selic=oficial(br.selic_meta?.valor);
  const cdi=+(selic-0.1).toFixed(2);
- const ipca=Number(br.ipca_12m?.valor)||4.63;
- const ntnb=Number(br.ntnb_real?.valor)||(Number(br.juro_real_expost)||7.2);
- const us10y=Number(mf?.mundo?.us_10y?.valor)||4.3;
+ const ipca=oficial(br.ipca_12m?.valor);
+ const ntnb=Number(br.ntnb_real?.valor)||oficial(br.juro_real_expost);
+ const us10y=oficial(mf?.mundo?.us_10y?.valor);
  const cdiMensal=Array.isArray(br.cdi_mensal)?br.cdi_mensal:[];
  return {selic,cdi,ipca,ntnb,us10y,cdiMensal};
 }
@@ -920,7 +925,7 @@ function cardPremioCdiIpca(row,m,valuation){
 }
 function atualizarSim1388(box){
  if(!box)return;
- const MR1652=w.DiarioDados?.macro,px=Number(box.dataset.sim1388Px),dy=Number(box.dataset.sim1388Dy)||0,ipca=Number(box.dataset.sim1388Ipca)||Number(MR1652?.valor?.('ipca12'))||4.63,cdi=Number(box.dataset.sim1388Cdi)||Number(MR1652?.valor?.('cdi'))||13.65, /* v1652: reserva do módulo central */isUs=box.dataset.sim1388Us==='1';
+ const MR1652=w.DiarioDados?.macro,px=Number(box.dataset.sim1388Px),dy=Number(box.dataset.sim1388Dy)||0,ipca=Number(box.dataset.sim1388Ipca)||Number(MR1652?.valor?.('ipca12')),cdi=Number(box.dataset.sim1388Cdi)||Number(MR1652?.valor?.('cdi')), /* v1652: reserva do módulo central */isUs=box.dataset.sim1388Us==='1';
  const alvo=Number(box.querySelector('[data-scr1388-alvo]')?.value);
  const out=box.querySelector('[data-scr1388-out]');if(!out)return;
  if(!(alvo>0&&px>0)){out.textContent='Informe um preço-alvo válido.';return}

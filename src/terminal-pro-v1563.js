@@ -631,9 +631,9 @@
     const hitIbov = cotAll.find((x) => /^(IBOV|\^BVSP|BVSP)$/i.test(String(x?.tk || x?.s || x?.simbolo || '')));
     const liveIbov = num(hitIbov?.px ?? hitIbov?.preco ?? hitIbov?.ultimo);
     const ibov = liveIbov && liveIbov > 50000 ? liveIbov : b.ibov;
-    // v1652: Selic única (DiarioDados: BCB /v1/juros → macro-fiscal → reserva única); sem o módulo, cálculo antigo
-    const selic = dadosUnicos()?.macro?.valor ? dadosUnicos().macro.valor('selic') : (num(snap?.brasil?.selic?.valor) || b.selic);
-    const ntnb = b.ntnb_real;
+    // v1652: Selic única (DiarioDados: BCB /v1/juros → macro-fiscal); sem ela, a do retrato
+    const selic = dadosUnicos()?.macro?.valor?.('selic') ?? (num(snap?.brasil?.selic?.valor) || b.selic);
+    const ntnb = dadosUnicos()?.macro?.valor?.('ntnb') ?? b.ntnb_real; // v1699: a do dia
     const factor = ibov / b.ibov;
     const plCheio = b.pl_cheio_1y * factor;
     const plEx = b.pl_ex_comm_mid * factor;

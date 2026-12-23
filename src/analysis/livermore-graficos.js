@@ -418,6 +418,8 @@
    const r=fib.retracement;
    const jump=detectUnadjustedJump(candles);
    const jumpWarn=jump?` Alerta de série: salto de ${fmt(jump.pct,1)}% em ${jump.date} sem volume proporcional — confirmar se houve desdobramento/evento corporativo não ajustado antes de operar os níveis.`:'';
+   const vencida=r?validarAncoras(candles,r,'retracement').motivos.find(q=>/já passou de B/.test(q)):null;
+   if(vencida)return `Retração de ${ticker} sem níveis válidos agora: ${vencida}. Os níveis voltam quando o novo extremo for confirmado.${jumpWarn}`;
    if(!r)return `Ainda não há perna macro confirmada nos pavios fechados de ${ticker} para ancorar retração de Fibonacci sem distorção. Sem amplitude dominante validada, evita-se forçar níveis artificiais; o próximo passo é aguardar pivôs A e B confirmados para mapear defesa e polaridade nos dois sentidos.${jumpWarn}`;
    const def=r.defenseZone||[];
    const lv=r.levels.map(l=>l.label+' ('+fmt(l.price)+')').join(', ');
@@ -442,7 +444,7 @@
     const base=`A estrutura ${p.scale||'operacional'} de ${p.direction} de ${ticker} (A ${fmt(p.anchors.A.price)} → B ${fmt(p.anchors.B.price)} → C ${fmt(p.anchors.C.price)}) `;
     return p.status==='concluida'
      ?base+`já alcançou os objetivos ${ating.join(', ')}; a projeção está CONCLUÍDA e não é tratada como oportunidade vigente. Os níveis passam a servir apenas como referência de polaridade (${lv}). O próximo passo é acompanhar a formação de uma nova estrutura — um novo impulso com correção confirmada em candles fechados — sem antecipar pivôs.`
-     :base+`teve a projeção INVALIDADA pela perda de C (${fmt(p.anchors.C.price)}) por fechamento. A estrutura original só é invalidada se perder A (${fmt(p.anchors.A.price)})`+(p.invalidation?.lostA?', o que já ocorreu.':'; até lá, a leitura passa a ser de correção mais profunda.');
+     :base+`teve a projeção INVALIDADA: o preço fechou ${p.direction==='baixa'?'acima':'abaixo'} de C (${fmt(p.anchors.C.price)}). A estrutura original só é invalidada se perder A (${fmt(p.anchors.A.price)})`+(p.invalidation?.lostA?', o que já ocorreu.':'; até lá, a leitura passa a ser de correção mais profunda.');
    }
    const statusTxt=p.status==='parcialmente_realizada'
     ?`Projeção PARCIALMENTE REALIZADA: rompimento de B (${fmt(p.anchors.B.price)}) confirmado e objetivos ${ating.join(', ')} já alcançados; pendentes ${pend.join(', ')||'nenhum'}`
@@ -480,6 +482,8 @@
   if(A&&B&&(alta?B.price<=A.price:B.price>=A.price))m.push('direção A→B incoerente');
   if(A&&B){const len=Math.abs(B.price-A.price),d=alta?1:-1;
    for(const l of obj.levels||[]){const esp=tipo==='retracement'?B.price-d*len*l.ratio:(C?C.price+d*len*l.ratio:null);if(esp!=null&&Math.abs(Math.max(.01,esp)-l.price)>tol(esp)*10)m.push('nível '+l.label+' fora da fórmula')}}
+  /* v1699: se o preço já passou de B depois da perna, a retração mede um pedaço que não é mais a perna inteira. */
+  if(tipo==='retracement'&&B)for(let i=B.index+1;i<candles.length;i++){const c=candles[i],v=alta?c.h:c.l;if(alta?v>B.price+tol(B.price):v<B.price-tol(B.price)){m.push('o preço já passou de B ('+fmt(B.price)+'): a perna continuou até '+fmt(v));break}}
   return {ok:!m.length,motivos:m};
  }
  function renderChart(opts){
@@ -651,7 +655,9 @@
    const p=vp&&!vp.ok?null:fib.projection;
    if(vp&&!vp.ok)text('Projeção não desenhada: '+vp.motivos.slice(0,2).join('; '),L+16,T+58,15,pal.fall);
    if(p?.ready){
-    text(p.confirmed?'PROJEÇÃO CONFIRMADA (pivô B rompido)':'PROJEÇÃO POTENCIAL (pivô em formação)',L+12,T+22,14,p.confirmed?pal.rise:pal.gold,'left',true);
+    /* v1699: o título do gráfico segue a mesma situação do texto; antes dizia confirmada numa projeção já invalidada. */
+    const sit=p.status==='projecao_invalidada'?['PROJEÇÃO INVALIDADA (fechou além de C)',pal.fall]:p.status==='concluida'?['PROJEÇÃO CONCLUÍDA (objetivos alcançados)',pal.muted]:p.confirmed?['PROJEÇÃO CONFIRMADA (pivô B rompido)',pal.rise]:['PROJEÇÃO POTENCIAL (pivô em formação)',pal.gold];
+    text(sit[0],L+12,T+22,14,sit[1],'left',true);
     hLine(p.anchors.C.price,'C · Base proj.',pal.rise,true);
     for(const lv of p.levels){
      const col=lv.ratio>=1.414?pal.gold:lv.ratio===0.618?'#0EA5E9':'#2563EB';

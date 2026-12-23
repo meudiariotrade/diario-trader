@@ -74,7 +74,7 @@ function completarBenchmarks(hist, ibov, selic) {
 
 async function executarAtualizacao(opts = {}) {
   const outPath = opts.outPath || OUT_DEFAULT;
-  const macro = opts.macro || readJsonSafe(MACRO_PATH, { brasil: { selic_meta: { valor: 14.25 } } });
+  const macro = opts.macro || readJsonSafe(MACRO_PATH, { brasil: {} });
   const prev = opts.prevState || readJsonSafe(outPath, { histBench: [], posicoes: [], historico: [], rebalanceamentos: [] });
 
   // Cria localStorage isolado em memória hidratado com o estado auditável anterior
@@ -124,7 +124,7 @@ async function executarAtualizacao(opts = {}) {
     // Garante imutabilidade de pregões anteriores: nunca altera datas já gravadas no histórico anterior
     const histPrev = Array.isArray(prev?.histBench) ? prev.histBench : [];
     const hoje = opts.dataRef || pregaoDe();
-    const selic = Number(macro?.brasil?.selic_meta?.valor) || 14.25;
+    const selic = Number(macro?.brasil?.selic_meta?.valor) || null;
     const cota = teses.cotaCarteira(cart);
     let histFinal = histPrev.filter((p) => p && p.d && p.d < hoje);
     histFinal.push({ d: hoje, cart: cota > 0 ? Math.round(cota * 100) / 100 : histFinal.at(-1)?.cart ?? 100, ibov: opts.ibovDiaPct != null && histFinal.length ? Math.round(histFinal.at(-1).ibov * (1 + opts.ibovDiaPct / 100) * 100) / 100 : null, cdi: null });
@@ -142,7 +142,7 @@ async function executarAtualizacao(opts = {}) {
       cotaBase: cart?.cotaBase || null,
       metodo: 'Cota encadeada, pesos iguais, só preço. Quem sai continua contando.',
       regime: cart?.regime || 'neutro',
-      selicRef: cart?.bench?.selicRef ?? macro?.brasil?.selic_meta?.valor ?? 14.25,
+      selicRef: cart?.bench?.selicRef ?? macro?.brasil?.selic_meta?.valor ?? null,
       posicoes: (cart?.posicoes || []).map((p) => ({
         ticker: p.ticker, empresa: p.empresa, setor: p.setor, dy: p.dy ?? null,
         entradaEm: p.entradaEm, precoEntrada: p.precoEntrada, precoAtual: p.precoAtual,

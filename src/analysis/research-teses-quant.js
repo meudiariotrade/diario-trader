@@ -1616,8 +1616,9 @@ function detectarRegimeMercado(rows){
 /* v1637: DiarioMacroFiscal pode ser a função de analises.js ou o objeto do JSON; ler .brasil direto da função dava undefined. */
 function macroFiscalObj(){try{const m=root.DiarioMacroFiscal;const o=typeof m==='function'?m():m;return o&&typeof o==='object'?o:null}catch{return null}}
 function cdiDiarioPct(opts={}){
- // v1652: Selic do módulo central (DiarioDados.macro.valor('selic')); 14,25 só sem o módulo e sem macro.
- const selic=N(opts.selicAnual??opts.cdiAnual??macroValor1652('selic')??macroFiscalObj()?.brasil?.selic_meta?.valor)??14.25;
+ // v1652: Selic do módulo central (DiarioDados.macro.valor('selic')).
+ const selic=N(opts.selicAnual??opts.cdiAnual??macroValor1652('selic')??macroFiscalObj()?.brasil?.selic_meta?.valor);
+ if(selic===null)return {selicAnual:null,cdiDiaPct:0,semTaxa:true}; // v1699: sem a Selic oficial o CDI fica parado, não inventado
  const s=Math.max(0.5,Math.min(40,selic));
  return {selicAnual:R(s,2),cdiDiaPct:R((Math.pow(1+s/100,1/252)-1)*100,5)};
 }
@@ -2203,7 +2204,7 @@ function montarTravaProfit(opgRow,tipo,opts={}){
  });
  const bs=bsOpcao();
  const taxaObj=typeof taxaOpc==='function'?taxaOpc(opts):{r:0.1375};
- const rSelic=Number.isFinite(taxaObj?.r)?taxaObj.r:Math.log(1+(macroValor1652('selic')??13.75)/100); // v1652: Selic central
+ const rSelic=Number.isFinite(taxaObj?.r)?taxaObj.r:Math.log(1+(macroValor1652('selic')??0)/100); // v1652: Selic central
  let melhor=null;
  for(const v of vencs.slice(0,3)){
   const diasCorr=Math.max(1,Math.round((Date.parse(v)-Date.now())/86400000));
@@ -2422,7 +2423,7 @@ function volatilidadeOpcao(tk,opgRow,opts={},nowMs=Date.now()){
   fonte:iv>0?'implícita ATM da grade do Profit':hv>0?h.fonte:null};
 }
 /** Taxa livre de risco (Selic meta do app, contínua) para o Black-Scholes. */
-function taxaOpc(opts={}){const s=cdiDiarioPct(opts).selicAnual;return {r:Math.log(1+s/100),selic:s};}
+function taxaOpc(opts={}){const s=cdiDiarioPct(opts).selicAnual;return {r:Math.log(1+(s??0)/100),selic:s};}
 function seriesGradeOpc(opgRow,venc){
  if(!opgRow||!Array.isArray(opgRow.series))return [];
  return opgRow.series.filter(s=>s&&(s.t==='C'||s.t==='P')&&s.v===venc&&N(s.k)>0&&N(s.b)>0&&N(s.a)>=N(s.b)&&(N(s.a)-N(s.b))/((N(s.a)+N(s.b))/2)<=0.35);
@@ -3068,7 +3069,7 @@ function rebalancearCarteiraFiis(fiiRows,opts={}){
  if(!Array.isArray(fiiRows)||!fiiRows.length)return lsGet(K.FIIS,null);
  const agora=new Date(),mesRef=agora.toISOString().slice(0,7),agoraIso=agora.toISOString();
  const atual=lsGet(K.FIIS,null);
- const ntnb=N(opts.ntnb)??6.8;
+ const ntnb=macroValor1652('ntnb')??N(opts.ntnb);
  const forcar=!!opts.forcar;
 
  const pxMap=new Map(fiiRows.map(r=>[String(r?.ticker||'').toUpperCase(),N(r?.cotacao??r?.preco)]));
@@ -3085,7 +3086,7 @@ function rebalancearCarteiraFiis(fiiRows,opts={}){
  const cands=dedupPorRaiz(fiiRows.map(r=>{
   const tk=String(r?.ticker||'').toUpperCase();
   const px=N(r?.cotacao??r?.preco),pvp=N(r?.p_vp??r?.pvp),dy=N(r?.dy);
-  const spread=N(r?.spread_ntnb)??(dy!==null?R(dy-ntnb,2):null);
+  const spread=N(r?.spread_ntnb)??(dy!==null&&ntnb!==null?R(dy-ntnb,2):null);
   const vac=N(r?.vacancia),liq=N(r?.liquidez)||0,sc=N(r?.score)??60;
   const tipo=String(r?.tipo||'Híbrido'),seg=String(r?.segmento||'Diversificado');
   const descPvp=pvp!==null&&pvp<1?R((1-pvp)*100,0):0;
@@ -3290,7 +3291,7 @@ function gerarRelatorioPeriodo(periodo='semanal'){
   '==================================================',
   'REGIME DE MERCADO: '+(regime?.rotulo||'Neutro / Seletivo')+(regime?' ('+fmt(regime.pctAcimaMM200,0)+'% acima MM200 · Mom mediano '+fmt(regime.momMediana,1)+'%)':''),
   '1) CARTEIRA MENSAL QUANT BR ('+(mens?.mesRef||'—')+' · '+posM.length+' ações únicas · pesos iguais)',
-  '   Retorno acumulado: '+(retMensal>=0?'+':'')+fmt(retMensal,2)+'% (Total c/ DY: '+(bench.totalReturnPct>=0?'+':'')+fmt(bench.totalReturnPct??retMensal,2)+'%) | IBOV ('+(bench.ibovFonte||'proxy')+'): '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'% | CDI (Selic '+fmt(bench.selicRef||14.25,2)+'%): +'+fmt(bench.cdiPct,2)+'%',
+  '   Retorno acumulado: '+(retMensal>=0?'+':'')+fmt(retMensal,2)+'% (Total c/ DY: '+(bench.totalReturnPct>=0?'+':'')+fmt(bench.totalReturnPct??retMensal,2)+'%) | IBOV ('+(bench.ibovFonte||'proxy')+'): '+(bench.ibovPct>=0?'+':'')+fmt(bench.ibovPct,2)+'% | CDI (Selic '+fmt(bench.selicRef,2)+'%): +'+fmt(bench.cdiPct,2)+'%',
   '   Alpha vs IBOV: '+(bench.alphaIbov>=0?'+':'')+fmt(bench.alphaIbov,2)+'pp | Max DD: '+fmt(bench.maxDdPct,2)+'%'+(bench.volAnualPct!=null?' | Vol: '+fmt(bench.volAnualPct,1)+'% | Sharpe: '+(bench.sharpe!=null?fmt(bench.sharpe,2):'N/D')+' | Beta: '+(bench.beta!=null?fmt(bench.beta,2):'N/D'):''),
   '   Destaques de alta: '+(melhores.map(x=>x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%)').join(', ')||'—'),
   '   Maiores quedas (transparência): '+(piores.map(x=>x.ticker+' ('+(x.retornoPct>=0?'+':'')+fmt(x.retornoPct,1)+'%)').join(', ')||'—'),
@@ -4094,7 +4095,7 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
  if(escopo==='todas'||escopo==='rf'){
   const ptRf=getPatrimonio(),divRf=divisaoPatrimonio(ptRf),rfCfg=getRfSimCfg(divRf.valores.rf);
   const perfRf=RF_PERFIS[rfCfg.perfil]||RF_PERFIS.equilibrado;
-  const cdiRf=cdiAtualAnual(),ipcaRf=ipca12Atual()??macroValor1652('ipca12')??4.5; // v1652: reserva do módulo central
+  const cdiRf=cdiAtualAnual(),ipcaRf=ipca12Atual()??macroValor1652('ipca12')??0; // v1652: reserva do módulo central
   drawSectionHeader('RENDA FIXA - DIVISAO POR CLASSE DE TITULO','Perfil: '+perfRf.nome+' | Total R$ '+fmt(rfCfg.valor,2),MESAS_COR.fii);
   drawSummaryTable(
    ['CLASSE / TITULO','TIPO','PESO','VALOR (R$)','TAXA LIQ. EST.'],
@@ -4327,6 +4328,8 @@ async function gerarPdfBinarioDossie(escopo='todas',onProgress){
   }
  }
 
+ // v1699: certificado das ações das carteiras (FIIs e ETFs não têm balanço de empresa)
+ try{const CP=root.DiarioCertificadoPDF,f=CP?await CP.fotografar(itensGraf.map(x=>x.tk)):null;CP?.anexar(doc,PL,{sans:font,bold,serif:serifDossie},f,{rodape:false})}catch{}
  // Rodapé editorial em TODAS as páginas com paginação X de Y
  const pages=doc.getPages(),totalPgs=pages.length;
  if(KP)KP.rodapes(0);
@@ -5200,7 +5203,7 @@ function renderAlocadorRfAvancado(alocadoPadrao,cdi,ipca){
  // v1480: o valor dividido é a parte da renda fixa no patrimônio (Visão Geral); sem patrimônio, R$ 50 mil de referência.
  const doPatrimonio=N(alocadoPadrao)>0;
  const val=doPatrimonio?N(alocadoPadrao):50000;
- const ipcaBase=nn1652(ipca)??macroValor1652('ipca12')??4.5; // v1652: reserva do módulo central
+ const ipcaBase=nn1652(ipca)??macroValor1652('ipca12')??0; // v1652: reserva do módulo central
  const txLiqItem=it=>{
   if(it.id==='liq')return R(cdi*0.85,2);
   if(it.id==='lci')return R(cdi*0.90*0.95,2);

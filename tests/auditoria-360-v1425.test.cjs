@@ -1,5 +1,6 @@
 // v1425 · Auditoria 360°: controles automáticos dos problemas corrigidos nesta versão.
 // Cada teste trava um defeito encontrado na auditoria para que ele não volte em silêncio.
+require('./helpers/macro-teste.cjs'); // v1699
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

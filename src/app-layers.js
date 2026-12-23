@@ -53620,19 +53620,20 @@ function sectionSeven(p){
   '</details></section>';
 }
 /* v1652: Selic, CDI, IPCA 12 m e juro real do módulo central (DiarioDados.macro), os mesmos de todas as telas;
- * sem o módulo, o DiarioMacroFiscal e, por fim, a mesma reserva do módulo central. */
+ * sem o módulo, o DiarioMacroFiscal. */
 function macro1652(nome,local){
  const D=W.DiarioDados;
  try{if(D?.macro?.valor){const v=Number(D.macro.valor(nome));if(Number.isFinite(v))return v;}}catch{}
  const n=Number(local);if(Number.isFinite(n)&&n!==0)return n;
- return ({selic:13.75,cdi:13.65,ipca12:4.82,juroReal:8.5})[nome]??null;
+ return null; // v1699: sem taxa oficial, sem número de reserva
 }
 /* v924: 08 · Calculadora Líquida: Renda Fixa (CDB / LCI / IPCA+) × FIIs usando Selic/IPCA oficiais do BCB.
  * v1690: Lei 15.588/2026 — LCI, LCA, CRI, CRA e LIG emitidas a partir de 1º/1/2027 pagam 5% de IR; as anteriores seguem isentas. */
 function sectionEight(){
  const mf=typeof W.DiarioMacroFiscal==='function'?W.DiarioMacroFiscal():W.DiarioMacroFiscal,selic=macro1652('selic',mf?.brasil?.selic_meta?.valor),ipca=macro1652('ipca12',mf?.brasil?.ipca_12m?.valor); // v1652: módulo central
+ if(selic==null||ipca==null)return '<section class="rb694-extra" style="margin-top:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px"><p class="rb694-note" style="margin:0">08 · Comparador Renda Fixa × FIIs: a Selic e o IPCA do Banco Central ainda não chegaram.</p></section>';
  const cdi=Math.max(0.1,macro1652('cdi',selic-0.1)),ir=Number(state.rfIr||15)/100; // v1652: CDI do módulo central
- const cdbP=Number(state.rfCdb||110),lciP=Number(state.rfLci||92),ipcaS=Number(state.rfIpca||6.8),fiiY=Number(state.rfFii||11.5);
+ const cdbP=Number(state.rfCdb||110),lciP=Number(state.rfLci||92),ipcaS=Number(state.rfIpca||W.DiarioDados?.macro?.valor?.('ntnb')||0),fiiY=Number(state.rfFii||11.5);
  const liqCdb=cdi*(cdbP/100)*(1-ir);
  const liqLci=cdi*(lciP/100)*0.95;
  const brutoIpca=((1+ipca/100)*(1+ipcaS/100)-1)*100,liqIpca=brutoIpca*(1-ir);
@@ -53657,7 +53658,7 @@ function sectionEight(){
 /* v924: 09 · Simulador de Independência Financeira + Benchmark da Carteira vs CDI. */
 function sectionNine(p){
  const mf=typeof W.DiarioMacroFiscal==='function'?W.DiarioMacroFiscal():W.DiarioMacroFiscal,selic=macro1652('selic',mf?.brasil?.selic_meta?.valor),ipca=macro1652('ipca12',mf?.brasil?.ipca_12m?.valor); // v1652: módulo central
- const jReal=Math.max(3,macro1652('juroReal',mf?.brasil?.juro_real_expost)||6.5),taxaM=Math.pow(1+jReal/100,1/12)-1;
+ const jReal=Math.max(3,macro1652('juroReal',mf?.brasil?.juro_real_expost)||0),taxaM=Math.pow(1+jReal/100,1/12)-1;
  const pat=Math.max(0,Number(p.v||0)),custo=Math.max(500,Number(state.custoVida||6000)),ap=Math.max(0,Number(state.monthlyFi||state.monthly||1500));
  const metaPat=custo/(taxaM||0.005);
  const mesesPara=alvo=>{

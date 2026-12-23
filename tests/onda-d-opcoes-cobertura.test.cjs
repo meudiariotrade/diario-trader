@@ -1,3 +1,4 @@
+require('./helpers/macro-teste.cjs'); // v1699
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
