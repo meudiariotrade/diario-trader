@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-23T02:14:41.035Z",
+  "atualizado_em": "2026-12-23T17:33:36.706Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -52,12 +52,12 @@
       "dataReuniao": "2027-01-27",
       "prev": {
         "decisao": "manter",
-        "chance": 87,
+        "chance": 86,
         "argumentos": "Inflação em 4,63% em 12 meses (10/2026), contra meta de 3%. Juro acima da inflação: 8,72% ao ano. Último movimento: corte de 25 pb em 09/2026",
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "neutro, à espera de dados",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2026-12-23T02:14:41.032Z"
+        "travadoEm": "2026-12-23T17:33:36.704Z"
       }
     },
     {
@@ -67,12 +67,12 @@
       "dataReuniao": "2027-01-27",
       "prev": {
         "decisao": "alta de 25 pb",
-        "chance": 84.8,
+        "chance": 82.8,
         "argumentos": "Inflação em 3,74% em 12 meses (09/2026), contra meta de 2%. Inflação subindo: era 3,40% na leitura anterior. Juro acima da inflação: 0,37% ao ano. Último movimento: alta de 25 pb em 12/2026",
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2026-12-23T02:14:41.032Z"
+        "travadoEm": "2026-12-23T17:33:36.704Z"
       }
     }
   ],
@@ -84,7 +84,7 @@
     },
     "FOMC": {
       "taxa": "4.00%–4.25%",
-      "data": "2026-12-22",
+      "data": "2026-12-23",
       "fonte": "FRED DFEDTARL/DFEDTARU"
     }
   },
@@ -590,15 +590,15 @@
       "taxa_atual": 13.75,
       "decisao": "manter",
       "mov_pb": 0,
-      "chance": 87,
+      "chance": 86,
       "chances": [
         {
           "mov_pb": 0,
-          "prob": 87
+          "prob": 86
         },
         {
           "mov_pb": 25,
-          "prob": 13
+          "prob": 14
         }
       ],
       "consenso": null,
@@ -627,15 +627,15 @@
       "taxa_atual": 4.25,
       "decisao": "alta de 25 pb",
       "mov_pb": 25,
-      "chance": 84.8,
+      "chance": 82.8,
       "chances": [
         {
           "mov_pb": 25,
-          "prob": 84.8
+          "prob": 82.8
         },
         {
           "mov_pb": 0,
-          "prob": 15.2
+          "prob": 17.2
         }
       ],
       "consenso": null,
