@@ -620,6 +620,7 @@
         </div>
       </div>
       <div class="fe1593-chart"><p class="ap-mut">Carregando candles diários…</p></div>
+      <button type="button" class="btn s gpr-abrir" data-abrir-grafico="${E(k)}" data-nome="${E(k)}">Abrir gráfico completo</button>
       <div class="fe1593-regua"></div>
       ${HIST_DE[k.slice(0, 3)] && classe === 'futuro' ? `<p class="ap-mut">Gráfico, 52 semanas e desempenho usam o ${HIST_DE[k.slice(0, 3)]}, que tem histórico contínuo. O preço do contrato está no topo.</p>` : ''}
       <div class="fe1593-cls-extra"></div>

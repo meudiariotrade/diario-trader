@@ -175,6 +175,8 @@ async function carregar() {
 }
 function abrir(info) {
   atual = info; dados = null; erro = '';
+  /* v1715: o gráfico completo assume; este fica de reserva se ele não abrir. Minimizar continua na barrinha de baixo. */
+  if (w.DiarioGraficoPro?.abrir(info, { minimiza: true, rodape: '<div class="gr1278-acts gpr-acts"><button type="button" class="gr1278-b" data-gr1278="ficha">Ficha do ativo</button><button type="button" class="gr1278-b" data-gr1278="term">Abrir no Terminal</button></div>' })) return;
   let s = d.getElementById('gr1278');
   if (!s) {
     s = d.createElement('section');
@@ -187,6 +189,7 @@ function abrir(info) {
   carregar();
 }
 function minimizar() {
+  w.DiarioGraficoPro?.fechar();
   const s = d.getElementById('gr1278'); if (s) s.hidden = true;
   d.body.classList.remove('gr1278-on');
   if (ctrl) { try { ctrl.abort(); } catch (e) { /* segue */ } ctrl = null; }
