@@ -32,6 +32,7 @@ jobs:
         run: node --max-old-space-size=6144 scripts/cvm-12m.cjs
         env:
           CVM12M_LOG: '1'
+          CVM12M_DFC: '33000167000101,12091809000155'
       - name: Provas de cada ativo e das taxas
         shell: bash
         run: |
