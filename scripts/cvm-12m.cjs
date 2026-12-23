@@ -66,17 +66,17 @@ function contaDfc(r) {
 /** Uso do caixa, pelo nome da linha. Linha que não diz claramente o que é fica de fora. */
 function contaDestino(cd, ds) {
   const pago = /pag[oa]|pagament|amortiza|liquida/.test(ds);
-  if (/^6\.01\.\d/.test(cd)) return pago && /juros|encargos financeiros|arrendament/.test(ds) && !/capital proprio|recebid|provis/.test(ds) ? 'jurop' : null;
+  if (/^6\.01\.\d/.test(cd)) return pago && /juros|encargos financeiros/.test(ds) && !/capital proprio|recebid|provis|alterac|nao pag/.test(ds) ? 'jurop' : null;
   if (/^6\.02\.\d/.test(cd)) {
     if (/venda|alienac|desinvest/.test(ds) && !/aplicac|titulos|valores mobiliarios|aquisi/.test(ds)) return 'vd';
-    if (/aquisi|compra|combinac/.test(ds) && /participac|controlad|empresa|negocio|campo|concess|coligad|investiment/.test(ds) && !/caixa adquirid|incorporad|titulos|valores mobiliarios/.test(ds)) return 'aq';
+    if (/aquisi|compra|combinac/.test(ds) && /participac|controlad|empresa|negocio|campo|bloco|coligad|investiment|ativos? de oleo|por aquisic/.test(ds) && !/caixa adquirid|incorporad|titulos|valores mobiliarios/.test(ds)) return 'aq';
     return null;
   }
   if (!/^6\.03\.\d/.test(cd) || /captac|ingress|emiss|recebid|recebiment/.test(ds)) return null;
   if (/arrendament|direito de uso|leasing/.test(ds)) return 'arr';
   if (/dividend|juros sobre (o )?capital|jcp/.test(ds)) return 'dvd';
   if (/recompra|tesouraria|acoes proprias/.test(ds)) return 'rcp';
-  if (/juros|encargos/.test(ds)) return /principal e |e (de |dos )?(juros|encargos)|juros e (de )?(principal|amortiza)/.test(ds) ? 'jmix' : 'jurf';
+  if (/juros|encargos/.test(ds)) return /\bprincipal e |\be (de |dos )?(juros|encargos)|\bjuros e (de )?(principal|amortiza)/.test(ds) ? 'jmix' : 'jurf';
   return null;
 }
 const semCapex = new Map();
@@ -187,8 +187,9 @@ async function main() {
     for (const k of usos) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(x); }
     for (const k of ['fco', 'capex']) { const x = parcelas(itr, dfp, k); if (x) (e.pc = e.pc || {})[k] = x.map(Math.round); }
     { const ct = { ...dfp?.atual?.ct, ...(itr?.atual?.ct || {}) }; delete ct.lucm; delete ct.luc2; for (const k of Object.keys(ct)) if (e[k] == null) delete ct[k]; if (Object.keys(ct).length) e.ct = ct; }
-    if (dd && d !== dd) e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined };
-    { const id = (x) => (/numSequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
+    // Só as contas que mudam de número entre o balanço anual e o trimestral.
+    if (dd && d !== dd) { const x = Object.fromEntries(Object.entries(dfp?.atual?.ct || {}).filter(([k, v]) => e.ct?.[k] && e.ct[k] !== v)); e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined, ...(Object.keys(x).length ? { ct: x } : {}) }; }
+    { const id = (x) => (/num(?:ero)?SequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
     const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) e[k] = Math.round(s[k]);
     const vo = velho.get(c); if (vo && itr && vo.g === itr.g && vo.atual.ini === itr.anterior.ini && vo.atual.fim === itr.anterior.fim) {
       const rl = reapresentado(itr.anterior.luc, vo.atual.luc), rr = reapresentado(itr.anterior.rec, vo.atual.rec);
