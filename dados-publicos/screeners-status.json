@@ -1,14 +1,14 @@
 {
   "coberturaTesesUS": 558,
-  "processedAt": "2026-12-23T06:18:23.739Z",
+  "processedAt": "2026-12-23T09:28:58.732Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 0,
-    "US": 669
+    "BR": 306,
+    "US": 657
   },
   "metrics": {
     "universo_novos_BR": 0,
@@ -27,12 +27,12 @@
     "momentum_yahoo": {
       "BR": {
         "alvo": 174,
-        "updates": 0,
+        "updates": 162,
         "falhas": 6
       },
       "US": {
         "alvo": 340,
-        "updates": 11,
+        "updates": 0,
         "falhas": 12
       }
     },
@@ -44,7 +44,7 @@
       "docs": 649
     },
     "cvm_recuperacao": {
-      "updates": 0,
+      "updates": 144,
       "companies": 488,
       "asOf": "2026-12-19T10:45:54.151Z"
     },
@@ -59,7 +59,7 @@
       "asOf": "2026-12-22T14:36:35.928Z"
     },
     "documentos": {
-      "updates": 1,
+      "updates": 0,
       "blocked": false,
       "checked": 12
     },
