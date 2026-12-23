@@ -68,3 +68,11 @@ test('arquivo do relógio: o texto de alarme segue o teste, nos dois países', (
 test('arquivo que não abre não prende a tela tentando sem parar', () => {
   assert.match(ler('src/market/relogio-ciclo-v1707.js'), /Date\.now\(\) < ST\.volta\) return/);
 });
+
+test('v1708: "Agora no mercado" lê o preço único do app e aparece mesmo se o preço chegar depois', () => {
+  const vm = require('node:vm'), js = ler('src/market/relogio-ciclo-v1707.js'), pr = { '^GSPC': { px: 7329.4, d1: 0.15 }, '^VIX': { px: 16.37, var: -5.59 }, 'DX-Y.NYB': { px: 106.37, chg: '0.23' }, '^BVSP': { px: 166596, d1: 0.39 }, 'BRL=X': { px: 5.6465, d1: -0.24 } };
+  const w = { setInterval() {}, DiarioMarketData: { get: (k) => pr[k] || null }, DiarioPreco: { get: (k) => (/^DI1F/.test(k) ? { px: 13.52, d1: -0.4 } : null) }, DiarioDados: { macro: { us10y: () => ({ v: 5.032 }) } }, TRM: { melhorPx: () => ({ px: null }) } }; w.window = w;
+  vm.runInNewContext(js, w); const t = () => w.DiarioRelogio.vivo().replace(/<[^>]+>/g, ' ').replace(/ +/g, ' ');
+  assert.match(t(), /S&P 500 7\.329 \+0,15% VIX 16,37 −5,59% Juro de 10 anos 5,03% Dólar \(DXY\) 106,37 \+0,23%/); w.DiarioRelogio._st.pais = 'br'; assert.match(t(), /Ibovespa 166\.596 \+0,39% Dólar 5,647 −0,24% DI jan\/28 13,52%/);
+  R._st.dados = json('relogio-ciclo.json'); R._st.pais = 'eua'; assert.match(R.html(), /data-rc-agora hidden/);
+});
