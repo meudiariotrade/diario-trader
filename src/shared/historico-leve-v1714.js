@@ -23,7 +23,9 @@
     return d;
   }
   const registros = (S) => [...Object.values(S?.days || {}), ...(S?.trades || []), ...(S?.ops || [])].filter((r) => r && typeof r === 'object');
-  const precisa = (S) => registros(S).some(temGordo);
+  /** Só conta o que dá para tirar (v1715): versão com regras diferentes fica inteira para sempre e não pode pedir a cópia da nuvem a cada sincronização. */
+  const tiravel = (r) => { if (!temGordo(r)) return false; const base = r[K] ? ord(r[K]) : null, us = r.us?.[K] ? ord(r.us[K]) : null; return r._history.some((h) => (base && h?.data?.[K] && ord(h.data[K]) === base) || (us && h?.data?.us?.[K] && ord(h.data.us[K]) === us)); };
+  const precisa = (S) => registros(S).some(tiravel);
   const tudo = (S) => registros(S).reduce((n, r) => n + enxugar(r), 0);
   let rodando = false;
   /** Depois de sincronizar: só limpa com cópia de segurança de hoje confirmada na nuvem. */
