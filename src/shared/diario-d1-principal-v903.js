@@ -33,7 +33,27 @@
   if(!response.ok&&response.status!==409){const msg=data.detail?`${data.error||'D1'}: ${data.detail}`:(data.error||'D1 indisponível, HTTP '+response.status);const e=new Error(msg);e.status=response.status;throw e;}
   return {status:response.status,data};
  }
- async function get(token,meta=false){return (await call(token,'GET',API+(meta?'?meta=1':''))).data;}
+ /* v1712: o diário grande viaja comprimido e é aberto aqui. No servidor grátis, abrir 4,5 MB estourava o tempo e nada sincronizava. */
+ const temGz=()=>typeof CompressionStream==='function'&&typeof DecompressionStream==='function'&&typeof Response==='function';
+ const passa=async(bytes,fluxo)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(fluxo)).arrayBuffer());
+ const deB64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+ const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+ const abrir=async gz=>new TextDecoder().decode(await passa(deB64(gz.slice(4)),new DecompressionStream('gzip')));
+ const fechar=async json=>'gz1:'+b64(await passa(new TextEncoder().encode(json),new CompressionStream('gzip')));
+ async function get(token,meta=false){
+  const data=(await call(token,'GET',API+(meta?'?meta=1':temGz()?'?gz=1':''))).data;
+  if(typeof data?.gz!=='string')return data;
+  const {gz,...resto}=data;return {...resto,data:JSON.parse(await abrir(gz))};
+ }
+ /** Grava comprimido num pedido só. Confere abrindo o próprio pacote antes de enviar. null = usar o caminho em pedaços. */
+ async function saveGz(token,expected_revision,data,json){
+  if(!temGz())return null;
+  let gz;try{gz=await fechar(json);if(gz.length>1390000||await abrir(gz)!==json)return null;}catch(_){return null;}
+  let r;try{r=await call(token,'PUT',API,{expected_revision,source_mt:data?.mt,gz});}
+  catch(err){if(err?.status===400||err?.status===413)return null;throw err;}
+  if(r.status!==409)return r.data;
+  const current=await get(token);return {saved:false,revision:current.revision??null,data:current.data||null};
+ }
  async function getMetaAsRows(token){
   const data=await get(token,true);
   return data.exists?[{revision:data.revision}]:[];
@@ -84,6 +104,7 @@
  async function save(token,expected_revision,data,onProgress){
   const json=JSON.stringify(data);
   if(byteLen(json)>SINGLE_MAX_BYTES){
+   const direto=await saveGz(token,expected_revision,data,json);if(direto)return direto;
    return saveChunked(token,expected_revision,data,json,onProgress);
   }
   try{
@@ -135,5 +156,5 @@
  // v1427: cópia do dia feita no servidor a partir do diário já sincronizado (sem reenviar o JSON inteiro).
  async function backupFromCloud(token,dia){return (await call(token,'POST',BACKUPS+'/'+backupDia(dia),{origem:'diario'})).data;}
  const active=uid=>ativos.has(uid);
- window.DiarioD1Principal=Object.freeze({active,prepare,get,getRows,getMetaAsRows,save,saveChunked,backupList,backupGet,backupSave,backupFromCloud,versao:1427});
+ window.DiarioD1Principal=Object.freeze({active,prepare,get,getRows,getMetaAsRows,save,saveChunked,backupList,backupGet,backupSave,backupFromCloud,versao:1712});
 })();

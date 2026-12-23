@@ -8,6 +8,14 @@ function out(data,status,origin,env){
  if(origin===env.ALLOWED_ORIGIN)h['Access-Control-Allow-Origin']=origin;
  return new Response(JSON.stringify(data),{status:status||200,headers:h});
 }
+// v1712: corpo já em texto JSON. Diário de 4,5 MB aberto e refeito aqui passava do tempo de CPU do plano grátis,
+// a Cloudflare cortava a resposta e o app não lia nem gravava mais.
+function outTexto(texto,origin,env){
+ const h={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
+ if(origin===env.ALLOWED_ORIGIN)h['Access-Control-Allow-Origin']=origin;
+ return new Response(texto,{status:200,headers:h});
+}
+const GZ_RE=/^gz1:H4sI[A-Za-z0-9+/]+={0,2}$/;
 // v931: ES256 validado no Worker em leituras, sem getUser a cada GET.
 // Gravações continuam conferindo a sessão no Supabase Auth para revogação imediata.
 function tokenAlg(token){
@@ -748,20 +756,34 @@ export async function saudePonteCacheV1485(db,agora=Date.now(),ler=saudePonteV12
   if(req.method==='GET'){
    const meta=url.searchParams.get('meta')==='1';
    const found=await row(env.DB,uid,meta);
-   return out(found?{exists:true,revision:found.revision,source_mt:found.source_mt,...(meta?{}:{data:JSON.parse(await desempacotarSnapshot(found.payload)),updated_at:found.updated_at})}:{exists:false,revision:null,source_mt:0},200,origin,env);
+   if(!found)return out({exists:false,revision:null,source_mt:0},200,origin,env);
+   const base={exists:true,revision:found.revision,source_mt:found.source_mt};
+   if(meta)return out(base,200,origin,env);
+   const inicio=JSON.stringify({...base,updated_at:found.updated_at}).slice(0,-1);
+   // Com gz=1 o aparelho recebe o pacote como está guardado e abre lá; sem ele, o texto segue sem ser refeito.
+   if(url.searchParams.get('gz')==='1'&&String(found.payload).startsWith('gz1:'))return outTexto(inicio+',"gz":"'+found.payload+'"}',origin,env);
+   return outTexto(inicio+',"data":'+await desempacotarSnapshot(found.payload)+'}',origin,env);
   }
   if(Number(req.headers.get('content-length')||0)>LIMIT)return out({error:'muito_grande'},413,origin,env);
   const text=await req.text();
   if(new TextEncoder().encode(text).length>LIMIT)return out({error:'muito_grande'},413,origin,env);
   let body;
   try{body=JSON.parse(text);}catch{return out({error:'json_invalido'},400,origin,env);}
-  const data=body?.data;
-  const mt=Number(data?.mt);
-  if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(mt)||mt<0||mt>Date.now()+86400000)return out({error:'dados_invalidos'},400,origin,env);
-  const json=JSON.stringify(data);
-  if(new TextEncoder().encode(json).length>LIMIT)return out({error:'muito_grande'},413,origin,env);
-  const payload=await empacotarSnapshot(json);
-  if(payload===null)return out({error:'muito_grande'},413,origin,env);
+  // v1712: o aparelho pode mandar o diário já comprimido (um pedido em vez de um por pedaço).
+  const emGz=typeof body?.gz==='string',data=body?.data;
+  const mt=Number(emGz?body.source_mt:data?.mt);
+  if((!emGz&&(!data||typeof data!=='object'||Array.isArray(data)))||!Number.isSafeInteger(mt)||mt<0||mt>Date.now()+86400000)return out({error:'dados_invalidos'},400,origin,env);
+  let payload;
+  if(emGz){
+   if(body.gz.length>MAX_TEXTO_D1)return out({error:'muito_grande',detail:'mesmo_comprimido'},413,origin,env);
+   if(!GZ_RE.test(body.gz))return out({error:'dados_invalidos'},400,origin,env);
+   payload=body.gz;
+  }else{
+   const json=JSON.stringify(data);
+   if(new TextEncoder().encode(json).length>LIMIT)return out({error:'muito_grande'},413,origin,env);
+   payload=await empacotarSnapshot(json);
+   if(payload===null)return out({error:'muito_grande'},413,origin,env);
+  }
   const expected=body.expected_revision;
   if(expected!==null&&(!Number.isSafeInteger(expected)||expected<1))return out({error:'revisao_invalida'},400,origin,env);
   let result;
