@@ -112,10 +112,11 @@ function saldos(texto, docs, arquivo, grupo, saida) {
     const c = cnpj(r.CNPJ_CIA), cur = saida.get(c); if (cur && cur.g !== grupo) continue;
     const cd = r.CD_CONTA, ds = norm(r.DS_CONTA), n = numero(r.VL_CONTA); if (n == null) continue;
     const e = cur || { g: grupo }; const x = n * escala(r);
+    const anota = (k) => { const t = (e.cs = e.cs || {}); t[k] = t[k] ? t[k] + '+' + cd : cd; };
     if (cd === '1') e.at = x;
-    else if (cd === '1.01.01' || cd === '1.01.02') e.cx = (e.cx || 0) + x;
-    else if ((cd === '2.01.04' || cd === '2.02.01') && /emprestimo/.test(ds)) e.div = (e.div || 0) + x;
-    else if (/^2\.\d{2}$/.test(cd) && /^patrimonio liquido/.test(ds)) e.pl = x;
+    else if (cd === '1.01.01' || cd === '1.01.02') { e.cx = (e.cx || 0) + x; anota('cx'); }
+    else if ((cd === '2.01.04' || cd === '2.02.01') && /emprestimo/.test(ds)) { e.div = (e.div || 0) + x; anota('div'); }
+    else if (/^2\.\d{2}$/.test(cd) && /^patrimonio liquido/.test(ds)) { e.pl = x; anota('pl'); }
     else if (/^2\.\d{2}\.\d{2}$/.test(cd) && /^participacao dos acionistas nao controladores/.test(ds)) e.plm = x;
     else continue;
     saida.set(c, e);
@@ -184,13 +185,14 @@ async function main() {
     for (const k of FLUXOS) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(x); }
     // v1700: memória do caixa livre (parcelas e contas) e destino do caixa.
     const usos = DESTINO.filter((k) => [itr?.atual, itr?.anterior, dfp?.atual].some((p) => p?.[k] != null)); comZeros(itr, usos); comZeros(dfp, usos);
-    for (const k of usos) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(x); }
+    // Pagamento com sinal trocado é linha que a companhia usou para outra coisa: fica de fora.
+    for (const k of usos) { const x = dozeMeses(itr, dfp, k); if (x != null && x >= 0) e[k] = Math.round(x); }
     for (const k of ['fco', 'capex']) { const x = parcelas(itr, dfp, k); if (x) (e.pc = e.pc || {})[k] = x.map(Math.round); }
     { const ct = { ...dfp?.atual?.ct, ...(itr?.atual?.ct || {}) }; delete ct.lucm; delete ct.luc2; for (const k of Object.keys(ct)) if (e[k] == null) delete ct[k]; if (Object.keys(ct).length) e.ct = ct; }
     // Só as contas que mudam de número entre o balanço anual e o trimestral.
     if (dd && d !== dd) { const x = Object.fromEntries(Object.entries(dfp?.atual?.ct || {}).filter(([k, v]) => e.ct?.[k] && e.ct[k] !== v)); e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined, ...(Object.keys(x).length ? { ct: x } : {}) }; }
     { const id = (x) => (/num(?:ero)?SequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
-    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) e[k] = Math.round(s[k]);
+    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
     const vo = velho.get(c); if (vo && itr && vo.g === itr.g && vo.atual.ini === itr.anterior.ini && vo.atual.fim === itr.anterior.fim) {
       const rl = reapresentado(itr.anterior.luc, vo.atual.luc), rr = reapresentado(itr.anterior.rec, vo.atual.rec);
       if ((rl != null && Math.abs(rl) >= 2) || (rr != null && Math.abs(rr) >= 2)) e.reap = { luc: rl, rec: rr };
