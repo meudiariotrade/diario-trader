@@ -19,3 +19,7 @@ test('ligado no lugar certo', () => {
   assert.match(ler('src/domains/core/01-runtime-estilos.js'), /DiarioHistoricoLeve\?\.enxugar\(o\)/); assert.match(ler('src/domains/layers/01-navegacao-e-fluxos.js'), /s\.clone\(cheia\), C/); assert.match(ler('src/domains/core/02-estado-e-persistencia.js'), /usandoD1 && !\(S\.mt > S\.st\)/);
   const w = ler('cloudflare/diario-sync/index.mjs'); assert.match(w, /json_extract\(payload,'\$\.dia'\)/); assert.match(w, /"gz":"'\+item\.pacote/);
 });
+test('v1715: o que sobra com regras diferentes não pede nova cópia da nuvem', async () => {
+  const L = require('../src/shared/historico-leve-v1714.js'), S = { days: { a: { _rulesSnapshot: { r: 1 }, _history: [{ data: { _rulesSnapshot: { r: 1 } } }, { data: { _rulesSnapshot: { r: 2 } } }] } } };
+  assert.equal(L.precisa(S), true); assert.equal(L.tudo(S), 1); assert.equal(L.precisa(S), false); assert.deepEqual(S.days.a._history[1].data._rulesSnapshot, { r: 2 });
+});

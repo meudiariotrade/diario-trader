@@ -430,7 +430,7 @@
           ${Number.isFinite(lastPx) ? `<span style="font-size:12px;font-weight:700;font-variant-numeric:tabular-nums">${fmtPx(lastPx)}</span>` : ''}
           <span style="font-size:10px;color:#94a3b8">${esc(ST.fonte || '—')}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:4px">${tfBtns}</div>
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${tfBtns}<button type="button" class="btn s" data-abrir-grafico="${esc(ST.ticker)}">Gráfico completo</button></div>
       </div>
       ${ST.erro
         ? `<div style="padding:26px 14px;text-align:center;color:#94a3b8;font-size:12px">${esc(ST.erro)}</div>`

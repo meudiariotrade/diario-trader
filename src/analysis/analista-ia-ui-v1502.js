@@ -717,7 +717,7 @@
   const ag=M()?.AGENTES[st.agente];if(!ag)return '';
   const outro=st.agente==='aurea'?'livermore':'aurea';
   const acoes=ACOES_UI[st.agente].map(([id,r])=>'<button type="button" class="btn s'+(id==='completa'?' aia-pri':'')+'" data-aia-acao="'+id+'"'+(st.ocupado?' disabled':'')+(st.ocupado===id?' aria-busy="true"':'')+'>'+r+'</button>').join('');
-  const tfs=['15m','1h','1d'].map(t=>'<button type="button" class="btn s" data-aia-tf="'+t+'" aria-pressed="'+(st.tf===t)+'">'+E(TF_NOME[t])+'</button>').join('');
+  const tfs=['15m','1h','1d'].map(t=>'<button type="button" class="btn s" data-aia-tf="'+t+'" aria-pressed="'+(st.tf===t)+'">'+E(TF_NOME[t])+'</button>').join('')+(st.ativo?.ticker?'<button type="button" class="btn s" data-abrir-grafico="'+E(st.ativo.ticker)+'">Gráfico completo</button>':'');
   const vis=agentesVisiveis().map(g=>st.analises[g]).filter(a=>a&&a.status!=='limpa');
   const total=vis.reduce((s,a)=>s+(a.marcas||[]).filter(m=>m.forma!=='info').length,0);
   return '<div class="aia-cab aia-ag-'+E(st.agente)+'"><div><span class="aia-cor aia-cor-ag" style="background:'+E(cores()[st.agente])+'" aria-hidden="true"></span><strong>'+E(ag.nome)+'</strong> <span class="aia-papel">'+E(ag.papel)+'</span><div class="aia-ativo">'+E(st.ativo?.ticker||'')+' · '+E(TF_NOME[st.tf]||st.tf)+(st.ativo?.precoVivo>0?' · '+E(br(st.ativo.precoVivo))+(st.ativo.fontePreco&&st.ativo.fontePreco!=='Candle'?' ('+E(st.ativo.fontePreco)+')':''):'')+' '+htmlFrescor()+'</div></div>'+

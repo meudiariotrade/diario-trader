@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 cc977a51ae1afb140ca9ada8f21d355534c1801e4b4a3da87ef21b51668bb9d3 */
+/* Gerado de src/app-theme.css · SHA256 233461498e64e98f59dcb0d52b0e505986661ba8421b4f3d00a9b59cb7c19ede */
 :root{--ui-bg:rgb(var(--gf-nv0,8 9 13)/1);--ui-chrome:#0C0E14;--ui-card:rgb(var(--gf-nv2,18 21 30)/1);--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:var(--gf-amb-ac,#F59E0B);--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:var(--gf-cz,#94A3B8);--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:var(--gf-amb-ac,#B45309);--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -10772,3 +10772,53 @@ html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-head h1{color:#14151A!imp
 html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-link{border-color:var(--gf-amb-bd,#876931);color:#1A1B1E}
 html[data-v427-tema=claro] body #app #cfg1657 .cfg1657-link>span[aria-hidden]{color:var(--gf-amb-tx,#705729)}
 @media(prefers-reduced-transparency:reduce){html:root body #app #cfg1657{--cfg-tile:#17181a}}
+
+/* v1715 — gráfico completo do app (padrão TradingView) */
+#gp1715{position:fixed;inset:0;margin:0;border:0;border-radius:0;max-width:none;z-index:10040;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+body.gp1715-on{overflow:hidden}
+.gpr{--gpr-bg:#131722;--gpr-bg2:#1E222D;--gpr-bd:#2A2E39;--gpr-tx:#D1D4DC;--gpr-mut:#9598A1;--gpr-on:#2A3A66;--gpr-onx:#FFFFFF;--gpr-az:#5B8CFF;--gpr-up:#22AB94;--gpr-dn:#F7525F;display:flex;flex-direction:column;background:var(--gpr-bg);color:var(--gpr-tx);font:13px/1.35 -apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;font-variant-numeric:tabular-nums}
+.gpr.gpr-claro{--gpr-bg:#FFFFFF;--gpr-bg2:#F0F3FA;--gpr-bd:#E0E3EB;--gpr-tx:#131722;--gpr-mut:#5D606B;--gpr-on:#D5E0FF;--gpr-onx:#0B2E8A;--gpr-az:#1E53E5;--gpr-up:#067A65;--gpr-dn:#C91F31}
+html:root:root body .gpr.gpr button{appearance:none;border:0;background:transparent;color:var(--gpr-tx);font:inherit;min-width:36px;min-height:40px;padding:0 8px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;margin:0;box-shadow:none;white-space:nowrap;-webkit-text-fill-color:currentColor}
+html:root:root body .gpr.gpr button[hidden]{display:none}
+html:root:root body .gpr.gpr button[aria-pressed=true],html:root:root body .gpr.gpr button.on{background:var(--gpr-on);color:var(--gpr-onx)}
+html:root:root body .gpr.gpr button:disabled{opacity:1;color:var(--gpr-mut);cursor:default}
+.gpr button:focus-visible,.gpr input:focus-visible,.gpr select:focus-visible,.gpr textarea:focus-visible{outline:2px solid var(--gpr-az);outline-offset:-2px}
+@media(hover:hover){html:root:root body .gpr.gpr button:not(:disabled):not([aria-pressed=true]):hover{background:var(--gpr-bg2)}}
+.gpr-top{display:flex;align-items:center;gap:4px 10px;padding:4px 8px;border-bottom:1px solid var(--gpr-bd);min-width:0}
+.gpr-nome{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}.gpr-nome>b{font-size:15px}.gpr i{font-style:normal}.gpr .g{color:var(--gpr-up)}.gpr .r{color:var(--gpr-dn)}
+.gpr-tfs,.gpr-acoes{display:flex;align-items:center;min-width:0}.gpr-acoes{margin-left:auto}
+.gpr-ref{margin:0;padding:5px 10px;font-size:12px;border-bottom:1px solid var(--gpr-bd);color:var(--gpr-mut)}.gpr-ref b{color:var(--gpr-tx)}
+.gpr-meio{flex:1 1 auto;display:flex;min-height:0}
+.gpr-rail{flex:none;width:44px;overflow-y:auto;border-right:1px solid var(--gpr-bd);display:flex;flex-direction:column;align-items:center;padding:4px 0;scrollbar-width:none}.gpr-rail::-webkit-scrollbar{display:none}
+html:root:root body .gpr.gpr .gpr-rail button{flex:none;width:40px;padding:0}
+.gpr-area{position:relative;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden}.gpr-tela{position:absolute;inset:0}.gpr-des .gpr-tela{cursor:crosshair;touch-action:none}
+.gpr-legs{position:absolute;inset:0 64px 0 0;pointer-events:none;z-index:3;overflow:hidden}.gpr-leg{position:absolute;left:8px;right:0;font-size:12px}
+.gpr-oh,.gpr-il{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center}.gpr-oh span,.gpr-il>span{color:var(--gpr-mut)}.gpr-oh b,.gpr-il b{font-weight:500}.gpr-il{min-height:22px;width:max-content;max-width:100%}.gpr-il.off{opacity:.75}.gpr-il em{font-style:normal;color:var(--gpr-mut)}
+html:root:root body .gpr.gpr .gpr-il button{pointer-events:auto;min-width:24px;min-height:22px;padding:0;position:relative;color:var(--gpr-mut);background:transparent}html:root:root body .gpr.gpr .gpr-il button::after{content:"";position:absolute;inset:-9px 0}
+.gpr-barra{position:absolute;z-index:5;top:8px;right:76px;display:flex;background:var(--gpr-bg2);border:1px solid var(--gpr-bd);border-radius:8px}.gpr-barra[hidden],.gpr-dica[hidden],.gpr-msg[hidden],.gpr-ref[hidden]{display:none}.gpr-barra i{width:14px;height:14px;border-radius:3px;border:1px solid var(--gpr-mut)}
+.gpr-dica{position:absolute;z-index:4;left:50%;bottom:34px;transform:translateX(-50%);background:var(--gpr-bg2);border:1px solid var(--gpr-bd);border-radius:6px;padding:7px 12px;max-width:88%;text-align:center;pointer-events:none}
+.gpr-msg{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;color:var(--gpr-mut);background:var(--gpr-bg)}
+.gpr-pe{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--gpr-bd);padding:0 8px;gap:8px;min-width:0}.gpr-faixas{display:flex;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.gpr-faixas::-webkit-scrollbar{display:none}.gpr-esc{display:flex;flex:none}
+.gpr-folha{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.gpr-cx{width:min(440px,94vw);max-height:min(80vh,680px);display:flex;flex-direction:column;background:var(--gpr-bg);border:1px solid var(--gpr-bd);border-radius:12px;overflow:hidden}
+.gpr-cx header{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 16px;border-bottom:1px solid var(--gpr-bd);font-size:16px}.gpr-corpo{overflow-y:auto;padding:12px 16px 20px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.gpr-corpo h4{margin:10px 0 2px;font-size:12px;color:var(--gpr-mut);font-weight:600}.gpr-corpo h4[hidden]{display:none}.gpr-lista{display:flex;flex-direction:column}
+.gpr-li{display:flex;align-items:center;border-bottom:1px solid var(--gpr-bd)}.gpr-li span{flex:1}
+html:root:root body .gpr.gpr .gpr-add{justify-content:space-between;width:100%;min-height:44px;text-align:left;padding:0 8px;white-space:normal}.gpr-add small{color:var(--gpr-mut);font-size:12px}
+.gpr-corpo label{display:flex;flex-direction:column;gap:4px;color:var(--gpr-mut)}
+html:root:root body .gpr.gpr :is(input[type=text],input[type=search],select,textarea){font:16px/1.3 inherit;font-size:16px;min-height:42px;padding:6px 10px;border:1px solid var(--gpr-bd);border-radius:6px;background:var(--gpr-bg2);color:var(--gpr-tx);width:100%;box-sizing:border-box;-webkit-text-fill-color:currentColor}
+html:root:root body .gpr.gpr .gpr-ck{flex-direction:row;align-items:center;gap:8px;min-height:40px;color:var(--gpr-tx)}.gpr-ck input{width:20px;height:20px}
+.gpr-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.gpr-l>span:first-child{min-width:76px;color:var(--gpr-mut)}.gpr-bl{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--gpr-bd)}
+.gpr-cores,.gpr-seg{display:flex;flex-wrap:wrap;gap:4px}html:root:root body .gpr.gpr .gpr-cores button{min-width:32px;width:32px;min-height:32px;height:32px;padding:0;border:1px solid var(--gpr-mut)}html:root:root body .gpr.gpr .gpr-cores button[aria-pressed=true]{outline:3px solid var(--gpr-az);outline-offset:1px}
+.gpr-seg button i{display:block;width:22px;background:currentColor}
+.gpr-precos{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.gpr-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+html:root:root body .gpr.gpr .gpr-grade button{flex-direction:column;min-height:72px;white-space:normal;font-size:12px;background:var(--gpr-bg2);line-height:1.2}
+html:root:root body .gpr.gpr .gpr-pad{border:1px solid var(--gpr-bd);width:100%;min-height:44px}
+.gpr-acts{padding:8px}html:root:root body .gpr.gpr .gpr-acts button{background:var(--gpr-bg2);border:1px solid var(--gpr-bd);border-radius:8px}.gpr-so-cel{display:none!important}
+@media(max-width:760px){.gpr-top{flex-wrap:wrap;padding:2px 6px}.gpr-nome{flex:1 1 auto;padding-left:4px}.gpr-tfs{order:3;width:100%;overflow-x:auto;scrollbar-width:none}.gpr-tfs button{flex:1 0 auto}.gpr-rail{display:none}html:root:root body .gpr.gpr .gpr-so-cel.gpr-so-cel{display:inline-flex!important}.gpr-acoes span{display:none}.gpr-folha{align-items:flex-end}.gpr-cx{width:100%;max-height:78%;border-radius:14px 14px 0 0}.gpr-nome [data-gpr-px]{overflow:hidden;text-overflow:ellipsis}html:root:root body .gpr.gpr [data-gpr=tipo]{display:none}.gpr-pe{padding:0 4px;gap:2px}}
+.gpr-abrir{margin:10px 0 4px}
+/* As regras gerais de tabela do app não valem dentro do gráfico: cortavam o eixo do tempo. */
+html:root:root body .gpr.gpr .gpr-tela :is(table,tr,td){width:auto;padding:0;border:0;margin:0;border-spacing:0;border-collapse:collapse;font-size:0;background:transparent}
+.gpr-legs .gpr-dobra{pointer-events:auto}
+html:root:root body .gpr.gpr .gpr-dobra{pointer-events:auto;min-height:24px;min-width:36px;padding:0 8px;background:var(--gpr-bg2);color:var(--gpr-mut);font-size:12px;position:relative;margin-top:2px}html:root:root body .gpr.gpr .gpr-dobra::after{content:"";position:absolute;inset:-8px 0}
+@media(max-width:760px){html:root:root body .gpr.gpr .gpr-il button{display:none}.gpr-il{min-height:18px}.gpr-barra{top:auto;bottom:38px;right:auto;left:50%;transform:translateX(-50%)}}
