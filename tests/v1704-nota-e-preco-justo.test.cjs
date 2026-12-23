@@ -58,7 +58,7 @@ test('CVM: total digitado errado perde para a soma das partes, confirmada pelos 
 });
 test('CVM: parte vendida volta ao controlador só quando o balanço original prova (Eneva)', () => {
   const mk = () => V.fechaPartes(T([1246633e3, 864517e3, 369826e3, 1234343e3, 12290e3], [1499504e3, 1053254e3, 398923e3, 1452177e3, 47327e3])), vo = (l) => ({ atual: { ini: '2025-01-01', fim: '2025-09-30', lucc: l } });
-  const a = mk(); assert.equal(V.descontinuada(a, vo(1100581e3)), true); assert.equal(a.atual.lucc, 876807e3); assert.equal(a.anterior.lucc, 1100581e3); const b = mk(); assert.equal(V.descontinuada(b, vo(1053254e3)), false); assert.equal(b.atual.lucc, undefined);
+  const a = mk(); assert.equal(V.descontinuada(a, vo(1100581e3)), true); assert.equal(a.atual.lucc, 876807e3); assert.equal(a.anterior.lucc, 1100581e3); const b = mk(); assert.equal(V.descontinuada(b, vo(1053254e3)), false); assert.equal(b.atual.lucc, 864517e3, 'sem prova, diferença menor que 1% fica como antes'); assert.equal(b.anterior.lucc, undefined);
 });
 test('terceira fonte atrasada não vota, e duas fontes que concordam entram marcadas como secundárias', async () => {
   const M = await import('../scripts/conferencia-geral.mjs'), tri = [{ pl: 3354.3 }, { pl: 3151.3 }, { pl: 3024.4 }, { pl: 2332.8 }]; assert.equal(M.atrasada({ tri }, 3023.6), true); assert.equal(M.atrasada({ tri }, 3350), false); assert.equal(M.atrasada({ tri }, 2900), false);

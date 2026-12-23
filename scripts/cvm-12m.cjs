@@ -166,7 +166,8 @@ const fecha = (x) => {
     if (p.lucc != null && p.lucm < 0 && p.luc != null && Math.abs(p.lucc - p.lucm - p.luc) <= Math.max(2000, Math.abs(p.luc) * 0.001)) p.lucm = -p.lucm;
     // v1704: controlador zerado com a fatia dos sócios preenchida (Grupo Mateus): o controlador é o total menos os sócios.
     if (p.lucc === 0 && p.lucm && p.luc && Math.abs(p.lucm) < Math.abs(p.luc) * 0.2) { p.lucc = p.luc - p.lucm; if (p.ct) p.ct.lucc = '3.11+3.11.02'; }
-    if (p.lucc != null && p.luc != null && Math.abs(p.lucc + (p.lucm || 0) - p.luc) > Math.max(2000, Math.abs(p.luc) * 0.01)) { p.semAbertura = [p.luc, p.lucc, p.lucm ?? null, p.cont ?? null, p.desc ?? null]; delete p.lucc; }
+    const dif = p.lucc != null && p.luc != null ? Math.abs(p.lucc + (p.lucm || 0) - p.luc) : 0, grande = dif > Math.max(2000, Math.abs(p.luc) * 0.01), soContinuada = !!p.desc && p.cont != null && dif > 2000 && Math.abs(p.lucc + (p.lucm || 0) - p.cont) <= Math.max(2000, Math.abs(p.cont) * 0.001);
+    if (grande || soContinuada) { p.semAbertura = [p.luc, p.lucc, p.lucm ?? null, p.cont ?? null, p.desc ?? null, !grande]; delete p.lucc; }
     delete p.lucm; delete p.cont; delete p.desc;
   }
   return x;
@@ -174,9 +175,10 @@ const fecha = (x) => {
 /* v1704: formulário preenchido errado pela companhia, provado com outro número dela mesma.
  * descontinuada(): a abertura soma só as operações continuadas (Eneva). A parte vendida volta ao controlador quando o balanço original do ano anterior mostra isso.
  * outraSoma(): total digitado errado (Tenda, Santander). Devolve os 12 meses pela soma das partes; quem decide é a soma dos trimestres, na ficha. */
-function descontinuada(itr, vo) {
+function descontinuada(itr, vo, dfp = null) {
+  { const p = dfp?.atual; if (p?.semAbertura?.[5]) { p.lucc = p.semAbertura[1]; delete p.semAbertura; } }
   const a = itr?.anterior, h = itr?.atual, q = a?.semAbertura, z = h?.semAbertura, tol = (x) => Math.max(2000, Math.abs(x) * 0.001), so = (s) => s && s[4] && s[1] && s[3] != null && Math.abs(s[1] + (s[2] || 0) - s[3]) <= tol(s[3]) && Math.abs(s[3] + s[4] - s[0]) <= tol(s[0]);
-  if (!so(q) || vo?.atual?.lucc == null || vo.atual.ini !== a.ini || vo.atual.fim !== a.fim || Math.abs(q[1] + q[4] - vo.atual.lucc) > tol(vo.atual.lucc)) return false;
+  if (!so(q) || vo?.atual?.lucc == null || vo.atual.ini !== a.ini || vo.atual.fim !== a.fim || Math.abs(q[1] + q[4] - vo.atual.lucc) > tol(vo.atual.lucc)) { for (const p of [a, h]) if (p?.semAbertura?.[5]) { p.lucc = p.semAbertura[1]; delete p.semAbertura; } return false; } // sem prova: diferença pequena continua valendo como antes
   a.lucc = q[1] + q[4]; delete a.semAbertura; if (so(z)) { h.lucc = z[1] + z[4]; delete h.semAbertura; } return true;
 }
 function outraSoma(itr, dfp) {
@@ -240,7 +242,7 @@ async function main() {
     const di = docs.ITR.get(c), dd = docs.DFP.get(c), d = !di || (dd && dd.ref >= di.ref) ? dd : di; if (!d) continue;
     const e = { ate: d.ref, form: d.form, v: d.versao, em: d.receb || undefined, g: (itr || dfp).g };
     if (/^https?:\/\/www\.rad\.cvm\.gov\.br\//.test(d.link)) e.link = d.link.replace(/^http:/, 'https:');
-    descontinuada(itr, velho.get(c)); { const o = outraSoma(itr, dfp); if (o) e.alt = o; }
+    descontinuada(itr, velho.get(c), dfp); { const o = outraSoma(itr, dfp); if (o) e.alt = o; }
     for (const k of FLUXOS) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(x); }
     // v1700: memória do caixa livre (parcelas e contas) e destino do caixa.
     const usos = DESTINO.filter((k) => [itr?.atual, itr?.anterior, dfp?.atual].some((p) => p?.[k] != null)); comZeros(itr, usos); comZeros(dfp, usos);
