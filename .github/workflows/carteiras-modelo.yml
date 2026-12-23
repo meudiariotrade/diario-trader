@@ -6,7 +6,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read
 jobs:
   p:
     runs-on: ubuntu-latest
@@ -15,7 +15,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
-          node scripts/despeja-precos.mjs
-          git config user.name bot; git config user.email bot@users.noreply.github.com
-          git add precos.json.gz; git commit -m "tmp: precos"; git push origin HEAD:$GITHUB_REF_NAME
+      - run: sudo apt-get install -y unzip >/dev/null; node scripts/cvm-12m.cjs | grep -E "^(DRE|VELHO)"

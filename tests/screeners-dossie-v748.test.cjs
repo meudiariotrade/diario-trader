@@ -9,9 +9,9 @@ const pdf=fs.readFileSync('src/analysis/screeners-relatorio.js','utf8');
 const html=fs.readFileSync('src/index.html','utf8');
 
 test('Score BR: pesos batem com a fórmula de produção e grupos são explicáveis',()=>{
- const row={ticker:'PETR4',empresa:'Empresa Exemplo',roe:18,roic:14,pl:10,ev_ebitda:7,fcf_yield:6,
+ const row={ticker:'PETR4',empresa:'Empresa Exemplo',roe:18,roic:14,pl:10,ev_ebitda:7,fcf_yield:6,margem_liquida:15,conversao_caixa:1.1,volatilidade_12m:30,
   dividend_yield:6,payout_implicito:45,momentum_12_1:12,
-  fundamentais_em:'2026-11-17',tecnicos_em:'2026-11-17',updated_at:'2026-11-17',score_model_version:'v2.0',
+  fundamentais_em:'2026-11-17',tecnicos_em:'2026-11-17',updated_at:'2026-11-17',score_model_version:'v3.0',
   data_competencia_balanco:'2026-09-30',documento_balanco_tipo:'ITR',documento_balanco_id:'123456789',
   documento_balanco_url:'https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/',documento_balanco_publicado_em:'2026-11-14'};
  const scores=intel.calculate('BR',row);
@@ -20,8 +20,8 @@ test('Score BR: pesos batem com a fórmula de produção e grupos são explicáv
  const d=intel.diagnostics('BR',row,Date.parse('2026-11-17T22:00:00Z'));
  assert.equal(d.validated,true);
  assert.ok(d.difference<=.01);
- assert.equal(d.parts.length,4);
- assert.deepEqual(groups.map(x=>x.weight),[30,30,25,15]);
+ assert.equal(d.parts.length,6);
+ assert.deepEqual(groups.map(x=>x.weight),[17,17,17,17,16,16]);
  assert.equal(+d.parts.reduce((sum,x)=>sum+x.points,0).toFixed(1),+row.score_quant_br.toFixed(1));
  assert.match(d.level,/Cálculo confere/);
 });

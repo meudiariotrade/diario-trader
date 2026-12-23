@@ -45,10 +45,10 @@ test('P1: regras financeiras explícitas não confundem REIT/Finance com bancos'
  assert.equal(I.financialSubtype(bank),true);
  assert.equal(I.financialSubtype({...bank,empresa:'REAL ESTATE INVESTMENT TRUST'}),false);
  const s=I.calculate('BR',bank);
- assert.equal(s.length,4);assert.ok(s.every(x=>x!==null));
+ assert.equal(s.length,5);assert.ok(s.every((x,i)=>x!==null||I.groupsFor('BR',bank)[i].opcional));
  const withoutEv=I.calculate('BR',{...bank,ev_ebitda:null});
  assert.deepEqual(withoutEv,s);
- assert.deepEqual(I.groupsFor('BR',bank).map(x=>x.weight),[30,30,25,15]);
+ assert.deepEqual(I.groupsFor('BR',bank).map(x=>x.weight),[20,20,20,20,20]);
  const insurer={sector:'Finance',company_name:'American Integrity Insurance Group',roe:15,
   forward_pe:13,dividend_yield:2,momentum_12_1:10,dist_mm200_pct:4};
  assert.equal(I.financialSubtype(insurer),true);

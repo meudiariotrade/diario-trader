@@ -198,6 +198,7 @@ async function main() {
     for (const g of ['con', 'ind']) {
       const le = async (suf, fn) => { try { fn(await pega(a, tipo, suf + '_' + g)); } catch (e) { if (!(tipo === 'DFP' && a === ano)) advert.push(arq + ' ' + suf + '_' + g + ': ' + e.message); } };
       const dre = new Map(), dfc = new Map();
+      const ALVO=['89637490000145','90400888000142','04423567000121','24990777000109','71476527000135','91983056000169','17184037000110'];await le('DRE',(t)=>{for(const r of linhas(t)){const c=cnpj(r.CNPJ_CIA);if(ALVO.includes(c)&&/^3\.(01|09|1\d)(\.0\d)?$/.test(r.CD_CONTA))console.log('DRE',arq,g,c,r.VERSAO,r.ORDEM_EXERC,r.DT_INI_EXERC,r.DT_FIM_EXERC,r.CD_CONTA,r.DS_CONTA,r.VL_CONTA)}});
       await le('DRE', (t) => fluxos(t, docs[tipo], arq, g, contaDre, dre));
       const fz = new Map(); for (const m of ['DFC_MI', 'DFC_MD']) await le(m, (t) => { fluxos(t, docs[tipo], arq, g, contaDfc, dfc); fechamentoFco(t, docs[tipo], arq, fz); });
       for (const [c, x] of dfc) x.fecha = fz.get(c) === true;
@@ -210,6 +211,7 @@ async function main() {
   try {
     const dv = new Map(), idx = await pega(ano - 1, 'ITR', '');
     for (const r of linhas(idx)) { const c = cnpj(r.CNPJ_CIA), novo = docs.ITR.get(c); if (!novo || r.DT_REFER !== (Number(novo.ref.slice(0, 4)) - 1) + novo.ref.slice(4)) continue; const v = Number(r.VERSAO) || 0; if (!dv.has(c) || v < dv.get(c).versao) dv.set(c, { ref: r.DT_REFER, versao: v, arquivo: 'velho' }); }
+    for(const r of linhas(await pega(ano-1,'ITR','DRE_con'))){const c=cnpj(r.CNPJ_CIA);if(['71476527000135','91983056000169','90400888000142'].includes(c)&&/^3\.(09|11)/.test(r.CD_CONTA)&&/09-30/.test(r.DT_FIM_EXERC))console.log('VELHO',c,r.VERSAO,r.ORDEM_EXERC,r.DT_INI_EXERC,r.DT_FIM_EXERC,r.CD_CONTA,r.VL_CONTA)}
     for (const g of ['con', 'ind']) { const t = new Map(); fluxos(await pega(ano - 1, 'ITR', 'DRE_' + g), dv, 'velho', g, contaDre, t); for (const [c, x] of t) if (!velho.has(c)) velho.set(c, fecha(x)); }
   } catch (e) { advert.push('reapresentação: ' + e.message); }
 

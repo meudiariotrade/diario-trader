@@ -3,15 +3,14 @@ const read=f=>fs.readFileSync(f,'utf8');
 const intelligence=require('../src/analysis/screeners-inteligencia.js');
 const ranking=require('../src/analysis/screeners-top10.js');
 /* v1501: a função supabase/functions/screeners-quant e screeners-sync (sem chamador; só ligada a pg_cron inativo ou a nada) saiu do repositório; os testes dela saíram junto. */
-test('BR v2: calcula payout ausente a partir de DY e P/L e confere nota',{timeout:2000},()=>{
+test('BR: confere a nota salva com a fórmula',{timeout:2000},()=>{
  const date=new Date().toISOString().slice(0,10);
- const row={ticker:'PETR3',empresa:'Petrobras',roe:22,roic:18,pl:5,ev_ebitda:4,fcf_yield:9,
+ const row={ticker:'PETR3',empresa:'Petrobras',roe:22,roic:18,pl:5,ev_ebitda:4,margem_liquida:20,conversao_caixa:1.2,volatilidade_12m:32,
   dividend_yield:7,payout_implicito:0,momentum_12_1:10,liquidez_diaria_brl:1e7,
-  fundamentais_em:date,tecnicos_em:date,score_model_version:'v2.0',ativo_elegivel:true,
+  fundamentais_em:date,tecnicos_em:date,score_model_version:'v3.0',ativo_elegivel:true,
   data_competencia_balanco:new Date(Date.now()-40*86400000).toISOString().slice(0,10),
   documento_balanco_tipo:'ITR',documento_balanco_id:'123456789',
   documento_balanco_url:'https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/',documento_balanco_publicado_em:date};
- assert.equal(intelligence.diagnostics('BR',row).parts[2].metrics.find(x=>x.key==='payout_implicito').number,35);
  row.score_quant_br=+intelligence.calculate('BR',row).reduce((a,x,i)=>a+x*intelligence.weights.BR[i].weight/100,0).toFixed(2);
  const d=intelligence.diagnostics('BR',row);
  assert.equal(d.validated,true);
@@ -39,9 +38,9 @@ test('US v2 usa pesos novos sem precisar de short interest/buyback',()=>{
 });
 test('Ranking escolhe a classe de maior liquidez por emissor e não altera Carteira',()=>{
  const today=new Date().toISOString().slice(0,10);
- const base={empresa:'Empresa A',roe:22,roic:18,pl:6,ev_ebitda:5,fcf_yield:8,
+ const base={empresa:'Empresa A',roe:22,roic:18,pl:6,ev_ebitda:5,margem_liquida:18,conversao_caixa:1.1,volatilidade_12m:33,
  dividend_yield:5,payout_implicito:35,momentum_12_1:11,
- score_model_version:'v2.0',ativo_elegivel:true,fundamentais_em:today,tecnicos_em:today,
+ score_model_version:'v3.0',ativo_elegivel:true,fundamentais_em:today,tecnicos_em:today,
  data_competencia_balanco:new Date(Date.now()-40*86400000).toISOString().slice(0,10),
  documento_balanco_tipo:'ITR',documento_balanco_id:'123456789',
  documento_balanco_url:'https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/',documento_balanco_publicado_em:today};

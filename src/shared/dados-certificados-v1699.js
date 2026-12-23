@@ -89,7 +89,7 @@
   function fichaUS(tk, x, o = {}) {
     if (!x || !x.ate) return null;
     const F = { tk, mk: 'US', moeda: 'USD', cnpj: null, cik: x.cik || null, ate: x.ate, form: x.form || null, doc_v: null, doc_em: x.em || null, doc: x.doc || null, grupo: 'con', sic: num(x.sic), fin: o.financeiro === true || finUS(x.sic), unit: 1 };
-    for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'pref', 'imp', 'cx', 'div', 'arro', 'desc']) F[k] = num(x[k]);
+    for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'pref', 'imp', 'cx', 'div', 'arro', 'desc', 'sbc']) F[k] = num(x[k]);
     F.plc = F.pl == null ? null : F.pl - (F.plm || 0) - (F.pref || 0);
     F.acoes = num(x.acoes) > 0 ? x.acoes : null; F.acoes_em = x.acoes_em || null; F.acoes_fre = num(x.dil) > 0 ? x.dil : null;
     const tri = (x.tri || []).slice(0, 8), t4 = seguidos(tri, 4), t8 = seguidos(tri, 8);
@@ -330,6 +330,7 @@
     o.anos = L(x.anos, 5, (q) => ({ a: n(q?.a), rec: n(q?.rec), luc: n(q?.luc), fcl: n(q?.fcl) }));
     o.fin = x.fin === true; o.reap = x.reap && typeof x.reap === 'object' ? { luc: n(x.reap.luc), rec: n(x.reap.rec) } : null;
     // v1700: campos novos só entram quando existem, para a foto antiga continuar com o mesmo código.
+    if (US && n(x.sbc) > 0) o.sbc = x.sbc;
     for (const k of DESTINO) if (n(x[k]) != null && x[k] >= 0 && x[k] < 1e14) o[k] = x[k];
     const C = (c) => (c && typeof c === 'object' ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z0-9]{2,6}$/.test(k) && (US ? /^[\w:+>÷ çõ-]{1,170}$/ : /^[\d.+]{1,60}$/).test(String(v))).slice(0, 30)) : null), D = (d) => ((US ? /^\d{10}-\d{2}-\d{6}$/ : /^\d{1,10}$/).test(String(d ?? '')) ? String(d) : null);
     if (US && /^\d{1,10}$/.test(String(x.cik ?? ''))) o.cik = String(x.cik);

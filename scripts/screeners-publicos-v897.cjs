@@ -139,6 +139,20 @@ async function momentumYahoo(m,rows,limite=700){
  await Promise.all(workers);
  return {alvo:alvo.length,updates,falhas};
 }
+/* v1704: oscilação de 12 meses (pilar Estabilidade da nota BR). Desvio dos retornos mensais com proventos, sem o mês em aberto. Uma leitura por ação por dia. */
+function volatilidadeDeMeses(ts,adj,hoje){
+ const mes=t=>new Date(t*1000).toISOString().slice(0,7),m=new Map();ts.forEach((t,i)=>{const v=finite(adj[i]);if(v>0&&mes(t)<hoje.slice(0,7))m.set(mes(t),v)});
+ const v=[...m.values()].slice(-13),r=v.slice(1).map((x,i)=>x/v[i]-1);if(r.length<9)return null;
+ const me=r.reduce((a,b)=>a+b,0)/r.length;return dec(Math.sqrt(r.reduce((a,x)=>a+(x-me)**2,0)/(r.length-1))*Math.sqrt(12)*100,2);
+}
+async function volatilidadeYahoo(rows){
+ const hoje=new Date().toISOString().slice(0,10),alvo=rows.filter(r=>r.volatilidade_em!==hoje);let i=0,updates=0,falhas=0;
+ await Promise.all(Array.from({length:6},async()=>{while(i<alvo.length){const row=alvo[i++];let ok=false;
+  for(const host of ['query1','query2'])try{const j=await (await request('https://'+host+'.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(row.ticker+'.SA')+'?range=2y&interval=1mo',{headers:{'User-Agent':'Mozilla/5.0',Accept:'application/json'}},12000)).json(),x=j?.chart?.result?.[0];
+   const v=volatilidadeDeMeses(x?.timestamp||[],x?.indicators?.adjclose?.[0]?.adjclose||[],hoje);if(v!==null&&update(row,{volatilidade_12m:v,volatilidade_em:hoje},'BR','Yahoo Finance · oscilação (GitHub)',null))updates++;ok=true;break}catch{}
+  if(!ok)falhas++}}));
+ return {alvo:alvo.length,updates,falhas};
+}
 async function scanner(m,rows){
  const chunkSize=40,now=new Date().toISOString().slice(0,10);
  const errors=[];let updates=0,blocked=false;
@@ -430,6 +444,7 @@ async function main(){
    br.universe_rows=b.filter(r=>!vazio.has(r.ticker));metrics.universo_novos_BR=novos.length-vazio.size;changedBR+=novos.length-vazio.size}
   metrics.scanner={BR:rb,US:ru};changedBR+=rb.updates;changedUS+=ru.updates;
   const [mb,mu]=await Promise.all([momentumYahoo('BR',br.universe_rows),momentumYahoo('US',us.universe_rows)]);
+  const vb=await volatilidadeYahoo(br.universe_rows);console.log('oscilação BR',JSON.stringify(vb));
   metrics.momentum_yahoo={BR:mb,US:mu};changedBR+=mb.updates;changedUS+=mu.updates;
  }
  if(['rotina','cvm','documentos','fundamentos'].includes(mode)){
@@ -473,4 +488,4 @@ async function main(){
  console.log(JSON.stringify(status));
 }
 if(require.main===module)main().catch(e=>{console.error('COLETA BLOQUEADA: '+String(e.message||e));process.exitCode=1});
-module.exports={certificarSaida,voltarAoBruto,valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update};
+module.exports={certificarSaida,voltarAoBruto,valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update,volatilidadeDeMeses};
