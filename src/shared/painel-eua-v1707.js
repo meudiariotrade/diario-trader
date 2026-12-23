@@ -18,10 +18,10 @@
     { id: 'recessao', n: 'Recessão', g: [
       g('Curva: 10 anos menos 3 meses', [['10a − 3m', 'T10Y3M', 'n']], 'p.p.', 'Tesouro dos EUA · FRED', { ref: 0, c: 2, n: 'Abaixo de zero, o juro curto está acima do longo. As recessões desde 1990 vieram depois de uma inversão, com atraso variável.' }),
       g('Curva: 10 anos menos 2 anos', [['10a − 2a', 'T10Y2Y', 'n']], 'p.p.', 'Tesouro dos EUA · FRED', { ref: 0, c: 2 }),
-      g('Regra de Sahm', [['Sahm', 'SAHMREALTIME', 'n']], 'p.p.', 'Claudia Sahm · FRED', { ref: 0.5, refT: 'Gatilho 0,5', c: 2, n: 'Alta do desemprego (média de 3 meses) sobre a mínima dos 12 meses anteriores.' }),
+      g('Regra de Sahm', [['Sahm', 'SAHMREALTIME', 'n']], 'p.p.', 'Claudia Sahm · FRED', { ref: 0.5, refT: 'Gatilho 0,5', c: 2, corte: [-1, 5], n: 'Alta do desemprego (média de 3 meses) sobre a mínima dos 12 meses anteriores. A escala para em 5; 2020 passou disso.' }),
       g('Probabilidade de recessão (modelo)', [['Probabilidade', 'RECPROUSM156N', 'n']], P, 'Chauvet e Piger · FRED', { n: 'Modelo estatístico com emprego, indústria, renda e vendas. Sai com cerca de 2 meses de atraso.' }),
       g('Índice de atividade do Fed de Chicago', [['Média de 3 meses', 'CFNAIMA3', 'n']], 'pts', 'Fed de Chicago · FRED', { ref: -0.7, refT: 'Alerta −0,7', c: 2 }),
-      g('Pedidos de seguro-desemprego', [['Média do mês', 'ICSA', 'n', 1e3]], 'mil', 'Dep. do Trabalho · FRED', { c: 0 }),
+      g('Pedidos de seguro-desemprego', [['Média do mês', 'ICSA', 'n', 1e3]], 'mil', 'Dep. do Trabalho · FRED', { c: 0, corte: [0, 1000], n: 'A escala para em 1 milhão; na pandemia passou de 4 milhões.' }),
       g('Crédito das empresas Baa menos 10 anos', [['Baa − 10a', 'BAA10Y', 'n']], 'p.p.', "Moody's · FRED", { c: 2, n: 'Quanto a empresa paga acima do Tesouro. O índice de alto risco (ICE) só é liberado para os últimos 3 anos, por isso não entra.' }),
       g('Desemprego', [['Desemprego', 'UNRATE', 'n']], P, 'BLS · FRED', { c: 1 })] },
     { id: 'atividade', n: 'Atividade', g: [
@@ -163,8 +163,8 @@
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const mesTxt = (i) => MES[i % 12] + '/' + String(BASE + Math.floor(i / 12)).slice(2);
   /** Data do ponto: trimestre com nome de trimestre; no último ponto de série diária ou semanal, o dia. */
-  const trimestral = (x) => { let a = -1, q = 0; for (let i = (x?.s || []).length - 1; i >= 0 && q < 4; i--) if (x.s[i] != null) { if (a >= 0 && a - i !== 3) return false; a = i; q++; } return q === 4; };
-  const dataDe = (x, i) => (trimestral(x) ? Math.floor((i % 12) / 3) + 1 + 'º tri/' + String(BASE + Math.floor(i / 12)).slice(2) : x?.dia && i === x.i + x.s.length - 1 ? x.u.slice(8) + '/' + x.u.slice(5, 7) + '/' + x.u.slice(2, 4) : mesTxt(i));
+  const espaco = (x) => { let a = -1, q = 0, g0 = 0; for (let i = (x?.s || []).length - 1; i >= 0 && q < 4; i--) if (x.s[i] != null) { if (a >= 0) { if (g0 && a - i !== g0) return 0; g0 = a - i; } a = i; q++; } return g0; };
+  const dataDe = (x, i) => (espaco(x) === 12 ? String(BASE + Math.floor(i / 12)) : espaco(x) === 3 ? Math.floor((i % 12) / 3) + 1 + 'º tri/' + String(BASE + Math.floor(i / 12)).slice(2) : x?.dia && i === x.i + x.s.length - 1 ? x.u.slice(8) + '/' + x.u.slice(5, 7) + '/' + x.u.slice(2, 4) : mesTxt(i));
   const nb = (v, c) => (fin(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }).replace('-', '−') : '—');
   const comU = (v, u, c) => (!fin(v) ? '—' : u === '%' ? nb(v, c) + '%' : u === 'x' ? nb(v, c) + 'x' : u === 'US$' ? 'US$ ' + nb(v, c) : /^US\$ /.test(u) ? 'US$ ' + nb(v, c) + ' ' + u.slice(4) : nb(v, c) + ' ' + u);
   /** Divisões redondas do eixo. */
@@ -193,7 +193,7 @@
     let a = Math.min(...vis), b = Math.max(...vis); if (def.ref != null) { a = Math.min(a, def.ref); b = Math.max(b, def.ref); }
     if (def.corte) { a = Math.max(a, def.corte[0]); b = Math.min(b, def.corte[1]); }
     const lg = !!def.log && a > 0, T = lg ? Math.log : (v) => v;
-    let tk = eixo(a, b); if (lg) { tk = [1, 2, 5].flatMap((x) => [10, 100, 1e3, 1e4, 1e5].map((m) => x * m)).filter((v) => v > a * 0.95 && v < b * 1.05).sort((x, y) => x - y); a *= 0.95; b *= 1.05; } else { a = tk[0]; b = tk[tk.length - 1]; }
+    let tk = eixo(a, b); if (lg) { tk = [1, 2, 5].flatMap((x) => [10, 100, 1e3, 1e4, 1e5].map((m) => x * m)).filter((v) => v > a * 0.95 && v < b * 1.05).sort((x, y) => x - y); a *= 0.95; b *= 1.05; } else if (def.corte) { const [p, q] = def.corte; const t2 = tk.filter((v) => v >= p && v <= q); a = Math.max(p, tk[0]); b = Math.min(q, tk[tk.length - 1]); tk = t2; } else { a = tk[0]; b = tk[tk.length - 1]; }
     const X = (i) => mE + ((i - i0) / Math.max(1, fim - i0)) * iw, Y = (v) => mT + ih - ((T(Math.min(b, Math.max(a, v))) - T(a)) / (T(b) - T(a))) * ih;
     const cT = lg ? 0 : Math.min(2, Math.max(0, (String(+(tk[1] - tk[0]).toFixed(6)).split('.')[1] || '').length));
     let h = `<rect x="${mE}" y="${mT}" width="${iw}" height="${ih}" fill="#070a0f"/>`;
@@ -227,7 +227,7 @@
     const u = Math.max(...L.map((l) => ultimo(l.v))), lu = L.find((l) => ultimo(l.v) === u);
     return `<section class="eua-g" data-eua-g="${k}"><header><h3>${esc(def.t)}</h3><span>${cheio ? '<button type="button" class="eua-bt" data-eua-fecha aria-label="Fechar tela cheia">Fechar</button>' : `<button type="button" class="eua-bt" data-eua-cheio="${k}" aria-label="Abrir ${esc(def.t)} em tela cheia">⤢</button>`}<button type="button" class="eua-bt" data-eua-png="${k}" aria-label="Salvar ${esc(def.t)} em imagem">PNG</button></span></header>
       <div class="eua-leg">${L.map((l) => `<span><i style="background:${l.cor}"></i>${esc(l.n)}</span>`).join('')}${def.refT ? `<span><i style="border-top:2px dashed #e8edf5;height:0;background:none"></i>${esc(def.refT)}</span>` : ''}<span><i style="background:#94a3b8;opacity:.45;height:8px"></i>Recessão</span></div>
-      ${s || '<p class="empty-msg">Esta série não veio na última coleta.</p>'}<footer>${def.n ? esc(def.n) + ' ' : ''}${s ? `Último dado: ${dataDe(lu.bruta, u)}. ` : ''}Unidade: ${esc({ '%': 'por cento', 'p.p.': 'pontos percentuais', pts: 'pontos', x: 'vezes', mi: 'milhões', h: 'horas', sem: 'semanas' }[def.u] || def.u)}. Fonte: ${esc(def.f)}.</footer></section>`;
+      ${s || '<p class="empty-msg">Esta série não veio na última coleta.</p>'}<footer>${def.n ? esc(def.n) + ' ' : ''}${s ? `Último dado: ${dataDe(lu.bruta, u)}. ` : ''}Unidade: ${esc({ '%': 'por cento', 'p.p.': 'pontos percentuais', pts: 'pontos', x: 'vezes', mi: 'milhões', h: 'horas', sem: 'semanas', mil: 'milhares', 'mi/ano': 'milhões por ano', 'mil/ano': 'milhares por ano', 'US$ tri': 'trilhões de dólares', 'US$ bi': 'bilhões de dólares', 'US$ mil': 'milhares de dólares', 'US$': 'dólares' }[def.u] || def.u)}. Fonte: ${esc(def.f)}.</footer></section>`;
   };
   function visao(D) {
     let tema = '';
