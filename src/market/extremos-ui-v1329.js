@@ -2204,20 +2204,22 @@
   }
 
   function conteudoHtml() {
-    if (ST.loading && !ST.dados) {
+    const soRelogio = ST.modo === 'relogio' && w.DiarioRelogio; // v1707: tem arquivo próprio, não espera o Worker
+    if (ST.loading && !ST.dados && !soRelogio) {
       return '<div class="v4-card" style="padding:20px;text-align:center"><p class="mut">Calculando Máquina do Tempo (2007–hoje): termômetros, eventos e ciclos de juros…</p></div>';
     }
-    if (ST.erro && !ST.dados) {
-      return `<div class="v4-card" style="padding:18px"><p>${esc(ST.erro)}</p><button type="button" class="btn s" data-ext-refresh="1">Tentar novamente</button></div>`;
+    if (ST.erro && !ST.dados && !soRelogio) {
+      return `<div class="v4-card" style="padding:18px"><p>${esc(ST.erro)}</p><button type="button" class="btn s" data-ext-refresh="1">Tentar novamente</button> ${w.DiarioRelogio ? '<button type="button" class="btn s" data-mt-modo="relogio">Abrir o Relógio do Ciclo</button>' : ''}</div>`;
     }
     const D = ST.dados || { indices: [], anomalias: [] };
     const indices = D.indices || [];
     const sel = indices.find((x) => x.id === ST.selId) || indices[0];
-    if (!sel && ST.modo !== 'marcos' && ST.modo !== 'setorial' && ST.modo !== 'valuation_crises' && ST.modo !== 'cadeia_macro') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
+    if (!sel && !soRelogio && ST.modo !== 'marcos' && ST.modo !== 'setorial' && ST.modo !== 'valuation_crises' && ST.modo !== 'cadeia_macro') return '<div class="v4-card" style="padding:18px"><p class="mut">Nenhum indicador disponível.</p></div>';
 
     const modoTabs = `
       <div class="mt1341-subtabs" role="tablist" aria-label="Visões da Máquina do Tempo">
         <button type="button" class="btn s ${ST.modo === 'termometros' ? 'on' : ''}" data-mt-modo="termometros">Termômetros</button>
+        <button type="button" class="btn s ${ST.modo === 'relogio' ? 'on' : ''}" data-mt-modo="relogio">Relógio do Ciclo</button>
         <button type="button" class="btn s ${ST.modo === 'timeline' ? 'on' : ''}" data-mt-modo="timeline">Linha do Tempo</button>
         <button type="button" class="btn s ${ST.modo === 'cenarios' ? 'on' : ''}" data-mt-modo="cenarios">Juros &amp; Cenários</button>
         <button type="button" class="btn s ${ST.modo === 'marcos' ? 'on' : ''}" data-mt-modo="marcos">Marcos &amp; Valuation</button>
@@ -2238,6 +2240,7 @@
       </div>
       ${modoTabs}`;
 
+    if (soRelogio) return cabecalho + w.DiarioRelogio.html();
     if (ST.modo === 'timeline') return cabecalho + renderLinhaTempo(D);
     if (ST.modo === 'cenarios') return cabecalho + renderJurosCenarios(D);
     if (ST.modo === 'marcos') return cabecalho + renderMarcosValuation();
