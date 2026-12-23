@@ -52,7 +52,7 @@
       add(Math.abs(m) + (contra.length ? 2 : 0), `o ${nome} ${mov(m)}; ${a.map(([n, x]) => n + ' ' + mov(x)).join(' e ')}`, contra.length && !junto.length ? 'as ações do setor aqui andam na contramão' : junto.length && !contra.length ? 'o movimento chega às ações do setor aqui' : contra.length ? 'as ações do setor se dividem' : 'as ações do setor quase não reagem');
     };
     par('petróleo', 'BRENT', [['Petrobras', 'PETR4'], ['Prio', 'PRIO3']], 1); par('minério de ferro', 'MINERIO', [['Vale', 'VALE3'], ['CSN', 'CSNA3']], 0.8);
-    const dol = v('USDBRL'), dxy = v('DXY'); if (dol != null && dxy != null && Math.max(Math.abs(dol), Math.abs(dxy)) >= 0.15 && Math.min(Math.abs(dol), Math.abs(dxy)) >= 0.05) add(1.6 + Math.abs(dol - dxy), `o dólar ${mov(dxy)} contra as principais moedas e ${mov(dol)} contra o real`, Math.sign(dol) !== Math.sign(dxy) ? (dol < 0 ? 'o real vai melhor que os pares hoje' : 'o real vai pior que os pares hoje') : 'o câmbio aqui acompanha o exterior');
+    const dol = v('USDBRL'), dxy = v('DXY'); if (dol != null && dxy != null && Math.max(Math.abs(dol), Math.abs(dxy)) >= 0.15 && Math.min(Math.abs(dol), Math.abs(dxy)) >= 0.05) add(1.6 + Math.abs(dol - dxy), `o dólar ${mov(dxy)} contra as principais moedas e ${mov(dol)} contra o real`, Math.sign(dol) !== Math.sign(dxy) ? (dol < 0 ? 'o real se sai melhor que as principais moedas hoje' : 'o real se sai pior que as principais moedas hoje') : 'o câmbio aqui acompanha o exterior');
     const ib = v('IBOV'), sp = v('SPX'); if (ib != null && sp != null && Math.max(Math.abs(ib), Math.abs(sp)) >= 0.2) add(1 + Math.abs(ib - sp), `o Ibovespa ${mov(ib)} e o S&P quinhentos ${mov(sp)}`, Math.sign(ib) !== Math.sign(sp) && Math.min(Math.abs(ib), Math.abs(sp)) >= 0.1 ? 'a bolsa brasileira se descola de Nova York' : Math.abs(ib - sp) >= 0.7 ? 'mesma direção, com ritmo bem diferente' : 'a bolsa brasileira acompanha Nova York');
     const bt = v('BTC'), nq = v('NASDAQ'); if (bt != null && nq != null && Math.abs(bt) >= 2) add(1 + Math.abs(bt) / 3, `o Bitcoin ${mov(bt)} e a Nasdaq ${mov(nq)}`, Math.abs(nq) < 0.1 ? 'o movimento é das criptomoedas, sem confirmação nas ações de tecnologia' : Math.sign(bt) === Math.sign(nq) ? (bt > 0 ? 'os dois lados mais arriscados sobem juntos' : 'os dois lados mais arriscados caem juntos') : 'criptomoedas e tecnologia andam em direções opostas');
     return L.sort((a, b) => b.peso - a.peso).slice(0, max).map(({ fato, leitura }) => ({ fato, leitura }));
@@ -60,7 +60,7 @@
 
   /** Conserta o que soa mal no ouvido, venha da IA ou do roteiro do aparelho. */
   function limparFala(t) {
-    return String(t || '')
+    return String(t || '').replace(/,?\s+o que (?:gerou|provocou|causou) /gi, '; no mesmo dia, houve ')
       .replace(/([ií]ndice d[óo]lar)\s*,\s*(?:ou\s+)?(?:o\s+)?(?:[ií]ndice d[óo]lar\s*)?(?:D\s?X\s?Y\s*)?,(?=\s)/gi, '$1').replace(/([ií]ndice d[óo]lar)\s*\(?\s*D\s?X\s?Y\b(?:\s*\))?/gi, '$1')
       .replace(/\b(S&P(?:\s+(?:500|quinhentos))?|Nasdaq|Dow Jones|Ibovespa)\s+à vista\b/gi, '$1').replace(/\bpetr[óo]leo Brent e (?:o )?petr[óo]leo W\s?T\s?I\b/gi, 'petróleo Brent e o W T I')
       .replace(/\b(?:no|do) acumulado (?:anual|do ano|em doze meses|em 12 meses)\b/gi, 'em doze meses').replace(/\s+,/g, ',').replace(/,\s*,/g, ',').replace(/\s{2,}/g, ' ').trim();
@@ -71,6 +71,9 @@
     [/(aten[çc][ãa]o|cautela) redobrada|manter a cautela|mantendo a cautela|com cautela/i, 'tire o conselho genérico de cautela'],
     [/aus[êe]ncia de (novos )?gatilhos|novos gatilhos macroecon/i, 'tire "ausência de gatilhos"; diga o próximo evento com horário'],
     [/como (diz|dizia|ensina|lembra) [A-ZÁÉÍÓÚ]|lembrando que, como/i, 'tire a citação de autor'],
+    [/pares emergentes|moedas emergentes/i, 'o índice dólar mede moedas fortes, não emergentes; diga "principais moedas"'],
+    [/[íi]ndices? [^.]{0,25}[àa] vista no [úu]ltimo fechamento|[úu]ltima leitura oficial|avan[çc]o consolidado/i, 'tire a etiqueta técnica; diga "fechou em alta" ou "fechou em baixa"'],
+    [/investidores (ponderam|avaliam|digerem)|busca por ajustes|cen[áa]rio que se confirmou/i, 'tire a frase sobre o que investidores pensam; os dados não mostram isso'],
     [/vale (notar|lembrar|ressaltar|destacar)/i, 'tire "vale notar"; diga direto']
   ];
   /* v1711: "impulsionado pelo apetite ao risco", "pesando sobre o setor": é causa, mesmo sem a palavra "porque". */
@@ -95,9 +98,31 @@
   /** "15:54" → "São quinze horas e cinquenta e quatro minutos". A IA inventava "quatro menos seis da tarde". */
   function horaFalada(h) { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '')); if (!m || +m[1] > 23 || +m[2] > 59) return ''; const H = +m[1], M = +m[2]; return (H === 1 ? 'É ' : 'São ') + ext(H) + (H === 1 || H === 0 ? ' hora' : ' horas') + (M ? ' e ' + ext(M, true) + (M === 1 ? ' minuto' : ' minutos') : ''); }
   const acertarHora = (t, h) => { const f = horaFalada(h); return f ? String(t || '').replace(/\b(?:agora\s+)?(?:s[ãa]o|é)\s+[^.!?,;]{2,70}?(?=,?\s+(?:em|no hor[áa]rio de) Bras[íi]lia)/i, f) : String(t || ''); };
+  /* v1713: data, dado do dia e próximo pregão não dependem da memória da IA. */
+  const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], MESES = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
+  const dataSP = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), semana = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay(), diaSP = (ms) => semana(dataSP(ms));
+  const porExtenso = (iso) => DIAS[semana(iso)] + ', ' + (+iso.slice(8) === 1 ? 'primeiro' : ext(+iso.slice(8), true)) + ' de ' + MESES[+iso.slice(5, 7) - 1];
+  /** "sessão desta terça-feira" numa quarta vira "desta quarta-feira". Só mexe em quem fala de hoje. */
+  const acertarDia = (t, ms) => String(t || '').replace(/\b(d?n?est[ea]|hoje,|hoje é)\s+(segunda|terça|quarta|quinta|sexta|sábado|domingo)(-feira)?(?![a-zà-ú])/gi, (m, a) => { const d = DIAS[diaSP(ms)], masc = /sábado|domingo/.test(d); return (/est[ea]$/i.test(a) ? a.slice(0, -1) + (masc ? 'e' : 'a') : a) + ' ' + d; });
+  /** Calendário de hoje em frases prontas. ctx = DiarioSessoes.context(ms). */
+  function calendario(ctx, ms) {
+    const hoje = dataSP(ms), am = dataSP(ms + 864e5), prox = String(ctx?.b3?.nextDate || ''), ok = /^\d{4}-\d{2}-\d{2}$/.test(prox) && prox > hoje, util = ![0, 6].includes(semana(am));
+    let us = null; try { us = root.DiarioSessoes?.context(Date.parse(am + 'T15:30:00Z')).us; } catch {}
+    const eua = us?.date === am && us.open ? (us.early ? ' Nova York terá sessão reduzida.' : ' Nova York terá sessão normal.') : ' Nova York também não terá sessão.';
+    return { hoje: porExtenso(hoje), proximo: ok ? porExtenso(prox) : '', aviso: ok && prox > am && util ? 'Amanhã não tem pregão na B3; o próximo é ' + porExtenso(prox) + '.' + eua : '' };
+  }
+  const chaveDado = (n) => (/IPCA|PCE|PIB|payroll|desemprego|varejo|inflação|Copom|juros|bens duráveis|confiança/i.exec(String(n || '')) || [String(n || '').split(' ')[0]])[0].toLowerCase();
+  const faltaDado = (t, surpresas) => { const x = String(t || '').toLowerCase().replace(/p\s+c\s+e/g, 'pce'); return (surpresas || []).length > 0 && !surpresas.some((s) => x.includes(chaveDado(s.dado))); };
+  /** Põe antes da despedida o que não pode faltar: os dados do dia e o aviso de que a B3 não abre amanhã. */
+  function completar(t, { surpresas = [], aviso = '' } = {}) {
+    const f = String(t || '').trim().split(/(?<=[.!?])\s+/), mais = []; if (faltaDado(t, surpresas)) mais.push(...surpresas.slice(0, 2).map((s) => linhaSurpresa(s)));
+    if (aviso && !/B3 (?:não abre|fecha|estará fechada|não tem pregão)|(?:sem|não tem|não haverá) pregão|próximo pregão/i.test(t)) mais.push(aviso);
+    if (!mais.length) return String(t || ''); let i = f.length; while (i > 1 && /^(boa (noite|tarde)|bom |até |você ouviu|bons negócios)/i.test(f[i - 1])) i--;
+    f.splice(i, 0, ...mais); return f.join(' ');
+  }
   const SEGURO = /\b(porque|por causa d|devido a|em raz[ãa]o d|motivad[oa]s? por|provocad[oa]s? por|reflexo d|refletindo)\b/i;
   /** problemas: frases curtas em português, prontas para o pedido de reescrita. */
-  function revisar(texto, { formato = 'boletim', fontes = '' } = {}) {
+  function revisar(texto, { formato = 'boletim', fontes = '', surpresas = [], agora = null } = {}) {
     const t = String(texto || ''), fr = t.split(/(?<=[.!?])\s+/).filter(Boolean), pr = [], nums = (s) => (s.match(/por cento|vírgula(?![^.]{0,24}por cento)|\d+[.,]?\d*\s*%/gi) || []).length;
     const total = nums(t), lim = formato === 'programa' ? 15 : 10; if (total > lim) pr.push(`são ${total} números; fique com no máximo ${lim} e corte os menos importantes`);
     const cheias = fr.filter((f) => nums(f) > 2).length; if (cheias) pr.push(`${cheias} frase(s) com mais de dois números; divida e explique`);
@@ -105,6 +130,8 @@
     if (/\bC\s?P\s?I\b/.test(t) && fr.some((f) => /C\s?P\s?I/.test(f) && /brasil/i.test(f))) pr.push('a inflação do Brasil é IPCA ou IPCA quinze, nunca C P I');
     const causa = new RegExp('(?:' + RX_CAUSA + ')[^,.;:!?]*', 'gi');
     for (const f of fr) if ((SEGURO.test(f) || (f.match(causa) || []).some((x) => !temFonte(x, fontes))) && !/\b(pode|podem|tende|costuma|sugere|segundo|de acordo|não (se sabe|há)|sem confirma)/i.test(f)) { pr.push('há causa afirmada sem prova nos dados ("' + f.slice(0, 70) + '"); diga só o fato ou marque como possibilidade'); break; }
+    if (faltaDado(t, surpresas)) pr.push('faltou o radar macro: conte ' + surpresas.slice(0, 2).map((s) => s.dado).join(' e ') + ', que saíram hoje');
+    if (agora && acertarDia(t, agora) !== t) pr.push('o dia da semana está errado: hoje é ' + DIAS[diaSP(agora)]);
     return { ok: !pr.length, problemas: pr, numeros: total };
   }
   /** Linhas prontas para o roteiro feito no aparelho, quando a IA não responde. */
@@ -124,5 +151,5 @@
     + '3) RADAR MACRO: os indicadores que saíram, com o que era esperado, o que veio e o que isso costuma significar para juros e bolsa (use "surpresas"). Se veio em linha, diga que sozinho não muda o quadro. '
     + '4) DESTAQUES: no máximo dois, entre empresas, commodities, cripto e notícias, cada um com o efeito já visível em outro ativo. '
     + '5) FECHAMENTO: o que acompanhar a seguir, com horário, e o que confirmaria ou desmentiria a leitura do dia. Termine com uma despedida curta. ';
-  root.DiarioRadioEditorial = Object.freeze({ version: 1710, nomeDado, surpresas, ligacoes, limparFala, cortarCausa, horaFalada, acertarHora, revisar, linhaLigacao, linhaSurpresa, REGRAS, BLOCOS });
+  root.DiarioRadioEditorial = Object.freeze({ version: 1710, nomeDado, surpresas, ligacoes, limparFala, acertarDia, calendario, completar, cortarCausa, horaFalada, acertarHora, revisar, linhaLigacao, linhaSurpresa, REGRAS, BLOCOS });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -158,8 +158,11 @@ export async function radioAureaV1406(request,env){
  const humor=b.humor&&typeof b.humor==='object'?b.humor:{};
  // v1474: cada item leva a sessão a que pertence (fechamento anterior nunca é movimento de agora).
  const SESSAO_FALADA={REGULAR_SESSION:'sessão de hoje, agora',FUTURES_SESSION:'futuros, sessão atual, agora',PRE_MARKET:'pré-mercado, agora',AFTER_HOURS:'pós-mercado, agora',LAST_CLOSE:'FECHAMENTO ANTERIOR, não é movimento de agora',DELAYED:'cotação com atraso'};
+ // v1713: às 18h o fechamento de hoje chegava rotulado como "fechamento anterior".
+ const agoraMs=Date.now(),hojeISO=new Date(agoraMs).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),cal=Ed.calendario(globalThis.DiarioSessoes?.context(agoraMs),agoraMs);
+ const rotuloSessao=x=>x.sessao==='LAST_CLOSE'&&x.data===hojeISO?'PREGÃO DE HOJE JÁ ENCERRADO, diga "fechou"':(SESSAO_FALADA[x.sessao]||plain(x.sessao,20))+(x.sessao==='LAST_CLOSE'&&x.data?' de '+plain(x.data,10):'');
  const fmtLista=arr=>Array.isArray(arr)?arr.slice(0,12).filter(x=>x&&x.sessao!=='UNAVAILABLE').map(x=>plain(x?.falado||x?.n,48)+(x?.px?' ('+plain(x.px,24)+')':'')+': '+plain(x?.var,24)
-  +(x?.sessao?' ['+(SESSAO_FALADA[x.sessao]||plain(x.sessao,20))+(x.sessao==='LAST_CLOSE'&&x.data?' de '+plain(x.data,10):'')+(x.sessao==='DELAYED'&&x.atrasoMin?' de '+Number(x.atrasoMin)+' min':'')+']':'')).filter(Boolean).join('; '):'';
+  +(x?.sessao?' ['+rotuloSessao(x)+(x.sessao==='DELAYED'&&x.atrasoMin?' de '+Number(x.atrasoMin)+' min':'')+']':'')).filter(Boolean).join('; '):'';
  const em=b.estadoMercado&&typeof b.estadoMercado==='object'?b.estadoMercado:null;
  const listaTxt=(v,n,max)=>(Array.isArray(v)?v:[]).slice(0,n).map(x=>plain(typeof x==='string'?x:x?.rotulo,max)).filter(Boolean);
  const agendaProximos=(Array.isArray(b.agendaProximos)?b.agendaProximos:Array.isArray(b.agenda)?b.agenda:[]).slice(0,5).map(x=>plain(x,120)).filter(Boolean);
@@ -170,6 +173,8 @@ export async function radioAureaV1406(request,env){
   programa:programa.nome,
   edicao,
   formato,
+  hoje:cal.hoje,
+  proximoPregaoB3:cal.proximo,
   horaSP,
   horaNY,
   b3:plain(sessao.b3,30),
@@ -243,6 +248,8 @@ export async function radioAureaV1406(request,env){
   'IDIOMA 100% PORTUGUÊS DO BRASIL (OBRIGATÓRIO — ZERO INGLÊS): '+
   'NUNCA leia, copie ou mantenha qualquer frase, manchete ou título de agenda em inglês. Se alguma manchete em "noticias" ou item da agenda vier em inglês (como "Interest Rate", "Fed holds...", notícias da Reuters/CNBC), TRADUZA integralmente para português brasileiro natural de jornalismo financeiro. Mantenha apenas nomes próprios inevitáveis (como Nasdaq, Dow Jones, S&P quinhentos, Bitcoin, Ethereum, Solana, Federal Reserve). '+
   'PRECISÃO TEMPORAL NA AGENDA (OBRIGATÓRIO): '+
+  'Hoje é '+cal.hoje+'. '+(cal.proximo?'O próximo pregão da B3 é '+cal.proximo+'. ':'')+(cal.aviso?cal.aviso+' Diga isso ao ouvinte e não chame amanhã de próxima sessão. ':'')+
+  'Nunca cite outro dia da semana para hoje. '+
   'Agora são '+horaSP+' em Brasília; para dizer a hora, use exatamente "'+(Ed.horaFalada(horaSP)||horaSP)+' em Brasília". '+
   '1) Itens em "agendaDivulgados" JÁ SAÍRAM mais cedo — NUNCA anuncie como algo futuro ("vai sair" ou "está previsto"). Cite-os sempre no passado ("mais cedo, ao meio-dia, saíram...") e informe o número realizado ou comparação com a projeção se estiver nos dados. '+
   '2) Itens em "agendaProximos" AINDA VÃO SAIR — anuncie no futuro, destacando com prioridade máxima decisões de bancos centrais (especialmente Decisão do Copom / Taxa Selic às dezoito e meia e decisão de juros do Federal Reserve / FOMC), inflação e emprego. '+
@@ -259,7 +266,7 @@ export async function radioAureaV1406(request,env){
   '5) Use EXCLUSIVAMENTE os números e fatos recebidos; nunca invente cotações, horários ou recomendações de compra/venda. '+
   'INTELIGÊNCIA CENTRAL DE MERCADO (v1474, OBRIGATÓRIO):\n'+REGRAS+' Itens em "indisponiveis" não podem ser citados com número. '+
   'CONTEXTO EDITORIAL DO DIA (v1493): '+
-  '1) Se houver "edicoesAnterioresHoje", retome em uma ou duas frases o que a edição anterior destacou e diga o que mudou desde então; não repita o roteiro anterior. '+
+  '1) Se houver "edicoesAnterioresHoje", retome em uma frase só se um número mudou de direção desde então; não diga que um cenário "se confirmou" nem repita o roteiro anterior. '+
   '2) No Fechamento, se houver "hipotesesDoDia", faça uma retrospectiva curta usando exatamente o "status" de cada uma (confirmada, invalidada, parcialmente confirmada, sem dados ou em aberto); nunca invente nem troque um status. '+
   '3) "contribuicaoIbov" está em pontos do índice: diga "pontos" para a contribuição e "por cento" para a variação da ação, sem misturar; quem mais caiu em percentual pode não ser quem mais tirou pontos. Cite a concentração só se "concentracaoTop3Pct" for 50 ou mais. '+
   '4) "estudos" são frequências do passado com amostra e confiança: cite a amostra e diga que é contexto, não previsão; não diga que um evento causou o movimento. '+
@@ -277,15 +284,15 @@ export async function radioAureaV1406(request,env){
  const lerSaida=o=>{try{let x=JSON.parse(String(o?.text||'').replace(/^```json\s*/i,'').replace(/```$/,'').trim());if(x&&typeof x.resultado==='object'&&x.resultado)x=x.resultado;return x}catch{return null}};
  let output=await gerar(prompt);
  if(output.error)return respond({erro:'Não foi possível gerar a transmissão da Rádio agora.'},503);
- let obj=lerSaida(output),revisao=Ed.revisar(obj?.roteiro,{formato,fontes});
+ let obj=lerSaida(output),revisao=Ed.revisar(obj?.roteiro,{formato,fontes,surpresas:dados.surpresas,agora:agoraMs});
  // v1710: o revisor reprova texto com cara de planilha, frase vazia ou causa sem prova; há uma reescrita, só se couber no prazo do app.
  if(obj?.roteiro&&!revisao.ok&&Date.now()-ini<13000){
   const pedido=prompt+'\n\nVERSÃO ANTERIOR (reescreva corrigindo só o que o revisor apontou, sem inventar nada):\n'+plain(obj.roteiro,5600)+'\n\nREVISOR: '+revisao.problemas.join('; ')+'.';
   const o2=await Promise.race([gerar(pedido).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),14000))]);
   const x2=o2&&!o2.error?lerSaida(o2):null;
-  if(radioResultadoValidoV1425(x2)){const r2=Ed.revisar(x2.roteiro,{formato,fontes});if(r2.problemas.length<revisao.problemas.length){obj=x2;output=o2;revisao=r2}}
+  if(radioResultadoValidoV1425(x2)){const r2=Ed.revisar(x2.roteiro,{formato,fontes,surpresas:dados.surpresas,agora:agoraMs});if(r2.problemas.length<revisao.problemas.length){obj=x2;output=o2;revisao=r2}}
  }
- const roteiro=Ed.acertarHora(Ed.limparFala(Ed.cortarCausa(plain(obj?.roteiro,5600),fontes)),horaSP);
+ const roteiro=Ed.completar(Ed.acertarDia(Ed.acertarHora(Ed.limparFala(Ed.cortarCausa(plain(obj?.roteiro,5600),fontes)),horaSP),agoraMs),{surpresas:dados.surpresas,aviso:semPregao?'':cal.aviso});
  const manchete=plain(obj?.manchete,90)||programa.nome+' · Rádio do Pregão';
  if(!roteiro||roteiro.length<40)return respond({erro:'Roteiro da Rádio veio incompleto.'},502);
  // v1474: guarda pós-geração com o relógio do servidor. Texto que diz que mercado fechado "abriu", "sobe" ou "cai"
