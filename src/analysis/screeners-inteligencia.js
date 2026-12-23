@@ -183,6 +183,7 @@
   for(const key of ['revenue_growth_yoy','eps_growth_yoy','fcf_margin']){
    const v=row?.[key],required=typeof v==='number'&&Number.isFinite(v);
    if(!required)continue;
+   if(key==='fcf_margin'&&row.fiscal?.of){out.checked++;out.verified.push(key);out.statuses[key]='ficha SEC de 12 meses';continue} // v1702: conta refeita com o 10-K e o 10-Q pelo Fiscal
    const rows=Array.isArray(data[key])?data[key]:[];
    if(!rows.length){out.missing.push(key);out.statuses[key]='sem prova';continue}
    out.checked++;let computed=null,ok=false;

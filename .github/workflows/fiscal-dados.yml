@@ -1,9 +1,10 @@
-name: Fiscal dos Dados (12 meses da CVM, taxas e provas)
+name: Fiscal dos Dados (12 meses da CVM e da SEC, taxas e provas)
 on:
   push:
     branches: [main]
     paths:
       - scripts/cvm-12m.cjs
+      - scripts/sec-12m.cjs
       - scripts/fiscal-dados.mjs
       - src/shared/dados-certificados-v1699.js
       - src/shared/taxas-registro-v1699.js
@@ -32,23 +33,34 @@ jobs:
         run: node --max-old-space-size=6144 scripts/cvm-12m.cjs
         env:
           CVM12M_LOG: '1'
-      - name: Provas de cada ativo e das taxas
+      - name: Coleta dos Rankings (segunda fonte)
         shell: bash
         run: |
           mkdir -p /tmp/screeners
           git fetch --depth=1 origin screeners-dados
           git show FETCH_HEAD:dados-publicos/screeners-BR.json > /tmp/screeners/BR.json
           git show FETCH_HEAD:dados-publicos/screeners-US.json > /tmp/screeners/US.json
+      - name: 12 meses oficiais da SEC (10-K e 10-Q)
+        # Falha da SEC não derruba o Brasil: o arquivo anterior continua valendo.
+        continue-on-error: true
+        timeout-minutes: 25
+        run: SCREENERS_DIR=/tmp/screeners node --max-old-space-size=4096 scripts/sec-12m.cjs
+        env:
+          SEC12M_LOG: '1'
+      - name: Provas de cada ativo e das taxas
+        shell: bash
+        run: |
           if test -f scripts/fiscal-dados.mjs; then SCREENERS_DIR=/tmp/screeners node scripts/fiscal-dados.mjs; fi
       - name: Versionar somente dados públicos
         shell: bash
         run: |
           git add dados-publicos/cvm-12m.json
+          if test -f dados-publicos/sec-12m.json; then git add dados-publicos/sec-12m.json; fi
           if test -f dados-publicos/fiscal-dados.json; then git add dados-publicos/fiscal-dados.json; fi
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "dados(fiscal): 12 meses da CVM, taxas e provas"
+          git commit -m "dados(fiscal): 12 meses da CVM e da SEC, taxas e provas"
           for i in 1 2 3 4 5; do
             git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
             sleep $((i * 15))
