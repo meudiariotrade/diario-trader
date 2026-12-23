@@ -243,7 +243,7 @@ export async function radioAureaV1406(request,env){
   'IDIOMA 100% PORTUGUÊS DO BRASIL (OBRIGATÓRIO — ZERO INGLÊS): '+
   'NUNCA leia, copie ou mantenha qualquer frase, manchete ou título de agenda em inglês. Se alguma manchete em "noticias" ou item da agenda vier em inglês (como "Interest Rate", "Fed holds...", notícias da Reuters/CNBC), TRADUZA integralmente para português brasileiro natural de jornalismo financeiro. Mantenha apenas nomes próprios inevitáveis (como Nasdaq, Dow Jones, S&P quinhentos, Bitcoin, Ethereum, Solana, Federal Reserve). '+
   'PRECISÃO TEMPORAL NA AGENDA (OBRIGATÓRIO): '+
-  'Agora são '+horaSP+' em Brasília. '+
+  'Agora são '+horaSP+' em Brasília; para dizer a hora, use exatamente "'+(Ed.horaFalada(horaSP)||horaSP)+' em Brasília". '+
   '1) Itens em "agendaDivulgados" JÁ SAÍRAM mais cedo — NUNCA anuncie como algo futuro ("vai sair" ou "está previsto"). Cite-os sempre no passado ("mais cedo, ao meio-dia, saíram...") e informe o número realizado ou comparação com a projeção se estiver nos dados. '+
   '2) Itens em "agendaProximos" AINDA VÃO SAIR — anuncie no futuro, destacando com prioridade máxima decisões de bancos centrais (especialmente Decisão do Copom / Taxa Selic às dezoito e meia e decisão de juros do Federal Reserve / FOMC), inflação e emprego. '+
   Ed.BLOCOS+
@@ -271,19 +271,21 @@ export async function radioAureaV1406(request,env){
  // v1425 (auditoria 360): generate() em modo JSON só aceita {"resultado":{...}}. O contrato antigo
  // ({manchete,roteiro} no topo) era recusado por todos os provedores e a Rádio nunca usava a IA.
  const ini=Date.now();
+ // v1711: causa só passa se vier de notícia, análise ou contribuição do Ibovespa recebida.
+ const fontes=JSON.stringify([dados.noticias,dados.analisesSchwartz,dados.contribuicaoIbov,dados.bomDiaEditorial]);
  const gerar=prompt=>generate(env,prompt,'radio',radioResultadoValidoV1425,{sistemaMotor,json:true});
  const lerSaida=o=>{try{let x=JSON.parse(String(o?.text||'').replace(/^```json\s*/i,'').replace(/```$/,'').trim());if(x&&typeof x.resultado==='object'&&x.resultado)x=x.resultado;return x}catch{return null}};
  let output=await gerar(prompt);
  if(output.error)return respond({erro:'Não foi possível gerar a transmissão da Rádio agora.'},503);
- let obj=lerSaida(output),revisao=Ed.revisar(obj?.roteiro,{formato});
+ let obj=lerSaida(output),revisao=Ed.revisar(obj?.roteiro,{formato,fontes});
  // v1710: o revisor reprova texto com cara de planilha, frase vazia ou causa sem prova; há uma reescrita, só se couber no prazo do app.
  if(obj?.roteiro&&!revisao.ok&&Date.now()-ini<13000){
   const pedido=prompt+'\n\nVERSÃO ANTERIOR (reescreva corrigindo só o que o revisor apontou, sem inventar nada):\n'+plain(obj.roteiro,5600)+'\n\nREVISOR: '+revisao.problemas.join('; ')+'.';
   const o2=await Promise.race([gerar(pedido).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),14000))]);
   const x2=o2&&!o2.error?lerSaida(o2):null;
-  if(radioResultadoValidoV1425(x2)){const r2=Ed.revisar(x2.roteiro,{formato});if(r2.problemas.length<revisao.problemas.length){obj=x2;output=o2;revisao=r2}}
+  if(radioResultadoValidoV1425(x2)){const r2=Ed.revisar(x2.roteiro,{formato,fontes});if(r2.problemas.length<revisao.problemas.length){obj=x2;output=o2;revisao=r2}}
  }
- const roteiro=Ed.limparFala(plain(obj?.roteiro,5600));
+ const roteiro=Ed.acertarHora(Ed.limparFala(Ed.cortarCausa(plain(obj?.roteiro,5600),fontes)),horaSP);
  const manchete=plain(obj?.manchete,90)||programa.nome+' · Rádio do Pregão';
  if(!roteiro||roteiro.length<40)return respond({erro:'Roteiro da Rádio veio incompleto.'},502);
  // v1474: guarda pós-geração com o relógio do servidor. Texto que diz que mercado fechado "abriu", "sobe" ou "cai"

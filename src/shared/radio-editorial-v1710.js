@@ -73,15 +73,31 @@
     [/como (diz|dizia|ensina|lembra) [A-ZÁÉÍÓÚ]|lembrando que, como/i, 'tire a citação de autor'],
     [/vale (notar|lembrar|ressaltar|destacar)/i, 'tire "vale notar"; diga direto']
   ];
+  /* v1711: "impulsionado pelo apetite ao risco", "pesando sobre o setor": é causa, mesmo sem a palavra "porque". */
+  const RX_CAUSA = '(?:impulsionad|puxad|pressionad|sustentad|embalad|favorecid|prejudicad|motivad|provocad)[oa]s? (?:por|pel[oa]s?)\\b|(?:pesando|pressionando|impulsionando|derrubando|puxando|favorecendo|prejudicando)\\b|(?:graças a|por conta d|em meio a|na esteira d|em reação a|refletindo|reflexo d|devido a|por causa d|em razão d)';
+  const semAcento = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const COMUNS = new Set('sobre mercado mercados setor setores ativos ativo risco apetite nova york sessao exterior acoes bolsa bolsas brasil americana americano'.split(' '));
+  /** A causa só vale se vier de uma notícia ou análise recebida: precisa ter uma palavra própria em comum com ela. */
+  const temFonte = (trecho, fontes) => { const f = ' ' + semAcento(fontes).replace(/[^a-z0-9]+/g, ' ') + ' '; return semAcento(trecho).replace(/[^a-z0-9]+/g, ' ').split(' ').slice(1).some((x) => x.length > 4 && !COMUNS.has(x) && f.includes(' ' + x + ' ')); };
+  /** Tira da frase a causa que os dados não mostram. O fato fica. */
+  function cortarCausa(t, fontes) {
+    return String(t || '').replace(new RegExp(',?\\s+(?:e\\s+)?(?:' + RX_CAUSA + ')[^,.;:!?]*(,\\s+onde\\b)?', 'gi'), (m, onde) => (temFonte(m, fontes) ? m : onde ? ', enquanto' : '')).replace(/\s+([,.;])/g, '$1').replace(/,\s*([.;,])/g, '$1');
+  }
+  const UNI = 'zero uma duas três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove'.split(' '), DEZ = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta'];
+  const ext = (n, masc) => { const u = (k) => (masc && k === 1 ? 'um' : masc && k === 2 ? 'dois' : UNI[k]); return n < 20 ? u(n) : DEZ[Math.floor(n / 10)] + (n % 10 ? ' e ' + u(n % 10) : ''); };
+  /** "15:54" → "São quinze horas e cinquenta e quatro minutos". A IA inventava "quatro menos seis da tarde". */
+  function horaFalada(h) { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '')); if (!m || +m[1] > 23 || +m[2] > 59) return ''; const H = +m[1], M = +m[2]; return (H === 1 ? 'É ' : 'São ') + ext(H) + (H === 1 || H === 0 ? ' hora' : ' horas') + (M ? ' e ' + ext(M, true) + (M === 1 ? ' minuto' : ' minutos') : ''); }
+  const acertarHora = (t, h) => { const f = horaFalada(h); return f ? String(t || '').replace(/\b(?:agora\s+)?(?:s[ãa]o|é)\s+[^.!?,;]{2,70}?(?=,?\s+(?:em|no hor[áa]rio de) Bras[íi]lia)/i, f) : String(t || ''); };
   const SEGURO = /\b(porque|por causa d|devido a|em raz[ãa]o d|motivad[oa]s? por|provocad[oa]s? por|reflexo d|refletindo)\b/i;
   /** problemas: frases curtas em português, prontas para o pedido de reescrita. */
-  function revisar(texto, { formato = 'boletim' } = {}) {
+  function revisar(texto, { formato = 'boletim', fontes = '' } = {}) {
     const t = String(texto || ''), fr = t.split(/(?<=[.!?])\s+/).filter(Boolean), pr = [], nums = (s) => (s.match(/por cento|vírgula(?![^.]{0,24}por cento)|\d+[.,]?\d*\s*%/gi) || []).length;
     const total = nums(t), lim = formato === 'programa' ? 15 : 10; if (total > lim) pr.push(`são ${total} números; fique com no máximo ${lim} e corte os menos importantes`);
     const cheias = fr.filter((f) => nums(f) > 2).length; if (cheias) pr.push(`${cheias} frase(s) com mais de dois números; divida e explique`);
     for (const [rx, m] of VAZIAS) if (rx.test(t)) pr.push(m);
     if (/\bC\s?P\s?I\b/.test(t) && fr.some((f) => /C\s?P\s?I/.test(f) && /brasil/i.test(f))) pr.push('a inflação do Brasil é IPCA ou IPCA quinze, nunca C P I');
-    for (const f of fr) if (SEGURO.test(f) && !/\b(pode|podem|tende|costuma|sugere|segundo|de acordo|não (se sabe|há)|sem confirma)/i.test(f)) { pr.push('há causa afirmada sem prova nos dados ("' + f.slice(0, 70) + '"); diga só o fato ou marque como possibilidade'); break; }
+    const causa = new RegExp('(?:' + RX_CAUSA + ')[^,.;:!?]*', 'gi');
+    for (const f of fr) if ((SEGURO.test(f) || (f.match(causa) || []).some((x) => !temFonte(x, fontes))) && !/\b(pode|podem|tende|costuma|sugere|segundo|de acordo|não (se sabe|há)|sem confirma)/i.test(f)) { pr.push('há causa afirmada sem prova nos dados ("' + f.slice(0, 70) + '"); diga só o fato ou marque como possibilidade'); break; }
     return { ok: !pr.length, problemas: pr, numeros: total };
   }
   /** Linhas prontas para o roteiro feito no aparelho, quando a IA não responde. */
@@ -93,7 +109,7 @@
     + 'Você é jornalista, não leitor de cotações. Todo número precisa responder "e daí?" na mesma frase ou na seguinte; número sem consequência fica de fora. No máximo dois números por frase e dez no boletim inteiro (quinze no programa completo). Arredonde: "quase três e meio por cento" é melhor que "três vírgula quarenta e oito". '
     + 'Frases curtas, voz ativa, ordem direta. Fale "S&P quinhentos", "Nasdaq", "dólar" e "índice dólar", sem "à vista" e sem soletrar siglas à toa; explique a sigla uma vez ("o P C E, a inflação que o Federal Reserve acompanha"). '
     + 'QUATRO NATUREZAS, sempre distinguíveis para quem ouve: FATO (o preço ou a notícia), DADO (indicador com resultado e projeção; use a "comparacao" que veio pronta), LEITURA (só as que vieram em "ligacoes" e "surpresas", ditas como leitura: "a leitura é", "isso costuma", "por enquanto") e OPINIÃO (não dê). '
-    + 'CAUSA: nunca diga por que um ativo se moveu se o motivo não estiver em "noticias" ou em "analisesSchwartz". Quando for relevante e não houver motivo, diga em poucas palavras que os dados não mostram a causa. '
+    + 'CAUSA: nunca diga por que um ativo se moveu se o motivo não estiver em "noticias" ou em "analisesSchwartz". Quando for relevante e não houver motivo, diga em poucas palavras que os dados não mostram a causa. "Impulsionado por", "pressionado por", "pesando sobre" e "em meio a" também são causa. Não generalize para o setor o que só uma ação mostra. '
     + 'PROIBIDO: "lateralização", "consolidação", "humor misto", "cautela redobrada", "ausência de gatilhos", "vale notar", citação de autor, lição de moral e conselho genérico. ';
   const BLOCOS = 'CINCO BLOCOS, EM FLUXO CONTÍNUO (não anuncie os nomes): '
     + '1) ABERTURA: hora e a história mais importante do momento em uma frase, escolhida por você entre o maior movimento, o dado mais relevante ou a notícia de maior peso. Depois, o sentimento predominante, dito com quem sobe e quem cai. '
@@ -101,5 +117,5 @@
     + '3) RADAR MACRO: os indicadores que saíram, com o que era esperado, o que veio e o que isso costuma significar para juros e bolsa (use "surpresas"). Se veio em linha, diga que sozinho não muda o quadro. '
     + '4) DESTAQUES: no máximo dois, entre empresas, commodities, cripto e notícias, cada um com o efeito já visível em outro ativo. '
     + '5) FECHAMENTO: o que acompanhar a seguir, com horário, e o que confirmaria ou desmentiria a leitura do dia. Termine com uma despedida curta. ';
-  root.DiarioRadioEditorial = Object.freeze({ version: 1710, nomeDado, surpresas, ligacoes, limparFala, revisar, linhaLigacao, linhaSurpresa, REGRAS, BLOCOS });
+  root.DiarioRadioEditorial = Object.freeze({ version: 1710, nomeDado, surpresas, ligacoes, limparFala, cortarCausa, horaFalada, acertarHora, revisar, linhaLigacao, linhaSurpresa, REGRAS, BLOCOS });
 })(typeof window !== 'undefined' ? window : globalThis);
