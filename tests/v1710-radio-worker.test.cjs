@@ -4,7 +4,7 @@ test('roteiro reprovado volta para a IA com os motivos, e o app recebe a versão
   const src = fs.readFileSync(path.join(__dirname, '../cloudflare/diario-screeners/aurea-radio-v1406.mjs'), 'utf8');
   const dir = path.join(__dirname, '../cloudflare/diario-screeners'), nome = path.join(dir, '.teste-radio-v1710.mjs');
   const ruim = 'O mercado segue em lateralização, com humor misto e cautela redobrada diante da ausência de novos gatilhos no dia.';
-  const bom = 'O petróleo cai mais de três por cento e a Petrobras sobe. Os dados não mostram a causa. O índice dólar D X Y avança e o real também ganha força.';
+  const bom = 'O petróleo cai mais de três por cento e a Petrobras sobe. Os dados não mostram a causa. O índice dólar D X Y avança e o real também ganha força. O IPCA quinze veio em linha com a projeção.';
   globalThis.__pedidos = []; globalThis.__saidas = [ruim, bom];
   const falso = src.replace(/import \{autenticarUsuario\}.*\n/, 'const autenticarUsuario=async()=>"u1";\n').replace(/import \{generate\}.*\n/, 'const generate=async(env,p,ed,v,o)=>{globalThis.__pedidos.push([p,o.sistemaMotor]);return {text:JSON.stringify({resultado:{manchete:"Petróleo cai",roteiro:globalThis.__saidas.shift(),hipoteses:[]}}),model:"m"}};\n');
   fs.writeFileSync(nome, falso);

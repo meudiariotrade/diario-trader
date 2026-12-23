@@ -6,7 +6,7 @@ async function open(browser,base){
  const p=await browser.newPage({viewport:{width:390,height:844}});
  await p.route('https://**',route=>route.abort());
  await p.goto(base+'/?demo=1');
- await p.locator('#splash').waitFor({state:'hidden'});
+ await p.locator('#splash').waitFor({state:'hidden'});await p.waitForFunction(()=>window.DIARIO_PRONTO===true); // antes disso, os dados que ainda carregam refazem a tela
  // v1664: o Laboratório fica em Prática (Simulado CNPI-T, Leitura de gráfico, Replay de pregão, Laboratório).
  await p.evaluate(()=>{tab='estudos';ESV='treino';render()});
  return p;

@@ -22,7 +22,7 @@ test('ligações dizem o que o preço mostra, sem causa', () => {
   const q = { BRENT: -3.5, PETR4: 0.56, PRIO3: 0.4, USDBRL: -0.22, DXY: 0.23, IBOV: 0.37, SPX: 0.16, BTC: 3.3, NASDAQ: 0.33 }, L = E.ligacoes((k) => q[k]);
   assert.equal(L[0].fato, 'o petróleo cai 3,5%; Petrobras sobe 0,56% e Prio sobe 0,40%');
   assert.equal(L[0].leitura, 'as ações do setor aqui andam na contramão');
-  assert.ok(L.some((l) => l.leitura === 'o real vai melhor que os pares hoje'));
+  assert.ok(L.some((l) => l.leitura === 'o real se sai melhor que as principais moedas hoje'));
   assert.deepEqual(E.ligacoes(() => null), []);
   assert.match(E.ligacoes((k) => q[k], { passado: true })[0].fato, /caiu 3,5%/);
   assert.doesNotMatch(JSON.stringify(L), /porque|por causa|devido/);

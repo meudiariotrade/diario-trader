@@ -1341,11 +1341,11 @@
       const hora=new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
       const diaBr=diaIso.slice(8,10)+'/'+diaIso.slice(5,7);
       return {...e,ts,diaIso,hora,diaBr,peso:peso(e)};
-    }).filter(e=>e&&e.diaIso>=agAlvo);
+    }).filter(e=>e&&e.diaIso>=hojeIso);// v1713: no fechamento o alvo é o próximo pregão, e o corte por ele apagava o que saiu hoje
     const ordenar=(arr,lim)=>arr.slice().sort((a,b)=>(b.peso-a.peso)||(a.ts-b.ts)).slice(0,lim).sort((a,b)=>a.ts-b.ts);
     const proxHoje=ordenar(enriquecidos.filter(e=>e.diaIso===hojeIso&&e.ts>agora),5);
     const divHoje=ordenar(enriquecidos.filter(e=>e.diaIso===hojeIso&&e.ts<=agora),4);
-    const proxDias=ordenar(enriquecidos.filter(e=>e.diaIso>hojeIso&&e.diaIso>=agAlvo),4);
+    const proxDias=ordenar(enriquecidos.filter(e=>e.diaIso>hojeIso&&(e.diaIso>=agAlvo||e.p==='US')),4);
     const fmtRadio=(e,comDia)=>{
       const extra=(e.atual!=null&&e.atual!==''?' · atual '+e.atual:'')+(e.proj!=null&&e.proj!==''?' · projeção de '+e.proj:'')+(e.ant!=null&&e.ant!==''?' · anterior '+e.ant:'');
       return (comDia?e.diaBr+' ':'')+e.hora+' ['+e.p+'] '+String(e.t||'').slice(0,55)+extra;
