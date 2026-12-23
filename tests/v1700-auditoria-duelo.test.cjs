@@ -70,6 +70,13 @@ test('nota: métricas válidas contra previstas, sem virar zero e sem mudar a co
   assert.match(txt.find((t) => /01 \/ 02 PETR4/.test(t)), /8 de 8 métricas previstas são válidas/); assert.match(acha(/PONTOS POSITIVOS/), /Valuation: 30,0 de 30 pontos, com 2 de 3 métricas válidas/);
 });
 
+test('nota: o máximo impresso de cada grupo é o peso da metodologia', async () => {
+  const { I, linhas, txt, acha } = await pdf(), W = I.weights.BR, esperado = W.map((g) => { const m = g.weight / 10; return br(m, Number.isInteger(m) ? 0 : 1); }), met = linhas[txt.indexOf(acha(/PESOS DO MODELO/))];
+  assert.deepEqual(esperado, ['3', '3', '2,5', '1,5']); assert.equal(esperado.reduce((t, x) => t + n(x), 0), 10, 'os máximos somam 10');
+  for (const t of ['01 / 02 PETR4', '02 / 02 BRAV3']) { const l = linhas[txt.findIndex((x) => x.includes(t))]; W.forEach((g, i) => { const k = l.findIndex((x) => x.startsWith(g.name + ' (' + g.weight + '% de peso)') || x.startsWith(g.name + '  (' + g.weight + '% de peso)')); assert.ok(k >= 0, t + ' ' + g.name); const [v, max] = l[k + 1].split(' / '); assert.equal(max, esperado[i], t + ' ' + g.name); assert.ok(n(v) <= n(max)); }); }
+  for (const g of W) assert.equal(met[met.indexOf(g.name) + 1], br(g.weight, 1) + ' / 100', 'página da metodologia');
+});
+
 test('caixa: juros e arrendamentos da BRAV3 não estão no caixa das operações e saem uma vez só', async () => {
   const D = FX.dfc_BRAV3, doc = (k) => new Map(D[k].map(([c, , v]) => [c, v])), P = [['2025-12-31|ÚLTIMO', 1], ['2026-09-30|ÚLTIMO', 1], ['2026-09-30|PENÚLTIMO', -1]], q = { fco: 0, jurf: 0, jurad: 0, arr: 0, jurop: 0, arrop: 0 }, norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), usadas = new Map();
   for (const [k, sinal] of P) {

@@ -83,7 +83,7 @@ function drawing(doc,P,font){
   write(String(n).padStart(2,'0'),W-M,805,{size:8,color:C.muted,right:true});
  }
  function bar(title,value,max=100){
-  write(title,M,y,{size:8.7,color:C.muted});write(value==null?'N/D':num(value,1)+' / '+num(max,0),W-M,y,{font:'bold',size:8.7,right:true});
+  write(title,M,y,{size:8.7,color:C.muted});write(value==null?'N/D':num(value,1)+' / '+num(max,Number.isInteger(max)?0:1),W-M,y,{font:'bold',size:8.7,right:true});
   rectangle(M,y+17,CW,4,C.rule);if(value!=null)rectangle(M,y+17,CW*Math.max(0,Math.min(1,value/max)),4,C.gold);y+=29;
  }
  const logos={map:null};
