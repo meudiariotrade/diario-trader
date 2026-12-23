@@ -70,3 +70,4 @@ test('EUA: PEG do app usa o lucro de 4 exercícios da SEC', () => {
   for (const [l, re] of [[[100, 90, 95, 99], /não cresceu/], [[100, -5, 90, 130], /Prejuízo/], [[10, 40, 90, 130], /50%/]]) { const q = ap(l); assert.equal(q.peg_ratio, null); assert.match(q.fiscal.mot.peg_ratio, re); }
   assert.equal(ap([100, 110]).peg_ratio, X.linhas.AAPL.peg_ratio, 'sem 4 exercícios fica o da coleta');
 });
+test('tema claro: painel do motor no Técnico não usa as cores do escuro', () => { const s = fs.readFileSync('src/analysis/motor-vivo-v1600.js', 'utf8'); assert.match(s, /data-v427-tema=claro\] \.mv16\{[^}]*--mv-up:#0b7a53/); assert.doesNotMatch(s, /\.mv16[^{]*\{[^}]*color:#4ade80/); });

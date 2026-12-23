@@ -229,7 +229,7 @@
     for (const k of Object.keys(AF)) if (cf[k] && !(F.fin && k === 'rec')) pv.push(P('F5' + k, 'fontes', NC[k] + ' igual na terceira fonte', cf[k] === 'sozinho' ? false : cf[k] === 'igual' ? true : null, cf[k] === 'sozinho' ? 'TradingView e Yahoo concordam entre si e o número lido do balanço não' : '', AF[k]));
     if (F.ret) pv.push(P('F6', 'fontes', 'Sem mudança brusca sem documento novo', false, 'Leitura nova diferente da anterior no mesmo documento: vale a anterior até confirmar', [], false));
     for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
-    if (!us) for (const [k, v] of [['pl', tv.pl], ['pvp', tv.pvp], ['roe', tv.roe], ['margem_liquida', tv.margem_liquida], ['lpa', num(tv.pl) > 0 ? preco / tv.pl : null], ['vpa', num(tv.pvp) > 0 ? preco / tv.pvp : null]]) if (I[k]?.st === 'conf' && /^F5/.test(I[k].prova || '') && num(v) != null) I[k] = { v: r(v), st: 'ok', motivo: '', sec: true };
+    if (!us) for (const [k, v] of [['pl', tv.pl], ['pvp', tv.pvp], ['roe', tv.roe], ['margem_liquida', tv.margem_liquida], ['lpa', num(tv.pl) > 0 ? preco / tv.pl : null], ['vpa', num(tv.pvp) > 0 ? preco / tv.pvp : null]]) if ((I[k]?.st === 'conf' && /^F5/.test(I[k].prova || '') || I[k]?.st === 'cob' && F.lucc == null && F.luc > 0) && num(v) != null) I[k] = { v: r(v), st: 'ok', motivo: '', sec: true };
     return { I, provas: pv, base: { acoes: n, acoes_fonte: A.fonte, cap: r(cap, 0), acoes_sec: !!A.sec, cap_fonte: A.capOk || !(n > 0 && u) ? 'TradingView' : us ? 'cotação × ações da SEC' : 'cotação × ações da CVM', lpa, vpa, ebitda, dl, fcl, ebit: F.ebit } };
   }
 
