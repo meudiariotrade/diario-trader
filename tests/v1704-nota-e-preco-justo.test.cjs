@@ -64,3 +64,9 @@ test('terceira fonte atrasada não vota, e duas fontes que concordam entram marc
   const M = await import('../scripts/conferencia-geral.mjs'), tri = [{ pl: 3354.3 }, { pl: 3151.3 }, { pl: 3024.4 }, { pl: 2332.8 }]; assert.equal(M.atrasada({ tri }, 3023.6), true); assert.equal(M.atrasada({ tri }, 3350), false); assert.equal(M.atrasada({ tri }, 2900), false);
   const n = F.aplicarUS(X.linhas.AAPL, null, F.fichaUS('AAPL', { ...X.contas.AAPL, cf: { lucc: 'sozinho' } }), { hoje: '2026-12-23' }); assert.equal(n.pl, X.linhas.AAPL.pl); assert.ok(n.fiscal.sec.includes('pl')); assert.ok(!n.fiscal.sec.includes('pvp'));
 });
+test('EUA: PEG do app usa o lucro de 4 exercícios da SEC', () => {
+  const ap = (luc) => F.aplicarUS(X.linhas.AAPL, null, F.fichaUS('AAPL', { ...X.contas.AAPL, anos: Object.fromEntries(luc.map((l, i) => [2023 + i, { rec: 1e11, luc: l, fco: 1, capex: 0 }])) }), { hoje: '2026-12-23' });
+  const n = ap([100, 110, 121, 133.1]); assert.ok(Math.abs(n.peg_ratio - n.pl / 10) < 0.02); assert.ok(!(n.fiscal.sec || []).includes('peg_ratio'));
+  for (const [l, re] of [[[100, 90, 95, 99], /não cresceu/], [[100, -5, 90, 130], /Prejuízo/], [[10, 40, 90, 130], /50%/]]) { const q = ap(l); assert.equal(q.peg_ratio, null); assert.match(q.fiscal.mot.peg_ratio, re); }
+  assert.equal(ap([100, 110]).peg_ratio, X.linhas.AAPL.peg_ratio, 'sem 4 exercícios fica o da coleta');
+});

@@ -239,12 +239,18 @@
   /** v1702: a ficha serve? Precisa ser tão nova quanto o último balanço que a coleta conhece. */
   const fichaServe = (F, row) => !!(F?.ate && F.mk === 'US' && !(row?.data_competencia_balanco && (Date.parse(row.data_competencia_balanco) - Date.parse(F.ate)) / DIA > 20));
   /** Ação dos EUA. Com a ficha da SEC, os indicadores saem dela, em 12 meses; o que a SEC não traz vem da coleta, marcado (sec). */
+  /* v1704: PEG do app = P/L ÷ crescimento médio do lucro nos 3 últimos exercícios da SEC, a mesma conta do Brasil. Sem 4 exercícios, null (vale o da coleta). */
+  function pegProprio(F, pl) {
+    const A = (F.anos || []).filter((x) => num(x.luc) != null), z = A.at(-1), a = z && A.find((x) => x.a === z.a - 3); if (!a || pl?.st !== 'ok' || pl.sec) return null;
+    if (A.some((x) => x.a >= a.a && x.luc <= 0)) return { v: null, st: 'na', motivo: 'Prejuízo em algum dos 4 últimos exercícios' }; const g = ((z.luc / a.luc) ** (1 / 3) - 1) * 100;
+    return g <= 0 ? { v: null, st: 'na', motivo: 'O lucro não cresceu em 3 anos' } : g > 50 ? { v: null, st: 'na', motivo: 'Lucro cresceu mais de 50% ao ano: ritmo que não se repete, o PEG enganaria' } : { v: r(pl.v / g), st: 'ok', motivo: '' };
+  }
   function provarUS(row, sec, F = null, preco = null, o = {}) {
     const L = provarColetaUS(row, sec), px = num(preco) ?? num(row?.preco_referencia); if (!fichaServe(F, row) || !(px > 0)) return L;
     const res = provar(F, px, tvUS(row), o), B = res.base, I = { ...res.I }, cl = B.fcl, st = I.fcf_yield;
     const der = (k, v, faltou) => { if (st.st !== 'ok') I[k] = { v: null, st: st.st, motivo: st.motivo, ...(st.prova ? { prova: st.prova } : {}) }; else I[k] = v == null ? { v: null, st: 'na', motivo: faltou } : { v: r(v), st: 'ok', motivo: '', ...(cl < 0 ? { desf: true } : {}) }; };
     der('fcf_margin', F.rec > 0 && I.margem_liquida.st === 'ok' ? cl / F.rec * 100 : null, 'Receita em conferência'); der('ev_fcf', cl > 0 && B.dl != null && B.cap > 0 && I.ev_ebitda.st !== 'conf' ? (B.cap + (F.plm || 0) + (F.pref || 0) + B.dl) / cl : null, cl <= 0 ? 'Caixa livre negativo em 12 meses' : 'Dívida em conferência');
-    I.peg_ratio = F.lucc <= 0 ? { v: null, st: 'na', motivo: 'Prejuízo em 12 meses' } : { ...L.I.peg_ratio, sec: true };
+    I.peg_ratio = F.lucc <= 0 ? { v: null, st: 'na', motivo: 'Prejuízo em 12 meses' } : pegProprio(F, I.pl) || { ...L.I.peg_ratio, sec: true };
     const CAP = ['pl', 'pvp', 'lpa', 'vpa', 'ev_ebitda', 'fcf_yield', 'ev_fcf', 'dividend_yield', 'payout', 'graham'];
     /* v1704: oficial sozinho contra duas fontes que concordam: mostra o número delas, marcado como fonte secundária. */
     for (const k of Object.keys(I)) { if (I[k].st === 'conf' && /^F5/.test(I[k].prova || '') && L.I[k]?.st === 'ok') I[k] = { ...L.I[k], sec: true }; else if (I[k].st === 'cob' && L.I[k]?.st === 'ok' && !(F.fin && I[k].st === 'na')) I[k] = { ...L.I[k], sec: true }; else if (B.acoes_sec && I[k].st === 'ok' && CAP.includes(k)) I[k] = { ...I[k], sec: true }; }
@@ -364,7 +370,7 @@
 
   /* ------------------------------------------------- PROVENIÊNCIA DE CADA INDICADOR (v1700) */
   /** Parcelas de cada indicador. cotação e valor de mercado são dado de mercado, não documento. */
-  const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'], fcf_margin: ['fco', 'capex', 'rec'], ev_fcf: ['cap', 'div', 'cx', 'fco', 'capex'] });
+  const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'], fcf_margin: ['fco', 'capex', 'rec'], ev_fcf: ['cap', 'div', 'cx', 'fco', 'capex'], peg_ratio: ['cotacao', 'lucc', 'acoes'] });
   const FALTA_RASTRO = Object.freeze({ acoes: 'nº de ações sem conta', cotacao: 'cotação de mercado', cap: 'valor de mercado do TradingView', prov: 'proventos da B3 sem protocolo', tri: 'trimestres anteriores sem documento guardado' });
   /** Um indicador aprovado: a parte contábil é oficial? Cada parcela tem documento e conta? */
   function rastro(a, k) {

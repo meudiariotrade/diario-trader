@@ -108,7 +108,7 @@ const ITENS=[
 {id:'f-peg',grupo:'valuation',nome:'PEG',
  oque:'P/L dividido pelo crescimento do lucro. Abaixo de 1, o preço cresce menos que o lucro.',
  formula:['PEG = P/L ÷ CAGR do lucro em 3 anos (em %)','CAGR 3 anos = (lucro do último ano ÷ lucro de 3 anos antes)^(1/3) − 1','Sai quem teve prejuízo em algum dos 4 anos ou está com dado desatualizado.'],
- dados:['Lucros: CVM DFP anual (arquivo analises-plus). EUA: PEG pronto do TradingView ou Finnhub.'],
+ dados:['Lucros: CVM DFP anual (arquivo analises-plus). EUA: lucro de 4 exercícios da SEC, a mesma conta; sem eles, PEG do TradingView, marcado como fonte secundária.'],
  exemplo:['P/L 12 e lucro de R$ 100 para R$ 133 em 3 anos: CAGR ≈ 10%.','PEG = 12 ÷ 10 = 1,2.'],
  telas:'Rankings, Radar (PEG abaixo de 1)',
  atencao:['A reserva calculada no aparelho só confere o primeiro e o último ano, sem olhar os anos do meio.']},
