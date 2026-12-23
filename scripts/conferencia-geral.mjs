@@ -35,7 +35,7 @@ export function peloTV(row, F0, us) {
   return { lucc: luc, rec, plc: cap > 0 && pvp ? cap / pvp : null, fco: cap > 0 && fy != null && F0.capex != null ? cap * fy / 100 + F0.capex : null, div: null };
 }
 export function conferirUma(F0, series, row, us) {
-  const tv = peloTV(row, F0, us), o = {}; for (const [k, tipos] of Object.entries(CAMPOS)) { if (F0.fin && (k === 'fco' || k === 'div')) continue; const of = k === 'lucc' && us && F0.lucc != null ? F0.lucc + (F0.desc || 0) : k === 'div' && us && F0.div != null ? F0.div + (F0.arro || 0) : num(F0[k]), y = noDia(series, tipos, F0.ate) ?? (k === 'rec' ? quatro(series, F0.ate) : null), v = k === 'div' && of === 0 && y > (F0.at || 0) * 0.02 ? 'sozinho' : votar(of, y, tv[k], k === 'div' ? 0.15 : 0.05); if (v) o[k] = v === 'igual' || v === 'sem' ? { v } : { v, of: Math.round(of / 1e5) / 10, y: Math.round(y / 1e5) / 10, tv: tv[k] == null ? null : Math.round(tv[k] / 1e5) / 10 }; }
+  const tv = peloTV(row, F0, us), o = {}; for (const [k, tipos] of Object.entries(CAMPOS)) { if (F0.fin && (k === 'fco' || k === 'div')) continue; const of = k === 'lucc' && us && F0.lucc != null ? F0.lucc + (F0.desc || 0) : k === 'div' && us && F0.div != null ? F0.div + (F0.arro || 0) : num(F0[k]), y = noDia(series, tipos, F0.ate) ?? (k === 'rec' ? quatro(series, F0.ate) : null), v = k === 'div' && of === 0 && y > (F0.at || 0) * 0.02 ? 'sozinho' : votar(of, y, tv[k], k === 'div' ? 0.15 : 0.05); const w = v === 'sozinho' && k === 'rec' && perto(of, y, 0.15) ? 'cada_um' : v; if (w) o[k] = w === 'igual' || w === 'sem' ? { v: w } : { v: w, of: Math.round(of / 1e5) / 10, y: Math.round(y / 1e5) / 10, tv: tv[k] == null ? null : Math.round(tv[k] / 1e5) / 10 }; }
   return o;
 }
 async function baixar(sym, moeda) {
@@ -53,10 +53,13 @@ async function main() {
   const n = Object.keys(out.br).length + Object.keys(out.us).length; console.log('conferidas', n, 'de', alvo.length, 'sem resposta', falhas);
   for (const [k, q] of Object.entries(conta)) console.log(k, JSON.stringify(q));
   for (const m of ['br', 'us']) for (const [t, c] of Object.entries(out[m])) for (const [k, x] of Object.entries(c)) if (x?.v === 'sozinho' || x?.v === 'cada_um') console.log(x.v, m, t, c.ate, k, 'oficial', x.of, 'yahoo', x.y, 'tv', x.tv);
+  /* Classes da mesma empresa têm o mesmo balanço: basta uma confirmar (o valor de mercado por classe engana a segunda fonte). */
+  const porCia = new Map(); for (const [t, c] of Object.entries(out.br)) { const z = br[t].cnpj; if (z) porCia.set(z, [...(porCia.get(z) || []), c]); }
+  for (const l of porCia.values()) for (const k of Object.keys(CAMPOS)) if (l.some((c) => c[k]?.v === 'igual' || c[k]?.v === 'confirma')) for (const c of l) if (c[k]?.v === 'sozinho') c[k].v = 'confirma';
   /* O voto viaja com a ficha: o Fiscal tira de cena o que ficou sozinho. */
   const voto = (c) => Object.fromEntries(Object.entries(c).filter(([k, x]) => x?.v && x.v !== 'sem').map(([k, x]) => [k, x.v]));
   if (n < alvo.length * 0.5) { console.warn('AVISO: terceira fonte respondeu pouco; arquivo anterior mantido.'); return; }
-  const fd = ler('fiscal-dados.json'), sj = ler('sec-12m.json'); for (const [t, c] of Object.entries(out.br)) if (fd.br[t]) fd.br[t].cf = voto(c); for (const [t, c] of Object.entries(out.us)) if (sj.empresas[t]) sj.empresas[t].cf = voto(c);
+  const fd = ler('fiscal-dados.json'), sj = ler('sec-12m.json'); for (const [t, c] of Object.entries(out.br)) if (fd.br[t]) fd.br[t].cf = voto(c); for (const [t, c] of Object.entries(out.us)) { const x = sj.empresas[t]; if (!x) continue; /* a empresa marca duas receitas (com e sem o que vende para si mesma): vale a que a terceira fonte confirma, e as duas são oficiais */ const q = c.rec?.y != null && (c.rec.v === 'sozinho' || c.rec.v === 'cada_um') && (x.alt || []).find(([v]) => perto(v / 1e6, c.rec.y, 0.03)); if (q) { x.rec = q[0]; x.ct = { ...x.ct, rec: q[1] }; x.tri = (x.tri || []).map((z) => ({ ...z, rec: null })); c.rec = { v: 'igual', troca: 1 }; } x.cf = voto(c); }
   fs.writeFileSync(path.join(RAIZ, 'dados-publicos', 'fiscal-dados.json'), JSON.stringify(fd) + '\n'); fs.writeFileSync(path.join(RAIZ, 'dados-publicos', 'sec-12m.json'), JSON.stringify(sj) + '\n');
   fs.writeFileSync(path.join(RAIZ, 'dados-publicos', 'conferencia-geral.json'), JSON.stringify({ versao: 1703, gerado_em: new Date().toISOString(), terceira: 'Yahoo Finance (balanços)', resumo: conta, ...out }) + '\n');
 }
