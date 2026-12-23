@@ -53,7 +53,7 @@ test('v1637 Biblioteca: os exemplos batem com o motor do app', () => {
   assert.equal(r2(pjFn.justo), 30.48);
   assert.equal(pjFn.keNominalPct, 17.25);
   const semMacro = SI.precoJustoAcao({ ticker: 'XPTO3', setor: 'Bens Industriais', preco: 30, pl: 8, pvp: 1.2, dividend_yield: 8, roe: 15 }, () => null);
-  assert.equal(semMacro.keNominalPct, 17.75, 'sem dados de macro, segue a reserva');
+  assert.equal(semMacro.keNominalPct, null, 'v1699: sem a taxa oficial não há Ke inventado'); assert.equal(semMacro.justo, null);
   // Score quant do exemplo.
   const row = { ticker: 'XPTO3', setor: 'Bens Industriais', roe: 18, roic: 14, pl: 8, ev_ebitda: 6, fcf_yield: 8, dividend_yield: 7, payout_implicito: 50, momentum_12_1: 10 };
   assert.equal(Math.round(SI.diagnostics('BR', row).modelScore * 10) / 10, 67.5);

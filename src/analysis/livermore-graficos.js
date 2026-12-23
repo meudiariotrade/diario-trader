@@ -418,7 +418,7 @@
    const r=fib.retracement;
    const jump=detectUnadjustedJump(candles);
    const jumpWarn=jump?` Alerta de série: salto de ${fmt(jump.pct,1)}% em ${jump.date} sem volume proporcional — confirmar se houve desdobramento/evento corporativo não ajustado antes de operar os níveis.`:'';
-   const vencida=r?validarAncoras(candles,r,'retracement').motivos.find(q=>/já passou de B/.test(q)):null;
+   const vencida=pernaVencida(candles,r);
    if(vencida)return `Retração de ${ticker} sem níveis válidos agora: ${vencida}. Os níveis voltam quando o novo extremo for confirmado.${jumpWarn}`;
    if(!r)return `Ainda não há perna macro confirmada nos pavios fechados de ${ticker} para ancorar retração de Fibonacci sem distorção. Sem amplitude dominante validada, evita-se forçar níveis artificiais; o próximo passo é aguardar pivôs A e B confirmados para mapear defesa e polaridade nos dois sentidos.${jumpWarn}`;
    const def=r.defenseZone||[];
@@ -482,9 +482,13 @@
   if(A&&B&&(alta?B.price<=A.price:B.price>=A.price))m.push('direção A→B incoerente');
   if(A&&B){const len=Math.abs(B.price-A.price),d=alta?1:-1;
    for(const l of obj.levels||[]){const esp=tipo==='retracement'?B.price-d*len*l.ratio:(C?C.price+d*len*l.ratio:null);if(esp!=null&&Math.abs(Math.max(.01,esp)-l.price)>tol(esp)*10)m.push('nível '+l.label+' fora da fórmula')}}
-  /* v1699: se o preço já passou de B depois da perna, a retração mede um pedaço que não é mais a perna inteira. */
-  if(tipo==='retracement'&&B)for(let i=B.index+1;i<candles.length;i++){const c=candles[i],v=alta?c.h:c.l;if(alta?v>B.price+tol(B.price):v<B.price-tol(B.price)){m.push('o preço já passou de B ('+fmt(B.price)+'): a perna continuou até '+fmt(v));break}}
   return {ok:!m.length,motivos:m};
+ }
+ /* v1699: se o preço já passou de B, a retração mede um pedaço que não é mais a perna inteira. Devolve a frase ou null. */
+ function pernaVencida(candles,r){
+  const B=r?.anchors?.B;if(!B)return null;const alta=r.direction==='alta',tol=Math.max(1e-6,Math.abs(B.price)*1e-4);
+  for(let i=B.index+1;i<candles.length;i++){const v=alta?candles[i].h:candles[i].l;if(alta?v>B.price+tol:v<B.price-tol)return 'o preço já passou de B ('+fmt(B.price)+') e a perna continuou até '+fmt(v)}
+  return null;
  }
  function renderChart(opts){
   const kind=opts.kind||'trend';
@@ -622,6 +626,7 @@
    }
   }else if(metaDef.kind==='retracement'){
    const vr=fib.retracement?validarAncoras(candles,fib.retracement,'retracement'):null;
+   {const q=vr?.ok?pernaVencida(candles,fib.retracement):null;if(q){vr.ok=false;vr.motivos=[q]}}
    const r=vr&&vr.ok?fib.retracement:null;
    if(vr&&!vr.ok)text('Retração não desenhada: '+vr.motivos.slice(0,2).join('; '),L+16,T+58,15,pal.fall);
    if(r){

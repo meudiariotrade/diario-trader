@@ -16,6 +16,7 @@ function ambiente() {
   ctx.CQ = { pf: {}, saved: { PETR4: { px: 45.80, d1: 0.1, tk: 'PETR4', em: '2026-12-18T20:55:00Z' } }, d: {} };
   ctx.fetch = async () => ({ ok: false });
   vm.createContext(ctx);
+  vm.runInContext(ler('src/shared/taxas-registro-v1699.js'), ctx);
   vm.runInContext(ler('src/shared/dados-unicos-v1652.js'), ctx);
   vm.runInContext(ler('src/shared/preco-unico.js'), ctx);
   ctx.DiarioPreco._memo['BR:PETR4'] = { px: 45.86, d1: 0.3, ant: 45.72, at: '2026-12-18T21:10:00Z', fonte: 'TradingView', lido: agora };

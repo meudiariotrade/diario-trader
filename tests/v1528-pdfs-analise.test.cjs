@@ -43,7 +43,7 @@ test('v1528: PDFs de análise são gerados no navegador com o kit, sem erros e c
  });
  assert.equal(out.kit,true);
  for(const k of ['hist','tecnico']){assert.match(out[k].head,/%PDF-/,k);assert.ok(out[k].pages>=1,k)}
- assert.equal(out.tecnico.pages,42,'capa + 10 fichas + 30 gráficos + metodologia (cada ficha em uma página)');
+ assert.equal(out.tecnico.pages,43,'capa + 10 fichas + 30 gráficos + metodologia + origem dos dados (cada ficha em uma página)');
  assert.deepEqual(erros,[]);
  await page.close();
 }));

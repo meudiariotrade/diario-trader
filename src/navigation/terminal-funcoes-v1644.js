@@ -402,7 +402,7 @@
   }
   const selic = (api) => selicInfo(api).v;
   function superficie(api, d) {
-    if (!d || !Array.isArray(d.series) || !(api.num(d.spot) > 0)) return null;
+    if (!d || !Array.isArray(d.series) || !(api.num(d.spot) > 0) || selic(api) == null) return null; // v1699: sem a Selic oficial, sem volatilidade implícita
     const S = api.num(d.spot), r = Math.log(1 + selic(api) / 100);
     const base = Date.parse((d.data || api.hojeIso()) + 'T17:00:00-03:00');
     const pts = [];
@@ -473,7 +473,7 @@
       return tela(api, {
         titulo: `HVT · Volatilidade · ${E(sym.disp)}`, badge: sup ? `à vista ${fmtN(sup.S, 2)} · opções de ${E(dCurta(api, sup.data))}` : E(sym.nome || ''),
         barras: menuAtivo(api, 'HVT'), corpo: rows.length ? corpo : vazio(api, cd ? 'Sem velas para calcular.' : 'Carregando as velas…'),
-        nota: `Histórica = desvio dos retornos diários (log) × √252. ${ehBR(api, tk) ? (opc ? `Implícita por Black-Scholes no último preço de cada opção (B3, COTAHIST), Selic de ${fmtN(selic(api), 2)}% como juro (${E(selicInfo(api).fonte)}${selicInfo(api).reserva ? '; confira a IV' : ''}); opção com pouco negócio pode ter preço velho.` : `${E(tk)} não tem opções líquidas na base da B3.`) : 'Implícita só para opções da B3; para SPX, SPY, QQQ e EWZ use o GEX.'}`,
+        nota: `Histórica = desvio dos retornos diários (log) × √252. ${ehBR(api, tk) ? (opc && selic(api) == null ? 'A Selic ainda não chegou do Banco Central: a volatilidade implícita não é calculada.' : opc ? `Implícita por Black-Scholes no último preço de cada opção (B3, COTAHIST), Selic de ${fmtN(selic(api), 2)}% como juro (${E(selicInfo(api).fonte)}${selicInfo(api).reserva ? '; confira a IV' : ''}); opção com pouco negócio pode ter preço velho.` : `${E(tk)} não tem opções líquidas na base da B3.`) : 'Implícita só para opções da B3; para SPX, SPY, QQQ e EWZ use o GEX.'}`,
         lateral
       });
     }
