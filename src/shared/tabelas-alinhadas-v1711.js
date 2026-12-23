@@ -28,7 +28,7 @@
     return t.__al1711 === sig ? null : { t, h, L, sig };
   }
   function medir(x) {
-    const C = [...x.L[0].cells].map((c) => w.getComputedStyle(c)); if (C.some((c) => c.display !== 'table-cell')) return null; // no celular algumas viram cartão
+    const C = [...x.L[0].cells].map((c) => w.getComputedStyle(c)); if (C.some((c) => c.display !== 'table-cell' && c.display !== 'none') || C.every((c) => c.display === 'none')) return null; // no celular algumas viram cartão
     return C.map((c, i) => ({ l: lado(x.L.map((r) => r.cells[i].textContent), c.textAlign), e: c.paddingLeft, d: c.paddingRight }));
   }
   function aplicar(x, m) {
