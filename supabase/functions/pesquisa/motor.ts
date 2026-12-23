@@ -39,7 +39,7 @@ export async function pesquisar(cmd:any,env:Env,fetcher=fetch,jwtUsuario='',perm
    const r=await fetcher(url+'/functions/v1/macro',{method:'POST',headers,body:JSON.stringify({modo:'agenda',semana:0}),signal:AbortSignal.timeout(15000)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error('agenda HTTP '+r.status+(j.error?' — '+j.error:''));eventos=(j.eventos||[]).filter((e:any)=>{if(!e||e.rotina||/auction|leil[aã]o/i.test(String(e.t||''))||!['BR','US','CN','EU'].includes(e.p)||!(e.imp===1||(e.imp===0&&e.p==='BR')))return false;const d=new Date(e.em).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});return d>=seg&&d<=dom}).slice(0,60);fontes.push({titulo:'Agenda econômica do app (TradingView)',url:'https://br.tradingview.com/economic-calendar/'})}}catch(e){falhas.push('Agenda: '+String((e as Error).message).slice(0,160))}
   dados.agenda={de:seg,ate:dom,eventos,vencimentos:vencimentos(seg,dom)};fontes.push({titulo:'B3 · calendário de vencimentos',url:'https://www.b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/calendario-de-negociacao/vencimentos/'});
  }
- return {versao:1696,texto:'',metadados:{},metricas:[],dados,falhas,fontes:fontes.map((f,i)=>({id:i+1,...f})),consultas:[],consultado_em:em};
+ return {versao:1697,texto:'',metadados:{},metricas:[],dados,falhas,fontes:fontes.map((f,i)=>({id:i+1,...f})),consultas:[],consultado_em:em};
 }
 
 let DOLAR:{t:number,v:number[][]}|null=null;
@@ -107,7 +107,7 @@ function agendaMd(a:any){const DS=['dom','seg','ter','qua','qui','sex','sáb'],d
 function dadosMd(cmd:any,p:any,c:any){
  const calc=Object.fromEntries((c?.tecnico||[]).map((x:any)=>[x.ticker,x])),fs=(cmd.tickers||[]).map((t:string)=>p.dados?.[t]).filter(Boolean);
  let md='';
- if(cmd.modo==='COMPARE')md=compareMd(fs,calc)+'\n\n'+fs.map((f:any)=>ativoMd('ANALISE',f,calc[f.ticker])).join('\n\n');
+ if(cmd.modo==='COMPARE')md=compareMd(fs,calc,cmd.foto?._macro||null)+'\n\n'+fs.map((f:any)=>ativoMd('ANALISE',f,calc[f.ticker])).join('\n\n');
  else if(cmd.modo==='CARTEIRA')md=carteiraMd(fs,calc)+'\n\n'+fs.map((f:any)=>ativoMd('TECNICO',f,calc[f.ticker])).join('\n\n');
  else if(cmd.modo==='AGENDA')md=agendaMd(p.dados.agenda);
  else md=fs.map((f:any)=>ativoMd(cmd.modo,f,calc[f.ticker])).join('\n\n');
