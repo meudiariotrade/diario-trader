@@ -763,27 +763,28 @@ function memoriaCaixaPdf(L,rows){
  const contas=k=>{const l=[...new Set(M.map(([,c])=>c?.ct?.[k]).filter(Boolean))];return l.length===1?' (conta '+l[0]+')':''};
  const linhas=[
   ['Caixa das operações, 12 meses'+contas('fco'),c=>reais(c.fco),1],['   ano fechado + acumulado atual − mesmo período anterior, R$ bi',c=>pc(c,'fco'),0,1],
-  ['− Investimento em imobilizado e intangível'+contas('capex'),c=>reais(c.capex),1],['   ano fechado + acumulado atual − mesmo período anterior, R$ bi',c=>pc(c,'capex'),0,1],
+  ['− Investimento em imobilizado e intangível'+contas('capex'),c=>reais(c.capex),1],['   ano fechado + acumulado atual − mesmo período anterior, R$ bi',c=>pc(c,'capex'),0,1],['   contas do investimento no último balanço',c=>c.ct.capex||'',0,1],
   ['= Caixa livre',c=>reais(c.fcl),2],
-  ['÷ Valor de mercado na coleta dos Rankings',c=>reais(c.cap),1],
+  ['÷ Valor de mercado na coleta dos Rankings',c=>reais(c.cap),1],['   fonte e cotação da coleta',(c,r)=>[r.fiscal?.cap_fonte,r.fiscal?.cap_preco>0?'R$ '+num(r.fiscal.cap_preco,2):''].filter(Boolean).join(' · '),0,1],
   ['= FCF Yield',c=>c.yield==null?'N/D':num(c.yield,1)+'%',2],
   ['− Juros pagos, no financiamento'+contas('jurf'),c=>c.jurosJuntos?'junto do principal':c.juros==null?'não separado':c.juros===0&&c.jurosNasOperacoes?'já nas operações':reais(c.juros),1],
   ['− Arrendamentos pagos'+contas('arr'),c=>c.arr==null?'sem linha própria':reais(c.arr),1],
-  ['= Sobra depois das obrigações',c=>reais(c.sobra),2],
+  ['   contas de juros e de arrendamentos',c=>[c.ct.jurf||c.ct.jurop,c.ct.arr].filter(Boolean).join(' e '),0,1],
+  ['= Sobra antes de amortizar a dívida',c=>reais(c.sobra),2],
   ['Dividendos e recompras pagos no período',c=>c.pago==null?'sem linha própria':reais(c.pago),1],
   ['Fora do caixa livre: compra / venda de empresas e ativos',c=>(c.aq==null?'—':reais(c.aq))+' / '+(c.vd==null?'—':reais(c.vd)),1]];
  L.rectangle(L.M,L.y,L.CW,16,L.C.ink);L.write('CVM, 12 meses até '+[...new Set(M.map(([r,c])=>c&&date(c.ate)).filter(Boolean))].join(' e '),L.M+7,L.y+4,{size:7.2,color:L.C.white});
  M.forEach(([r],i)=>L.write(String(r.ticker),cx[i],L.y+4,{font:'bold',size:7.4,color:L.C.gold,right:true}));L.y+=16;
  for(const [t,f,peso,fina] of linhas){const h=fina?10:13;if(peso===2)L.rectangle(L.M,L.y,L.CW,h,L.C.panel);
   L.write(t,L.M+7,L.y+(fina?1:3),{font:peso===2?'bold':'sans',size:fina?6.6:7.6,color:fina?L.C.muted:L.C.ink});
-  M.forEach(([,c],i)=>L.write(c?f(c):'N/D',cx[i],L.y+(fina?1:3),{font:peso===2?'bold':'sans',size:fina?6.6:7.6,color:fina?L.C.muted:L.C.ink,right:true}));L.y+=h}
+  M.forEach(([r,c],i)=>L.write(c?f(c,r):'N/D',cx[i],L.y+(fina?1:3),{font:peso===2?'bold':'sans',size:fina?6.6:7.6,color:fina?L.C.muted:L.C.ink,right:true}));L.y+=h}
  L.y+=7;
  for(const [r,c] of M){if(!c)continue;
   const g='caixa livre positivo em '+c.positivos+' de '+c.exercicios+' anos fechados'+(c.recorrente===false?', sem prova de que se repete':c.recorrente?', recorrente':'');
   const dv=c.divida==='sem folga'?'sem folga: a sobra é negativa':c.divida==='com folga'?'dívida líquida de '+reais(c.dl)+', '+num(c.anosParaPagar,1)+' anos de sobra':c.divida==='caixa líquido'?'caixa líquido':'sem dado para medir';
   const ds={'não demonstrada':'não demonstrada: dividendo sairia de dívida ou do caixa guardado','não comprovada':'não comprovada: sobra positiva sem histórico ou com prejuízo','acima do que sobrou':'pagou mais do que sobrou no período','coberta no período':'o que pagou coube na sobra do período','sem dado':'sem dado para medir'}[c.distrib];
   L.y=L.wrap(r.ticker+' · Geração: '+g+'. Desalavancagem: '+dv+'. Distribuição: '+ds+'.',L.M,L.y,L.CW,{size:7.8,leading:10.6,maxLines:2})+3}
- L.y=L.wrap('Caixa das operações inclui capital de giro e itens não recorrentes, que a CVM não separa em conta própria.',L.M,L.y,L.CW,{size:7,leading:9.5,color:L.C.muted,maxLines:1});
+ L.y=L.wrap('O caixa das operações inclui capital de giro e itens não recorrentes, que a CVM não separa. A sobra é antes de pagar o principal da dívida.',L.M,L.y,L.CW,{size:7,leading:9.5,color:L.C.muted,maxLines:1});
 }
  // Página informativa adicional com a mesma tipografia/paleta editorial existente.
  // Não desloca a capa nem as fichas fundamentais já publicadas.
@@ -823,7 +824,7 @@ function memoriaCaixaPdf(L,rows){
   }
   L.y+=12;
   for(const r of rows.slice(0,opts.comparativo?2:10)){const pj=pjDe(r);if(!pj.metodo&&!pj.motivoIndisponivel)continue;
-   L.y=L.wrap(String(r.ticker)+(pj.justo!=null?' · método do Justo: '+pj.metodo+'.':' · Justo N/D: '+(pj.motivoIndisponivel||pj.metodo)+'.'),L.M,L.y,L.CW,{size:8,leading:11,maxLines:2})+3}
+   L.y=L.wrap(String(r.ticker)+(pj.justo!=null?' · método do Justo: '+String(pj.metodo).replace(/(\d)\.(\d)/g,'$1,$2')+'.':' · Justo N/D: '+(pj.motivoIndisponivel||pj.metodo)+'.'),L.M,L.y,L.CW,{size:8,leading:11,maxLines:2})+3}
   L.y+=5;
   L.y=L.wrap('Margem = (preço justo − cotação) ÷ preço justo, feita com os centavos impressos. '+
    'A fórmula própria usa lucro projetado informado ou lucro TTM implícito (valor mercado / P/L). '+

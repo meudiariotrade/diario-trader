@@ -15,7 +15,7 @@ test('v1429: preço justo único = média dos métodos do perfil (mesmos número
   assert.equal(pj.bazin, dv.bazinDin);
   assert.equal(pj.gordon, dv.gordonDin);
   assert.equal(pj.justo, dv.justo);
-  assert.ok(Math.abs(pj.margem - ((pj.justo - 40) / pj.justo) * 100) < 1e-9);
+  { const j = Math.round(pj.justo * 100) / 100; assert.ok(Math.abs(pj.margem - ((j - 40) / j) * 100) < 1e-9); };
   assert.ok(Math.abs(pj.upside - (pj.justo / 40 - 1) * 100) < 1e-9);
 });
 

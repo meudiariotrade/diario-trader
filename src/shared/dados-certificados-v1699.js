@@ -279,7 +279,7 @@
   /* ------------------------------------------------- PROVENIÊNCIA DE CADA INDICADOR (v1700) */
   /** Parcelas de cada indicador. cotação e valor de mercado são dado de mercado, não documento. */
   const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'] });
-  const FALTA_RASTRO = Object.freeze({ acoes: 'ações sem conta do balanço', cotacao: 'cotação de mercado', cap: 'valor de mercado de fonte secundária', prov: 'lista de proventos da B3, sem protocolo', tri: 'trimestres anteriores sem documento guardado' });
+  const FALTA_RASTRO = Object.freeze({ acoes: 'nº de ações sem conta', cotacao: 'cotação de mercado', cap: 'valor de mercado do TradingView', prov: 'proventos da B3 sem protocolo', tri: 'trimestres anteriores sem documento guardado' });
   /** Um indicador aprovado: a parte contábil é oficial? Cada parcela tem documento e conta? */
   function rastro(a, k) {
     const x = a?.indicadores?.[k], F = a?.entrada?.ficha; if (!x || x.st !== 'ok') return null;

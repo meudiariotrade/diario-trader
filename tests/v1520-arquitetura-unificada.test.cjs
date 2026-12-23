@@ -188,7 +188,7 @@ test('v1520: Conselho Debate injeta Regime Macro, Confluência, anti-ancoragem e
 test('v1520: analises-plus separa upside de margemSeguranca e exibe cardConfluenciaMacroV1520 na Visão geral', () => {
   const src = read('src/analysis/analises-plus.js');
   assert.match(src, /const upside=r\.justo&&r\.preco>0\?\(r\.justo\/r\.preco-1\)\*100:null/);
-  assert.match(src, /const margemSeguranca=r\.justo>0&&r\.preco>0\?\(\(r\.justo-r\.preco\)\/r\.justo\)\*100:null/);
+  assert.match(src, /const margemSeguranca=SI\?\.calcMargemSeguranca\?\.\(r\.justo,r\.preco\)/);
   assert.match(src, /function cardConfluenciaMacroV1520\(r\)/);
   assert.match(src, /painelAmplya\(r\)\+cardRankingsAtivoV1519\(r,'br'\)\+cardConfluenciaMacroV1520\(r\)/);
 });
