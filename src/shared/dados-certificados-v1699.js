@@ -100,6 +100,11 @@
     }
     vota.sort((a, b) => b.oks - a.oks);
     const w = vota[0]; if (!w) return { n: null, fonte: null, ok: null, capOk: false };
+    /* v1701: as duas fontes da CVM concordarem entre si não basta quando valor de mercado e P/VP dizem outra coisa: há companhia em
+     * que a ON tem direito econômico menor que o da PN (Track & Field: P/L saía 54,9 e é perto de 9). A exceção é a ação de quem
+     * tem unit: ali a segunda fonte conta units no lugar de ações. */
+    const temUnit = !!UNITS[String(F.tk || '').slice(0, 4) + '11'];
+    if (!temUnit && peloCap && pelaVpa && !perto(w.v, peloCap, 0.3) && !perto(w.v, pelaVpa, 0.3)) return { n: w.v, fonte: w.fonte, ok: false, capOk: false };
     return { n: w.v, fonte: w.fonte, ok: w.oks > 0 ? true : (peloCap || pelaVpa ? false : null), capOk: u === 1 && perto(w.v, peloCap, 0.3) };
   }
   function mediaPeriodo(F, hoje) { return F.ate ? (Date.parse(hoje) - Date.parse(F.ate)) / DIA : null; }
@@ -378,7 +383,7 @@
       ['Código da foto', foto.id], ['Gerado em', hora(foto.em)],
       ['Previstos', pv.previstos + ' indicadores = ' + pv.aprovados + ' aprovados + ' + pv.retirados + ' retirados + ' + pv.naoSeAplica + ' não se aplicam + ' + pv.semDado + ' sem dado'],
       ['Aprovados', pv.aprovados + ' com a conta refeita = ' + pv.completos + ' (A) + ' + pv.soOficiais + ' (B) + ' + pv.secundarios + ' (C). Cada um está em um nível só'],
-      ['A · Completo', pv.completos + ': documento e conta da CVM em cada parcela'],
+      ['A · Completo', pv.completos + ': documento e conta oficial em cada parcela'],
       ['B · Oficial', pv.soOficiais + ': parte contábil da CVM ou da B3, com alguma parcela sem protocolo (número de ações, proventos, trimestres antigos) ou com cotação de mercado'],
       ['C · Secundária', pv.secundarios + ': usam valor de mercado ou número de fonte secundária'],
       ['Somas', 'fonte oficial = A + B = ' + pv.oficiais + ' · rastro parcial = B + C = ' + pv.parciais + '. O nível B entra nas duas, por isso elas não se somam'],
