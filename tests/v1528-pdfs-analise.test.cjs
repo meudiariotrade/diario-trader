@@ -11,7 +11,7 @@ test('v1528: os quatro geradores usam DiarioPDFKit e mantêm o desenho antigo co
   assert.match(src,/K\.rodapes\(/,file+' deve numerar o rodapé pelo kit');
   assert.match(src,file.includes('pesquisa')?/K\.markdown\(/:/K\.tabela\(/,file+' deve usar tabelas reais');
  }
- assert.match(R('src/analysis/pesquisa-pdf.js'),/DIÁRIO DE TRADER'/,'fallback antigo preservado');
+ assert.match(R('src/analysis/pesquisa-pdf.js'),/DIÁRIO DE TRADER \/ PESQUISA'/,'fallback antigo preservado');
  assert.match(R('src/analysis/tecnico-pdf.js'),/function newPage/,'fallback antigo preservado');
  assert.match(R('src/analysis/historico-pdf.js'),/const nova=\(\)=>/,'fallback antigo preservado');
 });

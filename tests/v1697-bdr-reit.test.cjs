@@ -16,7 +16,7 @@ function resposta(url, opts, n, { quebrada } = {}) {
   const br = url.includes('/brazil/');
   const data = Array.from({ length: quebrada && !br ? 3 : n }, (_, i) => {
     const tk = br ? 'A' + String(i).padStart(3, '0') + '34' : 'R' + i;
-    const v = { name: tk, description: 'Nome ' + i, close: 40, average_volume_30d_calc: 100000, change: 1, market_cap_basic: 2e9, price_book_fq: 1.5, dividends_yield_current: 4, 'Perf.Y': 8, price_earnings_ttm: 12, return_on_equity: 14, fundamental_currency_code: 'USD', cash_f_operating_activities_ttm: 2e8, debt_to_equity: 0.8, type: 'fund', typespecs: ['reit'] };
+    const v = { name: tk, description: (br ? 'Recibo ' : 'Nome ') + i, close: 40, average_volume_30d_calc: 100000, change: 1, market_cap_basic: 2e9, price_book_fq: 1.5, dividends_yield_current: 4, 'Perf.Y': 8, price_earnings_ttm: 12, return_on_equity: 14, fundamental_currency_code: 'USD', cash_f_operating_activities_ttm: 2e8, debt_to_equity: 0.8, type: 'fund', typespecs: ['reit'] };
     return { s: 'X:' + tk, d: cols.map((c) => v[c]) };
   });
   return { ok: true, status: 200, json: async () => ({ totalCount: data.length, data }) };
