@@ -378,7 +378,7 @@
       ['C · Secundária', pv.secundarios + ': usam valor de mercado ou número de fonte secundária'],
       ['Somas', 'fonte oficial = A + B = ' + pv.oficiais + ' · rastro parcial = B + C = ' + pv.parciais + '. O nível B entra nas duas, por isso elas não se somam'],
       ...A.map((a) => [a.tk, (a.preco > 0 ? 'cotação de ' + hora(a.preco_em || foto.em) : 'sem cotação') + ' · ' + (a.balanco ? 'balanço de ' + br(a.balanco) + (a.documento ? ' (' + a.documento + (a.entrada?.ficha?.doc ? ', documento ' + a.entrada.ficha.doc : '') + ')' : '') : 'sem balanço oficial') + ' · ' + a.moeda]),
-      ['Resultado', 'soma de 12 meses; saldos do último balanço'], ['Fontes', [A.some((a) => a.mk === 'BR') ? 'CVM (balanços e ações), B3 (proventos)' : '', A.some((a) => a.mk === 'US') ? 'SEC (balanço anual) e TradingView' : ''].filter(Boolean).join('; ')],
+      ['Resultado', 'soma de 12 meses; saldos do último balanço'], ['Fontes', [A.some((a) => a.mk === 'BR') ? 'CVM (balanços e ações), B3 (proventos), TradingView (cotação e valor de mercado)' : '', A.some((a) => a.mk === 'US') ? 'SEC (balanço anual) e TradingView' : ''].filter(Boolean).join('; ')],
       ...(taxas.length ? [['Taxas', tx + ' de ' + taxas.length + ' conferidas']] : []), ['Fórmulas', foto.formulas]];
     const excl = []; for (const a of A) { for (const [k, x] of Object.entries(a.indicadores)) if (x.st !== 'ok') excl.push({ tk: a.tk, k, nome: NOMES[k] || k, st: x.st, rotulo: ROTULO[x.st] || x.st, motivo: x.motivo }); }
     const avisos = []; for (const a of A) for (const p of a.provas) if (p.ok === false && !p.grave) avisos.push(a.tk + ' · ' + p.nome + ': ' + p.detalhe);

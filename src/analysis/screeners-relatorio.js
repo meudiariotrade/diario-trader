@@ -708,11 +708,11 @@ function individual(L,m,row,st,i,total,opts={}){
  {const y0=L.y;L.rectangle(L.M,y0,L.CW,58,L.C.panel);L.wrap(st.profile||st.interpretation,L.M+12,y0+11,L.CW-24,{size:9,leading:13,maxLines:3});L.y=y0+76}
  L.write('POR QUE A EMPRESA RECEBEU ESTA PONTUAÇÃO',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=24;
  st.parts.forEach(g=>{
-  L.bar(g.name+'  ('+g.weight+'% de peso)  ·  '+deMetricas(g)+(g.covered===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
+  L.bar(g.name+'  ('+g.weight+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
   const metrics=g.metrics.filter(x=>x.number!=null).map(x=>x.label+': '+num(x.number,1)+(x.unit==='%'?'%':x.unit==='x'?'x':''));
   if(!metrics.length){L.write('Não há dados suficientes para este critério.',L.M+3,L.y,{size:8,color:L.C.red});L.y+=17}
   else{L.y=L.wrap(metrics.join('   •   '),L.M+3,L.y,L.CW-6,{size:8,color:L.C.muted,leading:11,maxLines:2})+12;
-   const f=foraDaMedia(row,g);if(f.length)L.y=L.wrap('Fora da média, sem virar zero: '+f.join('; ')+'. '+num(g.points/10,1)+' de '+num(g.weight/10,g.weight%10?1:0)+' é a nota das métricas válidas, não cobertura completa.',L.M+3,L.y-6,L.CW-6,{size:7.6,color:L.C.red,leading:10.5,maxLines:2})+10}
+   const f=foraDaMedia(row,g);if(f.length)L.y=L.wrap('Fora da média, sem virar zero: '+f.join('; ')+'.'+(g.points>=g.weight-.05?' '+num(g.points/10,1)+' de '+num(g.weight/10,g.weight%10?1:0)+' é a nota das métricas válidas, não cobertura completa.':''),L.M+3,L.y-6,L.CW-6,{size:7.6,color:L.C.red,leading:10.5,maxLines:2})+10}
  });
  L.y+=5;L.write('PONTOS POSITIVOS OBSERVADOS',L.M,L.y,{font:'bold',size:9,color:L.C.green});L.y+=16;
  for(const v of (st.positives.length?st.positives:['Dados insuficientes para sustentar uma tese positiva.']).slice(0,2)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.5,leading:12,maxLines:2})+4}
