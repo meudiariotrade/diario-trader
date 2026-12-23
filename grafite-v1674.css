@@ -142,6 +142,10 @@ html.gf1674 body #wf-demo-banner,html.gf1674 body #wf-demo-banner a{color:var(--
 html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.mtv-phero,.mtv-phome,.mtv-radar,.mtv-rchip){background:var(--gf-l2)!important;border-color:var(--gf-bd)!important;box-shadow:none!important}
 html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.a691-profit,.v811-ok em){color:var(--gf-ganho)!important}
 html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.v512-neg,.mtv-vivo){color:var(--gf-perda)!important}
+/* v1709, tema claro: cor de texto fixa do tema escuro, escrita dentro do HTML, vira a cor legível do tema. */
+html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.v-pos,[style^="color:#10b981" i],[style*=";color:#10b981" i]){color:var(--gf-ganho)!important;-webkit-text-fill-color:currentColor!important}
+html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is([style^="color:var(--gold" i],[style*=";color:var(--gold" i],[style^="color:#c9a66b" i],[style*=";color:#c9a66b" i]){color:var(--gf-amb-tx,#5C4314)!important;-webkit-text-fill-color:currentColor!important}
+html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is([style^="color:#aeb3bd" i],[style*=";color:#aeb3bd" i]){color:var(--gf-tx2)!important;-webkit-text-fill-color:currentColor!important}
 /* v1681: com uma ficha aberta o topo mostra só o ativo ("ResearchAAP" era o nome da aba colado no ticker). */
 html:root body #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.dt393-title[data-ficha-title]{font-size:0!important}
 html:root body #dt393-global-head .dt393-topbar .dt393-title[data-ficha-title]::after{color:var(--gf-tx,#e8e6e1)!important;-webkit-text-fill-color:currentColor}

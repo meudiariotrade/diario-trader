@@ -22,6 +22,17 @@
       .ext1329-tbl{width:100%;min-width:560px;border-collapse:collapse;table-layout:auto}
       .ext1329-tbl th,.ext1329-tbl td{position:static!important;white-space:nowrap;padding:8px 10px;vertical-align:middle}
       .ext1329-tbl th:first-child,.ext1329-tbl td:first-child{position:static!important;white-space:normal;min-width:165px;max-width:220px}
+      /* v1709: Cadeia Macro. Os degraus eram espremidos em 40 px por uma regra geral de botão; aqui a altura é do conteúdo. */
+      html:root body #app#app#app .cm-degraus{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 12px;overflow:visible}
+      html:root body #app#app#app .cm-degraus .cm-degrau{display:flex!important;flex-direction:column;align-items:flex-start!important;justify-content:flex-start!important;gap:6px;min-width:0;height:auto!important;min-height:92px!important;padding:12px!important;border-radius:12px!important;border:1px solid var(--gf-bd)!important;background:var(--gf-l2)!important;color:var(--gf-tx)!important;-webkit-text-fill-color:currentColor!important;text-align:left;white-space:normal;line-height:1.3!important;cursor:pointer}
+      html:root body #app#app#app .cm-degraus .cm-degrau[aria-pressed=true]{border:2px solid var(--gf-ac)!important;padding:11px!important}
+      .cm-degrau b{font-size:14px;line-height:1.3;overflow-wrap:anywhere}.cm-num{font-size:12px;color:var(--gf-mut)}.cm-degrau .cm-selo{margin-top:auto}
+      .cm-selo{--c:#5f6066;display:inline-block;font-size:12px;font-weight:700;line-height:1.3;padding:2px 8px;border-radius:999px;white-space:nowrap;color:var(--c)!important;-webkit-text-fill-color:currentColor!important;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 10%,transparent)}
+      .cm-folgado{--c:var(--gf-ganho,#34d399)}.cm-normal{--c:var(--gf-tx2)}.cm-aperto{--c:var(--gf-perda,#fb7185)}.cm-nd{--c:var(--gf-mut)}
+      .cm-metricas{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+      .cm-metrica{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--gf-bd);background:var(--gf-l2)}
+      .cm-metrica small{display:block;font-size:12px;color:var(--gf-mut);line-height:1.4}.cm-metrica b{display:block;font-size:16px;color:var(--gf-tx);font-variant-numeric:tabular-nums}
+      @media(max-width:900px){html:root body #app#app#app .cm-degraus{grid-template-columns:repeat(2,minmax(0,1fr))}}
       .ext1329-tbl td.num,.ext1329-tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
     `;
     d.head.appendChild(st);
@@ -41,6 +52,7 @@
   const temNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
   const nBr = (v, c = 1) => (temNum(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
   const sinal = (v, c = 2) => (temNum(v) ? (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + nBr(Math.abs(Number(v)), c) + '%' : '—');
+  const dataBr = (t) => String(t ?? '').replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, a, m, di) => `${di}/${m}/${a.slice(2)}`);
   const corV = (v) => (temNum(v) ? (Number(v) >= 0 ? 'g' : 'r') : 'mut');
 
   /** v1456: "11/12 às 03:20" a partir do geradoEm do Worker (horário de Brasília). */
@@ -1971,7 +1983,7 @@
         metrics: [
           { name: 'SOFR − IORB', val: temNum(sofr?.valor) ? `${sofr.valor > 0 ? '+' : ''}${nBr(sofr.valor, 0)} bps` : '—', sub: sofr?.anterior != null ? `Ant.: ${nBr(sofr.anterior, 0)} bps (${sofr.data || ''})` : (sofr?.data || ''), st: stSofr },
           { name: 'Curva EUA (10Y − 2Y)', val: temNum(y102?.valor) ? `${y102.valor > 0 ? '+' : ''}${nBr(y102.valor, 2)} p.p.` : '—', sub: y102?.data ? `Data: ${y102.data}` : '', st: st102 },
-          { name: 'JGB 10Y (Japão)', val: temNum(jgb?.valor) ? `${nBr(jgb.valor, 2)}%` : (temNum(vUs10.px) ? `${nBr(vUs10.px, 2)}% (US10Y)` : '—'), sub: jgb?.data ? `FRED · ${jgb.data}` : (vUs10.fonte || 'Atualiza via Action'), st: stJgb },
+          { name: 'JGB 10Y (Japão)', val: temNum(jgb?.valor) ? `${nBr(jgb.valor, 2)}%` : (temNum(vUs10.px) ? `${nBr(vUs10.px, 2)}% (US10Y)` : '—'), sub: jgb?.data ? `FRED · ${jgb.data}` : (vUs10.fonte || 'Ainda sem dado'), st: stJgb },
         ],
       },
       {
@@ -1994,7 +2006,7 @@
         source: 'FRED (BAMLH0A0HYM2 · DRTSCILM)',
         metrics: [
           { name: 'High Yield OAS', val: temNum(hy?.valor) ? `${nBr(hy.valor, 2)}%` : '—', sub: hy?.anterior != null ? `Ant.: ${nBr(hy.anterior, 2)}% (${hy.data || ''})` : (hy?.data || ''), st: stHy },
-          { name: 'SLOOS (DRTSCILM)', val: temNum(sloos?.valor) ? `${sloos.valor > 0 ? '+' : ''}${nBr(sloos.valor, 1)}%` : '—', sub: sloos?.data ? `FRED · ${sloos.data}` : 'Atualiza via Action', st: stSloos },
+          { name: 'SLOOS (DRTSCILM)', val: temNum(sloos?.valor) ? `${sloos.valor > 0 ? '+' : ''}${nBr(sloos.valor, 1)}%` : '—', sub: sloos?.data ? `FRED · ${sloos.data}` : 'Ainda sem dado', st: stSloos },
         ],
       },
       {
@@ -2063,28 +2075,20 @@
     const sel = cm.steps[selIdx];
     const sst = CM_ST[sel.status] || CM_ST.nd;
 
+    const selo = (k, t) => `<span class="cm-selo cm-${CM_ST[k] ? k : 'nd'}">${t}</span>`; // v1709: cor pelo tema, sem cor fixa
     const stepsHtml = cm.steps.map((s, idx) => {
       const st = CM_ST[s.status] || CM_ST.nd;
       const on = idx === selIdx;
-      return `<button type="button" data-cm-step="${idx}" style="text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid ${on ? 'var(--acc,#d97706)' : 'var(--bd,rgba(148,163,184,.25))'};background:${on ? 'rgba(217,119,6,.08)' : 'transparent'};cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0">
-        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;font-size:11px;opacity:.75">
-          <span>${s.num}/6</span>
-          <span style="width:9px;height:9px;border-radius:50%;background:${st.cor}"></span>
-        </div>
-        <b style="font-size:12.5px;line-height:1.25">${esc(s.title)}</b>
-        <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;align-self:flex-start;color:${st.cor};background:${st.bg};border:1px solid ${st.bd}">${st.lbl}</span>
+      return `<button type="button" class="cm-degrau" data-cm-step="${idx}" aria-pressed="${on}">
+        <span class="cm-num">${s.num}/6</span><b>${esc(s.title)}</b>${selo(s.status, st.lbl)}
       </button>`;
     }).join('');
 
     const metricsHtml = sel.metrics.map((m) => {
       const ms = CM_ST[m.st] || CM_ST.nd;
-      return `<div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.22));display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
-        <div style="min-width:0">
-          <small class="mut" style="display:block;font-size:11px">${esc(m.name)}</small>
-          <b style="font-size:14px;font-variant-numeric:tabular-nums">${esc(m.val)}</b>
-          ${m.sub ? `<small class="mut" style="display:block;font-size:10.5px;margin-top:2px">${esc(m.sub)}</small>` : ''}
-        </div>
-        <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap;color:${ms.cor};background:${ms.bg};border:1px solid ${ms.bd}">${ms.short}</span>
+      return `<div class="cm-metrica">
+        <div style="min-width:0"><small>${esc(m.name)}</small><b>${esc(m.val)}</b>${m.sub ? `<small>${esc(dataBr(m.sub))}</small>` : ''}</div>
+        ${selo(m.st, ms.short)}
       </div>`;
     }).join('');
 
@@ -2093,16 +2097,16 @@
       return `<tr>
         <td><b>${esc(nome)}</b></td>
         <td class="sm mut">${esc(perg)}</td>
-        <td><span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${fst.cor};background:${fst.bg};border:1px solid ${fst.bd}">${fst.lbl}</span></td>
+        <td>${selo(sk, fst.lbl)}</td>
         <td class="sm mut">${esc(sens)}</td>
       </tr>`;
     }).join('');
 
     return `
-      <section class="v4-card" style="padding:16px;margin-top:10px">
+      <section class="v4-card cm-raiz" data-noclaro style="padding:16px;margin-top:10px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px">
           <div style="min-width:0;flex:1 1 260px">
-            <span style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:${rs.cor};background:${rs.bg};border:1px solid ${rs.bd}">● ${esc(cm.regime)}</span>
+            ${selo(cm.regSt, '● ' + esc(cm.regime))}
             <h3 style="margin:6px 0 3px;font-size:16px">Cadeia de Transmissão Macro</h3>
             <p class="sm mut" style="margin:0">${esc(cm.headline)}</p>
             <small class="mut" style="display:block;margin-top:4px">Virada: <b>${esc(cm.flip)}</b>${cm.atualizadoEm ? ` · Base liquidez: ${esc(geradoTxt(cm.atualizadoEm) || String(cm.atualizadoEm).slice(0, 10))}` : ''}</small>
@@ -2114,17 +2118,17 @@
           </div>
         </div>
         ${ST.cmErro && !ST.cmDados ? `<p class="sm" style="color:#f43f5e">${esc(ST.cmErro)}</p>` : ''}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">${stepsHtml}</div>
-        <div style="border-top:1px solid var(--bd,rgba(148,163,184,.22));padding-top:12px">
+        <div class="cm-degraus" role="group" aria-label="Degraus da cadeia">${stepsHtml}</div>
+        <div style="border-top:1px solid var(--gf-bd);padding-top:12px">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
             <div>
               <b style="font-size:14px">Degrau ${sel.num}/6 · ${esc(sel.title)}</b>
-              <span style="margin-left:6px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;color:${sst.cor};background:${sst.bg};border:1px solid ${sst.bd}">${sst.lbl}</span>
+              ${selo(sel.status, sst.lbl)}
               <p class="sm mut" style="margin:2px 0 0">${esc(sel.desc)}</p>
             </div>
             <small class="mut">Conselho: <b>${esc(sel.conselho)}</b> · ${esc(sel.source)}</small>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px">${metricsHtml}</div>
+          <div class="cm-metricas">${metricsHtml}</div>
         </div>
       </section>
       <section class="v4-card" style="padding:16px;margin-top:10px">
