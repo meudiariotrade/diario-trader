@@ -71,7 +71,7 @@ test('nota: métricas válidas contra previstas, sem virar zero e sem mudar a co
 });
 
 test('nota: o máximo impresso de cada grupo é o peso da metodologia', async () => {
-  const { I, linhas, txt, acha } = await pdf(), W = I.weights.BR, esperado = W.map((g) => { const m = g.weight / 10; return br(m, Number.isInteger(m) ? 0 : 1); }), met = linhas[txt.indexOf(acha(/PESOS DO MODELO/))];
+  const { I, linhas, txt, acha } = await pdf(), W = [...I.weights.BR], esperado = W.map((g) => { const m = g.weight / 10; return br(m, Number.isInteger(m) ? 0 : 1); }), met = linhas[txt.indexOf(acha(/PESOS DO MODELO/))];
   assert.deepEqual(esperado, ['3', '3', '2,5', '1,5']); assert.equal(esperado.reduce((t, x) => t + n(x), 0), 10, 'os máximos somam 10');
   for (const t of ['01 / 02 PETR4', '02 / 02 BRAV3']) { const l = linhas[txt.findIndex((x) => x.includes(t))]; W.forEach((g, i) => { const k = l.findIndex((x) => x.startsWith(g.name + ' (' + g.weight + '% de peso)') || x.startsWith(g.name + '  (' + g.weight + '% de peso)')); assert.ok(k >= 0, t + ' ' + g.name); const [v, max] = l[k + 1].split(' / '); assert.equal(max, esperado[i], t + ' ' + g.name); assert.ok(n(v) <= n(max)); }); }
   for (const g of W) assert.equal(met[met.indexOf(g.name) + 1], br(g.weight, 1) + ' / 100', 'página da metodologia');
