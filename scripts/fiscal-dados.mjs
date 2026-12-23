@@ -40,7 +40,7 @@ export function ronda(rowsBR, rowsUS, f, agora = Date.now()) {
     taxas, resumo: { br: rowsBR.length, com_ficha: comFicha, us: rowsUS.length, indicadores: st, provas: prova, taxas: Taxas.resumo(taxas) }, sem_ficha: sem, falhas, br };
 }
 /* Só o que o app precisa: tira o que é nulo para o arquivo ficar leve. */
-const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v !== null && k !== 'fontes'));
+const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v !== null && k !== 'fontes' && k !== 'link'));
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const dir = process.env.SCREENERS_DIR || '/tmp/screeners', linhas = (m) => { const j = JSON.parse(fs.readFileSync(path.join(dir, m + '.json'), 'utf8')); return j.universe_rows || j.rows || []; };

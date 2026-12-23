@@ -765,7 +765,8 @@
   * EV/EBITDA de meio de ciclo (5,0x) pesando 65%. Preço justo = média dos métodos do perfil do setor. */
  // v1534: Definição única de Margem de Segurança (Graham: (Justo − Preço) ÷ Justo × 100) separada de Upside ((Justo − Preço) ÷ Preço × 100).
  function calcMargemSeguranca(justo,preco){
-  const j=finitePositive(justo),p=finitePositive(preco);
+  // v1700: conta feita com os centavos que aparecem na tela e no PDF, para qualquer um refazer (BRAV3 dava -682,3% com preço justo de 1,3988 e a tela mostrava 1,40).
+  const c=v=>{const x=finitePositive(v);return x===null?null:Math.round(x*100)/100||x},j=c(justo),p=c(preco);
   if(j===null||p===null)return null;
   return ((j-p)/j)*100;
  }
@@ -856,7 +857,7 @@
   const vpa=preco&&pvp>0?preco/pvp:finitePositive(row.vpa);
   const isBanco=typeof opts.isBanco==='boolean'?opts.isBanco:(financialSubtype(row)||/^bancos/.test(String(prof?.id||'')));
   const evEb=fin(row.ev_ebitda),dlEb=fin(row.div_liq_ebitda??row.divida_liquida_ebitda);
-  let justo=dv.justo,precoJustoPB=dv.precoJustoPB,justifiedPB=dv.justifiedPB,metodo=dv.metodoLabel,cicloEvEbitda=null,motivoIndisponivel=null;
+  let justo=dv.justo,precoJustoPB=dv.precoJustoPB,justifiedPB=dv.justifiedPB,metodo=dv.metodoLabel,cicloEvEbitda=null,cicloFora=null,motivoIndisponivel=null;
   if(isBanco){
    // Bancos/seguradoras nunca usam Graham industrial nem EV/EBITDA; só P/VP justificado + dividendos.
    if(justo==null&&dv.keNominalPct>4.5&&vpa>0&&roe!=null&&roe>4.5){
@@ -884,7 +885,7 @@
    const ebitdaDir=finitePositive(row.ebitda_brl),dlDir=fin(row.divida_liquida_brl);
    if(cap>0&&preco>0&&ebitdaDir>0&&dlDir!=null){
     const ac=cap/preco,eqCyc=ebitdaDir*multCiclo-dlDir,cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
-    if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0){cicloEvEbitda=cyc;}
+    if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0){cicloEvEbitda=cyc;}else if(cyc>0)cicloFora=cyc;
    }else if(cap>0&&preco>0&&evEb>0&&evEb<=25){
     const ac=cap/preco;
     const dlConsistente=dlEb==null||(evEb>dlEb+0.5);
@@ -894,7 +895,7 @@
      if(dlOk!==null){
       const eqCyc=(cap+dlOk)/evEb*multCiclo-dlOk;
       const cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
-      if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0)cicloEvEbitda=cyc;
+      if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0)cicloEvEbitda=cyc;else if(cyc>0)cicloFora=cyc;
      }
     }
    }
@@ -918,7 +919,7 @@
   const ok=x=>x!=null&&Number.isFinite(x)&&x>0?x:null;
   justo=ok(justo);
   /* v1699: com prejuízo em 12 meses, Graham não existe e sobra só o dividendo, que não mede a empresa (BRAV3 dava R$ 1,24). */
-  if(justo!=null&&!isBanco&&row.fiscal?.st?.pl==='na'&&!(cicloEvEbitda>0)){justo=null;metodo='N/D · Prejuízo em 12 meses';motivoIndisponivel='Prejuízo em 12 meses: lucro e dividendo não sustentam um preço justo'}
+  if(justo!=null&&!isBanco&&row.fiscal?.st?.pl==='na'&&!(cicloEvEbitda>0)){justo=null;metodo='N/D · Prejuízo em 12 meses';motivoIndisponivel='Prejuízo em 12 meses: Graham não existe e o dividendo sozinho (Bazin) não mede a empresa'+(cicloFora>0?'. O EV/EBITDA de ciclo daria R$ '+cicloFora.toFixed(2).replace('.',',')+(cicloFora>preco?', mais de 3 vezes':', menos de 20% de')+' a cotação, fora da faixa aceita':'')}
   if(justo!=null&&preco!=null){
    const uCheck=sanitizarIndicador('upside',calcUpside(justo,preco),row);
    if(!uCheck.ok&&uCheck.absurdo){

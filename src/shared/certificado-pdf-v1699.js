@@ -37,7 +37,7 @@
       K.destaque('O que isto garante', 'Preço e volume vêm da série indicada. Estudo técnico não usa balanço; por isso não há indicador de empresa para conferir aqui.');
     } else {
       const T = F.textoCertificado(foto);
-      K.pagina(T.titulo, 'Origem, data e conferência dos números deste relatório');
+      K.pagina(T.titulo, 'O que foi conferido na conta e até onde vai a origem de cada número');
       K.tabela(['Item', 'Conferência'], T.linhas, { larg: [1.1, 3] });
       const conf = T.excluidos.filter((x) => x.st !== 'na'), na = T.excluidos.filter((x) => x.st === 'na');
       if (conf.length) { K.secao('Fora do relatório e do veredito'); K.tabela(['Ativo', 'Indicador', 'Situação', 'Motivo'], conf.slice(0, 40).map((x) => [x.tk, x.nome, x.rotulo, x.motivo]), { size: 7.6, larg: [0.8, 1.5, 1.2, 3.6] }); }

@@ -105,7 +105,7 @@ test('Frente 1.4: margem de segurança tem definição única (Justo - Preço) /
   const pj = SI.precoJustoAcao(row, {});
   if (pj.justo) {
     assert.equal(pj.margem, pj.margemSeguranca);
-    assert.ok(Math.abs(pj.margemSeguranca - ((pj.justo - 40) / pj.justo) * 100) < 1e-9);
+    { const j = Math.round(pj.justo * 100) / 100; assert.ok(Math.abs(pj.margemSeguranca - ((j - 40) / j) * 100) < 1e-9); } // v1700: com os centavos impressos
     assert.ok(Math.abs(pj.upside - ((pj.justo - 40) / 40) * 100) < 1e-9);
   }
 });

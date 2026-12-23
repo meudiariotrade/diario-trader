@@ -44,11 +44,13 @@
       '<p class="ap-mut">' + (c.falta.length ? 'Sem base pública única para: ' + E(c.falta.join(', ')) + '. ' : '') + (c.nota ? E(c.nota) + ' ' : '') + 'Fonte: ' + E(fonte) + '. Conta feita no aparelho, sem IA. Não é recomendação.</p></section>';
   }
   /** Caso do ativo com os dados já carregados: { tk, id, c, fonte, falhou }. A aba Setor e o PDF do duelo usam esta mesma conta. */
+  /** v1700: resultado de 12 meses e saldos do último balanço (ficha do Fiscal), para não chamar de atual o que é do ano fechado. */
+  function doze(tk) { const f = w.DiarioDados?.fichaFiscal?.(tk); if (!f?.ate) return null; const mi = (v) => (Number.isFinite(v) ? v / 1e6 : null), eb = Number.isFinite(f.ebit) && Number.isFinite(f.da) ? f.ebit + f.da : null; return { ate: f.ate, luc: mi(f.lucc ?? f.luc), rec: mi(f.rec), ebitda: mi(eb), dl: Number.isFinite(f.div) && Number.isFinite(f.cx) ? mi(f.div - f.cx) : null }; }
   function montar(o) {
     const us = o.mercado === 'US', fii = o.classe === 'fii', k = us ? 'eua' : 'br', tk = String(o.ticker || '').toUpperCase(), D = fii ? { versao: 1 } : dados[k];
     const emp = fii ? null : us ? D?.tickers?.[tk] : D?.empresas?.[D?.tickers?.[tk]], id = emp?.g || M.setorDe({ ticker: tk, mercado: o.mercado, setor: o.setor, segmento: o.segmento, sic: o.sic, classe: o.classe });
     const moeda = emp?.moeda && emp.moeda !== 'USD' ? emp.moeda : us ? 'US$' : 'R$', mesma = !us || !emp?.moeda || emp.moeda === 'USD';
-    let c = null; try { c = M.caso(id, emp, { ...o, moeda, cap: mesma && o.cap > 0 ? o.cap / 1e6 : null, banco: { ...(o.banco || {}), ...(emp?.bacen || {}) } }); } catch (e) { console.warn('guia-setor', tk, e); }
+    let c = null; try { c = M.caso(id, emp, { ...o, tt: us || fii ? null : doze(tk), moeda, cap: mesma && o.cap > 0 ? o.cap / 1e6 : null, banco: { ...(o.banco || {}), ...(emp?.bacen || {}) } }); } catch (e) { console.warn('guia-setor', tk, e); }
     const fonte = fii ? 'informes da CVM e rendimentos da B3' : us ? 'SEC EDGAR (10-K ou 20-F)' : 'CVM (DFP)' + (emp?.bacen ? ', Bacen (IF.data)' : '') + (emp?.susep ? ', SUSEP' : '');
     return { tk, id, c, fonte, falhou: !!(dados[k + ':falha'] && !dados[k]) };
   }

@@ -2445,7 +2445,7 @@ d.addEventListener('click',async ev=>{const t=ev.target.closest?.('[data-gs-selo
    })):null;
    const indPdf=[
     ['Valor de Mercado',r.cap!=null?'R$ '+fmtBiPdf(r.cap):null],
-    ['Margem de Segurança',r.justo&&r.preco?(((r.justo-r.preco)/r.justo)*100).toFixed(1).replace('.',',')+'%':null],
+    ['Margem de Segurança',r.justo&&r.preco?w.DiarioScreenersInteligencia.calcMargemSeguranca(r.justo,r.preco).toFixed(1).replace('.',',')+'%':null],
     ['Preço Justo ('+(r.valDin?.metodoLabel||'Padrão')+')',r.justo!=null?brl(r.justo):null],
     ['P/L',r.pl>0?fmt(r.pl,1)+'x':null],
     ['P/VP',r.pvp!=null?fmt(r.pvp,2)+'x':null],
@@ -2797,7 +2797,7 @@ function avaliarAtivo(tk){
    const rg=SI?.sectorRiskAssessment?SI.sectorRiskAssessment(r,macro):(r.reguaDura||null);
    const prof=rg?.profile||r.setorPerfil||null;
    const mg=r.justo&&r.preco?(r.justo/r.preco-1)*100:null; // potencial: só para os pontos
-   const ms=r.justo>0&&r.preco>0?(r.justo-r.preco)/r.justo*100:null; // v1696: margem de segurança, a mesma conta do PDF
+   const ms=w.DiarioScreenersInteligencia?.calcMargemSeguranca?.(r.justo,r.preco)??null; // v1700: uma função só, na tela e no PDF
    const acima=ms!=null&&ms<0?(r.preco/r.justo-1)*100:null;
    // v1696: com prejuízo (ROE negativo) o P/L da coleta é de outro período e não vale.
    const pl=r.roe!=null&&r.roe<0?null:r.pl;
@@ -3023,7 +3023,7 @@ function temDadosBusca(){return !!(st.rows?.rows?.length)}
 function precoJustoAtivo(tk){const r=st.rows?.map?.get(String(tk||'').toUpperCase());if(!r)return null;
  const SI=w.DiarioScreenersInteligencia;
  const upside=r.justo&&r.preco>0?(r.justo/r.preco-1)*100:null;
- const margemSeguranca=r.justo>0&&r.preco>0?((r.justo-r.preco)/r.justo)*100:null;
+ const margemSeguranca=SI?.calcMargemSeguranca?.(r.justo,r.preco)??null;
  return {graham:r.graham,bazin:r.bazin,gordon:r.gordon,proprio:r.proprio,precoJustoPB:r.precoJustoPB,justo:r.justo,preco:r.preco,
   upside,margemSeguranca,margem:margemSeguranca,motivoIndisponivel:r.motivoIndisponivel||null,periodo:r.valDin?.periodo||SI?.periodoIndicador?.(r,'justo')||'12M (TTM)',metodo:r.valDin?.metodoLabel||null}}
 w.DiarioAnalisesPlus={ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,precosAgora,linhaUS,medianasSetor,carteiraSetores,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
