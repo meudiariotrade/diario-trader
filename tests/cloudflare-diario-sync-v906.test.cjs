@@ -64,7 +64,7 @@ test('v906: backup D1 só acessa documentos do usuário autenticado',async()=>{
      bind(...p){args=p;return this},
      async run(){if(sql.includes('INSERT OR IGNORE'))rows.set(args[1],{payload:args[2]});return {meta:{changes:1}}},
      async first(){return rows.get(args[1])||null},
-     async all(){return {results:[...rows.values()]}}
+     async all(){return {results:[...rows.values()].map(r=>{const p=JSON.parse(r.payload);return {user_id:p.user_id,dia:p.dia,criado:p.criado}})}}
    };
  }};
  const original=global.fetch;global.fetch=async()=>Response.json({id:uid});

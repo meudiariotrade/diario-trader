@@ -1710,7 +1710,9 @@ try {
           g = d.at(-1);
         ((!g || s - g.at >= p || g.reason !== t) &&
           d.push({ id: V(), at: s, reason: t, data: U(b) }),
-          (o._history = d.slice(-50)));
+          (o._history = d.slice(-50)),
+          /* v1714: a versão não repete as regras iguais às do registro. */
+          w.DiarioHistoricoLeve?.enxugar(o));
         const h = [
             ...new Set([...Object.keys(U(b)), ...Object.keys(U(o))]),
           ].filter((D) => W(b[D]) !== W(o[D])),
@@ -22695,6 +22697,8 @@ async function sync(force) {
           .catch(()=>{});
     SY_RECOVERY.saved();
     SY.msg = "Sincronizado às " + hm();
+    // v1714: tira a repetição das regras no histórico, só com a cópia de segurança de hoje na nuvem.
+    if (usandoD1 && !(S.mt > S.st) && !typing()) window.DiarioHistoricoLeve?.depoisDeSincronizar({ estado: () => S, token: SESS.at, dia: loc().slice(0, 10), salvar: () => save(), mesmaConta: () => SESS?.uid === owner && syncOwner() === owner });
     if ((count || redraw) && !typing()) render();
   } catch (erroOriginal) {
     // v1712: o banco antigo está fechado de propósito. Chegar nele quer dizer que a Cloudflare não respondeu: tentar de novo.
