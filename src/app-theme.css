@@ -3276,6 +3276,7 @@ html body #app .v811-pxe-row{display:grid;grid-template-columns:minmax(150px,1.2
 html body #app .v811-pxe-row>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
 html body #app .v811-pxe-row .num{font-variant-numeric:tabular-nums;text-align:right}
 html body #app .v811-pxe-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--gf-mut,#7E8494)}
+html body #app .v811-pxe-head>:is(:nth-child(2),:nth-child(3)){text-align:right}
 html body #app .v811-pxe-row em{display:block;font-style:normal;font-size:11px;margin-top:2px}
 html body #app .v811-ok em{color:var(--gf-ganho,#10B981)}
 html body #app .v811-desvio em{color:var(--gf-perda,#EF4444)}

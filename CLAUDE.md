@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1710)
+# CLAUDE.md — Diário de Trader (v1711)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -117,6 +117,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 
 ### 10.3 Espaço
 - Nada passa da largura da tela. No PC, coluna lateral vazia colapsa: nenhum vão maior que 200 px ao lado do conteúdo.
+- **Tabela (v1711):** título e coluna na mesma reta, por `src/shared/tabelas-alinhadas-v1711.js` (texto à esquerda, número como a célula). Não alinhe só o `th` no CSS da tela; `data-tab-off` tira uma tabela da regra. A auditoria lista em `## tabela`.
 - Cartões na mesma linha esticam por igual. Barras de botão têm `gap` e quebram linha.
 
 ### 10.4 Abas
