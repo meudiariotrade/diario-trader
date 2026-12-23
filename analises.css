@@ -973,6 +973,11 @@ html body #an-root .tech-table th button.tech1307-ord.on{color:var(--gf-amb-tx,#
  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 4px 14px rgba(0,0,0,.24)!important;
  gap:3px!important;
 }
+/* v1701: classe de ativos (Ações BR, EUA, FIIs…) cabe inteira, em 2 linhas de 3 no celular. Morava no módulo de BDRs e
+ * só valia depois de abrir aquela aba. */
+#ap-root .ap-seg.ap-seg-vis{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%;height:auto}
+#ap-root .ap-seg-vis button{min-height:40px;flex:1 0 auto}
+@media (max-width:640px){#ap-root .ap-seg.ap-seg-vis{width:100%}#ap-root .ap-seg-vis button{flex:1 1 30%;padding:0 4px}}
 #an-root .an830-seg button,
 #an-root .rtq-tabs button,
 #ap-root .ap-seg button,

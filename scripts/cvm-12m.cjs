@@ -105,7 +105,10 @@ function fluxos(texto, docs, arquivo, grupo, qual, saida) {
     if (s.ini !== s.p.ini) continue;
     (s.p.ct = s.p.ct || {})[s.k] = [...new Set(s.ls.map((a) => a.cd))].join('+');
     if (DESTINO.includes(s.k)) { const f = s.ls.filter((a) => !s.ls.some((b) => b !== a && b.cd.startsWith(a.cd + '.'))), t = f.reduce((x, a) => x + a.x, 0); s.p[s.k] = s.k === 'vd' || s.k === 'jurad' ? t : -t; s.p.ct[s.k] = [...new Set(f.map((a) => a.cd))].join('+'); continue; }
-    if (s.k === 'capex' || s.k === 'da') { const f = s.ls.filter((a) => !s.ls.some((b) => b !== a && b.cd.startsWith(a.cd + '.'))); s.p[s.k] = f.reduce((t, a) => t + Math.abs(a.x), 0); s.p.ct[s.k] = [...new Set(f.map((a) => a.cd))].join('+'); } else s.p[s.k] = s.ls[0].x;
+    if (s.k === 'capex' || s.k === 'da') { const f = s.ls.filter((a) => !s.ls.some((b) => b !== a && b.cd.startsWith(a.cd + '.'))); s.p[s.k] = f.reduce((t, a) => t + Math.abs(a.x), 0); s.p.ct[s.k] = [...new Set(f.map((a) => a.cd))].join('+'); } else {
+      // v1701: banco abre o lucro do controlador duas vezes (3.09.01 zerado e 3.11.01 preenchido): vale a linha com valor.
+      const u = /^luc[cm]$/.test(s.k) ? s.ls.filter((a) => a.x !== 0).at(-1) || s.ls[0] : s.ls[0]; s.p[s.k] = u.x; s.p.ct[s.k] = u.cd;
+    }
   }
 }
 /** O caixa das operações fecha com as próprias linhas? Só então dá para dizer que não há juro pago escondido nele.
@@ -136,7 +139,7 @@ function saldos(texto, docs, arquivo, grupo, saida) {
     else if (cd === '1.01.01' || cd === '1.01.02') { e.cx = (e.cx || 0) + x; anota('cx'); }
     else if ((cd === '2.01.04' || cd === '2.02.01') && /emprestimo/.test(ds)) { e.div = (e.div || 0) + x; anota('div'); }
     else if (/^2\.\d{2}$/.test(cd) && /^patrimonio liquido/.test(ds)) { e.pl = x; anota('pl'); }
-    else if (/^2\.\d{2}\.\d{2}$/.test(cd) && /^participacao dos acionistas nao controladores/.test(ds)) e.plm = x;
+    else if (/^2\.\d{2}\.\d{2}$/.test(cd) && /^(participacao dos acionistas nao controladores|patrimonio liquido atribuido aos nao controladores)/.test(ds)) e.plm = x;
     else continue;
     saida.set(c, e);
   }
@@ -147,11 +150,16 @@ const fecha = (x) => {
   if (!x) return x;
   for (const p of [x.atual, x.anterior]) {
     if (p.luc == null && p.luc2 != null) p.luc = p.luc2; delete p.luc2;
+    // Há quem publique a fatia dos não controladores com o sinal trocado: fecha do mesmo jeito.
+    if (p.lucc != null && p.lucm < 0 && p.luc != null && Math.abs(p.lucc - p.lucm - p.luc) <= Math.max(2000, Math.abs(p.luc) * 0.001)) p.lucm = -p.lucm;
     if (p.lucc != null && p.luc != null && Math.abs(p.lucc + (p.lucm || 0) - p.luc) > Math.max(2000, Math.abs(p.luc) * 0.01)) { p.semAbertura = [p.luc, p.lucc, p.lucm ?? null]; delete p.lucc; }
     delete p.lucm;
   }
   return x;
 };
+/** Demonstração entregue em branco (tudo zero): acontece no consolidado de quem não tem controlada. Não é resultado zero. */
+const vazio = (p) => !!p && !p.rec && !p.luc && !p.luc2 && !p.ebit;
+const emBranco = (x) => !x || vazio(x.atual) || vazio(x.anterior);
 const junta = (a, b) => { if (!a) return b; if (!b || b.g !== a.g) return a; if (b.fecha != null) a.fecha = b.fecha; for (const q of ['atual', 'anterior']) for (const k of [...FLUXOS, ...DESTINO]) if (a[q][k] == null && b[q][k] != null && a[q].ini === b[q].ini) { a[q][k] = b[q][k]; if (b[q].ct?.[k]) (a[q].ct = a[q].ct || {})[k] = b[q].ct[k]; } return a; };
 /** 12 meses de um campo. itr e dfp: {atual, anterior}. Devolve null quando os períodos não fecham 12 meses. */
 function dozeMeses(itr, dfp, k) {
@@ -183,8 +191,8 @@ async function main() {
       await le('DRE', (t) => fluxos(t, docs[tipo], arq, g, contaDre, dre));
       const fz = new Map(); for (const m of ['DFC_MI', 'DFC_MD']) await le(m, (t) => { fluxos(t, docs[tipo], arq, g, contaDfc, dfc); fechamentoFco(t, docs[tipo], arq, fz); });
       for (const [c, x] of dfc) x.fecha = fz.get(c) === true;
-      for (const [c, x] of dre) if (!fl[tipo].has(c)) fl[tipo].set(c, junta(fecha(x), dfc.get(c)));
-      await le('BPA', (t) => saldos(t, docs[tipo], arq, g, sd[tipo])); await le('BPP', (t) => saldos(t, docs[tipo], arq, g, sd[tipo]));
+      for (const [c, x] of dre) if (!fl[tipo].has(c + g)) fl[tipo].set(c + g, junta(fecha(x), dfc.get(c)));
+      const sg = new Map(); await le('BPA', (t) => saldos(t, docs[tipo], arq, g, sg)); await le('BPP', (t) => saldos(t, docs[tipo], arq, g, sg)); for (const [c, x] of sg) if (!sd[tipo].has(c + g)) sd[tipo].set(c + g, x);
     }
     console.log(arq, 'companhias:', fl[tipo].size);
   }
@@ -197,7 +205,10 @@ async function main() {
 
   const empresas = {};
   for (const c of new Set([...docs.ITR.keys(), ...docs.DFP.keys()])) {
-    const itr = fl.ITR.get(c), dfp = fl.DFP.get(c); if (!itr && !dfp) continue;
+    // Consolidado primeiro. Se ele veio em branco e o individual está completo, a companhia não tem controlada: vale o individual.
+    const par = (g) => [fl.ITR.get(c + g), fl.DFP.get(c + g)], cheio = ([a, b]) => (a || b) && !(a && emBranco(a)) && !(b && vazio(b.atual));
+    let [itr, dfp] = par('con'); if (!cheio([itr, dfp]) && cheio(par('ind'))) [itr, dfp] = par('ind');
+    if (!itr && !dfp) continue; if ((itr && emBranco(itr)) || (dfp && vazio(dfp.atual))) { advert.push('em branco: ' + c); continue; }
     if (itr && dfp && itr.g !== dfp.g) continue; // consolidado com individual não se mistura
     const di = docs.ITR.get(c), dd = docs.DFP.get(c), d = !di || (dd && dd.ref >= di.ref) ? dd : di; if (!d) continue;
     const e = { ate: d.ref, form: d.form, v: d.versao, em: d.receb || undefined, g: (itr || dfp).g };
@@ -214,13 +225,13 @@ async function main() {
     if ([itr, dfp].filter(Boolean).every((x) => x.fecha === true)) e.fz = 1;
     if (dd && d !== dd) { const x = Object.fromEntries(Object.entries(dfp?.atual?.ct || {}).filter(([k, v]) => e.ct?.[k] && e.ct[k] !== v)); e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined, ...(Object.keys(x).length ? { ct: x } : {}) }; }
     { const id = (x) => (/num(?:ero)?SequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
-    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
+    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c + e.g); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
     const vo = velho.get(c); if (vo && itr && vo.g === itr.g && vo.atual.ini === itr.anterior.ini && vo.atual.fim === itr.anterior.fim) {
       const rl = reapresentado(itr.anterior.luc, vo.atual.luc), rr = reapresentado(itr.anterior.rec, vo.atual.rec);
       if ((rl != null && Math.abs(rl) >= 2) || (rr != null && Math.abs(rr) >= 2)) e.reap = { luc: rl, rec: rr };
     }
     // Sem a abertura do lucro: só quem não tem sócio relevante nas controladas usa o lucro total.
-    if (e.lucc == null && e.luc != null && (e.g === 'ind' || Math.abs(e.plm || 0) <= Math.abs(e.pl || 0) * 0.01)) e.lucc = e.luc;
+    if (e.lucc == null && e.luc != null && (e.g === 'ind' || (e.plm != null && Math.abs(e.plm) <= Math.abs(e.pl || 0) * 0.01))) { e.lucc = e.luc; if (e.ct?.luc) e.ct.lucc = e.ct.luc; }
     if (e.luc != null || e.rec != null) empresas[c] = e;
   }
   const listados = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(DADOS, 'cvm-historico.json'), 'utf8')).tickers || {}));
@@ -228,10 +239,10 @@ async function main() {
   const resumo = { empresas: L.length, ...Object.fromEntries([...FLUXOS, ...DESTINO, 'doc', 'pl', 'plm', 'cx', 'div', 'reap'].map((k) => [k, n(k)])) };
   console.log(JSON.stringify(resumo), advert.join(' | '));
   if (process.env.CVM12M_DFC) for (const c of process.env.CVM12M_DFC.split(',')) console.log('DFC', c, JSON.stringify(empresas[c]), (linhasDfc.get(c) || []).join(' ; '));
-  if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.lucc == null && listados.has(c)) console.log('sem controlador', c, JSON.stringify([fl.ITR.get(c)?.atual, fl.ITR.get(c)?.anterior, fl.DFP.get(c)?.atual].map((x) => x && [x.luc, x.lucc ?? null, x.semAbertura || null])));
+  if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.lucc == null && listados.has(c)) console.log('sem controlador', c, JSON.stringify([fl.ITR.get(c + e.g)?.atual, fl.ITR.get(c + e.g)?.anterior, fl.DFP.get(c + e.g)?.atual].map((x) => x && [x.luc, x.lucc ?? null, x.semAbertura || null])));
   if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.capex == null && listados.has(c)) console.log('sem capex', c, [...new Set(semCapex.get(c) || [])].slice(0, 12).join(' ; '));
   if (resumo.luc < 300 || resumo.pl < 300) throw Error('Coleta incompleta: ' + JSON.stringify(resumo) + ' · ' + advert.slice(0, 6).join(' | '));
   fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };
+module.exports = { vazio, emBranco, fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };
