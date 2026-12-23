@@ -24,6 +24,7 @@
    /* v1697: os fundamentos dos Rankings vão junto; assim os dois PDFs saem da mesma base. */
    const b=av?.raw||us,n=v=>{const x=Number(v);return v!=null&&Number.isFinite(x)?x:null};if(b&&(av?.reguaDura||us)){const pb=n(b.preco_referencia),k=us&&pb>0?q.px/pb:1,mul=(v,f)=>n(v)==null?null:n(v)*f;
     o[t].fund={pl:mul(b.pl,k),pvp:mul(b.pvp,k),ev:n(b.ev_ebitda),roe:n(b.roe),roic:n(b.roic),ml:n(b.margem_liquida??b.net_margin),me:n(b.margem_ebitda??b.ebitda_margin),de:n(b.div_liq_ebitda??b.net_debt_ebitda),base:String(b.data_competencia_balanco||b.updated_at||'').slice(0,10),med:w.DiarioAnalisesPlus.medianasSetor?.(t)||null};
+    if(br)try{const FC=w.DiarioFichasCompletas;await FC?.carregar?.('br');/* v1697: proventos oficiais da B3 pela data com, 12 meses */const hj=new Date().toISOString().slice(0,10),de=new Date(Date.now()-365*864e5).toISOString().slice(0,10),L=(FC?.proventosBr?.(t)||[]).filter(p=>p.com>de&&p.com<=hj&&p.v>0);if(L.length&&Date.now()-Date.parse(FC.dados?.br?.gerado_em||0)<10*864e5)o[t].prov12=Math.round(L.reduce((s,p)=>s+p.v,0)*1e4)/1e4}catch(_){}
     if(us&&!o[t].setor)o[t].setor=String(us.setor||'').slice(0,40);if(us&&n(us.dividend_yield)!=null)o[t].dy=n(us.dividend_yield)/k}}
   try{const M=w.DiarioDados?.macro,v=k=>{const x=Number(M?.[k]?.()?.v);return Number.isFinite(x)?x:null};o._macro={selic:v('selic'),ipca12:v('ipca12'),fed:v('fed'),us10y:v('us10y')}}catch(_){}
   return Object.keys(o).some(k=>k!=='_macro')?o:null}

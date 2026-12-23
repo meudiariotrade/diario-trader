@@ -275,7 +275,7 @@ function fundamentosMd(f: any, v: any) {
     ['Cotação', `${din(f.preco, m)} · ${horaBR(f.hora)}${f.preco_fonte ? ' · ' + f.preco_fonte : ''}`], ['Valor de mercado', grande(f.valor_mercado, m)], ['Setor / indústria', f.setor_app || `${f.setor || 'n/d'} / ${f.industria || 'n/d'}`],
     ['P/L · P/VP · EV/EBITDA', `${fmt(f.pl)} · ${fmt(f.pvp)} · ${v?.financeiro ? 'não aplicável (financeira)' : fmt(f.ev_ebitda)}`], ['LPA · VPA', `${din(f.lpa, m)} · ${din(f.vpa, m)}`],
     ['ROE · margem líquida · margem EBITDA', `${pct(f.roe)} · ${pct(f.margem_liquida)} · ${v?.financeiro ? 'não aplicável' : pct(f.margem_ebitda)}`],
-    ['Dividend yield · payout', `${pct(f.dy)} · ${pct(f.payout)}`], ['Proventos últimos 12 meses (por ação)', din(f.dividendos_12m, m)],
+    ['Dividend yield · payout', `${pct(f.dy)} · ${pct(f.payout)}`], ['Proventos últimos 12 meses (por ação)', din(f.dividendos_12m, m) + (f.dividendos_12m_base ? ` · ${f.dividendos_12m_base}` : '')],
     ['Dívida total · caixa', `${grande(f.divida_total, m)} · ${grande(f.caixa, m)}`], ['FCO · FCL (12 meses)', `${grande(f.fco, m)} · ${grande(f.fcl, m)}`],
     ['Mínima · máxima 52 semanas', `${din(f.min52, m)} · ${din(f.max52, m)}`], ['Próximo resultado · data com', `${dm(f.proximo_resultado)} · ${dm(f.data_com)}`],
   ];

@@ -12,6 +12,7 @@ test('servidor: os fundamentos dos Rankings valem no relatório, com limites', a
   const g = D.aplicarFoto(F, q.PETR4);
   assert.deepEqual([g.preco, g.pl, g.ev_ebitda, g.div_liq_ebitda], [40.8, 3.73, 2.9, 1]); assert.ok(Math.abs(g.roic - .182) < 1e-9 && Math.abs(g.roe - .303) < 1e-9);
   assert.equal(g.base_fundamentos, 'Rankings do app · 30/09/2026');
+  const p = D.aplicarFoto({ ...F, payout: .33, dividendos_12m: 6 }, D.validarFoto({ PETR4: { px: 40.8, em: HOJE, dy: 8.8, prov12: 5.0944 } }, ['PETR4']).PETR4); assert.deepEqual([p.dividendos_12m, p.dividendos_12m_base], [5.0944, 'B3, pela data com'], 'a soma oficial da B3 manda');
   const ruim = D.validarFoto({ PETR4: { px: 40.8, em: HOJE, fund: { ...fund, pl: 1e9, roe: -4 } } }, ['PETR4']).PETR4; assert.equal(ruim.fund.pl, null); assert.equal(D.aplicarFoto(F, ruim).pl, null, 'prejuízo não tem P/L');
   assert.equal(D.validarFoto({ _macro: { selic: 13 } }, ['PETR4']), null, 'macro sozinho não é foto');
 });

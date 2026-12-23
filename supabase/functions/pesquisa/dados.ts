@@ -114,7 +114,7 @@ export function validarFoto(foto: any, tickers: string[], agora = Date.now()) {
     const q = foto[t], em = Date.parse(q?.em || ''), px = Number(q?.px);
     if (!(px > 0) || !Number.isFinite(em) || em > agora + 60000 || agora - em > 5 * 864e5) continue;
     const n = (v: any, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b ? v : null);
-    o[t] = { px, em: new Date(em).toISOString(), d1: n(q.d1, -60, 60), dy: n(q.dy, 0, 35), fonte: /^[\p{L}\d .·-]{1,20}$/u.test(String(q.fonte || '')) ? String(q.fonte) : 'app', ...(typeof q.fin === 'boolean' ? { fin: q.fin } : {}), ...(/^[\p{L}\d &/.,-]{2,40}$/u.test(String(q.setor || '')) ? { setor: String(q.setor) } : {}) };
+    o[t] = { px, em: new Date(em).toISOString(), d1: n(q.d1, -60, 60), dy: n(q.dy, 0, 35), prov12: n(q.prov12, 0.0001, px * 0.6), fonte: /^[\p{L}\d .·-]{1,20}$/u.test(String(q.fonte || '')) ? String(q.fonte) : 'app', ...(typeof q.fin === 'boolean' ? { fin: q.fin } : {}), ...(/^[\p{L}\d &/.,-]{2,40}$/u.test(String(q.setor || '')) ? { setor: String(q.setor) } : {}) };
     // v1697: fundamentos da base dos Rankings, em %, com limites; campo fora da faixa é ignorado.
     const F = q.fund && typeof q.fund === 'object' ? q.fund : null, M = F?.med && typeof F.med === 'object' ? F.med : null;
     if (F) o[t].fund = { pl: n(F.pl, 0.01, 1000), pvp: n(F.pvp, 0.01, 500), ev: n(F.ev, 0.01, 500), roe: n(F.roe, -500, 500), roic: n(F.roic, -500, 500), ml: n(F.ml, -1000, 1000), me: n(F.me, -1000, 1000), de: n(F.de, -200, 200), base: /^\d{4}-\d{2}-\d{2}$/.test(String(F.base || '')) ? F.base : null, med: M ? { n: n(M.n, 5, 5000), pl: n(M.pl, 0.01, 1000), ev: n(M.ev, 0.01, 500), roe: n(M.roe, -500, 500) } : null };
@@ -125,14 +125,14 @@ export function validarFoto(foto: any, tickers: string[], agora = Date.now()) {
 export function aplicarFoto(f: Ficha, q: any): Ficha {
   if (!f || !q || !(f.preco > 0) || Math.abs(q.px / f.preco - 1) > 0.2) return f;
   const k = q.px / f.preco, x = (v: any, m: number) => (typeof v === 'number' && Number.isFinite(v) ? v * m : v);
-  const dy = q.dy != null ? q.dy / 100 : x(f.dy, 1 / k), div = proventos12m(f.dividendos_12m || 0, dy, f.payout, f.lpa, q.px);
+  const dy = q.dy != null ? q.dy / 100 : x(f.dy, 1 / k), div = q.prov12 != null ? { dividendos_12m: q.prov12, dividendos_12m_base: 'B3, pela data com' } : proventos12m(f.dividendos_12m || 0, dy, f.payout, f.lpa, q.px);
   const F = q.fund, fu: any = {};
   if (F) { // v1697: mesma base nos dois PDFs; o que os Rankings não têm continua da fonte da coleta
     for (const [de, para, k2] of [['pl', 'pl', 1], ['pvp', 'pvp', 1], ['ev', 'ev_ebitda', 1], ['roe', 'roe', .01], ['roic', 'roic', .01], ['ml', 'margem_liquida', .01], ['me', 'margem_ebitda', .01], ['de', 'div_liq_ebitda', 1]] as const) if (F[de] != null) fu[para] = F[de] * k2;
     if (F.roe != null && F.roe < 0) fu.pl = null; // prejuízo não tem P/L
     fu.base_fundamentos = 'Rankings do app' + (F.base ? ' · ' + F.base.split('-').reverse().join('/') : ''); fu.setor_med = F.med;
   }
-  return { ...f, preco: q.px, hora: q.em, preco_fonte: q.fonte, variacao_dia: q.d1 ?? f.variacao_dia, valor_mercado: x(f.valor_mercado, k), pl: x(f.pl, k), pvp: x(f.pvp, k), dy, ...(q.dy != null ? div : {}), ...(q.fin != null ? { financeiro: q.fin } : {}), ...(q.setor ? { setor_app: q.setor } : {}), ...fu };
+  return { ...f, preco: q.px, hora: q.em, preco_fonte: q.fonte, variacao_dia: q.d1 ?? f.variacao_dia, valor_mercado: x(f.valor_mercado, k), pl: x(f.pl, k), pvp: x(f.pvp, k), dy, ...(q.dy != null || q.prov12 != null ? div : {}), ...(q.fin != null ? { financeiro: q.fin } : {}), ...(q.setor ? { setor_app: q.setor } : {}), ...fu };
 }
 
 /** Ficha completa de um ativo: cotação, perfil, múltiplos, balanços trimestrais/anuais, proventos e ETF. */
