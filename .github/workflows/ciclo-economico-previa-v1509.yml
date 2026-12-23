@@ -31,7 +31,8 @@ jobs:
         if: always()
         run: |
           node -e '
-          const j = JSON.parse(require("fs").readFileSync("previa/ciclo-economico.json", "utf8"));
+          const fs = require("fs");
+          const j = JSON.parse(fs.readFileSync("previa/ciclo-economico.json", "utf8"));
           for (const mk of ["eua", "brasil"]) {
             const m = j[mk] || {};
             console.log("== " + mk, JSON.stringify(m.atual), "antecedentes:", JSON.stringify(m.antecedentes));
@@ -43,10 +44,19 @@ jobs:
             for (const [f, v] of Object.entries(s.por_fase || {})) console.log(f, JSON.stringify(v.indice), v.setores.map((x) => x.id + " " + x.excesso + " " + x.bate_indice_pct + "% n" + x.meses).join(" | "));
           }
           console.log("erros:", JSON.stringify(j.erros));
+          if (fs.existsSync("previa/ciclo-pring.json")) {
+            const p = JSON.parse(fs.readFileSync("previa/ciclo-pring.json", "utf8"));
+            console.log("== PRING PREVIEW ==", { versao: p.versao, gerado_em: p.gerado_em, erros: p.erros });
+            for (const [r, b] of Object.entries(p.regioes || {})) {
+              console.log("pring." + r, JSON.stringify({ eco: b.economia, mon: b.monetario, dupla: b.dupla_contagem_removida, fallback_acao: b.fallback_acao || null, perfil: b.perfil_commodities?.papel || null, cesta_len: b.cesta_commodities?.length || 0 }));
+            }
+          }
           '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ciclo-economico-previa
-          path: previa/ciclo-economico.json
+          path: |
+            previa/ciclo-economico.json
+            previa/ciclo-pring.json
           retention-days: 7
