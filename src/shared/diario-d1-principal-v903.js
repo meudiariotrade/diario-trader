@@ -151,7 +151,7 @@
  const BACKUPS='https://diario-sync.lucianosilva43567.workers.dev/v1/backups';
  const backupDia=dia=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dia)))throw Error('Dia inválido.');return String(dia);};
  async function backupList(token){return (await call(token,'GET',BACKUPS)).data.items||[];}
- async function backupGet(token,dia){return (await call(token,'GET',BACKUPS+'/'+backupDia(dia))).data.data||null;}
+ async function backupGet(token,dia){const d=(await call(token,'GET',BACKUPS+'/'+backupDia(dia)+(temGz()?'?gz=1':''))).data;return typeof d?.gz==='string'?JSON.parse(await abrir(d.gz)):d?.data||null;}
  async function backupSave(token,dia,data){return (await call(token,'PUT',BACKUPS+'/'+backupDia(dia),{data})).data;}
  // v1427: cópia do dia feita no servidor a partir do diário já sincronizado (sem reenviar o JSON inteiro).
  async function backupFromCloud(token,dia){return (await call(token,'POST',BACKUPS+'/'+backupDia(dia),{origem:'diario'})).data;}

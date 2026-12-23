@@ -2670,7 +2670,7 @@ try {
               .reverse()
               .map(
                 (d) =>
-                  `<details><summary>${new Date(d.at).toLocaleString("pt-BR")} · ${r(d.reason)}</summary><pre>${r(JSON.stringify(d.data, null, 2))}</pre><button class="btn s" data-wf="restore" data-kind="${v}" data-id="${r(I)}" data-version="${r(d.id)}">Restaurar como nova edição</button></details>`,
+                  `<details><summary>${new Date(d.at).toLocaleString("pt-BR")} · ${r(d.reason)}</summary><pre>${r(JSON.stringify(window.DiarioHistoricoLeve ? DiarioHistoricoLeve.inteira(d, k) : d.data, null, 2))}</pre><button class="btn s" data-wf="restore" data-kind="${v}" data-id="${r(I)}" data-version="${r(d.id)}">Restaurar como nova edição</button></details>`,
               )
               .join("") ||
             "<p>Ainda não há versão anterior preservada. O histórico começa após instalar esta versão.</p>"
@@ -3067,6 +3067,7 @@ try {
               )
                 return;
               const y = s.clone(w),
+                cheia = window.DiarioHistoricoLeve ? DiarioHistoricoLeve.inteira(b, w) : b.data,
                 C = {
                   _history: w._history,
                   _events: w._events,
@@ -3075,7 +3076,7 @@ try {
                   _conflicts: w._conflicts,
                 };
               for (const V of Object.keys(w)) delete w[V];
-              (Object.assign(w, s.clone(b.data), C, { u: Date.now() }),
+              (Object.assign(w, s.clone(cheia), C, { u: Date.now() }),
                 s.archive(w, y, "restaurar_versao", Date.now(), 0),
                 Y(),
                 save(),

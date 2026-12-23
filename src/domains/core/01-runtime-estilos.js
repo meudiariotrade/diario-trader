@@ -1498,7 +1498,9 @@ try {
           g = d.at(-1);
         ((!g || s - g.at >= p || g.reason !== t) &&
           d.push({ id: V(), at: s, reason: t, data: U(b) }),
-          (o._history = d.slice(-50)));
+          (o._history = d.slice(-50)),
+          /* v1714: a versão não repete as regras iguais às do registro. */
+          w.DiarioHistoricoLeve?.enxugar(o));
         const h = [
             ...new Set([...Object.keys(U(b)), ...Object.keys(U(o))]),
           ].filter((D) => W(b[D]) !== W(o[D])),

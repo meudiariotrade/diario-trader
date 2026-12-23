@@ -258,8 +258,9 @@ async function arquivos(req,env,uid,url,origin){
 async function backups(req,env,uid,url,origin){
  const prefix='/v1/backups';
  if(url.pathname===prefix && req.method==='GET'){
-   const rows=await env.DB.prepare("SELECT payload FROM private_documents WHERE owner=? AND collection='diario_backup' ORDER BY doc_key DESC LIMIT 30").bind(uid).all();
-   const items=(rows.results||[]).map(x=>{try{return JSON.parse(x.payload)}catch{return null}})
+   // v1714: a lista só pede o dia e a hora ao banco. Abrir 30 cópias inteiras aqui estourava o tempo do plano grátis.
+   const rows=await env.DB.prepare("SELECT json_extract(payload,'$.user_id') AS user_id,json_extract(payload,'$.dia') AS dia,json_extract(payload,'$.criado') AS criado FROM private_documents WHERE owner=? AND collection='diario_backup' ORDER BY doc_key DESC LIMIT 30").bind(uid).all();
+   const items=(rows.results||[])
      .filter(x=>x?.user_id===uid&&/^\d{4}-\d{2}-\d{2}$/.test(x.dia||''))
      .map(x=>({dia:x.dia,criado:x.criado}));
    return out({items},200,origin,env);
@@ -273,7 +274,13 @@ async function backups(req,env,uid,url,origin){
    if(!row)return out({error:'copia_nao_encontrada'},404,origin,env);
    const item=JSON.parse(row.payload);
    // v1427: cópia feita no servidor guarda o diário comprimido em "pacote".
-   const data=item.data??(typeof item.pacote==='string'?JSON.parse(await desempacotarSnapshot(item.pacote)):null);
+   // v1714: com gz=1 a cópia sai como está guardada e abre no aparelho; aberta aqui, a cópia grande estourava o tempo e não voltava.
+   if(item.data===undefined&&typeof item.pacote==='string'){
+    const ini='{"criado":'+JSON.stringify(item.criado??null);
+    if(url.searchParams.get('gz')==='1'&&item.pacote.startsWith('gz1:'))return outTexto(ini+',"gz":"'+item.pacote+'"}',origin,env);
+    return outTexto(ini+',"data":'+await desempacotarSnapshot(item.pacote)+'}',origin,env);
+   }
+   const data=item.data??null;
    return out({data,criado:item.criado},200,origin,env);
  }
  if(req.method==='POST'){
