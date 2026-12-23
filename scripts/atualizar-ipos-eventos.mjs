@@ -57,18 +57,23 @@ export function bloco(res, ant, fonte, agora) {
 }
 const tentar = async (fn) => { try { return { itens: await fn() }; } catch (e) { return { erro: e.message }; } };
 
-async function coletarEventosBr(tickers, hoje) {
-  const listados = new Set(Object.values(tickers)), lista = [];
-  for (let pag = 1, total = 1; pag <= total && pag <= 60; pag++) {
-    const j = await L.json(B3 + 'GetInitialCompanies/' + L.b64({ language: 'pt-br', pageNumber: pag, pageSize: 120 }), { headers: { Accept: 'application/json' }, ua: 'Mozilla/5.0 (DiarioTrader)' });
-    total = j?.page?.totalPages || 1; lista.push(...(j?.results || []));
+/** Eventos já coletados da B3 pela rotina das fichas (terça e sexta): sem centenas de pedidos repetidos à B3. */
+export function eventosDasFichas(fichas, tickers, desde) {
+  const raiz = {}; for (const [t, c] of Object.entries(tickers)) raiz[c] = raiz[c] || t.slice(0, 4);
+  const m = new Map();
+  for (const [c, e] of Object.entries(fichas?.empresas || {})) for (const x of e.spl || []) {
+    const r = L.norm(x.tipo), tipo = /desdobr/.test(r) ? 'desdobramento' : /grupamento/.test(r) ? 'grupamento' : /bonifica/.test(r) ? 'bonificacao' : null;
+    if (!raiz[c] || !tipo || !x.cl || !x.com || x.com < desde || !(x.f > 0)) continue;
+    const o = { tk: raiz[c] + x.cl, tipo, fator: x.f, mult: +(tipo === 'grupamento' ? x.f : 1 + x.f / 100).toFixed(8), com: x.com, inicio: diaSeguinte(x.com), aprovado: x.ap || null };
+    m.set([o.tk, tipo, o.com, o.fator].join('|'), o);
   }
-  const alvo = lista.filter((e) => listados.has(L.cnpj(e.cnpj)) && /^[A-Z][A-Z0-9]{3}$/.test(String(e.issuingCompany || '')));
-  const res = await L.emLotes(alvo, 3, 250, async (e) => eventosB3(await L.json(B3 + 'GetListedSupplementCompany/' + L.b64({ issuingCompany: e.issuingCompany, language: 'pt-br' }), { headers: { Accept: 'application/json' }, ua: 'Mozilla/5.0 (DiarioTrader)' }, 3), e.issuingCompany, somaDias(hoje, -365)));
-  const ok = res.filter(Array.isArray);
-  if (ok.length < 150 || ok.length < alvo.length * 0.9) throw Error(`coleta incompleta: ${ok.length} de ${alvo.length} empresas`);
-  const m = new Map(); for (const x of ok.flat()) m.set([x.tk, x.tipo, x.com, x.fator].join('|'), x);
   return [...m.values()].sort((a, b) => a.com.localeCompare(b.com) || a.tk.localeCompare(b.tk));
+}
+function coletarEventosBr(tickers, hoje) {
+  const f = JSON.parse(fs.readFileSync('dados-publicos/fichas-completas-br.json', 'utf8')), em = Date.parse(f.gerado_em || f.atualizado_em || '');
+  if (!(Date.now() - em < 10 * 864e5)) throw Error('base das fichas com mais de 10 dias');
+  if (Object.values(f.empresas || {}).filter((e) => e.spl).length < 80) throw Error('base das fichas sem os eventos em ações');
+  return eventosDasFichas(f, tickers, somaDias(hoje, -365));
 }
 async function coletarOfertasBr(tickers, hoje) {
   const zip = await L.baixarZip(CVM), ofs = []; ofertasAcoes(zip, ofs, hoje);
@@ -102,7 +107,7 @@ async function main() {
   ];
   for (const [n, r] of Object.entries({ br_eventos: ev, br_ofertas: of, us_ipos: ipo, us_splits: spl })) console.log('[ipos-eventos]', n, r.itens ? r.itens.length + ' itens' : 'FALHOU: ' + r.erro);
   if (![ev, of, ipo, spl].some((r) => r.itens)) { console.warn('Nenhum bloco coletado; arquivo anterior mantido.'); process.exitCode = 1; return; }
-  const out = { versao: 1697, gerado_em: agora, br_eventos: bloco(ev, ant.br_eventos, 'B3 Empresas Listadas', agora), br_ofertas: bloco(of, ant.br_ofertas, 'CVM, ofertas de distribuição (dados abertos)', agora), us_ipos: bloco(ipo, ant.us_ipos, 'Nasdaq IPO Calendar', agora), us_splits: bloco(spl, ant.us_splits, 'Nasdaq Stock Splits Calendar', agora) };
+  const out = { versao: 1697, gerado_em: agora, br_eventos: bloco(ev, ant.br_eventos, 'B3 Empresas Listadas (atualizada terça e sexta)', agora), br_ofertas: bloco(of, ant.br_ofertas, 'CVM, ofertas de distribuição (dados abertos)', agora), us_ipos: bloco(ipo, ant.us_ipos, 'Nasdaq IPO Calendar', agora), us_splits: bloco(spl, ant.us_splits, 'Nasdaq Stock Splits Calendar', agora) };
   fs.mkdirSync(path.dirname(SAIDA), { recursive: true }); fs.writeFileSync(SAIDA, JSON.stringify(out) + '\n');
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main().catch((e) => { console.error('Falha em IPOs e eventos:', e); process.exitCode = 1; });

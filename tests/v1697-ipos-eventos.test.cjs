@@ -73,3 +73,10 @@ test('tela: abre na Agenda, lê uma vez, filtra e não rola de lado em 390 px', 
     assert.equal(await p.locator('.ie97').count(), 0);
   } finally { await browser.close(); }
 });
+
+test('eventos do Brasil vêm da base das fichas: fator certo e resgate de ações fora', async () => {
+  const C = await import('../scripts/atualizar-ipos-eventos.mjs');
+  const f = { empresas: { 1: { spl: [{ tipo: 'RESG TOTAL RV', cl: '3', com: '2026-12-08', f: 100 }, { tipo: 'BONIFICACAO', cl: '3', com: '2026-12-10', ap: '2026-12-01', f: 10 }, { tipo: 'GRUPAMENTO', cl: '4', com: '2026-11-19', f: 0.027 }, { tipo: 'DESDOBRAMENTO', cl: '3', com: '2020-01-01', f: 100 }] } } };
+  const r = C.eventosDasFichas(f, { ABCD3: '1', ABCD4: '1' }, '2025-12-22');
+  assert.deepEqual(r.map((x) => [x.tk, x.tipo, x.mult]), [['ABCD4', 'grupamento', 0.027], ['ABCD3', 'bonificacao', 1.1]]);
+});
