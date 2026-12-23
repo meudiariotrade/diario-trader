@@ -1,0 +1,52 @@
+name: Escolhas do app (carteiras-modelo v1703)
+
+# Dias úteis às 19h20 de Brasília: depois do fechamento de Nova York. Dia 3 do mês: refaz o teste de vários anos.
+on:
+  schedule:
+    - cron: '20 22 * * 1-5'
+    - cron: '40 9 3 * *'
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Rodar também o teste de vários anos'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: carteiras-modelo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  carteiras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Medir e escolher
+        if: github.event.schedule != '40 9 3 * *'
+        run: |
+          mkdir -p /tmp/screeners
+          git fetch --depth=1 origin screeners-dados
+          git show FETCH_HEAD:dados-publicos/screeners-BR.json > /tmp/screeners/BR.json
+          git show FETCH_HEAD:dados-publicos/screeners-US.json > /tmp/screeners/US.json
+          SCREENERS_DIR=/tmp/screeners node scripts/carteiras-modelo.mjs
+      - name: Teste de vários anos
+        if: github.event.schedule == '40 9 3 * *' || inputs.teste
+        run: node scripts/backtest-carteiras-modelo.mjs
+      - name: Versionar somente dados públicos
+        run: |
+          for f in carteiras-modelo backtest-modelo; do if test -f dados-publicos/$f.json; then git add dados-publicos/$f.json; fi; done
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados(escolhas): carteiras-modelo medidas no fechamento"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1

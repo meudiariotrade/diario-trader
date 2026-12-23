@@ -7,6 +7,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const OUT = path.resolve(__dirname, '../dados-publicos/sec-12m.json');
 const UA = { 'User-Agent': 'DiarioTraderQuant/1.0 (contato@diariotrader.app)', Accept: 'application/json' };
+/* Mudou a leitura do balanço? Suba: a trava de mudança brusca aceita a diferença uma vez. */
+const COLETA = 1703;
 const DIA = 864e5, dias = (a, b) => (Date.parse(b) - Date.parse(a)) / DIA, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FORMS = /^10-(K|Q)(T)?(\/A)?$/, ACC = /^\d{10}-\d{2}-\d{6}$/;
 const N = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -33,7 +35,7 @@ const S = {
   at: ['Assets'],
   plc: ['StockholdersEquity', 'PartnersCapital', 'MembersEquity', 'CommonStockholdersEquity'], pltot: ['StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],
   plm: ['MinorityInterest'], plr: ['RedeemableNoncontrollingInterestEquityCarryingAmount', 'RedeemableNoncontrollingInterestEquityCommonCarryingAmount'],
-  prefv: ['PreferredStockValue', 'PreferredStockValueOutstanding'],
+  prefv: ['PreferredStockValue', 'PreferredStockValueOutstanding', 'PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount', 'PreferredStockIncludingAdditionalPaidInCapital'],
   cx: ['CashAndCashEquivalentsAtCarryingValue', 'Cash', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'], cxst: ['CashCashEquivalentsAndShortTermInvestments'],
   apl: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'DebtSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'AvailableForSaleSecuritiesCurrent'],
 };
@@ -220,5 +222,6 @@ if (require.main !== module) return;
   if (process.env.SEC12M_LOG) for (const [t, x] of Object.entries(empresas)) if (Date.now() - Date.parse(x.ate) > 150 * DIA || x.acoes == null) console.log('ver', t, x.ate, x.form, 'ações', x.acoes ?? '—');
   const n = Object.keys(empresas).length; console.log('SEC 12 meses:', n, 'empresas; sem conta', sem.length, sem.join(' '), '; falhas de rede', falhas, '; documentos lidos direto', lidos);
   if (n < alvo.size * 0.7) throw Error('Menos de 70% das empresas com 12 meses oficiais; arquivo anterior mantido');
-  fs.writeFileSync(OUT, JSON.stringify({ gerado_em: new Date().toISOString(), fonte: 'SEC EDGAR, 10-K e 10-Q (XBRL)', metodo: 'Fluxo: exercício fechado + acumulado do ano − mesmo acumulado do ano anterior. Saldo: último balanço.', empresas, sem }) + '\n');
+  { const F = require('../src/shared/dados-certificados-v1699.js'); let v = null; try { v = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch { /* primeira rodada */ } const hoje = new Date().toISOString().slice(0, 10); for (const t of Object.keys(empresas)) { empresas[t] = F.travar(v?.empresas?.[t], empresas[t], { hoje, mesmaColeta: v?.coleta === COLETA }); if (empresas[t].ret) console.log('retido', t, JSON.stringify(empresas[t].ret)); } }
+  fs.writeFileSync(OUT, JSON.stringify({ coleta: COLETA, gerado_em: new Date().toISOString(), fonte: 'SEC EDGAR, 10-K e 10-Q (XBRL)', metodo: 'Fluxo: exercício fechado + acumulado do ano − mesmo acumulado do ano anterior. Saldo: último balanço.', empresas, sem }) + '\n');
 })().catch((e) => { console.error(String(e)); process.exit(1); });
