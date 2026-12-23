@@ -1,12 +1,12 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-23T02:46:44.027Z",
+  "gerado_em": "2026-12-23T23:22:35.286Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
       "valor": 13.75,
       "anterior": 14,
-      "data": "22/12/2026",
+      "data": "23/12/2026",
       "mudou_em": "17/09/2026",
       "vigente_ate": "27/01/2027"
     },
@@ -36,11 +36,15 @@
       "data": "01/11/2026"
     },
     "dolar_ptax": {
-      "valor": 5.6635,
-      "anterior": 5.6759,
-      "data": "22/12/2026"
+      "valor": 5.6568,
+      "anterior": 5.6635,
+      "data": "23/12/2026"
     },
-    "ntnb_real": null,
+    "ntnb_real": {
+      "valor": 7.32,
+      "data": "2026-12-22",
+      "titulo": "Tesouro IPCA+ 2037"
+    },
     "juro_real_expost": 8.52,
     "juro_real_metodologia": "fisher_expost_v2",
     "juro_real_exante": {
@@ -407,19 +411,19 @@
       ],
       [
         "2026-12",
-        0.76
+        0.82
       ]
     ],
     "cdi_mensal_parcial": "2026-12"
   },
   "mundo": {
     "us_10y": {
-      "valor": 5.01,
-      "var_pct": 2.37
+      "valor": 5.03,
+      "var_pct": 1.15
     },
     "dxy": {
-      "valor": 106.19,
-      "var_pct": 0.13
+      "valor": 106.35,
+      "var_pct": 0.06
     },
     "divida_pib_ref": [
       {
@@ -445,22 +449,22 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-23T02:46:44.027Z",
+    "atualizado_em": "2026-12-23T23:22:35.286Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
         "id": "fed_rrp",
         "nivel": "estresse",
-        "titulo": "Reverse Repo do Fed secou para US$ 0.3 bi",
-        "data": "2026-12-22",
+        "titulo": "Reverse Repo do Fed secou para US$ 1.4 bi",
+        "data": "2026-12-23",
         "detalhe": "Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco."
       }
     ],
     "itens": {
       "fed_repo": {
-        "valor": 0.002,
+        "valor": 0.001,
         "anterior": 0.002,
-        "data": "2026-12-22",
+        "data": "2026-12-23",
         "hist": [
           [
             "2025-12-18",
@@ -799,15 +803,15 @@
             0.001
           ],
           [
-            "2026-12-22",
-            0.002
+            "2026-12-23",
+            0.001
           ]
         ]
       },
       "fed_rrp": {
-        "valor": 0.262,
-        "anterior": 0.296,
-        "data": "2026-12-22",
+        "valor": 1.415,
+        "anterior": 0.262,
+        "data": "2026-12-23",
         "hist": [
           [
             "2025-12-18",
@@ -1146,15 +1150,15 @@
             0.468
           ],
           [
-            "2026-12-22",
-            0.262
+            "2026-12-23",
+            1.415
           ]
         ]
       },
       "sofr_iorb": {
         "valor": 2,
-        "anterior": 3,
-        "data": "2026-12-21",
+        "anterior": 2,
+        "data": "2026-12-22",
         "sofr": 4.17,
         "iorb": 4.15,
         "hist": [
@@ -1403,15 +1407,15 @@
             3
           ],
           [
-            "2026-12-21",
+            "2026-12-22",
             2
           ]
         ]
       },
       "hy_oas": {
-        "valor": 3.57,
-        "anterior": 3.65,
-        "data": "2026-12-21",
+        "valor": 3.58,
+        "anterior": 3.57,
+        "data": "2026-12-22",
         "hist": [
           [
             "2025-12-18",
@@ -1766,15 +1770,15 @@
             3.71
           ],
           [
-            "2026-12-21",
-            3.57
+            "2026-12-22",
+            3.58
           ]
         ]
       },
       "us_10y2y": {
         "valor": 0.17,
-        "anterior": 0.16,
-        "data": "2026-12-22",
+        "anterior": 0.17,
+        "data": "2026-12-23",
         "hist": [
           [
             "2025-12-18",
@@ -2114,6 +2118,10 @@
           ],
           [
             "2026-12-22",
+            0.17
+          ],
+          [
+            "2026-12-23",
             0.17
           ]
         ]
