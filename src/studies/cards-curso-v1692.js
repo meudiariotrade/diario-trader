@@ -139,11 +139,13 @@
   /* ---------- tela ---------- */
   function temaAtual() { try { const e = w.getComputedStyle(w.document.getElementById('app') || w.document.body), v = (k) => e.getPropertyValue('--gf-' + k).trim(), o = { bg: v('bg'), l1: v('l1'), l2: v('l2'), bd: v('bd'), tx: v('tx'), tx2: v('tx2'), ac: v('ac'), ink: v('ac-ink') }; return Object.values(o).every(Boolean) ? o : ESCURO; } catch { return ESCURO; } }
   const BT = 'type="button"';
+  /* v1710: a tela se redesenha quando a conta entra; o último mapa volta já pronto, sem o quadro vazio que piscava. */
+  let ultimoMapa = null;
   /** Bloco do capítulo: mapa desenhado na largura da tela e os botões de compartilhar. */
   function secao(id) {
     css(); const W = w.document ? Math.min(1100, Math.max(280, (w.DiarioTela?.largura?.() || w.innerWidth) - 1)) : 360;
     w.setTimeout?.(monta, 0);
-    return '<section class="cm-sec" data-mapa-cap="' + esc(id) + '"><h3 tabindex="-1">Mapa mental</h3><div class="cm-mapa" data-mapa-w="' + W + '"></div><h4>Compartilhar este capítulo</h4><div class="cm-bts"><button ' + BT + ' data-cm-img="carrossel" class="pr" style="background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:var(--gf-ac-ink)!important">Carrossel com 6 cards</button><button ' + BT + ' data-cm-img="mapa">Mapa mental</button>' + Object.entries(FORMATOS).map(([k, [n]]) => '<button ' + BT + ' data-cm-img="' + k + '">' + n + '</button>').join('') + '</div><p class="cm-st" role="status"></p></section>';
+    return '<section class="cm-sec" data-mapa-cap="' + esc(id) + '"><h3 tabindex="-1">Mapa mental</h3><div class="cm-mapa" data-mapa-w="' + W + '"' + (ultimoMapa?.id === id && ultimoMapa.w === W ? ' data-feito="' + ultimoMapa.larg + '">' + ultimoMapa.html : '>') + '</div><h4>Compartilhar este capítulo</h4><div class="cm-bts"><button ' + BT + ' data-cm-img="carrossel" class="pr" style="background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:var(--gf-ac-ink)!important">Carrossel com 6 cards</button><button ' + BT + ' data-cm-img="mapa">Mapa mental</button>' + Object.entries(FORMATOS).map(([k, [n]]) => '<button ' + BT + ' data-cm-img="' + k + '">' + n + '</button>').join('') + '</div><p class="cm-st" role="status"></p></section>';
   }
   const dadosDe = (id) => w.DiarioCursos?.paraCard?.(id);
   /** Quanto o texto mais largo passou da folha (0 se nenhum passou). */
@@ -151,7 +153,7 @@
   function monta() {
     const s = [...(w.document?.querySelectorAll('.cm-sec') || [])], larg = s.map((e) => Math.floor(e.querySelector('.cm-mapa').clientWidth));
     if (w.document?.fonts?.status === 'loading') { w.document.fonts.ready.then(monta); return; }
-    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 6; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q); if (!e) break; fator *= e; } } finally { fam = FONTE; fator = 1; } });
+    s.forEach((e, i) => { const a = dadosDe(e.dataset.mapaCap), q = e.querySelector('.cm-mapa'); if (!a || !larg[i] || q.dataset.feito === String(larg[i])) return; q.dataset.feito = larg[i]; fam = w.getComputedStyle(q).fontFamily || FONTE; fator = calibra(q, false); try { for (let v = 0; v < 6; v++) { q.innerHTML = mapaTela(a.cap, larg[i]); const e = passa(q); if (!e) break; fator *= e; } if (q.firstElementChild) ultimoMapa = { id: e.dataset.mapaCap, w: Number(q.dataset.mapaW), larg: larg[i], html: q.innerHTML }; } finally { fam = FONTE; fator = 1; } });
   }
   async function paraPng({ svg, W, H }) {
     const im = new w.Image(); im.width = W; im.height = H; const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);

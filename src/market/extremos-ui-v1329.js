@@ -1931,7 +1931,10 @@
     const fxBr = it.br_fluxo_cambial || null;
     const extras = ST.bcDados?.macro_extras || {};
     const sloos = extras.sloos || null;
-    const jgb = extras.jgb10y || null;
+    // v1710: sem a série do FRED, o juro do Japão vem da lista de juros de Cotações. Antes o cartão mostrava o juro dos EUA no lugar.
+    const jpVivo = (() => { try { const r = ((typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.jur?.itens || []).find((x) => x.s === 'TVC:JP10Y'); return r?.px > 0 ? { valor: +r.px, fonte: 'Cotações' } : null; } catch { return null; } })();
+    if (!jpVivo && !w.DIARIO_DEMO && !ST.cmJuros) { ST.cmJuros = true; try { if (typeof cqCarrega === 'function') Promise.resolve(cqCarrega('jur', false)).then(() => { if (ST.modo === 'cadeia_macro') repinta(); }).catch(() => {}); } catch {} }
+    const jgb = jpVivo || extras.jgb10y || null;
 
     const aDxy = anomPorRe(D, /dxy|d[oó]lar.*index|usdx/i);
     const aVix = anomPorRe(D, /\bvix\b/i);
@@ -1983,7 +1986,7 @@
         metrics: [
           { name: 'SOFR − IORB', val: temNum(sofr?.valor) ? `${sofr.valor > 0 ? '+' : ''}${nBr(sofr.valor, 0)} bps` : '—', sub: sofr?.anterior != null ? `Ant.: ${nBr(sofr.anterior, 0)} bps (${sofr.data || ''})` : (sofr?.data || ''), st: stSofr },
           { name: 'Curva EUA (10Y − 2Y)', val: temNum(y102?.valor) ? `${y102.valor > 0 ? '+' : ''}${nBr(y102.valor, 2)} p.p.` : '—', sub: y102?.data ? `Data: ${y102.data}` : '', st: st102 },
-          { name: 'JGB 10Y (Japão)', val: temNum(jgb?.valor) ? `${nBr(jgb.valor, 2)}%` : (temNum(vUs10.px) ? `${nBr(vUs10.px, 2)}% (US10Y)` : '—'), sub: jgb?.data ? `FRED · ${jgb.data}` : (vUs10.fonte || 'Ainda sem dado'), st: stJgb },
+          { name: 'JGB 10Y (Japão)', val: temNum(jgb?.valor) ? `${nBr(jgb.valor, 2)}%` : '—', sub: jgb?.data ? `FRED · ${jgb.data}` : (jgb?.fonte || 'Ainda sem dado'), st: stJgb },
         ],
       },
       {

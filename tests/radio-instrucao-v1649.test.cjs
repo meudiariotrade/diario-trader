@@ -13,39 +13,15 @@ const b64 = u => Buffer.from(u).toString('base64');
 const audioOk = { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: b64([1, 2, 3, 4]) } }] } }] };
 const resp = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
-test('instrução vai como instrução de sistema e nunca no texto falado', async () => {
-  const { sintetizarGeminiV1504 } = await tts();
-  const corpos = [];
-  const fetch = async (u, o) => { corpos.push(JSON.parse(o.body)); return resp(200, audioOk); };
-  await sintetizarGeminiV1504({ GEMINI_API_KEY: 'k' }, { instrucao: 'Locução de comentarista.', texto: 'Bom dia, Ibovespa.' }, 'Charon', { fetch, modelos: ['modelo-a-v1649'] });
-  assert.equal(corpos.length, 1);
-  assert.equal(corpos[0].systemInstruction.parts[0].text, 'Locução de comentarista.');
-  assert.equal(corpos[0].contents[0].parts[0].text, 'Bom dia, Ibovespa.');
-});
-
-test('modelo que recusa a instrução de sistema recebe o formato de roteiro e fica lembrado', async () => {
-  const { sintetizarGeminiV1504, promptRoteiroTtsV1649 } = await tts();
-  const corpos = [];
-  const fetch = async (u, o) => { const b = JSON.parse(o.body); corpos.push(b); return b.systemInstruction ? resp(400, {}) : resp(200, audioOk); };
-  const p = { instrucao: 'Locução de comentarista.', texto: 'Bom dia, Ibovespa.' };
-  await sintetizarGeminiV1504({ GEMINI_API_KEY: 'k' }, p, 'Charon', { fetch, modelos: ['modelo-b-v1649'] });
-  assert.equal(corpos.length, 2);
-  const falado = corpos[1].contents[0].parts[0].text;
-  assert.equal(falado, promptRoteiroTtsV1649(p.instrucao, p.texto));
-  assert.match(falado, /#### TRANSCRIPT\nBom dia, Ibovespa\.$/);
-  await sintetizarGeminiV1504({ GEMINI_API_KEY: 'k' }, p, 'Charon', { fetch, modelos: ['modelo-b-v1649'] });
-  assert.equal(corpos.length, 3);
-  assert.equal(corpos[2].systemInstruction, undefined);
-});
-
+// v1710: a separação entre tom e fala é travada em tests/v1710-radio-editorial.test.cjs.
 test('worker da voz não junta mais instrução e texto, e o cache do áudio antigo foi trocado', () => {
   const idx = ler('cloudflare/diario-screeners/index.mjs');
   assert.doesNotMatch(idx, /Texto: '\+texto/);
   assert.doesNotMatch(idx, /Você é comentarista titular/);
-  assert.match(idx, /'v1649-radio'/);
-  assert.match(idx, /'v1649-aula'/);
-  assert.match(ler('src/intelligence/etapa1.js'), /RADIO_CACHE='radio-pregao-audio-v1649'/);
-  assert.match(ler('src/studies/aulas-voz-ia.js'), /CACHE='aulas-voz-ia-v1649'/);
+  assert.match(idx, /'v1710-radio'/);
+  assert.match(idx, /'v1710-aula'/);
+  assert.match(ler('src/intelligence/etapa1.js'), /RADIO_CACHE='radio-pregao-audio-v1710'/);
+  assert.match(ler('src/studies/aulas-voz-ia.js'), /CACHE='aulas-voz-ia-v1710'/);
 });
 
 test('domingo e feriado na B3 não viram Abertura do Pregão', async () => {

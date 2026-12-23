@@ -68,11 +68,22 @@
   }
   /* v1708: preço único do app (DiarioMarketData e DiarioPreco; Treasury pelo registro de taxas). TRM.melhorPx não conhece índice, juro nem câmbio. */
   function precoVivo(k) {
-    if (k === 'US10Y') { const t = w.DiarioDados?.macro?.us10y?.(); return t?.v > 0 ? { px: t.v } : null; }
+    if (k === 'US10Y') { try { const r = ((typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.jur?.itens || []).find((x) => x.s === 'TVC:US10Y'); if (r?.px > 0) return { px: +r.px }; } catch {} const t = w.DiarioDados?.macro?.us10y?.(); return t?.v > 0 ? { px: t.v } : null; }
+    if (/^DI1/.test(k)) { // v1710: a lista de juros de Cotações traz o contrato como DI1F28 ou DI1F2028
+      try { const L = (typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.jur?.itens || [], longo = k.slice(0, 4) + '20' + k.slice(4), r = L.find((x) => [x.c, x.s].some((v) => { const t = String(v || '').toUpperCase().split(':').pop(); return t === k || t === longo; })); if (r?.px > 0) return { px: +r.px }; } catch {}
+    }
     for (const f of [w.DiarioMarketData, w.DiarioPreco]) { try { const q = f?.get?.(k); if (q?.px > 0) return { px: +q.px, d1: [q.d1, q.var, q.chg].find((v) => v != null && v !== '' && Number.isFinite(+v)) }; } catch {} }
     return null;
   }
+  /* v1710: abrindo direto no relógio, os juros ainda não tinham sido pedidos por nenhuma tela. Uma vez por abertura, pelos leitores que o app já tem. */
+  let pediuJuros = false;
+  function pedirJuros() {
+    if (pediuJuros || w.DIARIO_DEMO) return; pediuJuros = true;
+    const v = []; try { v.push(w.DiarioDados?.carregar?.()); } catch {} try { if (typeof cqCarrega === 'function') v.push(cqCarrega('jur', false)); } catch {}
+    Promise.allSettled(v).then(repinta);
+  }
   function vivo() {
+    pedirJuros();
     const L = ST.pais === 'eua' ? [['S&P 500', '^GSPC', 0], ['VIX', '^VIX', 2], ['Juro de 10 anos', 'US10Y', 2, '%'], ['Dólar (DXY)', 'DX-Y.NYB', 2]] : [['Ibovespa', '^BVSP', 0], ['Dólar', 'BRL=X', 3], ['DI jan/28', 'DI1F28', 2, '%'], ['DI jan/31', 'DI1F31', 2, '%']];
     return L.map(([n, k, c, u]) => { const q = precoVivo(k), v = q && !u && q.d1 != null ? +q.d1 : null; return q ? `<span>${n}<b>${nb(q.px, c)}${u || ''}</b>${v != null ? `<b class="${v >= 0 ? 'g' : 'r'}">${pc(v, 2)}</b>` : ''}</span>` : ''; }).join('');
   }

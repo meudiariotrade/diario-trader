@@ -21,6 +21,8 @@ test('no navegador: abre no primeiro toque só com os capítulos, mapa sem vazar
     assert.equal(await p.locator('text=Estúdio de conhecimento').count(), 0);
     assert.equal(await p.locator('.cu-linha:not(.cu-pv)').count(), 12);
     await p.locator('[data-ac-aula="tecnica-dow"]').first().click(); await p.waitForSelector('.cm-mapa svg');
+    // v1710: no redesenho o mapa vem junto, no mesmo instante (barrou a publicação da v1709).
+    assert.deepEqual(await p.evaluate(() => { const s = [...document.querySelectorAll('.cm-sec')][0], id = s.dataset.mapaCap, d = document.createElement('div'); d.innerHTML = DiarioCardsCurso.secao(id); return [!!d.querySelector('.cm-mapa svg'), d.querySelector('.cm-mapa').innerHTML === s.querySelector('.cm-mapa').innerHTML]; }), [true, true]);
     const m = await p.evaluate(() => { const s = document.querySelector('.cm-mapa svg').getBoundingClientRect(); return { larg: s.width, lado: document.documentElement.scrollWidth - innerWidth, fora: [...document.querySelectorAll('.cm-mapa text')].filter((t) => t.getBoundingClientRect().right > s.right + 1).length, menor: Math.min(...[...document.querySelectorAll('.cm-mapa text')].map((t) => +t.getAttribute('font-size'))) }; });
     assert.equal(m.lado, 0); assert.equal(m.fora, 0); assert.ok(m.menor >= 15, 'letra ' + m.menor);
     await p.locator('[data-cm-img="carrossel"]').click(); await p.waitForSelector('#cm-previa img:nth-child(6)', { timeout: 20000 });

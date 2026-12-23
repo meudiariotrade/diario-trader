@@ -76,3 +76,15 @@ test('v1708: "Agora no mercado" lê o preço único do app e aparece mesmo se o 
   assert.match(t(), /S&P 500 7\.329 \+0,15% VIX 16,37 −5,59% Juro de 10 anos 5,03% Dólar \(DXY\) 106,37 \+0,23%/); w.DiarioRelogio._st.pais = 'br'; assert.match(t(), /Ibovespa 166\.596 \+0,39% Dólar 5,647 −0,24% DI jan\/28 13,52%/);
   R._st.dados = json('relogio-ciclo.json'); R._st.pais = 'eua'; assert.match(R.html(), /data-rc-agora hidden/);
 });
+
+test('v1710: abrindo direto no relógio, os juros são pedidos uma vez e o DI sai da lista de Cotações', () => {
+  const js = ler('src/market/relogio-ciclo-v1707.js'), vm = require('node:vm'), ped = [], CQ = { d: { jur: { itens: [{ s: 'BMFBOVESPA:DI1F2028', px: 13.42 }] } } };
+  const pega = (n) => { const i = js.indexOf('function ' + n + '('); let k = 0, ini = false; for (let j = js.indexOf('{', i); j < js.length; j++) { if (js[j] === '{') { k++; ini = true; } else if (js[j] === '}') { k--; if (ini && !k) return js.slice(i, j + 1); } } };
+  const c = { CQ, w: { DiarioDados: { carregar: () => ped.push('taxas') } }, cqCarrega: (a) => ped.push(a), repinta() {}, Promise };
+  vm.runInNewContext('let pediuJuros=false;' + pega('precoVivo') + pega('pedirJuros') + 'pedirJuros();pedirJuros();this.di=precoVivo("DI1F28");this.nada=precoVivo("DI1F31");', c);
+  assert.deepEqual(ped, ['taxas', 'jur']); assert.equal(c.di.px, 13.42); assert.equal(c.nada, null);
+});
+
+test('v1710: o cartão do Japão nunca mostra o juro dos EUA', () => {
+  const js = ler('src/market/extremos-ui-v1329.js'); assert.doesNotMatch(js, /% \(US10Y\)/); assert.match(js, /x\.s === 'TVC:JP10Y'/);
+});
