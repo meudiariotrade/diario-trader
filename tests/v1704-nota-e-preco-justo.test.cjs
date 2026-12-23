@@ -71,3 +71,6 @@ test('EUA: PEG do app usa o lucro de 4 exercícios da SEC', () => {
   assert.equal(ap([100, 110]).peg_ratio, X.linhas.AAPL.peg_ratio, 'sem 4 exercícios fica o da coleta');
 });
 test('tema claro: painel do motor no Técnico não usa as cores do escuro', () => { const s = fs.readFileSync('src/analysis/motor-vivo-v1600.js', 'utf8'); assert.match(s, /data-v427-tema=claro\] \.mv16\{[^}]*--mv-up:#0b7a53/); assert.doesNotMatch(s, /\.mv16[^{]*\{[^}]*color:#4ade80/); });
+test('carteira que ainda não estreou refaz a escolha quando a regra muda; a que já foi medida, não', async () => {
+  const M = await import('../scripts/carteiras-modelo.mjs'), v = { pend: { regras: 'C0' }, hist: [], pos: [] }; assert.equal(M.naoEstreou(v), true); assert.equal(M.naoEstreou({ ...v, hist: [['2026-12-23', 100, 100, 100, 100]] }), false); assert.equal(M.naoEstreou(null), false);
+});

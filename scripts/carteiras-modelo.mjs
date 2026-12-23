@@ -46,6 +46,9 @@ export function passo(e, { R, dia, series, mercado, cdiDia, rows, universo, deci
 /** Hora de escolher de novo: carteira nova, mês novo ou regra nova. */
 export const precisa = (c, dia) => !c || (!c.pend && (!c.trocas.length || c.regras !== C.REGRAS_VERSAO || c.trocas.at(-1).d.slice(0, 7) < dia.slice(0, 7) && (c.dec || '') < dia.slice(0, 7)));
 
+/** Escolha feita com regra antiga que ainda não entrou em pregão nenhum: refaz, porque não há resultado a preservar. */
+export const naoEstreou = (c) => !!c && !c.hist?.length && !c.pos?.length && !!c.pend && c.pend.regras !== C.REGRAS_VERSAO;
+
 async function main() {
   const dir = process.env.SCREENERS_DIR || '/tmp/screeners', linhas = (m) => { const j = JSON.parse(fs.readFileSync(path.join(dir, m + '.json'), 'utf8')); return j.universe_rows || j.rows || []; };
   let est = { carteiras: {} }; try { est = JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { /* primeira rodada */ }
@@ -58,7 +61,7 @@ async function main() {
     console.log(mk, 'preços', Object.keys(series).length, 'de', fila.length); if (Object.keys(series).length < fila.length * 0.7) { console.warn('AVISO: poucos preços', mk, '— nada gravado'); continue; }
     const pregoes = Object.keys(mercado).sort();
     for (const R of regras) {
-      let c = est.carteiras[R.id] || null; const ult = c?.hist?.at(-1)?.[0] || c?.pend?.dec || null, dias = ult ? pregoes.filter((d) => d > ult) : [pregoes.at(-1)];
+      let c = est.carteiras[R.id] || null; if (naoEstreou(c)) c = null; const ult = c?.hist?.at(-1)?.[0] || c?.pend?.dec || null, dias = ult ? pregoes.filter((d) => d > ult) : [pregoes.at(-1)];
       for (const dia of dias.length ? dias : []) { const fim = dia === pregoes.at(-1), dec = fim && precisa(c, dia); c = passo(c, { R, dia, series, mercado, cdiDia, rows, universo, decidir: dec }); if (dec && c.pend) c.dec = dia.slice(0, 7); }
       est.carteiras[R.id] = c; const p = C.placar(c); console.log(R.id, c.pend ? 'entra no próximo pregão: ' + c.pend.pos.map((x) => x.tk).join(' ') : c.pos.map((x) => x.tk + ' ' + x.ret + '%').join(' '), p.pregoes ? `carteira ${p.ret}% mercado ${p.mercado}% média ${p.media}%` : '');
     }
