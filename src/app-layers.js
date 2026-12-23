@@ -51622,7 +51622,10 @@ async function expandirMapaRamo(m,ri,si){
 }
 d.addEventListener('click',async e=>{
  const b=e.target.closest&&e.target.closest('[data-ce-semana],[data-ce-planejar],[data-ce-adicionar],[data-ce-ideia],[data-ce-gerar],[data-ce-remover],[data-ce-revisar],[data-ce-publicado],[data-cp-pratica-fmt],[data-cp-pratica-card],[data-cp-pratica-modo],[data-cp-pratica-refresh],[data-cp-panorama],[data-cp-panorama-colar],[data-ac-trilha],[data-ac-aula],[data-ac-voltar],[data-ac-concluir],[data-ac-professor],[data-ac-card],[data-ac-colecao],[data-ac-grafico],[data-ac-gerar],[data-cp-modo],[data-cp-salvar-publicacao],[data-cp-copiar-publicacao],[data-cp-nivel],[data-cp-sum-salvar],[data-cp-cap],[data-cp-tirar-img],[data-cp-evento],[data-cp-noticia],[data-cp-colar-ir],[data-cp-secao],[data-cp-exemplo],[data-cp-formato],[data-cp-gerar],[data-cp-obra],[data-cp-abrir],[data-cp-remover],[data-cp-fav],[data-cp-links],[data-cp-copiar],[data-cp-revogar],[data-cp-fechar],[data-cp-aba],[data-cp-slide],[data-cp-tela],[data-cp-virar],[data-cp-flash],[data-cp-resp],[data-cp-editar],[data-cp-salvar-ed],[data-cp-mover],[data-cp-tirar],[data-cp-aprof],[data-cp-aprofundar],[data-cp-expand-map],[data-cp-aurea],[data-cp-exp],[data-cp-col-tipo],[data-cp-col-fmt],[data-cp-col-move],[data-cp-col-index],[data-cp-col-preview],[data-cp-col-zip],[data-cp-card-estilo],[data-cp-card-save],[data-cp-card-reset],[data-cp-png],[data-cp-link]');
- if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub&&verificarTitular()){repinta();return}if(!pub&&!['econ','estd'].includes(esv()))return;
+ if(!b)return;const pub=!!b.closest('.cp-publico');if(!pub){const noCurso=emCurso();if(verificarTitular()){
+  // v1706: a conta termina de entrar depois da primeira pintura. Capítulo de curso é conteúdo público: o toque segue, só o que era da conta anterior é limpo.
+  const alvo=noCurso&&b.dataset.acAula&&w.DiarioAcademiaMercado?.get(b.dataset.acAula);
+  if(!alvo){repinta();return}ST.secao='academia';ST.academia={trilha:alvo.trilha,aula:null}}}if(!pub&&!['econ','estd'].includes(esv()))return;
  const ds=b.dataset,m=pub?w.__cpPublico:ST.material,voltar=esv()==='econ'?'pratica':'estd';
  const rp=()=>pub?pintaPublico():repinta();
  try{
