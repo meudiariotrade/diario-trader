@@ -3,7 +3,7 @@
  * A cor nunca vai sozinha: o selo tem sempre a palavra. Tocar abre a lista completa. Usa as provas do Fiscal, não calcula nada. */
 (function (w) {
   'use strict';
-  if (w.DiarioSelo) return;
+  if (w.DiarioSeloDados) return;
   const d = w.document, E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), br = (x) => (x ? String(x).slice(0, 10).split('-').reverse().join('/') : ''), nf = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
   const PCT = new Set(['roe', 'roic', 'margem_liquida', 'margem_ebitda', 'fcf_yield', 'dividend_yield', 'payout', 'cresc_receita', 'cresc_lucro', 'fcf_margin']), MOEDA = new Set(['lpa', 'vpa', 'graham', 'bazin']);
   /** Situação de uma linha dos Rankings. */
@@ -36,5 +36,5 @@
     let h; try { h = corpo(await w.DiarioCertificadoPDF.fotografar([tk])); } catch { h = '<p>Não consegui buscar o balanço agora. Tente de novo em instantes.</p>'; } const s = g.querySelector('.sd-s'); if (s) s.innerHTML = h;
   }
   if (d) d.addEventListener('click', (e) => { const b = e.target?.closest?.('[data-sd]'); if (!b) return; e.preventDefault(); e.stopPropagation(); void abrir(b.dataset.sd, b); }, true);
-  w.DiarioSelo = Object.freeze({ situacao, chip, corpo, abrir });
+  w.DiarioSeloDados = Object.freeze({ situacao, chip, corpo, abrir });
 })(window);

@@ -1,7 +1,14 @@
 name: Escolhas do app (carteiras-modelo v1703)
 
 # Dias úteis às 19h20 de Brasília: depois do fechamento de Nova York. Dia 3 do mês: refaz o teste de vários anos.
+# No PR roda tudo e guarda como artefato, sem gravar no repositório.
 on:
+  pull_request:
+    paths:
+      - scripts/carteiras-modelo.mjs
+      - scripts/backtest-carteiras-modelo.mjs
+      - src/shared/carteiras-modelo-v1703.js
+      - .github/workflows/carteiras-modelo.yml
   schedule:
     - cron: '20 22 * * 1-5'
     - cron: '40 9 3 * *'
@@ -26,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,9 +46,18 @@ jobs:
           git show FETCH_HEAD:dados-publicos/screeners-US.json > /tmp/screeners/US.json
           SCREENERS_DIR=/tmp/screeners node scripts/carteiras-modelo.mjs
       - name: Teste de vários anos
-        if: github.event.schedule == '40 9 3 * *' || inputs.teste
+        if: github.event.schedule == '40 9 3 * *' || inputs.teste || github.event_name == 'pull_request'
         run: node scripts/backtest-carteiras-modelo.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: escolhas-do-app
+          path: |
+            dados-publicos/carteiras-modelo.json
+            dados-publicos/backtest-modelo.json
+          retention-days: 7
       - name: Versionar somente dados públicos
+        if: github.event_name != 'pull_request'
         run: |
           for f in carteiras-modelo backtest-modelo; do if test -f dados-publicos/$f.json; then git add dados-publicos/$f.json; fi; done
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi

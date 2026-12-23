@@ -1709,7 +1709,7 @@ const faOk=()=>!!w.DiarioFicha?.montarEm;
 function subsHtml(subs){return '<div class="ap-subs" role="tablist">'+subs.map(([k,t])=>'<button type="button" role="tab" aria-selected="'+(st.sub===k)+'" data-ap-sub="'+k+'" class="'+(st.sub===k?'on':'')+'">'+t+'</button>').join('')+'</div>'}
 /* v1685: aba "Setor" — como ler empresas daquele ramo e o caso do próprio ativo. Só carrega os balanços quando a aba abre. */
 const GS=()=>w.DiarioGuiaSetor;
-const seloD=(r,us,c)=>w.DiarioSelo?.chip?.(r,!!us,!!c)||'';/* v1703: origem dos números */
+const seloD=(r,us,c)=>w.DiarioSeloDados?.chip?.(r,!!us,!!c)||'';/* v1703: origem dos números */
 function gsSelo(tk,mk){const g=GS();if(!g)return '';if(!g.pronto('selos')){if(!st.gsPed){st.gsPed=true;void g.carregar('selos').then(j=>{if(j&&!st.tk)render()})}return ''}return g.selo(tk,mk)}
 function gsJuro(us){const v=N(us?w.DiarioDados?.macro?.fed?.()?.v:w.DiarioDados?.macro?.selic?.()?.v);return v>0?v:null}
 function gsBanco(fx){const b=fx?.banco;return b?{basileia:N(b.basileia),capital_principal:N(b.capital_principal),eficiencia:N(b.eficiencia),data:String(b.data||'').split('-').reverse().join('/')}:null}
