@@ -66,10 +66,15 @@
       <text class="q" x="${M + 10}" y="36">Apertado, lucro sobe</text><text class="q" x="${W - 24}" y="36" text-anchor="end">Frouxo, lucro sobe</text><text class="q" x="${M + 10}" y="${Y(-60) - 12}">Apertado, lucro cai</text><text class="q" x="${W - 24}" y="${Y(-60) - 12}" text-anchor="end">Frouxo, lucro cai</text>
       <text x="${cx}" y="${H - 12}" text-anchor="middle">← dinheiro mais caro · mais fácil →</text></svg>`;
   }
+  /* v1708: preço único do app (DiarioMarketData e DiarioPreco; Treasury pelo registro de taxas). TRM.melhorPx não conhece índice, juro nem câmbio. */
+  function precoVivo(k) {
+    if (k === 'US10Y') { const t = w.DiarioDados?.macro?.us10y?.(); return t?.v > 0 ? { px: t.v } : null; }
+    for (const f of [w.DiarioMarketData, w.DiarioPreco]) { try { const q = f?.get?.(k); if (q?.px > 0) return { px: +q.px, d1: [q.d1, q.var, q.chg].find((v) => v != null && v !== '' && Number.isFinite(+v)) }; } catch {} }
+    return null;
+  }
   function vivo() {
-    const px = (k) => { try { const q = w.TRM?.melhorPx?.(k); if (q?.px > 0) return q; } catch {} return null; }, L = ST.pais === 'eua' ? [['S&P 500', ['SPX', 'S&P 500'], 0], ['VIX', ['VIX'], 2], ['Juro de 10 anos', ['US10Y'], 2, '%'], ['Dólar (DXY)', ['DXY'], 2]] : [['Ibovespa', ['IBOV'], 0], ['Dólar', ['USDBRL', 'USD/BRL'], 3], ['DI jan/28', ['DI1F28'], 2, '%'], ['DI jan/31', ['DI1F31'], 2, '%']];
-    const h = L.map(([n, ks, c, u]) => { const q = ks.map(px).find(Boolean); return q ? `<span>${n}<b>${nb(q.px, c)}${u || ''}</b>${fin(q.d1) ? `<b class="${q.d1 >= 0 ? 'g' : 'r'}">${pc(q.d1, 2)}</b>` : ''}</span>` : ''; }).join('');
-    return h;
+    const L = ST.pais === 'eua' ? [['S&P 500', '^GSPC', 0], ['VIX', '^VIX', 2], ['Juro de 10 anos', 'US10Y', 2, '%'], ['Dólar (DXY)', 'DX-Y.NYB', 2]] : [['Ibovespa', '^BVSP', 0], ['Dólar', 'BRL=X', 3], ['DI jan/28', 'DI1F28', 2, '%'], ['DI jan/31', 'DI1F31', 2, '%']];
+    return L.map(([n, k, c, u]) => { const q = precoVivo(k), v = q && !u && q.d1 != null ? +q.d1 : null; return q ? `<span>${n}<b>${nb(q.px, c)}${u || ''}</b>${v != null ? `<b class="${v >= 0 ? 'g' : 'r'}">${pc(v, 2)}</b>` : ''}</span>` : ''; }).join('');
   }
   function muda(p) {
     const u = p.pontos[p.pontos.length - 1], f = fase(u.x, u.y), a = [];
@@ -88,7 +93,7 @@
         <small data-rc-leg>${legenda(n[i])}</small></section>
       <section><small>FASE DE HOJE · ${mes(u.m)}</small><div class="rc-fase">${FASES[f].n}</div><p>${FASES[f].c}</p>
         <div class="rc-kpi"><div><small>Lucro em 12 meses</small><b>${pc(u.y)}</b><small>até ${p.lucroAte}</small></div><div><small>Condições financeiras</small><b>${nb(u.x, 2)}</b><small>${u.x < 0 ? 'mais apertadas' : 'mais frouxas'} que a média de 12 meses</small></div></div>
-        ${muda(p)}${br && fin(p.semPV) ? `<p>Sem Petrobras e Vale, o lucro ${p.semPV >= 0 ? 'sobe' : 'cai'} ${nb(Math.abs(p.semPV))}%.</p>` : ''}${v ? `<small>AGORA NO MERCADO</small><div class="rc-vivo" data-rc-vivo style="margin-top:6px">${v}</div>` : ''}<div class="rc-aviso"><h3>${F.separa ? 'Serve como alarme de risco' : 'Aqui o relógio só mostra a posição'}</h3><p>${F.separa ? `No histórico, a fase de estresse teve quedas maiores: ${nb(F.fases.ac.q)}% na média, contra ${nb(F.todos.q)}% de todos os meses. Ele não separa bem quanto a bolsa rende (${pc(F.fases.ac.r)} no estresse, ${pc(F.todos.r)} na média), só o tamanho do tombo.` : `Desde ${ini.m.slice(0, 4)}, a fase de estresse não teve as maiores quedas${F.fases.ac ? ` (${nb(F.fases.ac.q)}%, contra ${nb(F.todos.q)}% de todos os meses)` : ''}. Não use como alarme: são poucos ciclos para concluir.`}</p></div></section></div>
+        ${muda(p)}${br && fin(p.semPV) ? `<p>Sem Petrobras e Vale, o lucro ${p.semPV >= 0 ? 'sobe' : 'cai'} ${nb(Math.abs(p.semPV))}%.</p>` : ''}<div data-rc-agora${v ? '' : ' hidden'}><small>AGORA NO MERCADO</small><div class="rc-vivo" data-rc-vivo style="margin-top:6px">${v}</div></div><div class="rc-aviso"><h3>${F.separa ? 'Serve como alarme de risco' : 'Aqui o relógio só mostra a posição'}</h3><p>${F.separa ? `No histórico, a fase de estresse teve quedas maiores: ${nb(F.fases.ac.q)}% na média, contra ${nb(F.todos.q)}% de todos os meses. Ele não separa bem quanto a bolsa rende (${pc(F.fases.ac.r)} no estresse, ${pc(F.todos.r)} na média), só o tamanho do tombo.` : `Desde ${ini.m.slice(0, 4)}, a fase de estresse não teve as maiores quedas${F.fases.ac ? ` (${nb(F.fases.ac.q)}%, contra ${nb(F.todos.q)}% de todos os meses)` : ''}. Não use como alarme: são poucos ciclos para concluir.`}</p></div></section></div>
       <div class="rc-duo"><section><h3>Queda no caminho, por fase</h3><p>Maior queda ${br ? 'do Ibovespa' : 'do S&P 500'} nos 12 meses seguintes, na média. De ${mes(ini.m)} a ${mes(fim.m)}.</p>
         ${['fs', 'as', 'ac', 'fc'].map((k) => { const x = F.fases[k]; return x ? `<div class="rc-b${k === f ? ' rc-hoje' : ''}"><span><b>${FASES[k].n}</b><br><small>${x.n} meses, ${x.ep} ${x.ep === 1 ? 'vez' : 'vezes'}${k === f ? ' · fase de hoje' : ''}</small></span><i style="width:${Math.max(3, (x.q / mx) * 100)}%"></i><span>${nb(x.q)}%</span></div>` : ''; }).join('')}
         <div class="rc-b"><span>Todos os meses</span><i style="width:${(F.todos.q / mx) * 100}%;opacity:.5"></i><span>${nb(F.todos.q)}%</span></div></section>
@@ -113,7 +118,7 @@
     d.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rc-pais],[data-rc-play]'); if (!b) return; if (b.dataset.rcPais) { parar(); ST.pais = b.dataset.rcPais; ST.i = -1; repinta(); d.querySelector(`[data-rc-pais="${ST.pais}"]`)?.focus({ preventScroll: true }); } else tocar(); });
     d.addEventListener('input', (e) => { if (!e.target.matches?.('[data-rc-barra]')) return; parar(); mover(+e.target.value); });
     /* Preço ao vivo só com a tela aberta; lê o que o app já tem na memória, sem pedido novo. */
-    setInterval(() => { const v = d.hidden ? null : d.querySelector('[data-rc-vivo]'); if (!v) return; const h = vivo(); if (h && h !== v.__h) { v.__h = h; v.innerHTML = h; } }, 5000);
+    setInterval(() => { const v = d.hidden ? null : d.querySelector('[data-rc-vivo]'); if (!v) return; const h = vivo(); if (h && h !== v.__h) { v.__h = h; v.innerHTML = h; v.parentNode.hidden = false; } }, 5000);
   }
-  return { VERSAO: 1707, FASES, fase, folga, seguinte, porFase, parecidos, soma, html, _st: ST };
+  return { VERSAO: 1707, FASES, fase, folga, seguinte, porFase, parecidos, soma, html, vivo, _st: ST };
 });
