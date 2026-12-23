@@ -144,6 +144,7 @@ function conta(facts, o = {}) {
   let da = f('da'); const de = f('dep'), am = f('amo'); { const so = de ? { v: de.v + (am ? am.v : 0), tag: de.tag + (am ? '+' + am.tag : '') } : null; if (!da || (so && so.v > da.v * 1.02)) da = so || da; } put('da', da);
   /* baixa contábil não é caixa: volta no EBITDA */ { const jt = doze(ler, ['GoodwillAndIntangibleAssetImpairment'], C), gw = doze(ler, ['GoodwillImpairmentLoss'], C), it = doze(ler, ['ImpairmentOfIntangibleAssetsExcludingGoodwill', 'ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill'], C), at = doze(ler, ['AssetImpairmentCharges'], C), v = Math.max(jt?.v || 0, (gw?.v || 0) + (it?.v || 0), at?.v || 0); if (v > 0) r.imp = v; }
   let cpx = T.capex.map((t) => doze(ler, [t], C)).concat(f('capex')).filter((x) => x && x.v > 0).sort((a, b) => b.v - a.v)[0] || null; if (!cpx && !T.capex.some((t) => ler(t).some((x) => x.start && dias(x.end, C.ate) < 800))) cpx = doze(ler, ['PaymentsToAcquireOtherProductiveAssets'], C); put('capex', cpx);
+  { const fo = f('fco'); r.pc = {}; for (const [k, x] of [['fco', fo], ['capex', cpx]]) if (x?.pc?.length === 3) r.pc[k] = x.pc; if (!Object.keys(r.pc).length) delete r.pc; }
   for (const k of ['fco', 'dvd', 'rcp', 'emi', 'aq', 'jurop', 'sbc']) put(k, f(k)); if (r.capex != null) r.capex = Math.abs(r.capex);
   put('at', s('at')); const pc = s('plc'), pt = s('pltot'), pm = s('plm'), pr = s('plr'), pv = s('prefv');
   let plm = pm ? pm.v : pc && pt ? pt.v - pc.v : 0; if (pr) plm += pr.v; const plb = pc || (pt ? { v: pt.v - (pm ? pm.v : 0), tag: pt.tag } : null);
@@ -197,7 +198,7 @@ async function completar(facts, cik, sub) {
   }
   return n;
 }
-module.exports = { lerInstancia, completar, juntar, conta, leitor, calendario, doze, divida, acoes, trimestres };
+module.exports = { CIK_ANTIGO, lerInstancia, completar, juntar, conta, leitor, calendario, doze, divida, acoes, trimestres };
 if (require.main !== module) return;
 
 (async () => {

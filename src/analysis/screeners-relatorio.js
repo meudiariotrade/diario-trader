@@ -350,7 +350,7 @@ function construirVereditoComparativo(comp,studies){
   {titulo:'Maior crescimento do lucro',vencedor:crescWin,
    detalhe:crescWin?crescWin+' teve o maior crescimento do lucro ('+num(crescWin===tkA?a.cresc:b.cresc,1)+'%, '+(a.cur==='US$'?a.crescNome:'média ao ano em 3 anos')+').':misto?'Não se compara: a base da B3 traz a média de 3 anos e a dos EUA, 12 meses.':a.cresc!=null&&b.cresc!=null&&a.cresc<=0&&b.cresc<=0?'Sem vantagem: o lucro dos dois está menor que o de antes ('+tkA+' '+num(a.cresc,1)+'%, '+tkB+' '+num(b.cresc,1)+'%).':'Sem vantagem conclusiva: dados de crescimento indisponíveis ou equivalentes.'},
   {titulo:'Melhor geração de caixa',vencedor:caixaWin,
-   detalhe:caixaWin?caixaWin+' gera mais caixa livre sobre o valor de mercado ('+num(caixaWin===tkA?a.fcf:b.fcf,1)+'%), antes de juros e arrendamentos.'+(a.caixa?.sobra!=null&&b.caixa?.sobra!=null?' Depois deles: '+tkA+' '+reais(a.caixa.sobra)+', '+tkB+' '+reais(b.caixa.sobra)+'.':'')+' Geração não é capacidade de distribuir.':algumBanco?'Não se compara: fluxo de caixa livre não vale para banco ou seguradora.':'Sem vantagem conclusiva em geração de caixa com os dados disponíveis.'},
+   detalhe:caixaWin?caixaWin+' gera mais caixa livre sobre o valor de mercado ('+num(caixaWin===tkA?a.fcf:b.fcf,1)+'%), antes de juros e arrendamentos.'+(a.caixa?.sobra!=null&&b.caixa?.sobra!=null?' Depois deles: '+tkA+' '+reais(a.caixa.sobra,a.cur)+', '+tkB+' '+reais(b.caixa.sobra,b.cur)+'.':'')+' Geração não é capacidade de distribuir.':algumBanco?'Não se compara: fluxo de caixa livre não vale para banco ou seguradora.':'Sem vantagem conclusiva em geração de caixa com os dados disponíveis.'},
   {titulo:'Melhor rentabilidade',vencedor:rentWin,
    detalhe:rentWin?rentWin+' entrega retorno mais alto sobre capital e patrimônio ('+junta((v=>v&&'ROE '+v)(nd(rentWin===tkA?a.roe:b.roe,1,'%')),(v=>v&&'ROIC '+v)(nd(rentWin===tkA?a.roic:b.roic,1,'%')))+').':a.roe!=null&&b.roe!=null&&a.roe<=0&&b.roe<=0?'Sem vantagem: os dois têm retorno negativo.':'Sem vantagem conclusiva nos indicadores de rentabilidade.'},
   {titulo:'Menor risco',vencedor:riscoWin,
@@ -771,12 +771,12 @@ function memoriaCaixaPdf(L,rows){
  const contas=k=>{const l=[...new Set(M.map(([,c])=>c?.ct?.[k]).filter(Boolean))];return l.length===1&&l[0].length<16?' (conta '+l[0]+')':''};
  const linhas=[
   ['Caixa das operações · atividade operacional'+contas('fco'),c=>din(c.fco),1],['   ano fechado + acumulado atual − mesmo período anterior, '+moedaBi+' bi',c=>pc(c,'fco'),0,1],
-  ['   juros de dívida somados de volta ao lucro (despesa, sem saída aqui)',c=>c.jurosDevolvidos==null?'sem linha própria':'+ '+din(c.jurosDevolvidos)+(c.ct.jurad?' · '+c.ct.jurad:''),0,1],['   juros pagos dentro do caixa das operações',c=>({'não':'nenhum','parte':din(c.jurosNasOperacoes)+', já descontados','sem prova':'não dá para afirmar'})[c.juroNoCaixa],0,1],
+  ['   juros de dívida somados de volta ao lucro (despesa, sem saída aqui)',c=>c.jurosDevolvidos==null?'sem linha própria':'+ '+din(c.jurosDevolvidos)+(c.ct.jurad?' · '+c.ct.jurad:''),0,1],['   juros pagos dentro do caixa das operações',c=>({'não':'nenhum','parte':din(c.jurosNasOperacoes)+', já descontados','dentro':'já descontados','sem prova':'não dá para afirmar'})[c.juroNoCaixa],0,1],
   ['− Imobilizado e intangível · atividade de investimento'+contas('capex'),c=>din(c.capex),1],['   ano fechado + acumulado atual − mesmo período anterior, '+moedaBi+' bi',c=>pc(c,'capex'),0,1],['   contas do investimento no último balanço',c=>c.ct.capex?.length<16?c.ct.capex:c.ct.capex?'linha própria do 10-K e 10-Q':'',0,1],
   ['= Caixa livre',c=>din(c.fcl),2],
   ['÷ Valor de mercado na coleta dos Rankings',c=>din(c.cap),1],['   fonte e cotação da coleta',(c,r)=>[r.fiscal?.cap_fonte,r.fiscal?.cap_preco>0?moedaDe(r)+num(r.fiscal.cap_preco,2):''].filter(Boolean).join(' · '),0,1],
   ['= FCF Yield',c=>c.yield==null?'N/D':num(c.yield,1)+'%',2],
-  ['− Juros pagos · atividade de financiamento'+contas('jurf'),c=>c.jurosJuntos?'junto do principal':c.juros==null?'não separado':c.juros===0&&c.jurosNasOperacoes?'já nas operações':din(c.juros),1],
+  ['− Juros pagos · atividade de financiamento'+contas('jurf'),c=>c.jurosJuntos?'junto do principal':c.juros==null?'não separado':c.juros===0&&(c.jurosNasOperacoes||c.juroNoCaixa==='dentro')?'já nas operações':din(c.juros),1],
   ['− Arrendamentos pagos · atividade de financiamento'+contas('arr'),c=>c.arr==null?'sem linha própria':din(c.arr),1],
   ['   contas de juros e de arrendamentos',c=>[c.ct.jurf||c.ct.jurop,c.ct.arr].filter(x=>x&&x.length<16).join(' e '),0,1],
   ['= Sobra antes de amortizar a dívida',c=>din(c.sobra),2],
@@ -784,7 +784,7 @@ function memoriaCaixaPdf(L,rows){
   ['Fora do caixa livre: compra / venda de empresas e ativos',c=>(c.aq==null?'—':din(c.aq))+' / '+(c.vd==null?'—':din(c.vd)),1]];
  L.rectangle(L.M,L.y,L.CW,16,L.C.ink);L.write(orgao+', 12 meses até '+[...new Set(M.map(([r,c])=>c&&date(c.ate)).filter(Boolean))].join(' e '),L.M+7,L.y+4,{size:7.2,color:L.C.white});
  M.forEach(([r],i)=>L.write(String(r.ticker),cx[i],L.y+4,{font:'bold',size:7.4,color:L.C.gold,right:true}));L.y+=16;
- for(const [t,f,peso,fina] of linhas){const h=fina?10:13;if(peso===2)L.rectangle(L.M,L.y,L.CW,h,L.C.panel);
+ for(const [t,f,peso,fina] of linhas){if(soUS&&/somados de volta|contas do investimento|contas de juros/.test(t))continue;const h=fina?10:13;if(peso===2)L.rectangle(L.M,L.y,L.CW,h,L.C.panel);
   L.write(t,L.M+7,L.y+(fina?1:3),{font:peso===2?'bold':'sans',size:fina?6.6:7.6,color:fina?L.C.muted:L.C.ink});
   M.forEach(([r,c],i)=>{curM=moedaDe(r);L.write(c?f(c,r):'N/D',cx[i],L.y+(fina?1:3),{font:peso===2?'bold':'sans',size:fina?6.6:7.6,color:fina?L.C.muted:L.C.ink,right:true})});L.y+=h}
  L.y+=7;

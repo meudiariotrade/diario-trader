@@ -327,7 +327,7 @@
    /^https:\/\/data\.sec\.gov\/api\/xbrl\/companyfacts\/CIK\d{10}\.json$/.test(String(row?.sec_source_url||''));
   if(m==='US'&&!secXbrlIdentificado)concerns.push('Origem XBRL SEC não identificada: score pode conter múltiplos de fonte secundária.');
    const lineage=m==='US'&&secXbrlIdentificado?auditLineage(row,new Date(now).toISOString().slice(0,10)):null;
-   if(lineage?.missing.length)concerns.push('Linhagem SEC ausente para '+lineage.missing.join(', ')+': sem selo de cálculo completo.');
+   if(lineage?.missing.length)concerns.push('Linhagem SEC ausente para '+lineage.missing.map(k=>({revenue_growth_yoy:'crescimento da receita',eps_growth_yoy:'crescimento do lucro por ação',fcf_margin:'margem de caixa livre'})[k]||k).join(', ')+': sem selo de cálculo completo.');
    if(lineage?.conflicts.length)concerns.push('Divergência matemática SEC: '+lineage.conflicts.join(', ')+'.');
   if(scoreAnomalias.length)concerns.push(...scoreAnomalias);
   if(valuationProof?.required&&!valuationProof.complete)

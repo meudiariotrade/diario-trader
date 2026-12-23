@@ -98,7 +98,7 @@
     F.prov12 = num(x.dpa) != null && x.dpa >= 0 ? x.dpa : null; F.prov_n = 0; F.prov_hist = 0;
     F.anos = Object.keys(x.anos || {}).sort().slice(-5).map((y) => { const q = x.anos[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
     F.reap = x.reap || null; for (const k of ['jurop', 'dvd', 'rcp', 'aq']) if (num(x[k]) != null && x[k] >= 0) F[k] = num(x[k]);
-    if (x.ct) F.ct = x.ct; if (x.anual) F.dfp = x.anual;
+    if (x.pc) F.pc = x.pc; if (x.ct) F.ct = x.ct; if (x.anual) F.dfp = x.anual;
     F.fontes = { resultado: 'SEC ' + (F.form || '') + ' · 12 meses até ' + br(F.ate), balanco: 'SEC ' + (F.form || '') + ' de ' + br(F.ate), proventos: 'SEC, declarados em 12 meses', acoes: F.acoes_em ? 'SEC, ' + br(F.acoes_em) : null };
     return F;
   }
@@ -292,7 +292,7 @@
     out._bruto1699 = Object.fromEntries([...ks.map((k) => C[k] || k), ...Object.keys(DOC)].map((c) => [c, base[c] ?? null]));
     for (const k of ks) { const x = res.I[k], c = C[k] || k; if (of) out[c] = x.v; else if (x.st !== 'ok') out[c] = null; }
     Object.assign(out, DOC); out._bruto1699 = mudou(out._bruto1699, out);
-    { const s = selo(res, { ate: of ? F.ate : base.data_competencia_balanco || null }); if (of) { s.of = 1; s.cap = res.base.cap; const q = ks.filter((k) => res.I[k].sec && res.I[k].st === 'ok'); if (q.length) s.sec = q; } if (!Object.keys(s.st).length) { delete s.st; delete s.mot; } if (!s.falhas.length) delete s.falhas; if (!s.avisos.length) delete s.avisos; out.fiscal = s; }
+    { const s = selo(res, { ate: of ? F.ate : base.data_competencia_balanco || null }); if (of) { s.of = 1; s.cap = res.base.cap; s.cap_fonte = res.base.cap_fonte; s.cap_preco = num(o.preco) ?? num(base.preco_referencia); const q = ks.filter((k) => res.I[k].sec && res.I[k].st === 'ok'); if (q.length) s.sec = q; } if (!Object.keys(s.st).length) { delete s.st; delete s.mot; } if (!s.falhas.length) delete s.falhas; if (!s.avisos.length) delete s.avisos; out.fiscal = s; }
     return out;
   }
 
@@ -328,7 +328,7 @@
    *  quanto sobra para reduzir dívida e quanto dá para distribuir. Yield alto responde só à primeira. */
   function memoriaCaixa(F, cap) {
     if (!F || F.fin || F.fco == null || F.capex == null) return null;
-    const fcl = F.fco - F.capex, c = num(cap), junto = F.jmix > 0, sabe = !junto && (F.jurf != null || F.jurop != null);
+    const fcl = F.fco - F.capex, c = num(cap), junto = F.jmix > 0, us = F.mk === 'US', sabe = us || (!junto && (F.jurf != null || F.jurop != null)); // nos EUA a regra contábil (ASC 230) põe todo juro pago nas operações
     const juros = sabe ? F.jurf || 0 : null, arr = F.arr ?? null, sobra = sabe ? fcl - juros - (arr || 0) : null;
     const A = (F.anos || []).filter((x) => num(x.fcl) != null), pos = A.filter((x) => x.fcl > 0).length, dl = F.div != null && F.cx != null ? F.div - F.cx : null, pago = F.dvd != null || F.rcp != null ? (F.dvd || 0) + (F.rcp || 0) : null;
     const recorrente = A.length >= 4 ? pos >= A.length - 1 : null;
@@ -336,7 +336,7 @@
     const distrib = sobra == null ? 'sem dado' : sobra <= 0 ? 'não demonstrada' : recorrente !== true || (F.lucc != null && F.lucc <= 0) ? 'não comprovada' : pago != null && pago > sobra ? 'acima do que sobrou' : 'coberta no período';
     /* Dupla contagem: só se desconta do caixa livre o que foi pago no financiamento (6.03). Juro pago nas operações já
      * saiu de lá e não é descontado de novo. "provado" exige que as linhas do 6.01 somem o total, sem nada escondido. */
-    const juroNoCaixa = F.jurop > 0 ? 'parte' : F.fz === 1 && F.jurf != null ? 'não' : 'sem prova';
+    const juroNoCaixa = us && !(F.jurop > 0) ? 'dentro' : F.jurop > 0 ? 'parte' : F.fz === 1 && F.jurf != null ? 'não' : 'sem prova';
     return { juroNoCaixa, contadoUmaVez: juroNoCaixa === 'não' && !(F.arrop > 0), jurosDevolvidos: F.jurad ?? null, ate: F.ate, fco: F.fco, capex: F.capex, fcl, cap: c, yield: c > 0 ? fcl / c * 100 : null, juros, jurosNasOperacoes: F.jurop ?? null, jurosJuntos: junto, arr, sobra, dvd: F.dvd ?? null, rcp: F.rcp ?? null, pago, aq: F.aq ?? null, vd: F.vd ?? null, dl, anosParaPagar: dl > 0 && sobra > 0 ? dl / sobra : null, positivos: pos, exercicios: A.length, recorrente, divida, distrib, pc: F.pc || null, ct: F.ct || {}, dfp: F.dfp || null, doc: F.doc || null };
   }
 
