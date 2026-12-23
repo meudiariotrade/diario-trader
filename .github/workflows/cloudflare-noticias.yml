@@ -25,6 +25,7 @@ on:
       - 'tests/v1292-research-motores.test.cjs'
       - 'cloudflare/diario-noticias/pesquisa-v999.mjs'
       - 'supabase/functions/pesquisa/**'
+      - 'src/shared/dados-certificados-v1699.js'
       - 'supabase/functions/terminal/index.ts'
       - 'src/analysis/tecnico-engine.js'
       - 'src/analysis/livermore-graficos.js'

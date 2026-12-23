@@ -117,8 +117,10 @@ function empresaSec(f, id) {
 async function eua(adv, antigo) {
   /* Exxon trocou de registro em 2026: os balanços anteriores seguem no código antigo. */
   const sec = { XOM: { cik: '0000034088', sic: '2911' }, ...(ler('sec-fundamentos.json')?.tickers || {}) }, out = {}; let borda = false, falhas = 0;
-  for (const [tk, x] of Object.entries(sec)) { if (!x.cik) continue; const id = M.setorDe({ ticker: tk, mercado: 'US', sic: x.sic });
+  const S12 = require('./sec-12m.cjs'); for (const [tk, x] of Object.entries(sec)) { if (!x.cik) continue; if (tk === 'XOM' && !x.sic) x.sic = '2911'; const id = M.setorDe({ ticker: tk, mercado: 'US', sic: x.sic });
     try { let f; if (!borda) { try { f = (await json('https://data.sec.gov/api/xbrl/companyfacts/CIK' + x.cik + '.json', UA, 2))?.facts; } catch (e) { if (e.status === 403) { borda = true; adv.push('SEC direta recusou; usando a borda'); } else throw e; } }
+      /* v1702: empresa que mudou de registro na SEC: os anos antigos estão no número antigo */
+      if (!borda && f && S12.CIK_ANTIGO[tk] && Number(x.cik) !== Number(S12.CIK_ANTIGO[tk])) f = S12.juntar(f, (await json('https://data.sec.gov/api/xbrl/companyfacts/CIK' + S12.CIK_ANTIGO[tk] + '.json', UA, 2).catch(() => null))?.facts);
       if (borda) f = (await json('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/sec-xbrl?cik=' + x.cik, UA, 2))?.facts;
       const e = f && empresaSec(f, id); if (e) out[tk] = { g: id, ...(id === 'seguros' && +x.sic === 6324 ? { sub: 'saude' } : {}), ...e }; else { falhas++; if (antigo?.[tk]) out[tk] = antigo[tk]; }
     } catch (e) { falhas++; if (antigo?.[tk]) out[tk] = antigo[tk]; } await espera(120); }

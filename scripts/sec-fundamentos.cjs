@@ -194,7 +194,12 @@ function crescimentoNs(s,agora=Date.now(),opts={}){
  return {valor:r4((cur.val/prev.val-1)*100),prova:[pv(cur),pv(prev)]};
 }
 async function json(url,headers){const r=await fetch(url,{headers,signal:AbortSignal.timeout(25000)});return {status:r.status,body:r.ok?await r.json():null}}
-async function fatos(cik,estado){
+// v1702: empresa que mudou de registro na SEC (ExxonMobil, Sysco): os anos antigos estão no CIK antigo.
+async function fatos(cik,estado,tk){
+ const S=require('./sec-12m.cjs'),velho=S.CIK_ANTIGO[tk],f=await fatosDe(cik,estado);
+ return f&&velho&&Number(velho)!==Number(cik)?S.juntar(f,await fatosDe(velho,estado)):f;
+}
+async function fatosDe(cik,estado){
  if(!estado.borda){
   const r=await json('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json',UA).catch(()=>({status:0}));
   if(r.body)return r.body.facts;
@@ -286,7 +291,7 @@ if(require.main!==module){module.exports={anuais,trimestrais,filtrarPointInTime,
   const cik=cikLinha(row);
   try{
    const cad=await cadastro(cik,estado);if(cad)await sleep(110);
-   const f=await fatos(cik,estado);
+   const f=await fatos(cik,estado,row.ticker);
    if(!f){
     if(cad&&!cad.tem_anual)semAnual[row.ticker]={cik,sic:cad.sic,ultimo_formulario:cad.ultimo_formulario,ultimo_registro:cad.ultimo_registro};
     falhas++;continue}

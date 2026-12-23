@@ -231,10 +231,12 @@ function enrichBRFromCvm(rows){
 const Fiscal=require('../src/shared/dados-certificados-v1699.js');
 function voltarAoBruto(rows){rows.forEach((r,i)=>{if(r?._bruto1699)rows[i]=Fiscal.desfazer(r)});return rows}
 function certificarSaida(m,rows){
- const f=m==='BR'?readJson('dados-publicos/fiscal-dados.json'):readJson('dados-publicos/sec-fundamentos.json');let n=0;
+ const f=m==='BR'?readJson('dados-publicos/fiscal-dados.json'):readJson('dados-publicos/sec-fundamentos.json'),s12=m==='US'?readJson('dados-publicos/sec-12m.json')?.empresas||{}:null;let n=0;
  const out=rows.map(row=>{try{
   const x=m==='BR'?f?.br?.[row.ticker]:f?.tickers?.[row.ticker];if(m==='BR'&&!x)return row;
-  const r=m==='BR'?Fiscal.aplicar(row,x):Fiscal.aplicarUS(row,x);n++;
+  const r=m==='BR'?Fiscal.aplicar(row,x):Fiscal.aplicarUS(row,x,Fiscal.fichaUS(row.ticker,s12[row.ticker]));n++;
+  /* v1702: a margem de caixa vem da ficha da SEC; a prova anual dela só ocupava espaço e o arquivo tem teto de 3 MB na borda. */
+  if(r.fiscal?.of&&r.linhagem_indicadores?.fcf_margin){const {fcf_margin:_,...l}=r.linhagem_indicadores;r.linhagem_indicadores=l}
   const sc=score(m,r);if(sc?.total!=null){r[m==='BR'?'score_quant_br':'score_quant_us']=sc.total;if(typeof sc.model==='string')r.score_model_version=sc.model}
   return r}catch{return row}});
  return {rows:out,certificadas:n};

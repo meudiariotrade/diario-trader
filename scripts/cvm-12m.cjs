@@ -40,6 +40,8 @@ function ultimosDocs(indice, saida = new Map(), form = 'ITR', arquivo = '') {
 }
 const doDoc = (r, docs, arquivo) => { const d = docs.get(cnpj(r.CNPJ_CIA)); return d && d.arquivo === arquivo && r.DT_REFER === d.ref && Number(r.VERSAO) === d.versao ? d : null; };
 
+/* Mudou a leitura do balanço? Suba: a trava de mudança brusca aceita a diferença uma vez. */
+const COLETA = 1703;
 const RE_DA = /deprecia|exaust|amortiza/, RE_DA_NAO = /emprestim|financiament|debentur|capta|transac|juros|premio|desconto|valor presente|agio|desagio|bonus|custo|tribut|imposto|arrendamento financeiro a pagar/;
 function contaDre(r) {
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
@@ -127,6 +129,13 @@ function fechamentoFco(texto, docs, arquivo, saida = new Map()) {
   }
   return saida;
 }
+/* v1703: quem zera a linha padrão de empréstimos e põe a dívida em outra (Allos: debêntures e CRI). Só vale quando a padrão é zero. */
+const RE_DIV = /emprestimo|financiament|debentur|notas? (comercia|promissoria)|nota comercial|certificados? de recebiveis|titulos? de divida|\bcri\b|\bbonds?\b/, RE_NDIV = /arrendamento|relacionad|controlad|coligad|a receber|impost|tribut|derivativ|fiscal|consorcio/;
+/** Dívida de um balanço: linha padrão; se zerada, as outras linhas de dívida (só a de cima, sem somar pai e filho); pagou juro sem achar dívida = vazio. */
+function dividaDe(s, juros = 0) {
+  if (!(s && s.div === 0)) return s?.div ?? null; const l = Object.keys(s.dx || {}).filter((c) => s.dx[c] > 0), top = l.filter((c) => !l.some((p) => p !== c && c.startsWith(p + '.'))), v = top.reduce((t, c) => t + s.dx[c], 0);
+  if (v > 0) { s.cs = { ...s.cs, div: top.join('+') }; return v; } return juros > (s.at || 0) * 0.005 ? null : 0;
+}
 /** Saldos do último balanço. */
 function saldos(texto, docs, arquivo, grupo, saida) {
   for (const r of linhas(texto)) {
@@ -138,6 +147,7 @@ function saldos(texto, docs, arquivo, grupo, saida) {
     if (cd === '1') e.at = x;
     else if (cd === '1.01.01' || cd === '1.01.02') { e.cx = (e.cx || 0) + x; anota('cx'); }
     else if ((cd === '2.01.04' || cd === '2.02.01') && /emprestimo/.test(ds)) { e.div = (e.div || 0) + x; anota('div'); }
+    else if (/^2\.0[12]\./.test(cd) && !/^2\.0(1\.04|2\.01)/.test(cd) && RE_DIV.test(ds) && !RE_NDIV.test(ds)) (e.dx = e.dx || {})[cd] = x;
     else if (/^2\.\d{2}$/.test(cd) && /^patrimonio liquido/.test(ds)) { e.pl = x; anota('pl'); }
     else if (/^2\.\d{2}\.\d{2}$/.test(cd) && /^(participacao dos acionistas nao controladores|patrimonio liquido atribuido aos nao controladores)/.test(ds)) e.plm = x;
     else continue;
@@ -225,7 +235,7 @@ async function main() {
     if ([itr, dfp].filter(Boolean).every((x) => x.fecha === true)) e.fz = 1;
     if (dd && d !== dd) { const x = Object.fromEntries(Object.entries(dfp?.atual?.ct || {}).filter(([k, v]) => e.ct?.[k] && e.ct[k] !== v)); e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined, ...(Object.keys(x).length ? { ct: x } : {}) }; }
     { const id = (x) => (/num(?:ero)?SequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
-    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c + e.g); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
+    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c + e.g); if (s && s.g === e.g) s.div = dividaDe(s, Math.max(e.jurf || 0, e.jurop || 0, e.jurad || 0)); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
     const vo = velho.get(c); if (vo && itr && vo.g === itr.g && vo.atual.ini === itr.anterior.ini && vo.atual.fim === itr.anterior.fim) {
       const rl = reapresentado(itr.anterior.luc, vo.atual.luc), rr = reapresentado(itr.anterior.rec, vo.atual.rec);
       if ((rl != null && Math.abs(rl) >= 2) || (rr != null && Math.abs(rr) >= 2)) e.reap = { luc: rl, rec: rr };
@@ -242,7 +252,8 @@ async function main() {
   if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.lucc == null && listados.has(c)) console.log('sem controlador', c, JSON.stringify([fl.ITR.get(c + e.g)?.atual, fl.ITR.get(c + e.g)?.anterior, fl.DFP.get(c + e.g)?.atual].map((x) => x && [x.luc, x.lucc ?? null, x.semAbertura || null])));
   if (process.env.CVM12M_LOG) for (const [c, e] of Object.entries(empresas)) if (e.capex == null && listados.has(c)) console.log('sem capex', c, [...new Set(semCapex.get(c) || [])].slice(0, 12).join(' ; '));
   if (resumo.luc < 300 || resumo.pl < 300) throw Error('Coleta incompleta: ' + JSON.stringify(resumo) + ' · ' + advert.slice(0, 6).join(' | '));
-  fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
+  { const F = require('../src/shared/dados-certificados-v1699.js'); let v = null; try { v = JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { /* primeira rodada */ } const hoje = new Date().toISOString().slice(0, 10); for (const c of Object.keys(empresas)) { const a = v?.empresas?.[c]; empresas[c] = F.travar(a, empresas[c], { hoje, mesmaColeta: v?.coleta === COLETA }); if (empresas[c].ret) console.log('retido', c, JSON.stringify(empresas[c].ret)); } }
+  fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, coleta: COLETA, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { vazio, emBranco, fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };
+module.exports = { dividaDe, vazio, emBranco, fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };

@@ -125,7 +125,8 @@ export function validarFoto(foto: any, tickers: string[], agora = Date.now()) {
   for (const t of Object.keys(o)) {
     const c = foto[t]?.cert, FS = FISCAL(); if (!FS) break;
     if (c?.ficha) { const ficha = FS.limparFicha(c.ficha); if (ficha && ficha.tk === t) { const tv: any = {}; for (const k of ['cap', 'pl', 'pvp', 'roe', 'margem_liquida', 'fcf_yield', 'ev_ebitda', 'dy']) tv[k] = typeof c.tv?.[k] === 'number' && Number.isFinite(c.tv[k]) ? c.tv[k] : null; o[t].cert = { ficha, tv }; } }
-    const u = foto[t]?.us; if (u && typeof u === 'object') { const row: any = {}; for (const k of ['market_cap_usd', 'pl', 'pvp', 'roe', 'roic', 'margem_liquida', 'price_sales', 'fcf_yield', 'fcf_margin', 'ev_ebitda', 'ev_fcf', 'dividend_yield', 'peg_ratio', 'net_debt_ebitda', 'payout_implicito']) row[k] = typeof u[k] === 'number' && Number.isFinite(u[k]) ? u[k] : null; for (const k of ['data_competencia_balanco', 'documento_balanco_tipo']) row[k] = typeof u[k] === 'string' && u[k].length <= 12 ? u[k] : null; o[t].us = row; }
+    const u = foto[t]?.us; if (u && typeof u === 'object') { const row: any = {}; for (const k of ['market_cap_usd', 'pl', 'pvp', 'roe', 'roic', 'margem_liquida', 'price_sales', 'fcf_yield', 'fcf_margin', 'ev_ebitda', 'ev_fcf', 'dividend_yield', 'peg_ratio', 'net_debt_ebitda', 'payout_implicito', 'preco_referencia']) row[k] = typeof u[k] === 'number' && Number.isFinite(u[k]) ? u[k] : null; for (const k of ['data_competencia_balanco', 'documento_balanco_tipo']) row[k] = typeof u[k] === 'string' && u[k].length <= 12 ? u[k] : null; o[t].us = row;
+      const f = foto[t]?.usf ? FS.limparFicha(foto[t].usf) : null; if (f && f.tk === t && f.mk === 'US' && f.moeda === 'USD') o[t].usf = f; } // v1702: 12 meses da SEC
   }
   if (Object.keys(o).length && foto._taxas && typeof foto._taxas === 'object') { const T: any = {}; for (const [k, x] of Object.entries(foto._taxas).slice(0, 20) as any) if (/^[a-z0-9]{2,12}$/i.test(k) && x) T[k] = { v: typeof x.v === 'number' && Number.isFinite(x.v) ? x.v : null, data: /^\d{4}-\d{2}-\d{2}$/.test(String(x.data)) ? x.data : null, st: /^[a-z_]{4,14}$/.test(String(x.st)) ? x.st : 'ausente' }; o._taxas = T; }
   if (Object.keys(o).length && foto._macro && typeof foto._macro === 'object') { const m = (k: string) => { const v = foto._macro[k]; return typeof v === 'number' && Number.isFinite(v) && v > -20 && v < 100 ? v : null; }; o._macro = { selic: m('selic'), ipca12: m('ipca12'), fed: m('fed'), us10y: m('us10y') }; }
@@ -135,17 +136,18 @@ export function validarFoto(foto: any, tickers: string[], agora = Date.now()) {
  *  com o motivo em f.fiscal; a coleta de mercado não preenche o buraco. */
 function certificada(q: any): any {
   const FS = FISCAL(); if (!FS) return null;
-  if (q.us) { const R = FS.provarUS(q.us, null), v = (k: string, m = 1) => (R.I[k]?.v == null ? null : R.I[k].v * m), o: any = { fiscal: FS.selo(R, { ate: q.us.data_competencia_balanco }) }; for (const k of ['pl', 'roe', 'margem_liquida']) if (R.I[k]?.st && R.I[k].st !== 'ok' && R.I[k].st !== 'cob') o[k] = v(k); if (R.I.fcf_yield?.st === 'conf') o.fcf_conferencia = R.I.fcf_yield.motivo; return o; }
-  const c = q.cert; if (!c?.ficha) return null;
-  const F = c.ficha, R = FS.provar(F, q.px, c.tv || {}), I = R.I, B = R.base, v = (k: string, m = 1) => (I[k]?.v == null ? null : I[k].v * m), ok = (k: string) => I[k]?.st === 'ok';
-  const serie = (k: string) => F.tri.filter((x: any) => x[k] != null).map((x: any) => ({ data: x.t, valor: x[k], moeda: 'BRL' })).reverse(), anual = (k: string) => F.anos.filter((x: any) => x[k] != null).map((x: any) => ({ data: x.a + '-12-31', valor: x[k], moeda: 'BRL' }));
+  const usOf = q.us && q.usf && FS.fichaServe(q.usf, q.us) ? q.usf : null;
+  if (q.us && !usOf) { const R = FS.provarUS(q.us, null), v = (k: string, m = 1) => (R.I[k]?.v == null ? null : R.I[k].v * m), o: any = { fiscal: FS.selo(R, { ate: q.us.data_competencia_balanco }) }; for (const k of ['pl', 'roe', 'margem_liquida']) if (R.I[k]?.st && R.I[k].st !== 'ok' && R.I[k].st !== 'cob') o[k] = v(k); if (R.I.fcf_yield?.st === 'conf') o.fcf_conferencia = R.I.fcf_yield.motivo; return o; }
+  const c = usOf ? { ficha: usOf, tv: {} } : q.cert; if (!c?.ficha) return null;
+  const us = !!usOf, moeda = us ? 'USD' : 'BRL', F = c.ficha, R = us ? FS.provarUS(q.us, null, usOf, q.px) : FS.provar(F, q.px, c.tv || {}), I = R.I, B = R.base, v = (k: string, m = 1) => (I[k]?.v == null ? null : I[k].v * m), ok = (k: string) => I[k]?.st === 'ok';
+  const serie = (k: string) => F.tri.filter((x: any) => x[k] != null).map((x: any) => ({ data: x.t, valor: x[k], moeda })).reverse(), anual = (k: string) => F.anos.filter((x: any) => x[k] != null).map((x: any) => ({ data: x.a + '-12-31', valor: x[k], moeda }));
   return {
-    fiscal: FS.selo(R, F), cert: { ficha: F, tv: c.tv }, base_fundamentos: `CVM, 12 meses até ${F.ate.split('-').reverse().join('/')}`,
+    fiscal: FS.selo(R, F), ...(us ? {} : { cert: { ficha: F, tv: c.tv } }), base_fundamentos: `${us ? 'SEC' : 'CVM'}, 12 meses até ${F.ate.split('-').reverse().join('/')}`,
     lpa: v('lpa'), vpa: v('vpa'), acoes: ok('vpa') || ok('lpa') ? B.acoes / (F.unit || 1) : null, valor_mercado: B.cap,
     pl: v('pl'), pvp: v('pvp'), ev_ebitda: v('ev_ebitda'), roe: v('roe', .01), roic: v('roic', .01), margem_liquida: v('margem_liquida', .01), margem_ebitda: v('margem_ebitda', .01), div_liq_ebitda: v('div_liq_ebitda'),
-    dy: v('dividend_yield', .01), payout: v('payout', .01), dividendos_12m: F.prov12 != null && ok('dividend_yield') ? F.prov12 : null, dividendos_12m_base: F.prov12 != null ? 'B3, pela data com' : null,
+    dy: v('dividend_yield', .01), payout: v('payout', .01), dividendos_12m: F.prov12 != null && ok('dividend_yield') ? F.prov12 : null, dividendos_12m_base: F.prov12 != null ? us ? 'SEC, declarados em 12 meses' : 'B3, pela data com' : null,
     divida_total: F.fin ? null : F.div, caixa: F.fin ? null : F.cx, fco: F.fin ? null : F.fco, fcl: F.fin || !ok('fcf_yield') ? null : B.fcl, lucro_12m: F.luc, dl_ficha: B.dl,
-    moeda_balanco: 'BRL', moeda_serie: 'BRL', cvm_divergencia: null, lucro_mediana: FS.medianaAnos(F, 'luc'), fcl_mediana: FS.medianaAnos(F, 'fcl'),
+    moeda_balanco: moeda, moeda_serie: moeda, cvm_divergencia: null, lucro_mediana: FS.medianaAnos(F, 'luc'), fcl_mediana: FS.medianaAnos(F, 'fcl'),
     trimestral: { totalRevenue: serie('rec'), netIncome: serie('luc') }, anual: { totalRevenue: anual('rec'), netIncome: anual('luc'), freeCashFlow: anual('fcl') },
   };
 }

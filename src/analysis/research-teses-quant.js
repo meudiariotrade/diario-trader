@@ -5916,6 +5916,7 @@ function renderCentralTeses(manualHtml){
 
  const nav=[
   ['geral','Visão Geral'],
+  ['modelo','Escolhas do app'],
   ['mensal','Carteira BR ('+(mens?.posicoes?.length||0)+')'],
   ['us','EUA ('+(us?.posicoes?.length||0)+')'],
   ['fiis','FIIs ('+(fiis?.posicoes?.length||0)+')'],
@@ -6025,6 +6026,8 @@ function renderCentralTeses(manualHtml){
      '<div><span>Na Mesa fora da sua carteira</span><b>'+(falt.length?E(falt.join(', ')):'Carteira 100% alinhada')+'</b></div>'+
      '<div><span>Atenção: saíram da Mesa</span><b>'+(histSai.length?E(histSai.join(', ')):'Nenhum alerta')+'</b></div></div></section>';
    })():'');
+ }else if(sub==='modelo'){
+  body=root.DiarioEscolhas?.html?.()||'<p class="rtq-meta">As carteiras do app ainda estão carregando.</p>';
  }else if(sub==='rf'){
   body=renderRendaFixa();
  }else if(sub==='manual'){
