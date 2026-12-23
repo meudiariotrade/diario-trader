@@ -15,7 +15,7 @@
   if (root) root.DiarioFiscal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const FORMULAS_VERSAO = 'F1703.1';
+  const FORMULAS_VERSAO = 'F1704.1';
   const DIA = 864e5, IR = 0.34, IR_US = 0.21;
   const num = (x) => { if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
   const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
@@ -72,6 +72,8 @@
     F.tri = tri.map((q) => ({ t: q.t, rec: num(q.rec), luc: num(q.luc), pl: num(q.pl) }));
     F.rec_tri = t4 ? soma(tri, 0, 4, 'rec') : null; F.luc_tri = t4 ? soma(tri, 0, 4, 'luc') : null;
     F.rec_ant = t8 ? soma(tri, 4, 8, 'rec') : null; F.luc_ant = t8 ? soma(tri, 4, 8, 'luc') : null;
+    /* v1704: total digitado errado pela companhia (Tenda, Santander): vale a soma das partes quando os quatro trimestres confirmam. */
+    if (num(c?.alt?.luc) != null && num(c.alt.lucc) != null && F.luc_tri && F.luc != null) { const d = (v) => Math.abs(v / F.luc_tri - 1), n = d(c.alt.luc); if (n <= 0.01 && n < d(F.luc) / 3 && d(F.luc) > 0.02) { F.luc = c.alt.luc; F.lucc = c.alt.lucc; F.partes = 1; } }
     if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje); F.prov12 = r(p.itens.reduce((s, q) => s + num(q.v), 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
     // Exercícios fechados, do mais antigo ao mais novo: só servem de histórico (mediana), nunca de 12 meses.
     F.anos = Object.keys(a.anual || {}).sort().slice(-5).map((y) => { const q = a.anual[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
@@ -227,6 +229,7 @@
     for (const k of Object.keys(AF)) if (cf[k] && !(F.fin && k === 'rec')) pv.push(P('F5' + k, 'fontes', NC[k] + ' igual na terceira fonte', cf[k] === 'sozinho' ? false : cf[k] === 'igual' ? true : null, cf[k] === 'sozinho' ? 'TradingView e Yahoo concordam entre si e o número lido do balanço não' : '', AF[k]));
     if (F.ret) pv.push(P('F6', 'fontes', 'Sem mudança brusca sem documento novo', false, 'Leitura nova diferente da anterior no mesmo documento: vale a anterior até confirmar', [], false));
     for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
+    if (!us) for (const [k, v] of [['pl', tv.pl], ['pvp', tv.pvp], ['roe', tv.roe], ['margem_liquida', tv.margem_liquida], ['lpa', num(tv.pl) > 0 ? preco / tv.pl : null], ['vpa', num(tv.pvp) > 0 ? preco / tv.pvp : null]]) if (I[k]?.st === 'conf' && /^F5/.test(I[k].prova || '') && num(v) != null) I[k] = { v: r(v), st: 'ok', motivo: '', sec: true };
     return { I, provas: pv, base: { acoes: n, acoes_fonte: A.fonte, cap: r(cap, 0), acoes_sec: !!A.sec, cap_fonte: A.capOk || !(n > 0 && u) ? 'TradingView' : us ? 'cotação × ações da SEC' : 'cotação × ações da CVM', lpa, vpa, ebitda, dl, fcl, ebit: F.ebit } };
   }
 
@@ -243,7 +246,8 @@
     der('fcf_margin', F.rec > 0 && I.margem_liquida.st === 'ok' ? cl / F.rec * 100 : null, 'Receita em conferência'); der('ev_fcf', cl > 0 && B.dl != null && B.cap > 0 && I.ev_ebitda.st !== 'conf' ? (B.cap + (F.plm || 0) + (F.pref || 0) + B.dl) / cl : null, cl <= 0 ? 'Caixa livre negativo em 12 meses' : 'Dívida em conferência');
     I.peg_ratio = F.lucc <= 0 ? { v: null, st: 'na', motivo: 'Prejuízo em 12 meses' } : { ...L.I.peg_ratio, sec: true };
     const CAP = ['pl', 'pvp', 'lpa', 'vpa', 'ev_ebitda', 'fcf_yield', 'ev_fcf', 'dividend_yield', 'payout', 'graham'];
-    for (const k of Object.keys(I)) { if (I[k].st === 'cob' && L.I[k]?.st === 'ok' && !(F.fin && I[k].st === 'na')) I[k] = { ...L.I[k], sec: true }; else if (B.acoes_sec && I[k].st === 'ok' && CAP.includes(k)) I[k] = { ...I[k], sec: true }; }
+    /* v1704: oficial sozinho contra duas fontes que concordam: mostra o número delas, marcado como fonte secundária. */
+    for (const k of Object.keys(I)) { if (I[k].st === 'conf' && /^F5/.test(I[k].prova || '') && L.I[k]?.st === 'ok') I[k] = { ...L.I[k], sec: true }; else if (I[k].st === 'cob' && L.I[k]?.st === 'ok' && !(F.fin && I[k].st === 'na')) I[k] = { ...L.I[k], sec: true }; else if (B.acoes_sec && I[k].st === 'ok' && CAP.includes(k)) I[k] = { ...I[k], sec: true }; }
     return { I, provas: res.provas, base: B, ficha: true };
   }
   function provarColetaUS(row, sec) {
@@ -365,7 +369,7 @@
   /** Um indicador aprovado: a parte contábil é oficial? Cada parcela tem documento e conta? */
   function rastro(a, k) {
     const x = a?.indicadores?.[k], F = a?.entrada?.ficha; if (!x || x.st !== 'ok') return null;
-    if (!F || x.sec) return { oficial: false, completa: false, falta: [F ? 'número do TradingView: a SEC não traz a linha' : 'coleta de uma fonte secundária'] };
+    if (!F || x.sec) return { oficial: false, completa: false, falta: [F ? 'número do TradingView: o balanço não traz a linha ou não bateu com duas fontes' : 'coleta de uma fonte secundária'] };
     const us = a.mk === 'US', falta = [], capTv = !/^cotação ×/.test(a.base?.cap_fonte || ''), fluxo = ['lucc', 'luc', 'ebit', 'da', 'rec', 'fco', 'capex'];
     let oficial = true;
     for (const p of PARCELAS[k] || []) {

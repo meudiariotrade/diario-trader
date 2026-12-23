@@ -8,7 +8,7 @@ const fs = require('node:fs'), path = require('node:path');
 const OUT = path.resolve(__dirname, '../dados-publicos/sec-12m.json');
 const UA = { 'User-Agent': 'DiarioTraderQuant/1.0 (contato@diariotrader.app)', Accept: 'application/json' };
 /* Mudou a leitura do balanço? Suba: a trava de mudança brusca aceita a diferença uma vez. */
-const COLETA = 1703;
+const COLETA = 1704;
 const DIA = 864e5, dias = (a, b) => (Date.parse(b) - Date.parse(a)) / DIA, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FORMS = /^10-(K|Q)(T)?(\/A)?$/, ACC = /^\d{10}-\d{2}-\d{6}$/;
 const N = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -152,7 +152,7 @@ function conta(facts, o = {}) {
   let plm = pm ? pm.v : pc && pt ? pt.v - pc.v : 0; if (pr) plm += pr.v; const plb = pc || (pt ? { v: pt.v - (pm ? pm.v : 0), tag: pt.tag } : null);
   if (plb) { r.plm = plm; r.pl = plb.v + plm; ct.pl = plb.tag; if (pv && pv.v > 0) { r.pref = pv.v; ct.pref = pv.tag; } }
   const cs = s('cxst'), cc = s('cx'), ap = s('apl'); put('cx', cs && (!cc || cs.v >= cc.v) ? cs : cc ? { v: cc.v + (ap ? ap.v : 0), tag: cc.tag + (ap ? '+' + ap.tag : '') } : null);
-  put('div', divida(ler, C.ate, facts)); if (r.div === 0 && Math.max(r.jurop || 0, doze(ler, ['InterestExpense', 'InterestExpenseDebt', 'InterestExpenseNonoperating'], C)?.v || 0) > (r.at || 0) * 0.002) { delete r.div; delete ct.div; } // paga juro: a dívida existe e não veio com etiqueta conhecida
+  put('div', divida(ler, C.ate, facts)); if (r.div === 0 && Math.max(r.jurop || 0, doze(ler, ['InterestExpense', 'InterestExpenseDebt', 'InterestExpenseNonoperating'], C)?.v || 0) > (r.at || 0) * 0.002 || r.div === 0 && Math.abs(doze(ler, ['RepaymentsOfDebtMaturingInMoreThanThreeMonths', 'RepaymentsOfLongTermDebt', 'RepaymentsOfDebt', 'ProceedsFromIssuanceOfLongTermDebt'], C)?.v || 0) > (r.at || 0) * 0.002) { delete r.div; delete ct.div; } // paga juro: a dívida existe e não veio com etiqueta conhecida
   { const ol = saldo(ler, ['OperatingLeaseLiability'], C.ate), on = saldo(ler, ['OperatingLeaseLiabilityNoncurrent'], C.ate), oc = saldo(ler, ['OperatingLeaseLiabilityCurrent'], C.ate), v = on || oc ? (on?.v || 0) + (oc?.v || 0) : ol?.v; if (v > 0) r.arro = v; }
   const A = acoes(facts, ler, C.ate); if (A.n) { r.acoes = A.n.v; r.acoes_em = A.n.em; ct.acoes = A.n.tag; } if (A.dil) r.dil = A.dil.v;
   // Dividendo por ação declarado em 12 meses; confere com o total pago ÷ ações (desdobramento muda só um dos dois).

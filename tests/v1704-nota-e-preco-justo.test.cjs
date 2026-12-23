@@ -44,3 +44,23 @@ test('EUA: dados reais. Apple por caixa, JPMorgan por patrimônio', () => {
 test('calculadora DCF dos EUA mostra o resultado: a caixa de saída tem a classe que a conta procura', () => {
   const s = fs.readFileSync('src/analysis/analises-plus.js', 'utf8'), i = s.indexOf('data-calc="dcfus"'); assert.ok(i > 0); assert.match(s.slice(i, i + 2500), /class="ap-res"/); assert.doesNotMatch(s, /ap-calc-out/);
 });
+
+const V = require('../scripts/cvm-12m.cjs'), per = (ini, fim, luc, lucc, lucm, cont, desc) => ({ ini, fim, luc, lucc, lucm, cont, desc });
+const D = (l, c, m, k, x) => ({ atual: per('2025-01-01', '2025-12-31', l, c, m, k, x), anterior: per('2024-01-01', '2024-12-31', 1, 1, 0) }), T = (h, a) => ({ g: 'con', atual: per('2026-01-01', '2026-09-30', ...h), anterior: per('2025-01-01', '2025-09-30', ...a) });
+test('CVM: controlador zerado sai pela diferença (Grupo Mateus, valores reais em mil)', () => {
+  const x = V.fechaPartes(T([755290e3, 0, -6461e3], [1514341e3, 0, 5686e3])); assert.equal(x.atual.lucc, 761751e3); assert.equal(x.anterior.lucc, 1508655e3);
+  assert.equal(V.fechaPartes(T([282726e3, 0, 0], [1509712e3, 0, 0])).atual.lucc, undefined, 'Klabin não abriu: continua sem número');
+});
+test('CVM: total digitado errado perde para a soma das partes, confirmada pelos trimestres (Tenda)', () => {
+  const i = V.fechaPartes(T([624602e3, 419782e3, -15150e3], [387971e3, 401036e3, -13065e3])), d = V.fechaPartes(D(484431e3, 505670e3, -21239e3)), o = V.outraSoma(i, d); assert.deepEqual(o, { luc: 501092e3, lucc: 524416e3 });
+  const tri = [52334, 174217, 178081, 96460].map((l, k) => ({ t: ['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31'][k], rec: 1e9, luc: l * 1e3, pl: 1e9 })), f = (t) => F.fichaBR('TEND3', { cvm12: { ate: '2026-09-30', form: 'ITR', g: 'con', luc: 721062e3, lucc: 721062e3, pl: 1e9, alt: o }, completa: { tri: t } }, { hoje: '2026-12-23' });
+  assert.equal(f(tri).lucc, 524416e3); assert.equal(f(tri.map((q) => ({ ...q, luc: q.luc * 1.44 }))).lucc, 721062e3, 'trimestres não confirmam: não troca');
+});
+test('CVM: parte vendida volta ao controlador só quando o balanço original prova (Eneva)', () => {
+  const mk = () => V.fechaPartes(T([1246633e3, 864517e3, 369826e3, 1234343e3, 12290e3], [1499504e3, 1053254e3, 398923e3, 1452177e3, 47327e3])), vo = (l) => ({ atual: { ini: '2025-01-01', fim: '2025-09-30', lucc: l } });
+  const a = mk(); assert.equal(V.descontinuada(a, vo(1100581e3)), true); assert.equal(a.atual.lucc, 876807e3); assert.equal(a.anterior.lucc, 1100581e3); const b = mk(); assert.equal(V.descontinuada(b, vo(1053254e3)), false); assert.equal(b.atual.lucc, undefined);
+});
+test('terceira fonte atrasada não vota, e duas fontes que concordam entram marcadas como secundárias', async () => {
+  const M = await import('../scripts/conferencia-geral.mjs'), tri = [{ pl: 3354.3 }, { pl: 3151.3 }, { pl: 3024.4 }, { pl: 2332.8 }]; assert.equal(M.atrasada({ tri }, 3023.6), true); assert.equal(M.atrasada({ tri }, 3350), false); assert.equal(M.atrasada({ tri }, 2900), false);
+  const n = F.aplicarUS(X.linhas.AAPL, null, F.fichaUS('AAPL', { ...X.contas.AAPL, cf: { lucc: 'sozinho' } }), { hoje: '2026-12-23' }); assert.equal(n.pl, X.linhas.AAPL.pl); assert.ok(n.fiscal.sec.includes('pl')); assert.ok(!n.fiscal.sec.includes('pvp'));
+});
