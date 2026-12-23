@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1711)
+# CLAUDE.md — Diário de Trader (v1712)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -54,6 +54,7 @@ Fundo grafite, cartões chapados um tom acima, borda de 1 px, texto branco e cin
 - Dado privado, token ou resposta personalizada **jamais** em cache público.
 - Ao refatorar tela, preserve estados, integração com o Profit, comandos do Terminal e consultas.
 - Diário na nuvem (D1): gravação com `expected_revision`; conflito volta 409 e não sobrescreve. Não contorne.
+- **Diário grande (v1712):** viaja comprimido (`gz1:`) e é aberto no aparelho. O Worker nunca abre nem refaz o texto inteiro: passa do tempo de CPU do plano grátis e a sincronização para.
 
 ## 6. Uma tela por vez
 - Uma aba montada no DOM; as outras desmontam. Fita, cabeçalho e barra inferior só no layout raiz.

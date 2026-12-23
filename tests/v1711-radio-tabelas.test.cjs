@@ -12,6 +12,10 @@ test('causa que veio na notícia fica', () => {
   const t = 'O petróleo cai três por cento, pressionado por estoques maiores nos Estados Unidos.', f = '["Petróleo recua com alta dos estoques americanos"]';
   assert.equal(E.cortarCausa(t, f), t); assert.ok(E.revisar(t, { fontes: f }).ok); assert.equal(E.cortarCausa(t, '[]'), 'O petróleo cai três por cento.');
 });
+test('v1712: causa no começo da frase sai sem quebrar a pontuação', () => {
+  assert.equal(E.cortarCausa('O petróleo recua três por cento. Em meio a esse movimento, as ações se dividem: a Prio cai. Até a próxima.', '[]'), 'O petróleo recua três por cento. As ações se dividem: a Prio cai. Até a próxima.');
+  for (const t of ['A bolsa é pressionada por juros.', 'Graças a isso, o dólar cai, puxado por fluxo, e a bolsa sobe.', 'O Ibovespa sobe e, em meio a dúvidas, o dólar cai.', 'Pesando sobre tudo, há o Fed.']) assert.doesNotMatch(E.cortarCausa(t, '[]'), /[.,;]\s*[,;.]|^[,.]|\s[,.]/, t);
+});
 test('hora falada', () => { assert.equal(E.horaFalada('13:00'), 'São treze horas'); assert.equal(E.horaFalada('10:01'), 'São dez horas e um minuto'); assert.equal(E.horaFalada('21:22'), 'São vinte e uma horas e vinte e dois minutos'); assert.equal(E.horaFalada('x'), ''); });
 test('coluna de texto vai para a esquerda, número fica à direita', () => {
   const A = require('../src/shared/tabelas-alinhadas-v1711.js');

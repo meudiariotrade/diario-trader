@@ -81,7 +81,14 @@
   const temFonte = (trecho, fontes) => { const f = ' ' + semAcento(fontes).replace(/[^a-z0-9]+/g, ' ') + ' '; return semAcento(trecho).replace(/[^a-z0-9]+/g, ' ').split(' ').slice(1).some((x) => x.length > 4 && !COMUNS.has(x) && f.includes(' ' + x + ' ')); };
   /** Tira da frase a causa que os dados não mostram. O fato fica. */
   function cortarCausa(t, fontes) {
-    return String(t || '').replace(new RegExp(',?\\s+(?:e\\s+)?(?:' + RX_CAUSA + ')[^,.;:!?]*(,\\s+onde\\b)?', 'gi'), (m, onde) => (temFonte(m, fontes) ? m : onde ? ', enquanto' : '')).replace(/\s+([,.;])/g, '$1').replace(/,\s*([.;,])/g, '$1');
+    const abre = (x) => x.replace(/^[\s,;]+/, '').replace(/^[a-zà-ú]/, (l) => l.toUpperCase());
+    return String(t || '').split(/(?<=[.!?])\s+/).map((frase) => {
+      // v1712: causa que ABRE a frase ("Em meio a esse movimento, ...") sai com a vírgula dela; antes ficava ". ," no meio do texto.
+      const ini = new RegExp('^(?:' + RX_CAUSA + ')[^,.;:!?]*,\\s*', 'i').exec(frase); let f = ini && !temFonte(' ' + ini[0], fontes) ? abre(frase.slice(ini[0].length)) : frase;
+      f = f.replace(new RegExp('(?<=\\S)(?<![,;:]?\\s(?:e|mas|que|se|é|está|segue|foi))(?:,|;)?\\s+(?:e\\s+)?(?:' + RX_CAUSA + ')[^,.;:!?]*(,\\s+onde\\b)?', 'gi'), (m, onde) => (temFonte(m, fontes) ? m : onde ? ', enquanto' : ''));
+      f = f.replace(/^((?:O|A|Os|As) [^,]{2,30}), (?=(?:cai|sobe|recua|avança|opera|segue|fica)\b)/, '$1 ');
+      return f.replace(/\s+([.,;])/g, '$1').replace(/,\s*([.;,])/g, '$1').replace(/\b(e|mas|que), /g, '$1 ');
+    }).filter((f) => /[a-zà-ú]{3}/i.test(f)).join(' ');
   }
   const UNI = 'zero uma duas três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove'.split(' '), DEZ = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta'];
   const ext = (n, masc) => { const u = (k) => (masc && k === 1 ? 'um' : masc && k === 2 ? 'dois' : UNI[k]); return n < 20 ? u(n) : DEZ[Math.floor(n / 10)] + (n % 10 ? ' e ' + u(n % 10) : ''); };

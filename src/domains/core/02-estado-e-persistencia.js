@@ -2742,7 +2742,9 @@ async function sync(force) {
     SY_RECOVERY.saved();
     SY.msg = "Sincronizado às " + hm();
     if ((count || redraw) && !typing()) render();
-  } catch (error) {
+  } catch (erroOriginal) {
+    // v1712: o banco antigo está fechado de propósito. Chegar nele quer dizer que a Cloudflare não respondeu: tentar de novo.
+    const error = /permission denied for table/i.test(em(erroOriginal)) ? Object.assign(new Error("a nuvem não respondeu agora"), { status: 503 }) : erroOriginal;
     failed = true;
     if (syncOwner() === owner) {
       SY.msg = error?.status === 402
