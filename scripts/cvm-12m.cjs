@@ -26,7 +26,8 @@ const FLUXOS = ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da'];
 /* v1700 — o que sai do caixa livre antes de chegar ao acionista: juros e arrendamentos pagos no financiamento (não estão
  * no caixa das operações), dividendos, recompras, e compra e venda de empresas e ativos (fora do caixa livre).
  * jurop = juros já descontados dentro do caixa das operações. jmix = juros na mesma linha do principal: não dá para separar. */
-const DESTINO = ['jurf', 'jurop', 'jmix', 'arr', 'dvd', 'rcp', 'aq', 'vd'];
+// jurad = juros de dívida somados de volta ao lucro no caixa das operações: despesa do período, sem saída de caixa ali.
+const DESTINO = ['jurf', 'jurop', 'jurad', 'arrop', 'jmix', 'arr', 'dvd', 'rcp', 'aq', 'vd'];
 
 /** Documento mais novo de cada companhia (maior data; na mesma data, maior versão). */
 function ultimosDocs(indice, saida = new Map(), form = 'ITR', arquivo = '') {
@@ -66,6 +67,8 @@ function contaDfc(r) {
 /** Uso do caixa, pelo nome da linha. Linha que não diz claramente o que é fica de fora. */
 function contaDestino(cd, ds) {
   const pago = /pag[oa]|pagament|amortiza|liquida/.test(ds);
+  if (/^6\.01\.01\.\d/.test(cd) && !pago && /^(despesas? (com|de) )?(juros|encargos financeiros)\b/.test(ds) && !/receita|rendiment|recebid|aplicac|capital proprio|variac|swap|atualizac|a receber/.test(ds)) return 'jurad';
+  if (/^6\.01\.\d/.test(cd) && /^(pagamentos? |amortizac\w+ )(de |dos? )?(principal (de |do )?)?(passivos? de |obrigac\w+ (de|com) )?arrendament|arrendamentos? pagos?/.test(ds)) return 'arrop';
   if (/^6\.01\.\d/.test(cd)) return pago && /juros|encargos financeiros/.test(ds) && !/capital proprio|recebid|provis|alterac|nao pag/.test(ds) ? 'jurop' : null;
   if (/^6\.02\.\d/.test(cd)) {
     if (/venda|alienac|desinvest/.test(ds) && !/aplicac|titulos|valores mobiliarios|aquisi/.test(ds)) return 'vd';
@@ -101,9 +104,25 @@ function fluxos(texto, docs, arquivo, grupo, qual, saida) {
   for (const s of somas.values()) {
     if (s.ini !== s.p.ini) continue;
     (s.p.ct = s.p.ct || {})[s.k] = [...new Set(s.ls.map((a) => a.cd))].join('+');
-    if (DESTINO.includes(s.k)) { const f = s.ls.filter((a) => !s.ls.some((b) => b !== a && b.cd.startsWith(a.cd + '.'))), t = f.reduce((x, a) => x + a.x, 0); s.p[s.k] = s.k === 'vd' ? t : -t; s.p.ct[s.k] = [...new Set(f.map((a) => a.cd))].join('+'); continue; }
+    if (DESTINO.includes(s.k)) { const f = s.ls.filter((a) => !s.ls.some((b) => b !== a && b.cd.startsWith(a.cd + '.'))), t = f.reduce((x, a) => x + a.x, 0); s.p[s.k] = s.k === 'vd' || s.k === 'jurad' ? t : -t; s.p.ct[s.k] = [...new Set(f.map((a) => a.cd))].join('+'); continue; }
     if (s.k === 'capex' || s.k === 'da') { const f = s.ls.filter((a) => !s.ls.some((b) => b !== a && b.cd.startsWith(a.cd + '.'))); s.p[s.k] = f.reduce((t, a) => t + Math.abs(a.x), 0); s.p.ct[s.k] = [...new Set(f.map((a) => a.cd))].join('+'); } else s.p[s.k] = s.ls[0].x;
   }
+}
+/** O caixa das operações fecha com as próprias linhas? Só então dá para dizer que não há juro pago escondido nele.
+ *  Devolve cnpj → true/false, valendo para todos os períodos do documento. */
+function fechamentoFco(texto, docs, arquivo, saida = new Map()) {
+  const P = new Map();
+  for (const r of linhas(texto)) {
+    if (!/^6\.01(\.|$)/.test(r.CD_CONTA) || !doDoc(r, docs, arquivo)) continue;
+    const n = numero(r.VL_CONTA); if (n == null) continue;
+    const k = [cnpj(r.CNPJ_CIA), ordem(r), r.DT_INI_EXERC, r.DT_FIM_EXERC].join('|'); if (!P.has(k)) P.set(k, new Map()); P.get(k).set(r.CD_CONTA, n);
+  }
+  for (const [k, m] of P) {
+    const c = k.split('|')[0]; let ok = m.has('6.01');
+    for (const [pai, v] of m) { const f = [...m].filter(([q]) => q.startsWith(pai + '.') && q.split('.').length === pai.split('.').length + 1); if (f.length ? Math.abs(f.reduce((t, [, x]) => t + x, 0) - v) > 2 : pai === '6.01') ok = false; }
+    saida.set(c, (saida.get(c) ?? true) && ok);
+  }
+  return saida;
 }
 /** Saldos do último balanço. */
 function saldos(texto, docs, arquivo, grupo, saida) {
@@ -133,7 +152,7 @@ const fecha = (x) => {
   }
   return x;
 };
-const junta = (a, b) => { if (!a) return b; if (!b || b.g !== a.g) return a; for (const q of ['atual', 'anterior']) for (const k of [...FLUXOS, ...DESTINO]) if (a[q][k] == null && b[q][k] != null && a[q].ini === b[q].ini) { a[q][k] = b[q][k]; if (b[q].ct?.[k]) (a[q].ct = a[q].ct || {})[k] = b[q].ct[k]; } return a; };
+const junta = (a, b) => { if (!a) return b; if (!b || b.g !== a.g) return a; if (b.fecha != null) a.fecha = b.fecha; for (const q of ['atual', 'anterior']) for (const k of [...FLUXOS, ...DESTINO]) if (a[q][k] == null && b[q][k] != null && a[q].ini === b[q].ini) { a[q][k] = b[q][k]; if (b[q].ct?.[k]) (a[q].ct = a[q].ct || {})[k] = b[q].ct[k]; } return a; };
 /** 12 meses de um campo. itr e dfp: {atual, anterior}. Devolve null quando os períodos não fecham 12 meses. */
 function dozeMeses(itr, dfp, k) {
   const d = dfp?.atual, a = itr?.atual, b = itr?.anterior;
@@ -162,7 +181,8 @@ async function main() {
       const le = async (suf, fn) => { try { fn(await pega(a, tipo, suf + '_' + g)); } catch (e) { if (!(tipo === 'DFP' && a === ano)) advert.push(arq + ' ' + suf + '_' + g + ': ' + e.message); } };
       const dre = new Map(), dfc = new Map();
       await le('DRE', (t) => fluxos(t, docs[tipo], arq, g, contaDre, dre));
-      for (const m of ['DFC_MI', 'DFC_MD']) await le(m, (t) => fluxos(t, docs[tipo], arq, g, contaDfc, dfc));
+      const fz = new Map(); for (const m of ['DFC_MI', 'DFC_MD']) await le(m, (t) => { fluxos(t, docs[tipo], arq, g, contaDfc, dfc); fechamentoFco(t, docs[tipo], arq, fz); });
+      for (const [c, x] of dfc) x.fecha = fz.get(c) === true;
       for (const [c, x] of dre) if (!fl[tipo].has(c)) fl[tipo].set(c, junta(fecha(x), dfc.get(c)));
       await le('BPA', (t) => saldos(t, docs[tipo], arq, g, sd[tipo])); await le('BPP', (t) => saldos(t, docs[tipo], arq, g, sd[tipo]));
     }
@@ -190,6 +210,8 @@ async function main() {
     for (const k of ['fco', 'capex']) { const x = parcelas(itr, dfp, k); if (x) (e.pc = e.pc || {})[k] = x.map(Math.round); }
     { const ct = { ...dfp?.atual?.ct, ...(itr?.atual?.ct || {}) }; delete ct.lucm; delete ct.luc2; for (const k of Object.keys(ct)) if (e[k] == null) delete ct[k]; if (Object.keys(ct).length) e.ct = ct; }
     // Só as contas que mudam de número entre o balanço anual e o trimestral.
+    // Todas as linhas do caixa das operações somam o total, nos documentos usados na conta.
+    if ([itr, dfp].filter(Boolean).every((x) => x.fecha === true)) e.fz = 1;
     if (dd && d !== dd) { const x = Object.fromEntries(Object.entries(dfp?.atual?.ct || {}).filter(([k, v]) => e.ct?.[k] && e.ct[k] !== v)); e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined, ...(Object.keys(x).length ? { ct: x } : {}) }; }
     { const id = (x) => (/num(?:ero)?SequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
     const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
@@ -212,4 +234,4 @@ async function main() {
   fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1, gerado_em: new Date().toISOString(), fonte: 'CVM Dados Abertos · DFP e ITR', unidade: 'reais', regra: 'fluxo = exercício fechado + acumulado atual − mesmo período anterior; saldo = último balanço, versão mais recente', resumo, advertencias: advert, empresas }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };
+module.exports = { fechamentoFco, contaDestino, parcelas, comZeros, DESTINO, ultimosDocs, fluxos, saldos, contaDre, contaDfc, fecha, junta, dozeMeses, reapresentado, FLUXOS };

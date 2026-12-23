@@ -21,7 +21,7 @@
   const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
   const difere = (a, b) => (num(a) == null || num(b) == null ? null : a === b ? 0 : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-9));
   /** Uso do caixa depois do caixa livre (linhas próprias do fluxo de caixa da CVM). */
-  const DESTINO = Object.freeze(['jurf', 'jurop', 'jmix', 'arr', 'dvd', 'rcp', 'aq', 'vd']);
+  const DESTINO = Object.freeze(['jurf', 'jurop', 'jurad', 'arrop', 'jmix', 'arr', 'dvd', 'rcp', 'aq', 'vd']);
   const br = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : 'sem data');
   /** Ações que formam cada unit. IGTI11 fica fora: a PN tem direito econômico diferente da ON. */
   const UNITS = Object.freeze({ BPAC11: 3, SANB11: 2, KLBN11: 5, TAEE11: 3, ALUP11: 3, ENGI11: 5, SAPR11: 5, BRBI11: 3 });
@@ -77,7 +77,7 @@
     F.reap = c?.reap || null;
     // v1700: destino do caixa e rastro de cada conta. Só entram quando a CVM traz; ausente não vira zero.
     for (const k of DESTINO) if (num(c?.[k]) != null && c[k] >= 0) F[k] = num(c[k]);
-    for (const k of ['doc', 'dfp', 'pc', 'ct']) if (c?.[k]) F[k] = c[k];
+    for (const k of ['doc', 'dfp', 'pc', 'ct', 'fz']) if (c?.[k]) F[k] = c[k];
     F.fontes = { resultado: 'CVM ' + (F.form || '') + ' · 12 meses até ' + br(F.ate), balanco: 'CVM ' + (F.form || '') + ' de ' + br(F.ate), proventos: 'B3, pela data com', acoes: F.acoes_em ? 'CVM, ' + br(F.acoes_em) : null };
     return F;
   }
@@ -256,7 +256,7 @@
     // v1700: campos novos só entram quando existem, para a foto antiga continuar com o mesmo código.
     for (const k of DESTINO) if (n(x[k]) != null && x[k] >= 0 && x[k] < 1e14) o[k] = x[k];
     const C = (c) => (c && typeof c === 'object' ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z0-9]{2,6}$/.test(k) && /^[\d.+]{1,60}$/.test(String(v))).slice(0, 24)) : null), D = (d) => (/^\d{1,10}$/.test(String(d ?? '')) ? String(d) : null);
-    if (D(x.doc)) o.doc = D(x.doc); if (x.ct) o.ct = C(x.ct);
+    if (x.fz === 1) o.fz = 1; if (D(x.doc)) o.doc = D(x.doc); if (x.ct) o.ct = C(x.ct);
     if (x.dfp && /^\d{4}-\d{2}-\d{2}$/.test(x.dfp.ate || '')) o.dfp = { ate: x.dfp.ate, v: n(x.dfp.v), ...(D(x.dfp.doc) ? { doc: D(x.dfp.doc) } : {}), ...(x.dfp.ct ? { ct: C(x.dfp.ct) } : {}) };
     if (x.pc && typeof x.pc === 'object') o.pc = Object.fromEntries(['fco', 'capex'].filter((k) => Array.isArray(x.pc[k])).map((k) => [k, x.pc[k].slice(0, 3).map(n)]));
     return /^\d{4}-\d{2}-\d{2}$/.test(o.ate || '') ? o : null;
@@ -273,7 +273,10 @@
     const recorrente = A.length >= 4 ? pos >= A.length - 1 : null;
     const divida = dl == null || sobra == null ? 'sem dado' : dl <= 0 ? 'caixa líquido' : sobra <= 0 ? 'sem folga' : 'com folga';
     const distrib = sobra == null ? 'sem dado' : sobra <= 0 ? 'não demonstrada' : recorrente !== true || (F.lucc != null && F.lucc <= 0) ? 'não comprovada' : pago != null && pago > sobra ? 'acima do que sobrou' : 'coberta no período';
-    return { ate: F.ate, fco: F.fco, capex: F.capex, fcl, cap: c, yield: c > 0 ? fcl / c * 100 : null, juros, jurosNasOperacoes: F.jurop ?? null, jurosJuntos: junto, arr, sobra, dvd: F.dvd ?? null, rcp: F.rcp ?? null, pago, aq: F.aq ?? null, vd: F.vd ?? null, dl, anosParaPagar: dl > 0 && sobra > 0 ? dl / sobra : null, positivos: pos, exercicios: A.length, recorrente, divida, distrib, pc: F.pc || null, ct: F.ct || {}, dfp: F.dfp || null, doc: F.doc || null };
+    /* Dupla contagem: só se desconta do caixa livre o que foi pago no financiamento (6.03). Juro pago nas operações já
+     * saiu de lá e não é descontado de novo. "provado" exige que as linhas do 6.01 somem o total, sem nada escondido. */
+    const juroNoCaixa = F.jurop > 0 ? 'parte' : F.fz === 1 && F.jurf != null ? 'não' : 'sem prova';
+    return { juroNoCaixa, contadoUmaVez: juroNoCaixa === 'não' && !(F.arrop > 0), jurosDevolvidos: F.jurad ?? null, ate: F.ate, fco: F.fco, capex: F.capex, fcl, cap: c, yield: c > 0 ? fcl / c * 100 : null, juros, jurosNasOperacoes: F.jurop ?? null, jurosJuntos: junto, arr, sobra, dvd: F.dvd ?? null, rcp: F.rcp ?? null, pago, aq: F.aq ?? null, vd: F.vd ?? null, dl, anosParaPagar: dl > 0 && sobra > 0 ? dl / sobra : null, positivos: pos, exercicios: A.length, recorrente, divida, distrib, pc: F.pc || null, ct: F.ct || {}, dfp: F.dfp || null, doc: F.doc || null };
   }
 
   /* ------------------------------------------------- PROVENIÊNCIA DE CADA INDICADOR (v1700) */
@@ -292,10 +295,20 @@
     }
     return { oficial, completa: !falta.length, falta: [...new Set(falta)] };
   }
-  /** Quantos indicadores aprovados estão em cada nível. */
+  /** Nível de origem de um indicador aprovado. Exclusivo: cada indicador cai em um só.
+   *  completo = documento e conta da CVM em cada parcela · oficial = parte contábil da CVM ou da B3, mas alguma parcela
+   *  sem protocolo ou conta · secundario = alguma parcela além da cotação vem de fonte secundária. */
+  function nivel(a, k) { const q = rastro(a, k); return !q ? null : q.completa ? 'completo' : q.oficial ? 'oficial' : 'secundario'; }
+  /** Conta dos níveis. aprovados = completos + soOficiais + secundarios. oficiais = completos + soOficiais; parciais = soOficiais + secundarios. */
   function proveniencia(foto) {
-    const n = { aprovados: 0, oficiais: 0, completos: 0, parciais: 0 };
-    for (const a of foto?.ativos || []) for (const k of Object.keys(a.indicadores)) { const q = rastro(a, k); if (!q) continue; n.aprovados++; if (q.oficial) n.oficiais++; if (q.completa) n.completos++; else n.parciais++; }
+    const n = { previstos: 0, aprovados: 0, retirados: 0, naoSeAplica: 0, semDado: 0, completos: 0, soOficiais: 0, secundarios: 0 };
+    for (const a of foto?.ativos || []) for (const [k, x] of Object.entries(a.indicadores)) {
+      n.previstos++;
+      if (x.st === 'ok') { n.aprovados++; n[{ completo: 'completos', oficial: 'soOficiais', secundario: 'secundarios' }[nivel(a, k)]]++; }
+      else if (x.st === 'conf') n.retirados++; else if (x.st === 'na') n.naoSeAplica++; else n.semDado++;
+    }
+    n.oficiais = n.completos + n.soOficiais; n.parciais = n.soOficiais + n.secundarios;
+    n.fecha = n.completos + n.soOficiais + n.secundarios === n.aprovados && n.aprovados + n.retirados + n.naoSeAplica + n.semDado === n.previstos;
     return n;
   }
 
@@ -358,17 +371,19 @@
     const pv = proveniencia(foto);
     const linhas = [
       ['Código da foto', foto.id], ['Gerado em', hora(foto.em)],
-      ['Cálculo aprovado', ok + ' indicadores com a conta refeita · ' + fora + ' retirados por não passar nas provas'],
-      ['Fonte oficial', pv.oficiais + ' de ' + pv.aprovados + ' com a parte contábil toda da CVM ou da B3'],
-      ['Rastro completo', pv.completos + ' de ' + pv.aprovados + ' com documento e conta da CVM em cada parcela'],
-      ['Rastro parcial', pv.parciais + ' de ' + pv.aprovados + ': alguma parcela vem de cotação, valor de mercado, proventos ou número de ações, sem protocolo por número'],
+      ['Previstos', pv.previstos + ' indicadores = ' + pv.aprovados + ' aprovados + ' + pv.retirados + ' retirados + ' + pv.naoSeAplica + ' não se aplicam + ' + pv.semDado + ' sem dado'],
+      ['Aprovados', pv.aprovados + ' com a conta refeita = ' + pv.completos + ' (A) + ' + pv.soOficiais + ' (B) + ' + pv.secundarios + ' (C). Cada um está em um nível só'],
+      ['A · Completo', pv.completos + ': documento e conta da CVM em cada parcela'],
+      ['B · Oficial', pv.soOficiais + ': parte contábil da CVM ou da B3, com alguma parcela sem protocolo (número de ações, proventos, trimestres antigos) ou com cotação de mercado'],
+      ['C · Secundária', pv.secundarios + ': usam valor de mercado ou número de fonte secundária'],
+      ['Somas', 'fonte oficial = A + B = ' + pv.oficiais + ' · rastro parcial = B + C = ' + pv.parciais + '. O nível B entra nas duas, por isso elas não se somam'],
       ...A.map((a) => [a.tk, (a.preco > 0 ? 'cotação de ' + hora(a.preco_em || foto.em) : 'sem cotação') + ' · ' + (a.balanco ? 'balanço de ' + br(a.balanco) + (a.documento ? ' (' + a.documento + (a.entrada?.ficha?.doc ? ', documento ' + a.entrada.ficha.doc : '') + ')' : '') : 'sem balanço oficial') + ' · ' + a.moeda]),
       ['Resultado', 'soma de 12 meses; saldos do último balanço'], ['Fontes', [A.some((a) => a.mk === 'BR') ? 'CVM (balanços e ações), B3 (proventos)' : '', A.some((a) => a.mk === 'US') ? 'SEC (balanço anual) e TradingView' : ''].filter(Boolean).join('; ')],
       ...(taxas.length ? [['Taxas', tx + ' de ' + taxas.length + ' conferidas']] : []), ['Fórmulas', foto.formulas]];
     const excl = []; for (const a of A) { for (const [k, x] of Object.entries(a.indicadores)) if (x.st !== 'ok') excl.push({ tk: a.tk, k, nome: NOMES[k] || k, st: x.st, rotulo: ROTULO[x.st] || x.st, motivo: x.motivo }); }
     const avisos = []; for (const a of A) for (const p of a.provas) if (p.ok === false && !p.grave) avisos.push(a.tk + ' · ' + p.nome + ': ' + p.detalhe);
     for (const tk of sem) avisos.push(tk + ' · sem balanço oficial ligado ao código: números de uma fonte só');
-    return { titulo: fora || sem.length ? 'Cálculo conferido, com ressalvas' : 'Cálculo conferido', linhas, proveniencia: pv, excluidos: excl, avisos, nota: 'Este selo garante que a conta foi refeita e passou nas provas. Não é comprovação documental de todos os números: só os de rastro completo têm documento e conta em cada parcela. Também não diz se o método ou as premissas servem para a empresa.' };
+    return { titulo: fora || sem.length || !pv.fecha ? 'Cálculo conferido, com ressalvas' : 'Cálculo conferido', linhas, proveniencia: pv, excluidos: excl, avisos, nota: 'Este selo garante que a conta foi refeita e passou nas provas. Não é comprovação documental de todos os números: só os do nível A têm documento e conta em cada parcela. Também não diz se o método ou as premissas servem para a empresa.' };
   }
   /** Texto de um indicador: valor formatado ou o motivo de não ter valor. */
   function mostra(fiscal, k, texto) { const s = fiscal?.st?.[k]; return s && s !== 'desf' && s !== 'unica' ? ROTULO[s] || s : texto; }
@@ -392,5 +407,5 @@
     }
     return null;
   }
-  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
+  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
 });
