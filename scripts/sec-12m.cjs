@@ -120,11 +120,14 @@ function divida(ler, ate, facts) {
 /** Ações: capa do documento mais novo; sem capa (duas classes), o balanço; depois a média diluída do trimestre. */
 function acoes(facts, ler, ate) {
   const capa = (facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares || []).filter((x) => FORMS.test(String(x.form)) && x.val > 0 && x.end >= ate).sort((a, b) => String(b.filed).localeCompare(String(a.filed)) || b.end.localeCompare(a.end));
-  let n = null; if (capa.length) { const c = capa[0], mesmas = new Set(capa.filter((x) => x.accn === c.accn && x.end === c.end).map((x) => x.val)); if (mesmas.size === 1) n = { v: c.val, em: c.end, tag: 'dei:EntityCommonStockSharesOutstanding', doc: c.accn }; }
+  let n = null; if (capa.length) { const c = capa[0], mesmas = new Set(capa.filter((x) => x.accn === c.accn && x.end === c.end).map((x) => x.val)); if (mesmas.size === 1) n = { v: c.val, em: c.end, tag: 'dei:EntityCommonStockSharesOutstanding', doc: c.accn, cl: c.cl }; }
   const b = saldo(ler, ['CommonStockSharesOutstanding'], ate, 'shares'); if (!n && b?.v > 0) n = { v: b.v, em: ate, tag: b.tag, doc: b.docs[0] };
   const dil = ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted', 'WeightedAverageNumberOfSharesOutstandingBasic'].map((t) => ler(t, 'shares').filter((x) => x.start && perto(x.end, ate, 5) && x.val > 0)[0] && ({ v: ler(t, 'shares').filter((x) => x.start && perto(x.end, ate, 5) && x.val > 0).sort((p, q) => dias(p.start, p.end) - dias(q.start, q.end))[0].val, tag: t })).find(Boolean) || null;
+  let d2 = dil; if (n && d2 && (d2.v / n.v < 0.01 || d2.v / n.v > 100)) d2 = null; // média informada na escala errada
+  /* Soma de classes: a que só tem voto (TKO, Carvana) ou vale uma fração da outra (Berkshire) não entra na divisão do lucro. */
+  if (n?.cl) { if (d2 ? Math.abs(n.v / d2.v - 1) > 0.12 : n.cl > 100) n = null; }
   if (!n && dil) n = { v: dil.v, em: ate, tag: dil.tag, doc: null };
-  return { n, dil };
+  return { n, dil: d2 };
 }
 /** Conta completa de uma empresa a partir do companyfacts. */
 function conta(facts, o = {}) {
@@ -178,7 +181,7 @@ function lerInstancia(xml, d) {
     if (c.mem.length) { if (m[2] === 'EntityCommonStockSharesOutstanding' && c.mem.length === 1 && /StatementClassOfStockAxis$/.test(c.mem[0][0])) classes.set(c.mem[0][1], { v, end: c.end }); continue; }
     const g = ((out[m[1]] = out[m[1]] || {})[m[2]] = out[m[1]][m[2]] || { units: {} }); (g.units[u] = g.units[u] || []).push({ ...(c.start ? { start: c.start } : {}), end: c.end, val: v, accn: d.accn, form: d.form, filed: d.filed });
   }
-  if (classes.size && !out.dei?.EntityCommonStockSharesOutstanding) { const l = [...classes.values()]; (out.dei = out.dei || {}).EntityCommonStockSharesOutstanding = { units: { shares: [{ end: l[0].end, val: l.reduce((a, x) => a + x.v, 0), accn: d.accn, form: d.form, filed: d.filed }] } }; }
+  if (classes.size && !out.dei?.EntityCommonStockSharesOutstanding) { const l = [...classes.values()]; (out.dei = out.dei || {}).EntityCommonStockSharesOutstanding = { units: { shares: [{ end: l[0].end, val: l.reduce((a, x) => a + x.v, 0), accn: d.accn, form: d.form, filed: d.filed, cl: Math.max(...l.map((x) => x.v)) / Math.min(...l.map((x) => x.v)) }] } }; }
   return out;
 }
 const texto = async (u) => { for (let k = 0; k < 3; k++) { try { const r = await fetch(u, { headers: { ...UA, Accept: '*/*' }, signal: AbortSignal.timeout(60000) }); if (r.ok) return await r.text(); if (r.status === 404) return null; await sleep(2000 * (k + 1)); } catch { await sleep(1500 * (k + 1)); } } return null; };

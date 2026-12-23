@@ -83,8 +83,6 @@
     return F;
   }
 
-  /* v1702: ações cujo preço é de uma classe e cuja contagem oficial é de outra. */
-  const FATOR_US = Object.freeze({ 'BRK.B': 1500, 'BRK-B': 1500 });
   /** Banco, corretora e seguradora pelo código SIC da SEC. Bolsa, bandeira de cartão e gestora ficam como empresa comum. */
   const finUS = (sic) => { const n = num(sic); return n != null && ((n >= 6020 && n <= 6199) || n === 6211 || (n >= 6300 && n <= 6399)); };
   /** Ficha de uma ação dos EUA. x: conta de 12 meses do sec-12m.json (10-K e 10-Q). Tudo em dólares. */
@@ -93,11 +91,11 @@
     const F = { tk, mk: 'US', moeda: 'USD', cnpj: null, cik: x.cik || null, ate: x.ate, form: x.form || null, doc_v: null, doc_em: x.em || null, doc: x.doc || null, grupo: 'con', sic: num(x.sic), fin: o.financeiro === true || finUS(x.sic), unit: 1 };
     for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'pref', 'imp', 'cx', 'div', 'arro', 'desc']) F[k] = num(x[k]);
     F.plc = F.pl == null ? null : F.pl - (F.plm || 0) - (F.pref || 0);
-    const f = FATOR_US[tk] || 1; F.acoes = num(x.acoes) > 0 ? x.acoes * f : null; F.acoes_em = x.acoes_em || null; F.acoes_fre = num(x.dil) > 0 ? x.dil * f : null;
+    F.acoes = num(x.acoes) > 0 ? x.acoes : null; F.acoes_em = x.acoes_em || null; F.acoes_fre = num(x.dil) > 0 ? x.dil : null;
     const tri = (x.tri || []).slice(0, 8), t4 = seguidos(tri, 4), t8 = seguidos(tri, 8);
     F.tri = tri.map((q) => ({ t: q.t, rec: num(q.rec), luc: num(q.luc), pl: num(q.pl) }));
     F.rec_tri = t4 ? soma(tri, 0, 4, 'rec') : null; F.luc_tri = t4 ? soma(tri, 0, 4, 'luc') : null; F.rec_ant = t8 ? soma(tri, 4, 8, 'rec') : null; F.luc_ant = t8 ? soma(tri, 4, 8, 'luc') : null;
-    F.prov12 = num(x.dpa) != null && x.dpa >= 0 ? x.dpa / f : null; F.prov_n = 0; F.prov_hist = 0;
+    F.prov12 = num(x.dpa) != null && x.dpa >= 0 ? x.dpa : null; F.prov_n = 0; F.prov_hist = 0;
     F.anos = Object.keys(x.anos || {}).sort().slice(-5).map((y) => { const q = x.anos[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
     F.reap = x.reap || null; for (const k of ['jurop', 'dvd', 'rcp', 'aq']) if (num(x[k]) != null && x[k] >= 0) F[k] = num(x[k]);
     if (x.ct) F.ct = x.ct; if (x.anual) F.dfp = x.anual;
