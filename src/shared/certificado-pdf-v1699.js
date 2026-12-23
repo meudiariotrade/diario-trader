@@ -40,7 +40,7 @@
       K.pagina(T.titulo, 'O que foi conferido na conta e até onde vai a origem de cada número');
       K.tabela(['Item', 'Conferência'], T.linhas, { larg: [1.1, 3] });
       const conf = T.excluidos.filter((x) => x.st !== 'na'), na = T.excluidos.filter((x) => x.st === 'na');
-      if (conf.length) { K.secao('Fora do relatório e do veredito'); K.tabela(['Ativo', 'Indicador', 'Situação', 'Motivo'], conf.slice(0, 40).map((x) => [x.tk, x.nome, x.rotulo, x.motivo]), { size: 7.6, larg: [0.8, 1.5, 1.2, 3.6] }); }
+      if (conf.length) { K.secao('Fora do relatório e do veredito'); const g = new Map(); for (const x of conf) { const k = [x.tk, x.rotulo, x.motivo].join('|'); g.set(k, [...(g.get(k) || []), x.nome]); } K.tabela(['Ativo', 'Indicador', 'Situação', 'Motivo'], [...g].slice(0, 40).map(([k, l]) => { const [tk, st, m] = k.split('|'); return [tk, l.join(', '), st, m]; }), { size: 7.6, larg: [0.8, 1.5, 1.2, 3.6] }); }
       if (na.length) { const g = new Map(); for (const x of na) { const k = x.tk + '|' + x.motivo; g.set(k, [...(g.get(k) || []), x.nome]); } K.secao('Não se aplica'); K.lista([...g].slice(0, 30).map(([k, l]) => { const [tk, m] = k.split('|'); return tk + ': ' + l.join(', ') + '. ' + m + '.'; })); }
       if (T.avisos.length) { K.secao('Avisos'); K.lista(T.avisos.slice(0, 16)); }
       K.destaque('O que o selo garante', T.nota);

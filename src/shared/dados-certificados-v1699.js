@@ -61,7 +61,8 @@
   /** Ficha de uma ação da B3. a: {cvm12, completa, extra, proventos (opcional, já do código)}. Tudo em reais. */
   function fichaBR(tk, a = {}, o = {}) {
     const c = a.cvm12 || null, x = a.extra || {}, f = a.completa || {}, hoje = o.hoje || new Date().toISOString().slice(0, 10);
-    const tri = (f.tri || []).slice(0, 8), t4 = seguidos(tri, 4), t8 = seguidos(tri, 8);
+    // Trimestre todo zerado é demonstração em branco, não resultado zero.
+    const tri = (f.tri || []).slice(0, 8).filter((q) => num(q.rec) || num(q.luc)), t4 = seguidos(tri, 4), t8 = seguidos(tri, 8);
     const F = { tk, mk: 'BR', moeda: 'BRL', cnpj: a.cnpj || null, ate: c?.ate || null, form: c?.form || null, doc_v: c?.v ?? null, doc_em: c?.em || null, link: c?.link || null, grupo: c?.g || null, fin: !!o.financeiro, unit: UNITS[tk] || (/11$/.test(tk) ? null : 1) };
     for (const k of ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'at', 'pl', 'plm', 'cx', 'div']) F[k] = num(c?.[k]);
     F.plc = F.pl == null ? null : F.pl - (F.plm || 0);
@@ -168,7 +169,7 @@
     pv.push(P('F3', 'fontes', 'Sem reapresentação relevante', F.ate ? !F.reap : null, F.reap ? 'A companhia mudou números do ano anterior ao entregar o balanço novo' + (F.reap.luc ? ' (lucro ' + (F.reap.luc > 0 ? '+' : '') + String(F.reap.luc).replace('.', ',') + '%)' : '') : '', [], false));
     /* Segunda fonte: não troca o número oficial, só avisa quando a diferença é grande. */
     const seg = [['pl', 'P/L'], ['pvp', 'P/VP'], ['roe', 'ROE'], ['margem_liquida', 'Margem líquida']].filter(([k]) => I[k].v != null && num(tv[k]) != null);
-    const fora = seg.filter(([k]) => difere(I[k].v, tv[k]) > 0.25);
+    const fora = seg.filter(([k]) => difere(I[k].v, tv[k]) > (k === 'pl' ? 0.12 : 0.25)); // P/L tem uma definição só: 22% de folga escondeu o erro do BBAS3
     pv.push(P('F4', 'fontes', 'Segunda fonte concorda', seg.length ? !fora.length : null, fora.length ? fora.map(([k, nome]) => nome + ' ' + String(r(tv[k])).replace('.', ',') + ' na segunda fonte').join('; ') + '. Vale a conta feita com o balanço oficial' : '', [], false));
     for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
     return { I, provas: pv, base: { acoes: n, acoes_fonte: A.fonte, cap: r(cap, 0), cap_fonte: A.capOk || !(n > 0 && u) ? 'TradingView' : 'cotação × ações da CVM', lpa, vpa, ebitda, dl, fcl, ebit: F.ebit } };
@@ -223,6 +224,10 @@
     if (!(num(out.valor_mercado_brl) > 0) || (res.base.cap > 0 && res.provas.some((p) => p.id === 'M4' && p.ok) && difere(out.valor_mercado_brl, res.base.cap) > 0.3)) out.valor_mercado_brl = res.base.cap;
     out.data_competencia_balanco = F.ate; out._bruto1699 = mudou(bruto, out); out.fiscal = selo(res, F);
     out.fiscal.cap = res.base.cap; out.fiscal.cap_fonte = res.base.cap_fonte; out.fiscal.cap_preco = preco; // valor de mercado que entrou no FCF Yield e no EV/EBITDA
+    /* v1701: EV/EBITDA de ciclo usa o balanço, com a parte dos sócios minoritários; antes a dívida era deduzida dos múltiplos. */
+    if (!F.fin && res.base.ebitda != null && res.base.dl != null) { out.ebitda_brl = res.base.ebitda; out.divida_liquida_brl = res.base.dl; out.minoritarios_brl = F.plm || 0; }
+    /* v1701: o provento anual da CVM é por ação; a unit soma várias. Sem isto, o Bazin histórico da unit saía 3 a 5 vezes menor. */
+    if (F.unit > 1 && Array.isArray(row.dividendos_anuais) && /por ação|÷ ações/.test(String(row.dividendos_anuais_fonte || ''))) { out._bruto1699.dividendos_anuais = row.dividendos_anuais; out.dividendos_anuais = row.dividendos_anuais.map((x) => ({ ...x, dpa: r(x.dpa * F.unit, 4) })); }
     if (out.margem_ebitda != null) out.margem_ebitda_fonte = 'CVM · 12 meses até ' + br(F.ate) + ' · (EBIT + D&A) ÷ receita';
     return out;
   }
@@ -291,7 +296,7 @@
     let oficial = true;
     for (const p of PARCELAS[k] || []) {
       if (p === 'cap') { if (capTv) oficial = false; falta.push(capTv ? FALTA_RASTRO.cap : FALTA_RASTRO.cotacao); } else if (FALTA_RASTRO[p]) falta.push(FALTA_RASTRO[p]);
-      else if (!F.ct?.[p] || !F.doc || (fluxo.includes(p) && F.form !== 'DFP' && !F.dfp?.doc)) falta.push('conta ou documento não gravado');
+      else if (!F.ct?.[p] || !F.doc || (fluxo.includes(p) && F.form !== 'DFP' && !F.dfp?.doc)) falta.push('conta não gravada');
     }
     return { oficial, completa: !falta.length, falta: [...new Set(falta)] };
   }

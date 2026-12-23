@@ -344,7 +344,7 @@
   if(roic!==null&&med('roic')!==null)signal.push('ROIC de '+roic.toFixed(1)+'% ante mediana de '+med('roic').toFixed(1)+'%.');
   if(roe!==null&&med('roe')!==null)signal.push('ROE de '+roe.toFixed(1)+'% ante mediana de '+med('roe').toFixed(1)+'%.');
   if(dy!==null&&med('dy')!==null)signal.push('DY histórico de '+dy.toFixed(1)+'% ante mediana de '+med('dy').toFixed(1)+'%.');
-  if(momentum!==null&&momentum<0)concerns.push('Momentum de '+momentum.toFixed(1)+'%: preço abaixo do patamar de 12 meses, excluindo o mês recente.');
+  if(momentum!==null&&momentum<0)concerns.push('Momentum de '+momentum.toFixed(1).replace('.',',')+'%: preço abaixo do patamar de 12 meses, excluindo o mês recente.');
   if(!subtype&&value(row,'div_liq_ebitda')>3)concerns.push('Dívida líquida/EBITDA acima de 3x: avaliar cronograma de amortização e ciclo do setor.');
   if(!subtype&&value(row,'net_debt_ebitda')>3)concerns.push('Dívida líquida/EBITDA acima de 3x: avaliar caixa e vencimentos.');
   if(value(row,'payout_implicito')>90)concerns.push('Payout estimado acima de 90%: sustentabilidade dos dividendos depende de geração de caixa.');
@@ -884,7 +884,7 @@
    const multCiclo=(mEb!=null&&mEb>=55&&roic!=null&&roic>=15&&(dlEb==null||dlEb<=2.5))?5.5:5.0;
    const ebitdaDir=finitePositive(row.ebitda_brl),dlDir=fin(row.divida_liquida_brl);
    if(cap>0&&preco>0&&ebitdaDir>0&&dlDir!=null){
-    const ac=cap/preco,eqCyc=ebitdaDir*multCiclo-dlDir,cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
+    const ac=cap/preco,eqCyc=ebitdaDir*multCiclo-dlDir-(fin(row.minoritarios_brl)||0),cyc=eqCyc>0&&ac>0?eqCyc/ac:null;
     if(cyc>0&&cyc>=preco*0.2&&cyc<=preco*3.0){cicloEvEbitda=cyc;}else if(cyc>0)cicloFora=cyc;
    }else if(cap>0&&preco>0&&evEb>0&&evEb<=25){
     const ac=cap/preco;

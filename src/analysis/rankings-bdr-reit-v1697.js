@@ -156,8 +156,7 @@
     const d = w.document;
     if (d.getElementById('rbr-css')) return;
     const s = d.createElement('style'); s.id = 'rbr-css';
-    s.textContent = '#ap-root .ap-seg.ap-seg-vis{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%;height:auto}#ap-root .ap-seg-vis button{min-height:40px;flex:1 0 auto}@media (max-width:640px){#ap-root .ap-seg-vis button{flex:1 1 30%}}' +
-      '.rbr{min-width:0;color:var(--gf-tx)}.rbr p{margin:0 0 8px;font-size:13px;line-height:1.45}.rbr-mut{color:var(--gf-tx2);font-size:12px}.rbr-aviso{border:1px solid var(--gf-bd);border-radius:12px;padding:10px 12px;background:var(--gf-l1)}' +
+    s.textContent = '.rbr{min-width:0;color:var(--gf-tx)}.rbr p{margin:0 0 8px;font-size:13px;line-height:1.45}.rbr-mut{color:var(--gf-tx2);font-size:12px}.rbr-aviso{border:1px solid var(--gf-bd);border-radius:12px;padding:10px 12px;background:var(--gf-l1)}' +
       '.rbr-crit{margin-bottom:8px;font-size:13px}.rbr-crit summary{min-height:40px;line-height:40px;cursor:pointer}.rbr ul{margin:0 0 8px;padding-left:18px;font-size:13px}' +
       '.rbr-barra{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.rbr-barra input,.rbr-barra select{min-height:44px;height:44px!important;margin:0;font-size:16px;flex:1 1 160px;min-width:0;background:var(--gf-l1);color:var(--gf-tx);border:1px solid var(--gf-bd);border-radius:10px;padding:0 10px}' +
       '.rbr-scroll{overflow-x:auto;max-width:100%;border:1px solid var(--gf-bd);border-radius:16px;background:var(--gf-l1);touch-action:pan-x pan-y}.rbr-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}' +
