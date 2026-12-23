@@ -7,6 +7,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const OUT = path.resolve(__dirname, '../dados-publicos/sec-12m.json');
 const UA = { 'User-Agent': 'DiarioTraderQuant/1.0 (contato@diariotrader.app)', Accept: 'application/json' };
+/* Mudou a leitura do balanço? Suba: a trava de mudança brusca aceita a diferença uma vez. */
+const COLETA = 1703;
 const DIA = 864e5, dias = (a, b) => (Date.parse(b) - Date.parse(a)) / DIA, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FORMS = /^10-(K|Q)(T)?(\/A)?$/, ACC = /^\d{10}-\d{2}-\d{6}$/;
 const N = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -33,7 +35,7 @@ const S = {
   at: ['Assets'],
   plc: ['StockholdersEquity', 'PartnersCapital', 'MembersEquity', 'CommonStockholdersEquity'], pltot: ['StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],
   plm: ['MinorityInterest'], plr: ['RedeemableNoncontrollingInterestEquityCarryingAmount', 'RedeemableNoncontrollingInterestEquityCommonCarryingAmount'],
-  prefv: ['PreferredStockValue', 'PreferredStockValueOutstanding'],
+  prefv: ['PreferredStockValue', 'PreferredStockValueOutstanding', 'PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount', 'PreferredStockIncludingAdditionalPaidInCapital'],
   cx: ['CashAndCashEquivalentsAtCarryingValue', 'Cash', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'], cxst: ['CashCashEquivalentsAndShortTermInvestments'],
   apl: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'DebtSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'AvailableForSaleSecuritiesCurrent'],
 };
@@ -136,8 +138,8 @@ function conta(facts, o = {}) {
   // Receita: a empresa às vezes marca o total e uma parte dele. Vale a maior.
   // Etiqueta trocada num dos documentos deixa um trimestre absurdo: a conta que não tem quatro trimestres parecidos não vale.
   const parelha = (x) => { const q = trimestres(ler, x.tag.split('>'), C, 4).map((y) => y.v); if (q.length < 4) return true; const m = [...q].sort((a, b) => a - b); return m[0] > 0 && m[3] / m[0] < 12 && Math.abs(q.reduce((a, b) => a + b, 0) / x.v - 1) < 0.1; };
-  const recs = T.rec.map((t) => doze(ler, [t], C)).concat(doze(ler, T.rec, C)).filter((x) => x && x.v > 0 && parelha(x)).sort((a, b) => b.v - a.v)[0] || null; put('rec', recs);
-  if (recs?.refeito) r.reap = { rec: recs.refeito, luc: null }; put('luc', f('luc')); let lc = doze(ler, ['NetIncomeLossAvailableToCommonStockholdersBasic'], C); const ni = doze(ler, ['NetIncomeLoss'], C), pf = f('prefd');
+  const recs = T.rec.map((t) => doze(ler, [t], C)).concat(doze(ler, T.rec, C)).filter((x) => x && x.v > 0 && parelha(x)).sort((a, b) => b.v - a.v), rec0 = recs[0] || null; put('rec', rec0); { const o = recs.filter((x) => rec0 && x.v < rec0.v * 0.97).map((x) => [x.v, x.tag]); if (o.length) r.alt = o.slice(0, 3); }
+  if (rec0?.refeito) r.reap = { rec: rec0.refeito, luc: null }; put('luc', f('luc')); let lc = doze(ler, ['NetIncomeLossAvailableToCommonStockholdersBasic'], C); const ni = doze(ler, ['NetIncomeLoss'], C), pf = f('prefd');
   if (!lc && ni) lc = pf && pf.v > 0 ? { v: ni.v - pf.v, tag: ni.tag + '-' + pf.tag } : ni; if (!lc && !s('plm') && !s('plr')) lc = f('luc'); const ds = f('desc'); if (lc && ds && ds.v && Math.abs(ds.v) < Math.abs(lc.v) * 20) { lc = { v: lc.v - ds.v, tag: lc.tag + '-' + ds.tag }; r.desc = ds.v; } // o que foi vendido ou fechado não volta no ano que vem
   put('lucc', lc); if (r.luc == null && ni) put('luc', ni);
   let eb = f('ebit'); if (!eb) { const la = f('lair'), ju = f('jur'); if (la && ju) { eb = { v: la.v + Math.abs(ju.v), tag: la.tag + '+' + ju.tag }; r.ebitc = 1; } } if (!eb) { const la = f('lair'), no = doze(ler, ['NonoperatingIncomeExpense'], C); if (la && no) { eb = { v: la.v - no.v, tag: la.tag + '-' + no.tag }; r.ebitc = 1; } } put('ebit', eb);
@@ -157,7 +159,7 @@ function conta(facts, o = {}) {
   const dpa0 = doze(ler, ['CommonStockDividendsPerShareDeclared', 'CommonStockDividendsPerShareCashPaid'], C, 'USD/shares'), dpa = dpa0 && dpa0.v < 1000 ? dpa0 : null, pg = r.dvd >= 0 && (r.dil || r.acoes) > 0 ? r.dvd / (r.dil || r.acoes) : null;
   if (dpa && dpa.v >= 0 && (pg == null || Math.abs(dpa.v - pg) <= Math.max(0.03, pg * 0.3))) { r.dpa = Math.round(dpa.v * 1e4) / 1e4; ct.dpa = dpa.tag; } else if (pg != null) { r.dpa = Math.round(pg * 1e4) / 1e4; ct.dpa = ct.dvd + '÷ações'; }
   else if (!T.dvd.concat('CommonStockDividendsPerShareDeclared', 'Dividends', 'DividendsCommonStock', 'DividendsCommonStockCash').some((t) => ler(t, /PerShare/.test(t) ? 'USD/shares' : 'USD').some((x) => x.val > 0 && dias(x.end, C.ate) < 400))) { r.dpa = 0; ct.dpa = 'sem conta de dividendo'; }
-  const tr = trimestres(ler, recs ? [recs.tag, ...T.rec] : T.rec, C), tl = trimestres(ler, [ct.luc, ...T.luc].filter(Boolean), C), pls = ler(pt ? S.pltot[0] : ct.pl || 'StockholdersEquity').filter((x) => !x.start);
+  const tr = trimestres(ler, rec0 ? [rec0.tag, ...T.rec] : T.rec, C), tl = trimestres(ler, [ct.luc, ...T.luc].filter(Boolean), C), pls = ler(pt ? S.pltot[0] : ct.pl || 'StockholdersEquity').filter((x) => !x.start);
   const fins = [...new Set([...tr, ...tl].map((q) => q.t))].sort().reverse().filter((t, i, a) => !i || dias(t, a[i - 1]) > 20).slice(0, 8);
   r.tri = fins.map((t) => ({ t, rec: tr.find((q) => perto(q.t, t, 6))?.v ?? null, luc: tl.find((q) => perto(q.t, t, 6))?.v ?? null, pl: pls.find((q) => perto(q.end, t, 6))?.val ?? null }));
   r.anos = {}; for (let a = 0; a < 5; a++) { const c = { ate: C.fy.e, fy: C.fy, ytd: null }, g = (k) => doze(ler, T[k], c, 'USD', a), l = g('luc'); const rc = T.rec.map((t) => doze(ler, [t], c, 'USD', a)).filter((x) => x && x.v > 0).sort((p, q) => q.v - p.v)[0], fo = g('fco'), cp = g('capex'); if (!l && !rc) break; r.anos[String(Number(C.fy.e.slice(0, 4)) - a)] = { rec: rc?.v ?? null, luc: l?.v ?? null, fco: fo?.v ?? null, capex: cp ? Math.abs(cp.v) : null }; }
@@ -220,5 +222,6 @@ if (require.main !== module) return;
   if (process.env.SEC12M_LOG) for (const [t, x] of Object.entries(empresas)) if (Date.now() - Date.parse(x.ate) > 150 * DIA || x.acoes == null) console.log('ver', t, x.ate, x.form, 'ações', x.acoes ?? '—');
   const n = Object.keys(empresas).length; console.log('SEC 12 meses:', n, 'empresas; sem conta', sem.length, sem.join(' '), '; falhas de rede', falhas, '; documentos lidos direto', lidos);
   if (n < alvo.size * 0.7) throw Error('Menos de 70% das empresas com 12 meses oficiais; arquivo anterior mantido');
-  fs.writeFileSync(OUT, JSON.stringify({ gerado_em: new Date().toISOString(), fonte: 'SEC EDGAR, 10-K e 10-Q (XBRL)', metodo: 'Fluxo: exercício fechado + acumulado do ano − mesmo acumulado do ano anterior. Saldo: último balanço.', empresas, sem }) + '\n');
+  { const F = require('../src/shared/dados-certificados-v1699.js'); let v = null; try { v = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch { /* primeira rodada */ } const hoje = new Date().toISOString().slice(0, 10); for (const t of Object.keys(empresas)) { empresas[t] = F.travar(v?.empresas?.[t], empresas[t], { hoje, mesmaColeta: v?.coleta === COLETA }); if (empresas[t].ret) console.log('retido', t, JSON.stringify(empresas[t].ret)); } }
+  fs.writeFileSync(OUT, JSON.stringify({ coleta: COLETA, gerado_em: new Date().toISOString(), fonte: 'SEC EDGAR, 10-K e 10-Q (XBRL)', metodo: 'Fluxo: exercício fechado + acumulado do ano − mesmo acumulado do ano anterior. Saldo: último balanço.', empresas, sem }) + '\n');
 })().catch((e) => { console.error(String(e)); process.exit(1); });

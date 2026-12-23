@@ -15,7 +15,7 @@
   if (root) root.DiarioFiscal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const FORMULAS_VERSAO = 'F1702.1';
+  const FORMULAS_VERSAO = 'F1703.1';
   const DIA = 864e5, IR = 0.34, IR_US = 0.21;
   const num = (x) => { if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
   const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
@@ -75,7 +75,7 @@
     if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje); F.prov12 = r(p.itens.reduce((s, q) => s + num(q.v), 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
     // Exercícios fechados, do mais antigo ao mais novo: só servem de histórico (mediana), nunca de 12 meses.
     F.anos = Object.keys(a.anual || {}).sort().slice(-5).map((y) => { const q = a.anual[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
-    F.reap = c?.reap || null;
+    F.reap = c?.reap || null; if (c?.ret) F.ret = c.ret; if (a.cf || c?.cf) F.cf = a.cf || c.cf;
     // v1700: destino do caixa e rastro de cada conta. Só entram quando a CVM traz; ausente não vira zero.
     for (const k of DESTINO) if (num(c?.[k]) != null && c[k] >= 0) F[k] = num(c[k]);
     for (const k of ['doc', 'dfp', 'pc', 'ct', 'fz']) if (c?.[k]) F[k] = c[k];
@@ -98,10 +98,22 @@
     F.prov12 = num(x.dpa) != null && x.dpa >= 0 ? x.dpa : null; F.prov_n = 0; F.prov_hist = 0;
     F.anos = Object.keys(x.anos || {}).sort().slice(-5).map((y) => { const q = x.anos[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
     F.reap = x.reap || null; for (const k of ['jurop', 'dvd', 'rcp', 'aq']) if (num(x[k]) != null && x[k] >= 0) F[k] = num(x[k]);
-    if (x.pc) F.pc = x.pc; if (x.ct) F.ct = x.ct; if (x.anual) F.dfp = x.anual;
+    if (x.ret) F.ret = x.ret; if (x.cf) F.cf = x.cf; if (x.pc) F.pc = x.pc; if (x.ct) F.ct = x.ct; if (x.anual) F.dfp = x.anual;
     F.fontes = { resultado: 'SEC ' + (F.form || '') + ' · 12 meses até ' + br(F.ate), balanco: 'SEC ' + (F.form || '') + ' de ' + br(F.ate), proventos: 'SEC, declarados em 12 meses', acoes: F.acoes_em ? 'SEC, ' + br(F.acoes_em) : null };
     return F;
   }
+
+  /* v1703: trava de mudança brusca. Número que muda muito sem documento novo é erro de leitura até prova em contrário: fica o
+   * anterior, marcado, e o novo só entra depois de aparecer igual em 3 rondas. Documento novo ou coletor novo (coleta) passa direto. */
+  const TRAVADOS = Object.freeze(['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'pl', 'plm', 'cx', 'div', 'acoes', 'dpa']), TRAVA_PCT = 0.15, TRAVA_RONDAS = 3;
+  function travar(ant, nov, o = {}) {
+    if (!ant || !nov || o.mesmaColeta === false || ant.ate !== nov.ate || ant.doc !== nov.doc || (ant.v ?? null) !== (nov.v ?? null)) return nov;
+    const base = at(nov), m = {}; for (const k of TRAVADOS) { const a = num(ant[k]), b = num(nov[k]); if (a == null && b == null) continue; const d = a == null || b == null ? 1 : difere(a, b), peso = Math.max(Math.abs(a || 0), Math.abs(b || 0)); if (d > TRAVA_PCT && (k === 'acoes' || k === 'dpa' || !(base > 0) || peso > base * 0.002)) m[k] = [a, b]; }
+    if (!Object.keys(m).length) return nov;
+    const igual = ant.ret && JSON.stringify(ant.ret.m) === JSON.stringify(m), n = igual ? ant.ret.n + 1 : 1; if (n >= TRAVA_RONDAS) return nov;
+    return { ...ant, ret: { n, em: igual ? ant.ret.em : o.hoje || null, m } };
+  }
+  const at = (x) => num(x?.at);
 
   /* ---------------------------------------------------------------- PROVAS */
   const P = (id, grupo, nome, ok, detalhe, afeta = [], grave = true) => ({ id, grupo, nome, ok, detalhe: detalhe || '', afeta, grave });
@@ -210,6 +222,10 @@
     const seg = [['pl', 'P/L'], ['pvp', 'P/VP'], ['roe', 'ROE'], ['margem_liquida', 'Margem líquida']].filter(([k]) => I[k].v != null && num(tv[k]) != null);
     const fora = seg.filter(([k]) => difere(I[k].v, tv[k]) > (k === 'pl' ? 0.12 : 0.25)); // P/L tem uma definição só: 22% de folga escondeu o erro do BBAS3
     pv.push(P('F4', 'fontes', 'Segunda fonte concorda', seg.length ? !fora.length : null, fora.length ? fora.map(([k, nome]) => nome + ' ' + String(r(tv[k])).replace('.', ',') + ' na segunda fonte').join('; ') + '. Vale a conta feita com o balanço oficial' : '', [], false));
+    /* v1703: duas fontes independentes juntas contra o oficial = leitura nossa sob suspeita (scripts/conferencia-geral.mjs). */
+    const cf = F.cf || {}, AF = { lucc: ['lpa', 'pl', 'roe', 'margem_liquida', 'payout', 'graham', 'conversao', 'cresc_lucro'], plc: ['vpa', 'pvp', 'roe', 'graham'], rec: ['margem_liquida', 'margem_ebitda', 'cresc_receita'], div: ['ev_ebitda', 'div_liq_ebitda', 'roic'] }, NC = { lucc: 'Lucro', plc: 'Patrimônio', rec: 'Receita', div: 'Dívida' };
+    for (const k of Object.keys(AF)) if (cf[k] && !(F.fin && k === 'rec')) pv.push(P('F5' + k, 'fontes', NC[k] + ' igual na terceira fonte', cf[k] === 'sozinho' ? false : cf[k] === 'igual' ? true : null, cf[k] === 'sozinho' ? 'TradingView e Yahoo concordam entre si e o número lido do balanço não' : '', AF[k]));
+    if (F.ret) pv.push(P('F6', 'fontes', 'Sem mudança brusca sem documento novo', false, 'Leitura nova diferente da anterior no mesmo documento: vale a anterior até confirmar', [], false));
     for (const q of pv) if (q.ok === false && q.grave) for (const k of q.afeta) if (I[k] && I[k].st === 'ok') I[k] = { v: null, st: 'conf', motivo: q.nome + ': ' + (q.detalhe || 'não confere'), prova: q.id };
     return { I, provas: pv, base: { acoes: n, acoes_fonte: A.fonte, cap: r(cap, 0), acoes_sec: !!A.sec, cap_fonte: A.capOk || !(n > 0 && u) ? 'TradingView' : us ? 'cotação × ações da SEC' : 'cotação × ações da CVM', lpa, vpa, ebitda, dl, fcl, ebit: F.ebit } };
   }
@@ -317,6 +333,7 @@
     for (const k of DESTINO) if (n(x[k]) != null && x[k] >= 0 && x[k] < 1e14) o[k] = x[k];
     const C = (c) => (c && typeof c === 'object' ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z0-9]{2,6}$/.test(k) && (US ? /^[\w:+>÷ çõ-]{1,170}$/ : /^[\d.+]{1,60}$/).test(String(v))).slice(0, 30)) : null), D = (d) => ((US ? /^\d{10}-\d{2}-\d{6}$/ : /^\d{1,10}$/).test(String(d ?? '')) ? String(d) : null);
     if (US && /^\d{1,10}$/.test(String(x.cik ?? ''))) o.cik = String(x.cik);
+    if (x.cf && typeof x.cf === 'object') o.cf = Object.fromEntries(Object.entries(x.cf).filter(([k, v]) => /^(rec|lucc|plc|fco|div)$/.test(k) && /^(igual|confirma|sozinho|cada_um|sem)$/.test(String(v)))); if (x.ret) o.ret = { n: n(x.ret.n), em: /^\d{4}-\d{2}-\d{2}$/.test(String(x.ret.em)) ? x.ret.em : null, m: {} };
     if (x.fz === 1) o.fz = 1; if (D(x.doc)) o.doc = D(x.doc); if (x.ct) o.ct = C(x.ct);
     if (x.dfp && /^\d{4}-\d{2}-\d{2}$/.test(x.dfp.ate || '')) o.dfp = { ate: x.dfp.ate, v: n(x.dfp.v), ...(D(x.dfp.doc) ? { doc: D(x.dfp.doc) } : {}), ...(x.dfp.ct ? { ct: C(x.dfp.ct) } : {}) };
     if (x.pc && typeof x.pc === 'object') o.pc = Object.fromEntries(['fco', 'capex'].filter((k) => Array.isArray(x.pc[k])).map((k) => [k, x.pc[k].slice(0, 3).map(n)]));
@@ -469,5 +486,5 @@
     }
     return null;
   }
-  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
+  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, travar, TRAVA_RONDAS, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
 });

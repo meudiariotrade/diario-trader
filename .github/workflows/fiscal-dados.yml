@@ -6,6 +6,7 @@ on:
       - scripts/cvm-12m.cjs
       - scripts/sec-12m.cjs
       - scripts/fiscal-dados.mjs
+      - scripts/conferencia-geral.mjs
       - src/shared/dados-certificados-v1699.js
       - src/shared/taxas-registro-v1699.js
       - .github/workflows/fiscal-dados.yml
@@ -51,11 +52,16 @@ jobs:
         shell: bash
         run: |
           if test -f scripts/fiscal-dados.mjs; then SCREENERS_DIR=/tmp/screeners node scripts/fiscal-dados.mjs; fi
+      - name: Conferência geral com a terceira fonte
+        continue-on-error: true
+        timeout-minutes: 15
+        run: SCREENERS_DIR=/tmp/screeners node scripts/conferencia-geral.mjs
       - name: Versionar somente dados públicos
         shell: bash
         run: |
           git add dados-publicos/cvm-12m.json
           if test -f dados-publicos/sec-12m.json; then git add dados-publicos/sec-12m.json; fi
+          if test -f dados-publicos/conferencia-geral.json; then git add dados-publicos/conferencia-geral.json; fi
           if test -f dados-publicos/fiscal-dados.json; then git add dados-publicos/fiscal-dados.json; fi
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
           git config user.name "github-actions[bot]"
