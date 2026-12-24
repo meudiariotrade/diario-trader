@@ -6,7 +6,7 @@ const fs = require('node:fs'), path = require('node:path');
 const RAIZ = path.join(__dirname, '..'), DE = path.join(RAIZ, 'cursos/videoaulas'), PARA = path.join(RAIZ, 'src/studies/videoaulas');
 const B3 = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/curso-casos-b3.json'), 'utf8')).ativos, LIMITE = 1750;
 /** O que a voz lê quando a sigla soaria errado. A legenda mostra o texto original. */
-const FALA = [[/BOVA11/g, 'Bova onze'], [/\bWIN\b/g, 'mini-índice'], [/\bWDO\b/g, 'mini-dólar'], [/\bWEG\b/g, 'Végui'], [/Dow Jones/g, 'Dáu Djônes'], [/\bDow\b/g, 'Dáu'], [/Wall Street Journal/g, 'Uól Strít Djôrnal'], [/Pring/g, 'Príng'], [/Rhea/g, 'Rêi']];
+const FALA = [[/BOVA11/g, 'Bova onze'], [/\bWIN\b/g, 'mini-índice'], [/\bWDO\b/g, 'mini-dólar'], [/\bWEG\b/g, 'Végui'], [/Dow Jones/g, 'Dáu Djônes'], [/\bDow\b/g, 'Dáu'], [/Wall Street Journal/g, 'Uól Strít Djôrnal'], [/Pring/g, 'Príng'], [/Rhea/g, 'Rêi'], [/\bR([12])\b/g, 'érre $1'], [/\bS([12])\b/g, 'ésse $1'], [/\bGann\b/g, 'Guén'], [/Coulling/g, 'Cúlin'], [/Osler/g, 'Ósler']];
 const falar = (t) => FALA.reduce((s, [a, b]) => s.replace(a, b), t);
 const dia = (a, d, onde) => { const x = B3[a]?.find((q) => q[0] === d); if (!x) throw Error(`${onde}: ${a} não tem pregão em ${d}`); return x; };
 function montar(id) {
