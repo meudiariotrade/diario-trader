@@ -37,8 +37,10 @@ test('Fichar texto local, gerar cards, revisar e preservar histórico JSON em na
  // Reproduz render global enquanto o usuário preenche a ficha.
  await p.evaluate(()=>{const root=document.querySelector('.eco-root');render();if(root!==document.querySelector('.eco-root'))throw Error('Laboratório remontado durante edição');});
  await expect(p.locator('[data-uni-title]')).toHaveValue('Resumo de aula Keynes');
+ // v1719: falhou 2 vezes no CI sem se repetir na máquina local. Se voltar, o erro traz os eventos e o estado da tela.
+ await p.evaluate(()=>{window.__ev=[];for(const t of ['pointerdown','mousedown','focusout','mouseup','click'])window.addEventListener(t,e=>{const r=document.querySelector('[data-eco-btn="uniLocal"]')?.getBoundingClientRect();__ev.push([t,Math.round(performance.now()),e.target.dataset?.ecoBtn||e.target.id||e.target.className||e.target.nodeName,r&&Math.round(r.top)])},true);});
  await p.locator('[data-eco-btn="uniLocal"]').click();
- await expect(p.locator('.uni-ficha')).toContainText('Resumo de aula Keynes');
+ await expect(p.locator('.uni-ficha')).toContainText('Resumo de aula Keynes').catch(async err=>{throw Error(err.message+'\nESTADO '+JSON.stringify(await p.evaluate(()=>({tab,ESV,tool:EconomiaLab.state.tool,status:EconomiaLab.state.uniStatus,texto:(EconomiaLab.state.uniText||'').length,campo:document.querySelector('[data-uni-text]')?.value.length,fid:EconomiaLab.state.uniFid,ev:__ev}))));});
  await p.locator('[data-eco-btn="uniDeck"]').click();
  await expect(p.locator('[data-eco-tool="flash"]')).toHaveClass(/\bon\b/);
  await p.evaluate(()=>render());
