@@ -1,0 +1,37 @@
+'use strict';
+/* v1718 — Videoaulas: cursos/videoaulas/<id>.cjs → src/studies/videoaulas/<id>.json.
+ * Confere todo preço marcado contra o pregão da B3 (dados-publicos/curso-casos-b3.json) e leva junto só os dias usados.
+ * Uso: node scripts/gerar-videoaula.cjs [id] | --check */
+const fs = require('node:fs'), path = require('node:path');
+const RAIZ = path.join(__dirname, '..'), DE = path.join(RAIZ, 'cursos/videoaulas'), PARA = path.join(RAIZ, 'src/studies/videoaulas');
+const B3 = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/curso-casos-b3.json'), 'utf8')).ativos, LIMITE = 1750;
+/** O que a voz lê quando a sigla soaria errado. A legenda mostra o texto original. */
+const FALA = [[/BOVA11/g, 'Bova onze'], [/\bWIN\b/g, 'mini-índice'], [/\bWDO\b/g, 'mini-dólar'], [/\bWEG\b/g, 'Végui'], [/Dow Jones/g, 'Dáu Djônes'], [/\bDow\b/g, 'Dáu'], [/Wall Street Journal/g, 'Uól Strít Djôrnal'], [/Pring/g, 'Príng'], [/Rhea/g, 'Rêi']];
+const falar = (t) => FALA.reduce((s, [a, b]) => s.replace(a, b), t);
+const dia = (a, d, onde) => { const x = B3[a]?.find((q) => q[0] === d); if (!x) throw Error(`${onde}: ${a} não tem pregão em ${d}`); return x; };
+function montar(id) {
+  const v = require(path.join(DE, id + '.cjs')), uso = {}, junta = (a, de, ate) => { const u = (uso[a] ||= [de, ate]); if (de < u[0]) u[0] = de; if (ate > u[1]) u[1] = ate; };
+  const blocos = v.blocos.map((b, n) => {
+    let tela = null; const onde = (i) => `${id}, bloco ${n + 1} (${b.t}), fala ${i + 1}`;
+    const falas = b.f.map(([d, t], i) => {
+      if (!d.trim()) throw Error(onde(i) + ': fala vazia'); if (!tela && !t.k) { const ant = v.blocos[n - 1]?.f.map((x) => x[1]); tela = ant ? ant.reduce((s, x) => (x.k ? { ...x } : { ...s, ...x }), null) : null; if (!tela) throw Error(onde(i) + ': sem desenho'); }
+      tela = t.k ? { ...t } : { ...tela, ...t };
+      const marcas = (a, m) => { for (const q of m || []) { const x = dia(a, q.d, onde(i)); if (![1, 2, 3, 4].some((j) => Math.abs(x[j] - q.p) < 0.006)) throw Error(`${onde(i)}: ${a} ${q.d} não negociou ${q.p} na abertura, máxima, mínima ou fechamento (${x.slice(1, 5)})`); } };
+      if (tela.k === 'graf') { dia(tela.a, tela.ate, onde(i)); marcas(tela.a, t.m); for (const z of t.l || []) if (z.a) marcas(tela.a, [z.a, z.b].map(([d, p]) => ({ d, p }))); junta(tela.a, tela.de, tela.ate); for (const f of t.x || []) { dia(tela.a, f.de, onde(i)); dia(tela.a, f.ate, onde(i)); } }
+      if (tela.k === 'duo') { marcas(tela.a, t.ma); marcas(tela.b, t.mb); junta(tela.a, tela.de, tela.ate); junta(tela.b, tela.de, tela.ate); }
+      const f = falar(d); return f === d ? { d, t } : { d, f, t };
+    }), n1 = falas.reduce((s, f) => s + (f.f || f.d).length + 1, 0);
+    if (n1 > LIMITE) throw Error(`${id}: o bloco "${b.t}" tem ${n1} letras; o limite por áudio é ${LIMITE}`);
+    if (b.q && (b.q.o.length < 2 || !b.q.o[b.q.c] || !b.q.e)) throw Error(id + ': pergunta incompleta em ' + b.t);
+    return { t: b.t, f: falas, ...(b.q ? { q: b.q } : {}) };
+  });
+  const velas = Object.fromEntries(Object.entries(uso).map(([a, [de, ate]]) => [a, B3[a].filter((x) => x[0] >= de && x[0] <= ate)]));
+  return JSON.stringify({ v: 1, id: v.id, titulo: v.titulo, curso: v.curso, capitulo: v.capitulo, fontes: v.fontes, blocos, velas });
+}
+if (require.main === module) {
+  const arg = process.argv.slice(2), check = arg.includes('--check'), ids = arg.filter((x) => !x.startsWith('--')), todos = ids.length ? ids : fs.readdirSync(DE).filter((f) => f.endsWith('.cjs')).map((f) => f.slice(0, -4)); let velho = 0;
+  fs.mkdirSync(PARA, { recursive: true });
+  for (const id of todos) { const s = montar(id), arq = path.join(PARA, id + '.json'), tem = fs.existsSync(arq) ? fs.readFileSync(arq, 'utf8') : ''; if (check) { if (tem !== s) { velho++; console.error(id + ': rode node scripts/gerar-videoaula.cjs'); } } else { fs.writeFileSync(arq, s); console.log(id, Math.round(s.length / 1024) + ' KB'); } }
+  if (velho) process.exit(1);
+}
+module.exports = { montar, falar, LIMITE };

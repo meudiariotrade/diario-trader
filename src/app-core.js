@@ -338,7 +338,7 @@ try {
         (e === "GET" &&
           r.origin === w.location.origin &&
           (/\.(js|css|ttf|otf|png|jpe?g|svg|webmanifest)$/.test(r.pathname) ||
-            /\/src\/studies\/cursos\/[\w-]+\.(json|pdf)$/.test(r.pathname)))
+            /\/src\/studies\/(?:cursos|videoaulas)\/[\w-]+\.(json|pdf)$/.test(r.pathname)))
         ? W(x, m)
         : Promise.reject(
             new Error(
