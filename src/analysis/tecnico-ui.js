@@ -826,7 +826,8 @@ function buildParts(m){
 }
 function view(m){
  const p=buildParts(m);
- queueMicrotask(()=>{sincAia();sincPro();});
+ // v1716: a barra nasce sabendo o que mostra; sem isso a 1ª atualização a refazia igual e engolia o toque.
+ queueMicrotask(()=>{const b=d.querySelector('[data-tech-root="'+m+'"] #tech-tv-bar');if(b&&b._h===undefined)b._h=p.barHtml;sincAia();sincPro();});
  return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'">'+
   '<div id="tech-mv-top">'+p.mvTopHtml+'</div>'+
   '<section class="scr-panel tech-tv-panel" aria-label="Gráfico TradingView do ativo selecionado"'+(p.hideTvPanel?' hidden':'')+'>'+
