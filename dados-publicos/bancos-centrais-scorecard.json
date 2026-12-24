@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-24T02:31:18.330Z",
+  "atualizado_em": "2026-12-24T17:26:35.632Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -57,7 +57,7 @@
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "duro com a inflação",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2026-12-24T02:31:18.327Z"
+        "travadoEm": "2026-12-24T17:26:35.629Z"
       }
     },
     {
@@ -67,12 +67,12 @@
       "dataReuniao": "2027-01-27",
       "prev": {
         "decisao": "alta de 25 pb",
-        "chance": 84.8,
+        "chance": 82.8,
         "argumentos": "Inflação em 2,70% em 12 meses (2025), contra meta de 2%. Inflação caindo: era 3,00% na leitura anterior. Juro acima da inflação: 1,39% ao ano. Último movimento: alta de 25 pb em 12/2026",
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2026-12-24T02:31:18.327Z"
+        "travadoEm": "2026-12-24T17:26:35.629Z"
       }
     }
   ],
@@ -84,7 +84,7 @@
     },
     "FOMC": {
       "taxa": "4.00%–4.25%",
-      "data": "2026-12-23",
+      "data": "2026-12-24",
       "fonte": "FRED DFEDTARL/DFEDTARU"
     }
   },
@@ -132,6 +132,16 @@
       "acertou": false
     },
     {
+      "banco": "COPOM",
+      "data": "2026-12-09",
+      "antes": 13.75,
+      "esperado": 13.75,
+      "veio": 13.75,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
       "banco": "FOMC",
       "data": "2026-12-09",
       "antes": 4,
@@ -149,6 +159,16 @@
       "veio": 4,
       "previsto": "alta de 25 pb",
       "decisao": "alta de 25 pb",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-11-04",
+      "antes": 13.75,
+      "esperado": 13.75,
+      "veio": 13.75,
+      "previsto": "manter",
+      "decisao": "manter",
       "acertou": true
     },
     {
@@ -202,6 +222,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2026-08-05",
+      "antes": 14.25,
+      "esperado": 14,
+      "veio": 14,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
+      "acertou": true
+    },
+    {
       "banco": "BOJ",
       "data": "2026-07-31",
       "antes": 1,
@@ -242,6 +272,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2026-06-17",
+      "antes": 14.5,
+      "esperado": 14.25,
+      "veio": 14.25,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
+      "acertou": true
+    },
+    {
       "banco": "BCE",
       "data": "2026-06-11",
       "antes": 2,
@@ -269,6 +309,16 @@
       "veio": 3.75,
       "previsto": "manter",
       "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-04-29",
+      "antes": 14.75,
+      "esperado": 14.5,
+      "veio": 14.5,
+      "previsto": "corte de 25 pb",
+      "decisao": "corte de 25 pb",
       "acertou": true
     },
     {
@@ -312,6 +362,16 @@
       "acertou": true
     },
     {
+      "banco": "COPOM",
+      "data": "2026-03-18",
+      "antes": 15,
+      "esperado": 14.5,
+      "veio": 14.75,
+      "previsto": "corte de 50 pb",
+      "decisao": "corte de 25 pb",
+      "acertou": false
+    },
+    {
       "banco": "BCE",
       "data": "2026-02-05",
       "antes": 2,
@@ -327,6 +387,16 @@
       "antes": 3.75,
       "esperado": 3.75,
       "veio": 3.75,
+      "previsto": "manter",
+      "decisao": "manter",
+      "acertou": true
+    },
+    {
+      "banco": "COPOM",
+      "data": "2026-01-28",
+      "antes": 15,
+      "esperado": 15,
+      "veio": 15,
       "previsto": "manter",
       "decisao": "manter",
       "acertou": true
@@ -558,15 +628,15 @@
       "taxa_atual": 4.25,
       "decisao": "alta de 25 pb",
       "mov_pb": 25,
-      "chance": 84.8,
+      "chance": 82.8,
       "chances": [
         {
           "mov_pb": 25,
-          "prob": 84.8
+          "prob": 82.8
         },
         {
           "mov_pb": 0,
-          "prob": 15.2
+          "prob": 17.2
         }
       ],
       "consenso": null,
@@ -670,7 +740,7 @@
     },
     "COPOM": {
       "v": 13.75,
-      "em": "2026-09-16"
+      "em": "2026-12-09"
     }
   }
 }
