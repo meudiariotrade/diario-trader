@@ -118,7 +118,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - Celular: `backdrop-filter` só em barra fixa; sem animação infinita decorativa. Lista viva com `contain` e `overflow-anchor:none`.
 
 ### 10.2 Movimento
-- **Exceção única — transição de tela (v1303/v1650):** toda animação de entrada mora em `src/shared/transicao-tela-v1303.js`, só na troca de rota, com `transform`/`opacity`, CLS 0 e desligada em `prefers-reduced-motion`. Não crie outra.
+- **Exceção única — transição de tela (v1303/v1650):** toda animação de entrada mora em `src/shared/transicao-tela-v1303.js`, só na troca de rota, com `transform`/`opacity`, CLS 0 e desligada em `prefers-reduced-motion`. Não crie outra. **v1723:** entre telas da mesma barra de abas (`mesmaSecao`) não há transição, e nenhuma pode deixar a tela vazia no meio. O Playwright desliga as transições (`navigator.webdriver`): para testar piscar, force `webdriver` falso e filme a tela.
 - Gráfico SVG no PC: `graficos-proporcionais-v1650.js` (`data-gp-off` tira um gráfico da regra).
 
 ### 10.3 Espaço

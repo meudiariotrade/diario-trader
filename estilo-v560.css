@@ -1,4 +1,4 @@
-/* Gerado de src/app-theme.css · SHA256 f3b39535a1afda60589a8a808691b4c394caae98dc243b4366dcb645c6a644d0 */
+/* Gerado de src/app-theme.css · SHA256 f85003db18354d2c6ade6bc26603ff3a9a36feeb35465dfe864b05031cac7b83 */
 :root{--ui-bg:rgb(var(--gf-nv0,8 9 13)/1);--ui-chrome:#0C0E14;--ui-card:rgb(var(--gf-nv2,18 21 30)/1);--ui-card-line:rgba(255,255,255,.06);--ui-sub:#181C28;--ui-accent:var(--gf-amb-ac,#F59E0B);--ui-num:#FFFFFF;--ui-title:#E2E8F0;--ui-label:#64748B;--ui-text-2:var(--gf-cz,#94A3B8);--ui-gain:#10B981;--ui-loss:#EF4444}
 :root[data-v427-tema=claro],html[data-v427-tema=claro]{--ui-bg:#F3F0E8;--ui-chrome:#F3F0E8;--ui-card:#FBFAF6;--ui-card-line:#DDD8CC;--ui-sub:#EFEBE1;--ui-accent:var(--gf-amb-ac,#B45309);--ui-num:#14151A;--ui-title:#1A1B1E;--ui-label:#5B5649;--ui-text-2:#45413A;--ui-gain:#047857;--ui-loss:#B91C1C}
 html[data-v427-tema=claro] .ui-cta{color:#FFFFFF}
@@ -9840,14 +9840,9 @@ html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
 #v4-bnav{view-transition-name:dt-bottom-nav}
 #app{view-transition-name:dt-page-stage}
 
-/* v1650: Fade + Slide com direção. Avançar no menu entra pela direita, voltar entra pela esquerda; sem direção, sobe de leve. */
-:root{--dt-nav-x:0px;--dt-nav-y:10px}
-:root[data-dt-nav="1"]{--dt-nav-x:28px;--dt-nav-y:0px}
-:root[data-dt-nav="-1"]{--dt-nav-x:-28px;--dt-nav-y:0px}
-@keyframes dt1325VtOut{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(calc(var(--dt-nav-x) * -.5),calc(var(--dt-nav-y) * -.6),0) scale(.992)}}
-@keyframes dt1325VtIn{from{opacity:0;transform:translate3d(var(--dt-nav-x),var(--dt-nav-y),0) scale(.994)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-::view-transition-old(dt-page-stage){animation:170ms cubic-bezier(.4,0,.2,1) both dt1325VtOut}
-::view-transition-new(dt-page-stage){animation:260ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
+/* v1723: dissolve simples. A tela antiga some no mesmo ritmo em que a nova aparece (mistura padrão do navegador), então o que
+   é igual nas duas fica parado. Antes a antiga saía em 170 ms, a nova em 260 ms, com deslize, e no meio a tela ficava vazia. */
+::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage){animation-duration:160ms;animation-timing-function:linear}
 /* v1650: Morph — ao expandir um gráfico, cartão ou painel, só ele muda de tamanho; a página não desliza junto. */
 :root.dt-morph1650::view-transition-old(dt-page-stage){animation:none;opacity:0}
 :root.dt-morph1650::view-transition-new(dt-page-stage){animation:none;opacity:1}
@@ -9855,9 +9850,8 @@ html body #dt815-ctx>*{flex-shrink:0!important;white-space:nowrap!important}
 ::view-transition-old(dt-morph1650),::view-transition-new(dt-morph1650){animation-duration:200ms;height:100%;object-fit:fill}
 ::view-transition-group(dt-top-header),::view-transition-group(dt-bottom-nav){animation-duration:180ms;animation-timing-function:ease-out}
 
-.dt1325-page-enter{animation:230ms cubic-bezier(.22,1,.36,1) both dt1325VtIn}
 @media (prefers-reduced-motion:reduce){
- ::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage),.dt1325-page-enter{animation:none!important}
+ ::view-transition-old(dt-page-stage),::view-transition-new(dt-page-stage){animation:none!important}
 }
 
 /* v1650 — Crossfade e Skeleton Loading (lógica em src/shared/transicao-tela-v1303.js)

@@ -45183,9 +45183,11 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
     }
     const b = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
     async function u(force = false) {
-      if (force) { l.t = 0; r.getElementById("v518-mov")?.remove(); }
+      /* v1723: atualizar troca só o conteúdo; antes o bloco sumia, nascia fora da gaveta e pulava de volta. */
+      const velho = force ? r.getElementById("v518-mov") : null;
+      if (force) l.t = 0;
       /* v834: Movimentos fortes (qualquer ação que passou do limite, com o motivo) agora ficam no Início. */
-      if (c(() => tab, "") !== "home" || r.getElementById("v518-mov")) return;
+      if (c(() => tab, "") !== "home" || (!velho && r.getElementById("v518-mov"))) return;
       const alvo = r.querySelector("#app:not(.v503-fantasma) .v829-home .v829-split>.ui-main");
       if (!alvo) return;
       const anchor =
@@ -45193,13 +45195,14 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
         alvo.querySelector(".v827-eua") ||
         alvo.querySelector(".v4-iacard") ||
         null;
-      const e = r.createElement("details");
-      ((e.id = "v518-mov"),
+      const e = velho || r.createElement("details"),
+        gaveta = alvo.querySelector(".simple-home-signals");
+      velho || ((e.id = "v518-mov"),
         (e.className = "v518-mov"),
         (e.open = !1),
         (e.innerHTML =
           '<summary class="v518-h" style="cursor:pointer">Movimentos fortes <span class="mut">carregando…</span></summary>'),
-        anchor && anchor.parentElement === alvo ? anchor.after(e) : alvo.append(e));
+        gaveta ? gaveta.querySelector("summary").after(e) : anchor && anchor.parentElement === alvo ? anchor.after(e) : alvo.append(e));
       const a = await v().catch(() => null);
       if (!e.isConnected) return;
       if (!a) {

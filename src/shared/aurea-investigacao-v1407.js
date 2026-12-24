@@ -2620,7 +2620,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
       }
     });
 
-    doc.addEventListener('diario:render', () => w.requestAnimationFrame(montarNaTela));
+    doc.addEventListener('diario:render', () => montarNaTela()); // v1723: no mesmo desenho; um quadro depois, piscava
     doc.addEventListener('click', (e) => {
       if (e.target?.matches?.('input,textarea,select,option')) return;
       if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarNaTela);

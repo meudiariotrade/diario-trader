@@ -27389,12 +27389,6 @@ function render() {
   const abaAnterior = __lastTabV1325;
   const mudouAba = abaAnterior !== null && abaAnterior !== tab;
   __lastTabV1325 = tab;
-  /* v1650: direção do Fade + Slide (avançar no menu entra pela direita, voltar pela esquerda). */
-  if (mudouAba && typeof document !== "undefined") {
-    try {
-      document.documentElement.dataset.dtNav = String(window.DiarioTransicao?.direcaoRota?.(abaAnterior, tab) || 0);
-    } catch {}
-  }
   const runRender = () => {
     window.__dtDesenhoAdiado = false;
     try {
@@ -27423,9 +27417,10 @@ function render() {
           '</div></div><div class="mut sm">Abra o menu (☰) e tente outra tela. Se o erro continuar, me mande esta mensagem.</div>');
     }
   };
-  if (mudouAba && typeof document !== "undefined" && !(typeof navigator !== "undefined" && navigator.webdriver)) {
+  if (mudouAba && !window.DiarioTransicao?.mesmaSecao?.(abaAnterior, tab) && typeof document !== "undefined" && !(typeof navigator !== "undefined" && navigator.webdriver)) {
     const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!red && typeof document.startViewTransition === "function") {
+    /* v1723: com a tela rolada, a antiga pulava para o topo antes de sumir; aí a nova entra direto. */
+    if (!red && window.scrollY < 8 && typeof document.startViewTransition === "function") {
       try {
         /* v1458: avisa que a tela nova só será desenhada depois (organizacao.js espera por ela). */
         window.__dtDesenhoAdiado = true;
@@ -27433,15 +27428,8 @@ function render() {
         return;
       } catch {}
     }
+    /* v1723: sem View Transition a tela nova entra direto; apagar e acender era um piscar. */
     runRender();
-    if (!red) {
-      const appEl = $("#app");
-      if (appEl) {
-        appEl.classList.remove("dt1325-page-enter");
-        void appEl.offsetWidth;
-        appEl.classList.add("dt1325-page-enter");
-      }
-    }
     return;
   }
   runRender();

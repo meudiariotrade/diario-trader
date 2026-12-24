@@ -2841,7 +2841,7 @@
         }
       }
     });
-    doc.addEventListener('diario:render', () => w.requestAnimationFrame(montarHealthCenter));
+    doc.addEventListener('diario:render', () => montarHealthCenter()); // v1723: no mesmo desenho; um quadro depois, piscava
     doc.addEventListener('click', (e) => {
       if (e.target?.closest?.('#data-health-v1409')) return;
       if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarHealthCenter);

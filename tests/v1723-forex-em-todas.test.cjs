@@ -23,3 +23,39 @@ test('v1723: conta só com Forex aparece em Início, Meu dia, Operações, Desem
   assert.deepEqual(await p.evaluate(() => [regrasPct([{ rules: 's' }, { rules: 'n' }, { rules: '' }]), regrasPct([{ rules: '' }])]), [0.5, null]);
   assert.deepEqual(erros, []);
 }));
+test('v1723: abas de Trades trocam sem transição de página; bloco aberto não refaz a entrada; atualizar não tira o bloco do lugar', { timeout: 120000 }, () => withApp(async (browser, base) => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await p.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // com as transições que o aparelho tem
+    window.__vt = 0; const o = document.startViewTransition; if (o) document.startViewTransition = function (f) { window.__vt++; return o.call(document, f); };
+    window.__esmaece = 0; const a = Element.prototype.animate; Element.prototype.animate = function (k, x) { if (Array.isArray(k) && k[0]?.opacity < 0.9) window.__esmaece++; return a.call(this, k, x); };
+  });
+  await p.goto(base + '/?demo=1'); await p.locator('#splash').waitFor({ state: 'hidden' });
+  await p.evaluate(() => DiarioRotas.navigate('ops')); await p.waitForTimeout(1500);
+  await p.evaluate(() => { window.__vt = 0; });
+  for (const t of ['trades', 'swing', 'opc', 'ativos', 'stats', 'rev', 'ops']) { await p.evaluate((x) => { tab = x; render(); }, t); await p.waitForTimeout(350); }
+  assert.equal(await p.evaluate(() => window.__vt), 0);
+  await p.evaluate(() => { tab = 'stats'; STMOD = 'ex'; render(); }); await p.waitForTimeout(900);
+  await p.evaluate(() => { const s = [...document.querySelectorAll('#app details.nfer:not([open]) > summary')].find((x) => x.getClientRects().length); s.click(); }); await p.waitForTimeout(500);
+  assert.ok(await p.evaluate(() => document.querySelectorAll('#app details.nfer[open]').length) > 0);
+  await p.evaluate(() => { window.__esmaece = 0; render(); }); await p.waitForTimeout(600);
+  assert.equal(await p.evaluate(() => window.__esmaece), 0, 'redesenho não pode apagar o bloco que já estava aberto');
+  await p.evaluate(() => DiarioRotas.navigate('home'));
+  await p.waitForFunction(() => document.querySelector('.simple-home-signals #v518-mov[data-v518-ready]'), null, { timeout: 15000 });
+  await p.evaluate(async () => { const e = document.querySelector('#v518-mov'); window.__mov = e; await DIARIO_V518.cartao(true); });
+  assert.equal(await p.evaluate(() => window.__mov.isConnected && !!window.__mov.closest('.simple-home-signals')), true);
+}));
+test('v1723: Carteira e Imposto redesenham prontos: nada nasce preto no tema claro nem some depois', { timeout: 120000 }, () => withApp(async (browser, base) => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await p.addInitScript(() => localStorage.setItem('diario-theme', '"light"'));
+  await p.goto(base + '/?demo=1'); await p.locator('#splash').waitFor({ state: 'hidden' });
+  const acompanha = (sel, prop) => p.evaluate(async ([sel, prop]) => {
+    const vistos = new Set(); render(); const t0 = performance.now();
+    await new Promise((ok) => { const f = () => { setTimeout(() => { const e = document.querySelector('#app ' + sel); if (e) vistos.add(prop === 'cor' ? getComputedStyle(e).backgroundColor : String(Math.round(e.getBoundingClientRect().top + scrollY))); performance.now() - t0 < 900 ? requestAnimationFrame(f) : ok(); }, 0); }; requestAnimationFrame(f); });
+    return [...vistos];
+  }, [sel, prop]);
+  await p.evaluate(() => DiarioRotas.navigate('carteiras')); await p.waitForTimeout(1500);
+  const cor = await acompanha('[data-open-ql1363]', 'cor'); assert.equal(cor.length, 1, cor.join(' → '));
+  await p.evaluate(() => DiarioRotas.navigate('imposto')); await p.waitForTimeout(1500);
+  const topo = await acompanha('[data-a="vw"]', 'topo'); assert.equal(topo.length, 1, topo.join(' → '));
+}));
