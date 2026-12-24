@@ -32,6 +32,9 @@
   /** Legenda em pedaços curtos, cortada na pontuação. */
   function legendas(t) { const o = []; let c = ''; for (const p of t.split(/(?<=[.!?:;,])\s+/)) { if (c && (c + ' ' + p).length > 96) { o.push(c); c = p; } else c = c ? c + ' ' + p : p; } if (c) o.push(c); return o; }
 
+  /** A voz falha uma vez ou outra (1 em 21 na medição da v1718): tenta de novo uma única vez. */
+  const voz = (t) => w.AulaVozIA.obter(t).catch(() => new Promise((r) => w.setTimeout(r, 2500)).then(() => w.AulaVozIA.obter(t)));
+
   /* ---------- palco ---------- */
   const claro = () => { const t = LS.le('diario-theme', 'dark'); return t === 'light' || (t === 'auto' && !!w.matchMedia?.('(prefers-color-scheme: light)').matches); };
   const PAL = () => (claro() ? { bg: '#FBFAF6', tx: '#17181C', mut: '#5A5E66', gr: '#E4E2DA', up: '#08806C', dn: '#C92A3A', az: '#1E53E5', am: '#8A5A00', veu: 'rgba(30,83,229,.10)' } : { bg: '#131417', tx: '#F1EFEA', mut: '#A3A7AF', gr: '#2A2C32', up: '#2BB59A', dn: '#F2606E', az: '#7FA4FF', am: '#E0AE4B', veu: 'rgba(127,164,255,.14)' });
@@ -97,10 +100,10 @@
     if (X.mudo) { X.toca = tocar; X.rel = w.performance.now(); botao(); return laco(); }
     const aviso = w.setTimeout(() => A === X && X.vez === vez && msg('Preparando a voz desta parte. Na primeira vez pode levar até um minuto.'), 500);
     try {
-      const blob = await w.AulaVozIA.obter(texto(b)); if (A !== X || X.vez !== vez) return; const { pcm, taxa } = await pcmDe(blob); if (A !== X || X.vez !== vez) return;
+      const blob = await voz(texto(b)); if (A !== X || X.vez !== vez) return; const { pcm, taxa } = await pcmDe(blob); if (A !== X || X.vez !== vez) return;
       X.dur[i] = pcm.length / taxa; const g = LS.le(DUR + X.id, {}); g[i] = Math.round(X.dur[i] * 10) / 10; LS.poe(DUR + X.id, g); X.marcos = alinhar(b.f.map((x) => (x.f || x.d).length), X.dur[i], pausas(pcm, taxa));
       if (X.url) URL.revokeObjectURL(X.url); X.url = URL.createObjectURL(blob); X.a.src = X.url; X.a.playbackRate = X.vel; await new Promise((ok, no) => { X.a.onloadedmetadata = ok; X.a.onerror = () => no(Error('som')); X.a.load(); }); if (A !== X || X.vez !== vez) return; X.a.currentTime = Math.min(t, X.dur[i] - 0.2); X.a.playbackRate = X.vel; X.pronto = true; w.clearTimeout(aviso); msg('');
-      const pr = X.aula.blocos[i + 1]; if (pr) w.AulaVozIA.obter(texto(pr)).catch(() => {}); if (X.quer) await tocar_(); else pinta();
+      const pr = X.aula.blocos[i + 1]; if (pr) voz(texto(pr)).catch(() => {}); if (X.quer) await tocar_(); else pinta();
     } catch (e) { if (A === X && X.vez === vez) msg('A voz não respondeu agora. O limite grátis do dia pode ter acabado. O que já foi gerado fica guardado.', [['tenta', 'Tentar de novo'], ['mudo', 'Seguir só com legenda']]); } finally { w.clearTimeout(aviso); }
   }
   async function tocar_() { const X = A; if (X.mudo) { X.rel = w.performance.now(); X.toca = true; } else { if (!X.pronto) { X.quer = true; return; } try { await X.a.play(); if (A !== X) return; X.toca = true; } catch { X.toca = false; msg('Toque para começar.', [['toca', 'Tocar a aula']]); } } if (X.toca) msg(''); botao(); laco(); }
