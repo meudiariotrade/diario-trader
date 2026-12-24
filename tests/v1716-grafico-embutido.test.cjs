@@ -22,3 +22,11 @@ test('ficha: gráfico direto, sem perder ao redesenhar e com ajustes na frente d
   }, L.map((q) => [1700000000 + q.t, q.o, q.h, q.l, q.c, q.v]));
   assert.deepEqual(r, { mesmo: true, solta: true, fechou: true, botao: false, lateral: false, alt: 430 }); assert.deepEqual(er, []);
 }));
+test('v1717: trocar o tempo não empilha os nomes dos osciladores', { timeout: 90000 }, () => withApp(async (b, base) => {
+  const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); await p.goto(base + '/?demo=1'); await p.waitForFunction(() => window.DIARIO_PRONTO === true);
+  const r = await p.evaluate(async (V) => {
+    const o = window.fetch; window.fetch = (u, z) => (/\/v1\/candles/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ candles: V }))) : o(u, z)); const cx = document.createElement('div'); cx.style.height = '700px'; document.body.prepend(cx);
+    const g = DiarioGraficoPro.embutir(cx, { sym: 'PETR4' }, { setup: 'tecnico' }), espera = (ms) => new Promise((q) => setTimeout(q, ms)), topos = () => [...cx.querySelectorAll('.gpr-leg')].map((e) => Math.round(e.getBoundingClientRect().top)); for (let i = 0; i < 80 && !g._G.ser; i++) await espera(100); await espera(400); const a = topos(); g.tempo('S'); await espera(700); const c = topos(); cx.remove(); return { a, c };
+  }, L.map((q) => [1700000000 + q.t, q.o, q.h, q.l, q.c, q.v]));
+  for (const t of [r.a, r.c]) { assert.equal(t.length, 4); for (let i = 1; i < 4; i++) assert.ok(t[i] - t[i - 1] > 40, JSON.stringify(r)); }
+}));
