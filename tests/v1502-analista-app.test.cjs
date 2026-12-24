@@ -57,6 +57,9 @@ async function abrirTecnico(page, base) {
   await aba.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await aba.click();
   await expect(page.locator('#an-title')).toContainText('Técnico');
+  // v1716: o Técnico abre no gráfico do app; daqui em diante o teste usa o do TradingView.
+  await expect(page.locator('#op1611-tech-mount .gpr')).toHaveCount(1,{timeout:20000});
+  await page.locator('[data-tech-pro-toggle]').click();
   await expect(page.locator('#tech-tv-mount iframe.tech-tv-iframe')).toHaveCount(1, { timeout: 20000 });
   await sessao(page);
 }

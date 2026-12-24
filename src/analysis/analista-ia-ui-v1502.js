@@ -592,7 +592,7 @@
  function htmlMenu(){
   const it=id=>'<button type="button" role="menuitemradio" aria-checked="'+(st.agente===id&&st.ligado)+'" class="aia-item" data-aia-agente="'+id+'"><strong>'+E(M()?.AGENTES[id]?.nome||id)+'</strong><span>'+E(M()?.AGENTES[id]?.papel||'')+'</span></button>';
   return it('aurea')+it('livermore')+
-   (st.ligado?'<button type="button" role="menuitem" class="aia-item aia-item-sair" data-aia-encerrar="1" data-no-hold="1"><strong>Encerrar controle do gráfico</strong><span>Volta ao gráfico do TradingView</span></button>':'');
+   (st.ligado?'<button type="button" role="menuitem" class="aia-item aia-item-sair" data-aia-encerrar="1" data-no-hold="1"><strong>Encerrar controle do gráfico</strong><span>Volta ao gráfico do ativo</span></button>':'');
  }
  function abrirMenu(btn){
   const painel=btn.closest('.tech-tv-panel');if(!painel)return;
