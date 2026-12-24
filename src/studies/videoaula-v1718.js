@@ -3,7 +3,7 @@
  * então avançar, voltar e repetir dão sempre o mesmo desenho. Sem Supabase. */
 (function (w, f) { const a = f(w); if (typeof module === 'object' && module.exports) module.exports = a; else w.DiarioVideoaula = a; })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const d = w.document, AULAS = { 'tecnica-dow': 'Teoria de Dow', 'tecnica-pivos': 'Topos, fundos e pivôs' }, LETRAS_S = 14.2, POS = 'va1718:pos', DUR = 'va1718:dur:';
+  const d = w.document, AULAS = { 'tecnica-base': 'O que é análise técnica e o que é tendência', 'tecnica-dow': 'Teoria de Dow', 'tecnica-pivos': 'Topos, fundos e pivôs' }, LETRAS_S = 14.2, POS = 'va1718:pos', DUR = 'va1718:dur:';
   const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = { le: (k, p) => { try { return JSON.parse(w.localStorage.getItem(k)) ?? p; } catch { return p; } }, poe: (k, v) => { try { w.localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
   const rel = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, suave = (p) => (p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3), lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -133,7 +133,10 @@
   function tecla(e) { if (!A) return; const n = /^(INPUT|BUTTON)$/.test(e.target?.tagName || ''); if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!q('.va-lista').hidden) { lista(); q('[data-va="lista"]').focus(); } else fechar(); } else if (!n && e.key === ' ') { e.preventDefault(); q('.va-toca').click(); } else if (!n && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); q(e.key === 'ArrowRight' ? '[data-va="mais"]' : '[data-va="menos"]').click(); } else if (e.key === 'Tab') { const L = [...A.s.querySelectorAll('button:not(:disabled),input')].filter((x) => x.offsetParent), a = L[0], z = L.at(-1); if (e.shiftKey && d.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && d.activeElement === z) { e.preventDefault(); a.focus(); } } }
   function fechar() { const X = A; if (!X) return; guardar(); A = null; X.vez++; X.a.pause(); X.a.removeAttribute('src'); if (X.url) URL.revokeObjectURL(X.url); w.cancelAnimationFrame(X.raf); X.ro?.disconnect(); X.trava?.release?.().catch?.(() => {}); w.removeEventListener('keydown', tecla, true); X.s.remove(); d.body.classList.remove('va1718-on'); try { X.foco?.isConnected && X.foco.focus({ preventScroll: true }); } catch {} }
   /** Convite no alto do capítulo. */
-  function convite(id) { if (!AULAS[id]) return ''; const p = LS.le(POS, {})[id]; return `<button type="button" class="va-convite" data-videoaula="${id}"><span>${ico('toca', 24)}</span><span><b>${p ? 'Continuar a videoaula' : 'Assistir à videoaula'}</b><small>Cerca de 30 minutos, com voz, gráficos e 4 perguntas</small></span></button>`; }
+  function convite(id, n) { if (!AULAS[id]) return ''; const p = LS.le(POS, {})[id]; return `<button type="button" class="va-convite" data-videoaula="${id}"><span data-noclaro>${ico('toca', 24)}</span><span><b>${n ? `Videoaula ${n}: ${E(AULAS[id])}` : p ? 'Continuar a videoaula' : 'Assistir à videoaula'}</b><small>${n && p ? 'Continuar de onde parou. ' : ''}Cerca de 30 minutos, com voz, gráficos e 4 perguntas</small></span></button>`; }
+  /** Capítulo com mais de uma videoaula: na ordem em que se assiste. */
+  const DO_CAPITULO = { 'tecnica-dow': ['tecnica-base', 'tecnica-dow'] };
+  const convites = (cap) => { const v = DO_CAPITULO[cap]; return v ? v.map((id, i) => convite(id, i + 1)).join('') : convite(cap); };
   if (d) { d.addEventListener('click', (e) => { const b = e.target.closest?.('[data-videoaula]'); if (b) { e.preventDefault(); e.stopPropagation(); abrir(b.dataset.videoaula); } }); d.addEventListener('visibilitychange', () => { if (d.hidden) guardar(); else pinta(); }); }
-  return Object.freeze({ VERSAO: 1718, AULAS, abrir, fechar, convite, telas, alinhar, pausas, legendas, quadro, texto, get estado() { return A; } });
+  return Object.freeze({ VERSAO: 1718, AULAS, abrir, fechar, convite, convites, telas, alinhar, pausas, legendas, quadro, texto, get estado() { return A; } });
 });

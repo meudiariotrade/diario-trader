@@ -23,6 +23,7 @@
     "estudos.js": "Biblioteca de estudos sob demanda",
     "ingles.js": "Estudo de inglês sob demanda",
     "src/studies/cursos/setores.json": "Mapas mentais e cards das aulas por setor (aberto sob demanda)",
+    "src/studies/videoaulas/tecnica-base.json": "Videoaula de O que é análise técnica (aberta sob demanda)",
     "src/studies/videoaulas/tecnica-dow.json": "Videoaula de Teoria de Dow (aberta sob demanda)",
     "src/studies/videoaulas/tecnica-pivos.json": "Videoaula de Topos, fundos e pivôs (aberta sob demanda)",
     "src/studies/cursos/tecnica.json": "Curso de Análise técnica (aberto sob demanda)",
