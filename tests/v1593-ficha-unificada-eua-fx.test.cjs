@@ -81,12 +81,11 @@ test('v1593: Worker Cloudflare expandido para 118 Ações EUA em macro-gerado.mj
   assert.equal(new Set(tickers).size, 118, 'duplicate US tickers found in Se.us');
 });
 
-test('v1593 extras: ficha-extras-v1593.js tem mini gráfico SVG (6M/1A/5A/20A), régua 52s/RSI/ATR, notas, arbitragem ADR×B3, força relativa EUA, Carry FX e Binance Futures Cripto', () => {
+test('v1593 extras: ficha-extras-v1593.js tem gráfico completo embutido (v1716), régua 52s/RSI/ATR, notas, arbitragem ADR×B3, força relativa EUA, Carry FX e Binance Futures Cripto', () => {
   const src = read('src/shared/ficha-extras-v1593.js');
   const idx = read('index.html');
   assert.match(idx, /src\/shared\/ficha-extras-v1593\.js\?v=\d+/);
-  assert.match(src, /function renderMiniSvg\(/);
-  assert.match(src, /'6M', '1A', '5A', '20A'/);
+  assert.match(src, /DiarioGraficoPro\?\.embutir\(/);
   assert.match(src, /function renderRegua52\(/);
   assert.match(src, /function calcRSI14\(/);
   assert.match(src, /function calcATR14\(/);

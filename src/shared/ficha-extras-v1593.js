@@ -109,17 +109,6 @@
     return candles.length ? candles : null;
   }
 
-  async function fetchCandlesJanela(ativo, janela, sig) {
-    if (janela === '20A') {
-      return (await fetchCandles(ativo, '1d20a', sig)) || (await fetchCandles(ativo, '1w20a', sig)) || (await fetchCandles(ativo, '1d5a', sig));
-    }
-    if (janela === '5A') {
-      return (await fetchCandles(ativo, '1d5a', sig)) || (await fetchCandles(ativo, '1d', sig));
-    }
-    const c = await fetchCandles(ativo, '1d', sig);
-    if (!c) return null;
-    return c;
-  }
 
   /* ---------- indicadores técnicos reais ---------- */
   function sma(arr, n) {
@@ -215,88 +204,6 @@
     return out;
   }
 
-  function renderMiniSvg(allCandlesRaw, janela, casas = 2) {
-    const allCandles = Array.isArray(allCandlesRaw) ? allCandlesRaw.map(sanitizarCandle).filter(Boolean) : [];
-    if (allCandles.length < 5) return '<p class="ap-mut">Histórico indisponível para esta janela.</p>';
-    const closesAll = allCandles.map((x) => x.c);
-    const m20All = sma(closesAll, 20), m50All = sma(closesAll, 50), m200All = sma(closesAll, 200);
-    const sliceN = janela === '6M' ? 126 : janela === '1A' ? 252 : allCandles.length;
-    const startIdx = Math.max(0, allCandles.length - sliceN);
-    const visRaw = allCandles.slice(startIdx).map((c, idx) => ({
-      ...c,
-      m20: m20All[startIdx + idx],
-      m50: m50All[startIdx + idx],
-      m200: m200All[startIdx + idx],
-    }));
-
-    const vis = visRaw.length > 130 ? downsampleOHLC(visRaw, 130).map((b, i, arr) => {
-      const origIdx = Math.min(visRaw.length - 1, Math.round((i / Math.max(1, arr.length - 1)) * (visRaw.length - 1)));
-      return { ...b, m20: visRaw[origIdx].m20, m50: visRaw[origIdx].m50, m200: visRaw[origIdx].m200 };
-    }) : visRaw;
-
-    const W = 640, H = 210, padL = 8, padR = 64, padT = 12, padB = 22;
-    const pW = W - padL - padR, pH = H - padT - padB;
-    let hi = -Infinity, lo = Infinity;
-    for (const c of vis) {
-      if (c.h > hi) hi = c.h;
-      if (c.l < lo) lo = c.l;
-      for (const m of [c.m20, c.m50, c.m200]) {
-        if (m != null) { if (m > hi) hi = m; if (m < lo) lo = m; }
-      }
-    }
-    if (!(hi > lo)) { hi = lo * 1.02 + 0.01; }
-    const rng = hi - lo;
-    const yOf = (v) => padT + ((hi - v) / rng) * pH;
-    const xOf = (i) => padL + ((i + 0.5) / vis.length) * pW;
-    const bw = Math.max(1.5, Math.min(6, (pW / vis.length) * 0.65));
-
-    const bars = vis.map((c, i) => {
-      const x = xOf(i), up = c.c >= c.o, col = up ? '#10b981' : '#ef4444';
-      const yH = yOf(c.h), yL = yOf(c.l), yO = yOf(c.o), yC = yOf(c.c);
-      const top = Math.min(yO, yC), bh = Math.max(1.2, Math.abs(yC - yO));
-      return `<line x1="${x.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${col}" stroke-width="1"/><rect x="${(x - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="0.5"/>`;
-    }).join('');
-
-    const linePath = (prop, col) => {
-      let dStr = '';
-      vis.forEach((c, i) => {
-        if (c[prop] == null) return;
-        dStr += (dStr ? 'L' : 'M') + xOf(i).toFixed(1) + ',' + yOf(c[prop]).toFixed(1);
-      });
-      return dStr ? `<path d="${dStr}" fill="none" stroke="${col}" stroke-width="1.3" opacity="0.9"/>` : '';
-    };
-
-    const last = vis[vis.length - 1];
-    const yLast = yOf(last.c);
-    const dtIni = new Date(vis[0].t < 1e12 ? vis[0].t * 1000 : vis[0].t).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
-    const dtFim = new Date(last.t < 1e12 ? last.t * 1000 : last.t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: '2-digit' });
-    const retJan = vis[0].c > 0 ? (last.c / vis[0].c - 1) * 100 : null;
-
-    return `<div class="fe1593-svg-wrap">
-      <svg viewBox="0 0 ${W} ${H}" class="fe1593-svg" role="img" aria-label="Gráfico de candles ${E(janela)}">
-        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3 3"/>
-        <line x1="${padL}" y1="${(padT + pH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + pH / 2).toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3 3"/>
-        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3 3"/>
-        ${bars}
-        ${linePath('m200', '#a78bfa')}
-        ${linePath('m50', '#38bdf8')}
-        ${linePath('m20', '#f59e0b')}
-        <line x1="${padL}" y1="${yLast.toFixed(1)}" x2="${W - padR}" y2="${yLast.toFixed(1)}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.75"/>
-        ${Math.abs(yLast - (padT + 9)) >= 14 ? `<text x="${W - padR + 5}" y="${padT + 9}" fill="var(--gf-tx2,#94a3b8)" font-size="10">${E(N(hi, casas))}</text>` : ''}
-        ${Math.abs(yLast - (H - padB)) >= 14 ? `<text x="${W - padR + 5}" y="${H - padB}" fill="var(--gf-tx2,#94a3b8)" font-size="10">${E(N(lo, casas))}</text>` : ''}
-        <rect x="${W - padR + 2}" y="${(yLast - 8).toFixed(1)}" width="${padR - 4}" height="16" rx="4" fill="#fbbf24"/>
-        <text x="${W - padR + 5}" y="${yLast.toFixed(1)}" fill="#0f172a" font-size="10" font-weight="800" dy="3.5">${E(N(last.c, casas))}</text>
-        <text x="${padL}" y="${H - 5}" fill="var(--gf-mut,#64748b)" font-size="10">${E(dtIni)}</text>
-        <text x="${W - padR - 4}" y="${H - 5}" fill="var(--gf-mut,#64748b)" font-size="10" text-anchor="end">${E(dtFim)}</text>
-      </svg>
-      <div class="fe1593-leg">
-        <span><i style="background:#f59e0b"></i>MM20</span>
-        <span><i style="background:#38bdf8"></i>MM50</span>
-        <span><i style="background:#a78bfa"></i>MM200</span>
-        <span class="fe1593-ret ${(retJan || 0) >= 0 ? 'pos' : 'neg'}">${E(janela)}: <b>${E(Sgn(retJan, 1))}</b></span>
-      </div>
-    </div>`;
-  }
 
   /* ---------- Régua 52 semanas + Esticamento & ATR ---------- */
   function renderRegua52(candlesRaw, casas = 2) {
@@ -612,15 +519,11 @@
     const k = norm(tk);
     /* v1681: abertura, máxima, mínima, volume… do dia, para todas as classes. Fica escondido enquanto não há dado. */
     const dia = w.DiarioHoverCotacao?.htmlDia?.(k) || '';
-    return `<section class="dia1681" data-dia1681="${E(k)}" aria-label="O dia do ativo"${dia ? '' : ' hidden'}>${dia}</section><section class="ap-card fe1593-card" data-fe1593-root="${E(k)}" data-fe1593-cls="${E(classe || '')}" data-fe1593-jan="1A">
+    return `<section class="dia1681" data-dia1681="${E(k)}" aria-label="O dia do ativo"${dia ? '' : ' hidden'}>${dia}</section><section class="ap-card fe1593-card" data-fe1593-root="${E(k)}" data-fe1593-cls="${E(classe || '')}">
       <div class="fe1593-hd">
-        <h3>📈 Gráfico Rápido &amp; Raio-X Técnico</h3>
-        <div class="fe1593-jabs" role="tablist">
-          ${['6M', '1A', '5A', '20A'].map((j) => `<button type="button" data-fe1593-janbtn="${j}" aria-selected="${j === '1A'}">${j}</button>`).join('')}
-        </div>
+        <h3>📈 Gráfico &amp; Raio-X Técnico</h3>
       </div>
-      <div class="fe1593-chart"><p class="ap-mut">Carregando candles diários…</p></div>
-      <button type="button" class="btn s gpr-abrir" data-abrir-grafico="${E(k)}" data-nome="${E(k)}">Abrir gráfico completo</button>
+      <div class="fe1593-chart gpr-lugar"></div>
       <div class="fe1593-regua"></div>
       ${HIST_DE[k.slice(0, 3)] && classe === 'futuro' ? `<p class="ap-mut">Gráfico, 52 semanas e desempenho usam o ${HIST_DE[k.slice(0, 3)]}, que tem histórico contínuo. O preço do contrato está no topo.</p>` : ''}
       <div class="fe1593-cls-extra"></div>
@@ -629,7 +532,7 @@
   }
 
   /* ---------- Hidratação assíncrona ---------- */
-  async function carregarSlot(rootEl, janela) {
+  async function carregarSlot(rootEl) {
     if (!rootEl || !rootEl.isConnected) return;
     const tk = rootEl.dataset.fe1593Root;
     const cls = rootEl.dataset.fe1593Cls || '';
@@ -644,15 +547,12 @@
     const extraBox = rootEl.querySelector('.fe1593-cls-extra');
     const casas = cls === 'moeda' ? 4 : /^(WIN|IND|IBOV)/.test(tk) ? 0 : 2;
 
-    if (chartBox) chartBox.innerHTML = `<p class="ap-mut">Carregando janela ${E(janela)}…</p>`;
-    const candlesJan = await fetchCandlesJanela(tk, janela, sig).catch(() => null);
-    if (sig.aborted || !rootEl.isConnected) return;
-    if (chartBox) chartBox.innerHTML = renderMiniSvg(candlesJan, janela, casas);
+    if (chartBox) w.DiarioGraficoPro?.embutir(chartBox, { sym: tk, nome: tk });
 
     // Régua 52s e extras de classe usam candles 1d (carregados 1 vez)
     if (!rootEl.dataset.fe1593Hydrated) {
       rootEl.dataset.fe1593Hydrated = '1';
-      const c1d = janela === '1A' || janela === '6M' ? candlesJan : await fetchCandles(tk, '1d', sig).catch(() => null);
+      const c1d = await fetchCandles(tk, '1d', sig).catch(() => null);
       if (sig.aborted || !rootEl.isConnected) return;
       if (reguaBox && c1d?.length) reguaBox.innerHTML = renderRegua52(c1d, casas);
       const drBox = rootEl.querySelector('.fe1683-dr');
@@ -671,21 +571,11 @@
     const rootEl = container.querySelector('[data-fe1593-root]');
     if (!rootEl || rootEl.dataset.fe1593Init === '1') return;
     rootEl.dataset.fe1593Init = '1';
-    void carregarSlot(rootEl, rootEl.dataset.fe1593Jan || '1A');
+    void carregarSlot(rootEl);
   }
 
   /* ---------- Eventos delegados ---------- */
   d.addEventListener('click', (ev) => {
-    const jb = ev.target?.closest?.('[data-fe1593-janbtn]');
-    if (jb) {
-      const rootEl = jb.closest('[data-fe1593-root]');
-      if (!rootEl) return;
-      const j = jb.dataset.fe1593Janbtn;
-      rootEl.dataset.fe1593Jan = j;
-      rootEl.querySelectorAll('[data-fe1593-janbtn]').forEach((b) => b.setAttribute('aria-selected', String(b === jb)));
-      void carregarSlot(rootEl, j);
-      return;
-    }
     const sv = ev.target?.closest?.('[data-fe1593-salvar],[data-fe1593-limpar]');
     if (sv) {
       const box = sv.closest('[data-fe1593-notas]');
@@ -721,9 +611,6 @@
     .fe1593-card{margin:10px 0}
     .fe1593-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
     .fe1593-hd h3,.fe1593-hd h4{margin:0;font-size:13.5px;font-weight:700}
-    .fe1593-jabs{display:flex;gap:4px}
-    .fe1593-jabs button{min-height:40px;min-width:40px;padding:3px 9px;border-radius:8px;border:1px solid var(--bd,rgba(255,255,255,.12));background:transparent;color:var(--mut,#94a3b8);font-size:11.5px;font-weight:700;cursor:pointer}
-    .fe1593-jabs button[aria-selected="true"]{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.5);color:#fbbf24}
     .fe1593-svg-wrap{background:var(--gf-l2,rgba(2,6,23,.45));border:1px solid var(--bd,rgba(255,255,255,.07));border-radius:10px;padding:6px}
     .fe1593-svg{width:100%;height:auto;display:block}
     .fe1593-leg{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--gf-tx2,#94a3b8);padding:4px 4px 0}

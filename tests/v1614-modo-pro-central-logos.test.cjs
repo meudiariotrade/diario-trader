@@ -6,18 +6,16 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('v1614: Modo Pro usa endpoint real /v1/candles e parseia tuplas OHLCV', () => {
+test('v1716: o Técnico usa o gráfico completo do app, com o setup dele', () => {
   const src = read('src/analysis/osciladores-pro-v1611.js');
-  assert.doesNotMatch(src, /\/v1\/historico/);
-  assert.match(src, /\/v1\/candles\?ativo=/);
-  assert.match(src, /Array\.isArray\(k\)/);
-  assert.match(src, /DiarioTecnico\?\.candles/);
+  assert.match(src, /DiarioGraficoPro\.embutir\([\s\S]*setup: 'tecnico'/);
+  assert.doesNotMatch(src, /fetch\(|WebSocket|setInterval|<canvas/);
 });
 
 test('v1614: tecnico-ui descomentou proBtn, monta via sincPro e põe Central do Motor acima do TradingView', () => {
   const src = read('src/analysis/tecnico-ui.js');
   assert.match(src, /^\/\* Análises Técnicas v762:/);
-  assert.match(src, /modoPro:false/);
+  assert.match(src, /modoPro:true/);
   assert.match(src, /\[data-tech-pro-toggle\]/);
   assert.match(src, /if\(el\.hasAttribute\('data-tech-pro-toggle'\)\)/);
   assert.match(src, /const sincPro=/);
