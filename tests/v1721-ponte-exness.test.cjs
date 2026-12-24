@@ -102,3 +102,10 @@ test('se não gravar no aparelho, a nuvem continua pendente', () => bancada(asyn
   a.falha = 0; await a.api.ler(); assert.equal(a.S.ops.length, 2);
   assert.equal((await (await pede('a', 'operacoes_mt5?importado=eq.false')).json()).length, 0);
 }));
+
+test('v1722: o instalador escolhe um Python que o pacote do MetaTrader aceita', () => {
+  const b = ler('bridge-mt5/INSTALAR_E_INICIAR.bat');
+  assert.doesNotMatch(b, /pythoncore-3\*/, 'pegar o mais novo levou ao 3.15, sem pacote');
+  assert.match(b, /in \(3\.14 3\.13 3\.12\)/);
+  assert.ok(!/[^\r]\n/.test(b), 'com :procura, o .bat precisa de fim de linha do Windows');
+});
