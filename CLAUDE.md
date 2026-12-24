@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1722)
+# CLAUDE.md — Diário de Trader (v1723)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -46,6 +46,8 @@ Fundo grafite, cartões chapados um tom acima, borda de 1 px, texto branco e cin
 ## 4. Rotina do trader
 - Antes das 9h: pré-mercado e contagem para a abertura. 9h–17h: durante o pregão e risco aberto. Depois: importação do Profit e fechamento.
 - Nunca destaque o total acumulado de regras ("0 de 54").
+
+- **Trades para ler (v1723):** tela que mostra ou conta trades usa `tradesTodos()` (diário + Forex encerrado), não `S.trades`. Gravar continua em `S.trades` e `S.ops`. Percentual de regras sai de `regrasPct()`: regra não marcada não é regra quebrada.
 
 ## 5. Segurança de dados (crítica, sem exceção)
 - **NUNCA** `DROP`, `TRUNCATE` ou `DELETE` sem filtro no Supabase. Schema só por migration aditiva (`ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`).

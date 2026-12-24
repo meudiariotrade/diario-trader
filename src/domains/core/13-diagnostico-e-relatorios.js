@@ -1667,7 +1667,7 @@ function trLinha(e) {
   return `<div class="trow" data-a="edit" data-id="${esc(e.id)}"><span class="tic16 ${o}">${a ? ICO_OPN : t.pl >= 0 ? ICO_UP : ICO_DN}</span><div class="tnm16"><b>${esc(e.ativo || "")}</b><small>${esc(trDesc(e))}</small></div><div class="tvl16"><b class="${a ? "" : cls(t.pl)}">${a ? "em aberto" : mT(e, t.pl)}</b><small>${r}</small></div>${trBadge(t, a)}</div>`;
 }
 function ultHtml() {
-  const e = S.trades
+  const e = tradesTodos()
     .slice()
     .sort((t, a) => String(a.dtx || a.dt).localeCompare(String(t.dtx || t.dt)))
     .slice(0, 5);

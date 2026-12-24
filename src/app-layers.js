@@ -1087,7 +1087,7 @@ try {
         const o = S.days[loc().slice(0, 10)] || {},
           F = l(o),
           N = (S.rules || []).length,
-          e = (S.trades || []).filter(
+          e = tradesTodos().filter(
             (Y) => String(Y.dt || "").slice(0, 10) === loc().slice(0, 10),
           ),
           i = [r(o.plano), e.length > 0, r(o.resumo)],
@@ -2673,7 +2673,7 @@ try {
           )}</tbody></table></div><p class="wf-note">Classificação informada por você. Não mistura moedas e não prova causalidade. Amostras pequenas e operações diferentes limitam a comparação.</p>`;
       }
       function m() {
-        const v = s.weekly(S.trades, O(), i, calc, moedaT),
+        const v = s.weekly(tradesTodos(), O(), i, calc, moedaT),
           I = (j().weekly || {})[v.from];
         return `<section class="card wf-weekly"><h2>Revisão do processo</h2><label>Semana de referência<input type="date" id="wf-week" value="${v.from}"></label><p class="mut sm">${v.from} a ${v.to} · data de encerramento das operações</p>${P(v.comparison)}
       <h3>Erros registrados</h3>${
@@ -2962,7 +2962,7 @@ try {
             tab === "stats" &&
               v.insertAdjacentHTML(
                 "beforeend",
-                `<section class="card"><h2>Execução e resultado</h2>${P(s.compare(S.trades, calc, moedaT))}<p class="wf-note">Esta comparação considera todas as operações encerradas, independentemente do filtro das estatísticas acima.</p></section>`,
+                `<section class="card"><h2>Execução e resultado</h2>${P(s.compare(tradesTodos(), calc, moedaT))}<p class="wf-note">Esta comparação considera todas as operações encerradas, independentemente do filtro das estatísticas acima.</p></section>`,
               ),
             tab === "import" &&
               (v.insertAdjacentHTML("beforeend", R()),
@@ -3140,7 +3140,7 @@ try {
               return;
             }
             if (L === "weekly-save") {
-              const $ = s.weekly(S.trades, O(), i, calc, moedaT),
+              const $ = s.weekly(tradesTodos(), O(), i, calc, moedaT),
                 w = l("#wf-action")?.value.trim();
               if (!w) return toast("Escreva uma ação observável.");
               const b = s.addDays($.from, 7),
@@ -24018,7 +24018,7 @@ try {
           return null;
         }
       },
-      Q = () => (Array.isArray(S?.trades) ? S.trades : []),
+      Q = () => (typeof tradesTodos == "function" ? tradesTodos() : S?.trades || []),
       F = (t) => Q().filter((e) => C(e) !== null && (!t || L(e) === t)),
       it = () =>
         Q().filter((t) => {
@@ -31909,7 +31909,7 @@ try {
         f(() => loc().slice(0, 10), new Date().toISOString().slice(0, 10)),
       ft = () => f(() => (typeof D == "string" ? D : V()), V()),
       Tt = () => f(() => typeof MDM < "u" && MDM === "us", !1),
-      ct = () => f(() => (Array.isArray(S.trades) ? S.trades : []), []),
+      ct = () => f(() => tradesTodos(), []),
       nt = (t) => String(t.dtx || t.dt || "").slice(0, 10),
       R = (t) =>
         f(() => {
@@ -33608,7 +33608,7 @@ try {
           )
           .join("");
         const abertasDia = f(() => Jt().filter((x) => String(x.dt || x.dte || "").slice(0, 10) === t), []);
-        const semSetup = baseTr.filter((x) => !String(x.setup || "").trim()).length;
+        const semSetup = baseTr.filter((x) => !x.forex && !String(x.setup || "").trim()).length;
         const limStop = Number(s || f(() => window.DiarioRisco?.hoje?.()?.limite, 0) || 0);
         const stopOk = limStop > 0 ? plSum >= -Math.abs(limStop) : true;
         const chks = [
@@ -33838,7 +33838,9 @@ try {
         trMobileRows = z.map((d) => {
           const lado = d.side === "V" ? "Venda" : "Compra";
           const pl = R(d);
-          const discBadge = d.rules === "n" || (d.err && d.err !== "Nenhum")
+          const discBadge = d.forex
+            ? '<span class="dt975-tr-disc ok">Forex</span>'
+            : d.rules === "n" || (d.err && d.err !== "Nenhum")
             ? '<span class="dt975-tr-disc no">✕ Fora</span>'
             : '<span class="dt975-tr-disc ok">✓ Plano</span>';
           return `<button type="button" class="dt975-tr-row ${pl >= 0 ? "pos" : "neg"}" data-a="edit" data-id="${b(d.id)}"><span class="dt975-tr-l"><b>${b(d.ativo || "—")}</b><small>${lado}${d.setup ? " · " + b(d.setup) : ""}</small></span><span class="dt975-tr-r"><strong class="${L(pl)}">${j(pl)}</strong>${discBadge}</span></button>`;
@@ -33852,6 +33854,7 @@ try {
             : gt("Nenhum trade encerrado hoje."),
         ),
         U = a
+          .filter((d) => !d.forex)
           .concat(e)
           .sort((d, c) =>
             String(c.dtx || c.dt).localeCompare(String(d.dtx || d.dt)),
@@ -34416,7 +34419,7 @@ try {
       const out = rootSim.querySelector("[data-sim-out]");
       if (out) {
         out.innerHTML = `<div class="dt976-perf-grid">
-          <div><small>Expectativa / trade</small><b class="${expR >= 0 ? "v-pos" : "v-neg"}">${expR >= 0 ? "+" : ""}${expR.toFixed(2)}R (${j(expBrl)})</b></div>
+          <div><small>Expectativa / trade</small><b class="${expR >= 0 ? "v-pos" : "v-neg"}">${expR >= 0 ? "+" : ""}${expR.toFixed(2).replace(".", ",")}× o risco (${j(expBrl)})</b></div>
           <div><small>Chance meta/mês</small><b class="${pMeta >= 50 ? "v-pos" : ""}">${pMeta}%</b></div>
           <div><small>Risco DD ≥ 20%</small><b class="${pDd >= 20 ? "v-neg" : "v-pos"}">${pDd}%</b></div>
           <div><small>Projeção 6 meses</small><b class="${p6 >= cap ? "v-pos" : "v-neg"}">${G(p6)}</b></div>
@@ -38197,7 +38200,7 @@ try {
     function B(e, t) {
       return r(
         () =>
-          S.trades
+          tradesTodos()
             .map((n) => ({ ...n, c: calc(n) }))
             .filter((n) => {
               if (!n.c || n.c.pl == null) return !1;
@@ -38218,9 +38221,10 @@ try {
           '<div class="v430-vt-h"><b>Semana no padrão Van Tharp</b><small>Medido em vezes o risco: +2× quer dizer que o trade pagou o dobro do que você arriscou até o stop.</small></div>';
       if (!a || !a.n)
         return `<div class="card v430-vt" data-v430vt="1">${v}<p class="v430-mut">Nenhum trade encerrado neste período.</p></div>`;
-      const i = a.n
-          ? t.filter((o) => o.rules === "s" && !(o.err && o.err !== "Nenhum"))
-              .length / a.n
+      const jul = t.filter((o) => o.rules === "s" || o.rules === "n"),
+        i = jul.length
+          ? jul.filter((o) => o.rules === "s" && !(o.err && o.err !== "Nenhum"))
+              .length / jul.length
           : null,
         u = a.nR
           ? t.filter((o) => Number.isFinite(o.c.r) && o.c.r < -1.05).length
@@ -38277,7 +38281,7 @@ try {
       const n =
           r(() => RP, "") +
           "|" +
-          r(() => S.trades.length, 0) +
+          r(() => tradesTodos().length, 0) +
           "|" +
           r(() => S.trades.reduce((c, q) => Math.max(c, q.u || 0), 0), 0),
         a = e.querySelector("[data-v430vt]");
@@ -40115,7 +40119,7 @@ try {
         }, {}),
       $ = () =>
         p(
-          () => S.trades.filter((e) => String(e.dt || "").slice(0, 10) === D),
+          () => tradesTodos().filter((e) => String(e.dt || "").slice(0, 10) === D),
           [],
         );
     function H() {
@@ -41026,7 +41030,7 @@ try {
         if (!w.DiarioAnalisesPlus?.temDadosBusca?.() && !hits.some(t=>t.tipo==="acao")) {
           out.push('<p class="mut sm" style="padding:8px 10px;margin:0">Carregando base de ações e FIIs…</p>');
         }
-        const trades = (typeof S !== "undefined" && Array.isArray(S?.trades) ? S.trades : [])
+        const trades = (typeof tradesTodos === "function" ? tradesTodos() : [])
           .filter((t) => norm([t.ativo,t.setup,t.dt,t.tipo,t.err,t.nota,t.emot].join(" ")).includes(q))
           .slice(0, 6);
         if (trades.length) {
@@ -41130,7 +41134,7 @@ try {
         a = s.cl || {},
         o = s.chk || {},
         n = p(
-          () => S.trades.filter((r) => String(r.dt || "").slice(0, 10) === e),
+          () => tradesTodos().filter((r) => String(r.dt || "").slice(0, 10) === e),
           [],
         ),
         m = n.map((r) => p(() => calc(r), null)).filter(Boolean),
@@ -41149,8 +41153,8 @@ try {
         c = p(() => epeetNota(s.epeet), null),
         t = +s.maxT || +(s.pl2 && s.pl2.max) || 0,
         F = (r) => r.exit != null && r.exit !== "",
-        b = n.filter((r) => !r.pin || (F(r) && !r.pout)).length,
-        X = n.filter((r) => !r.rules).length,
+        b = n.filter((r) => !r.forex && (!r.pin || (F(r) && !r.pout))).length,
+        X = n.filter((r) => !r.forex && !r.rules).length,
         J = m.filter((r) => r.semStop).length;
       return {
         d: e,
@@ -41180,7 +41184,7 @@ try {
         ),
       );
       return (
-        p(() => S.trades, []).forEach((s) => {
+        p(() => tradesTodos(), []).forEach((s) => {
           const a = String(s.dt || "").slice(0, 10);
           /^\d{4}-\d{2}-\d{2}$/.test(a) && e.add(a);
         }),
@@ -43336,7 +43340,7 @@ try {
 .v512-pl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .v512-pl>div{background:rgba(255,255,255,0.03);border-radius:8px;padding:8px}
 .v512-pl b{display:block;font-size:13px;margin-bottom:8px}.v512-pl dl{margin:0;display:grid;grid-template-columns:auto auto;gap:4px 8px;font-size:12.5px}
-.v512-pl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.v512-pos{color:#4ec489}.v512-neg{color:#eb7f6f}
+.v512-pl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.v512-pos{color:var(--gf-ganho,#4ec489)}.v512-neg{color:var(--gf-perda,#eb7f6f)}
 .v512-seg{display:flex;gap:8px;margin-top:8px}.v512-seg button{flex:1;min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;font-size:12.5px}
 .v512-seg button.on{background:#3b3e43;border-color:#b58b3d}
 body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls){display:none!important}#v512-ls.v512-pg{position:static!important;inset:auto!important;z-index:auto!important;background:none!important;padding:4px 0 24px!important;overflow:visible!important}#v512-ls.v512-pg .top{display:none}#v512-ls.v512-pg{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}#v512-ls.v512-pg *{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere}#v512-ls.v512-pg .v512-tab{table-layout:fixed}#v512-ls{position:fixed;inset:0;z-index:9000;background:#070708;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 88px;color:#efeeeb}
@@ -44486,7 +44490,7 @@ try {
       ".v514-card table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.v514-card td,.v514-card th{padding:8px 4px;border-top:1px solid rgba(255,255,255,0.07);text-align:right;font-variant-numeric:tabular-nums}.v514-card td:first-child,.v514-card th:first-child{text-align:left}.v514-card ul{margin:8px 0 0;padding-left:16px;font-size:13px;line-height:1.55}.v514-bar{height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin:8px 0}.v514-bar i{display:block;height:100%;background:#b58b3d;border-radius:999px}.v514-row{display:flex;gap:8px;align-items:center;margin-top:8px}.v514-row input{width:90px;min-height:38px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:#0d0d0e;color:inherit;padding:0 8px;font-size:16px}.v514-row button,.v514-btn{min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.35);background:none;color:inherit;padding:0 16px;font-size:13px}"),
       (u.head || u.documentElement).appendChild(M));
     function T() {
-      return m(() => S.trades, [])
+      return m(() => tradesTodos(), [])
         .map((t) => ({
           t,
           c: m(() => (typeof cBRL == "function" ? cBRL(t) : calc(t)), null),

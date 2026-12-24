@@ -6732,6 +6732,7 @@ html body #app#app .dt975-day .v4-emo .v4-emo-row button.on{
 #app .dt975-tr-disc.ok{background:var(--gf-amb-veu,rgba(212,175,105,.15));border:1px solid var(--gf-amb-bd,rgba(212,175,105,.4));color:var(--gf-amb-tx,#f3d48c)}
 #app .dt975-tr-disc.no{background:rgba(239,68,68,.16);border:1px solid rgba(248,113,113,.45);color:#fca5a5}
 #app .dt975-trdesk{display:none}
+@media(max-width:760px){html:root body #app#app .v4-tablewrap.dt975-trdesk{display:none!important}}
 @media(min-width:761px){
  #app .dt975-trlist{display:none}
  #app .dt975-trdesk{display:block}

@@ -607,7 +607,7 @@
   const PONTOS_KEY='dt-pontos-amanha-v1';
   function pontosDoDia(hoje, proxima) {
     if(typeof S==='undefined'||!S)return null;
-    const trades=(S.trades||[]).filter(t=>String(t.dtx||t.dt||'').slice(0,10)===hoje);
+    const trades=tradesTodos().filter(t=>String(t.dtx||t.dt||'').slice(0,10)===hoje);
     const pts=[];
     let saldo=null,limite=null;
     try{if(typeof dayPL==='function'&&typeof dayFech==='function')saldo=dayPL(dayFech(hoje));if(typeof limPerda==='function')limite=limPerda((S.days||{})[hoje]||{});}catch(_){}
@@ -683,7 +683,7 @@
   function riscoTerminal() {
     if(typeof S==='undefined'||!S)return '<p class="mut sm">Diário não carregado para esta sessão.</p>';
     const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-    const trades=(S.trades||[]).filter(t=>String(t.dtx||t.dt||'').slice(0,10)===hoje);
+    const trades=tradesTodos().filter(t=>String(t.dtx||t.dt||'').slice(0,10)===hoje);
     let saldo=null,limite=null;
     try {
       if(typeof dayPL==='function'&&typeof dayFech==='function')saldo=dayPL(dayFech(hoje));
@@ -758,7 +758,7 @@
   function analiseTradesRecentes(){
     if(typeof S==='undefined'||!S||!Array.isArray(S.trades))return null;
     const lim=new Date(Date.now()-14*86400000).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-    const list=S.trades.filter(t=>String(t.dtx||t.dt||'').slice(0,10)>=lim&&(typeof isOpen==='function'?!isOpen(t):t.exit!=null));
+    const list=tradesTodos().filter(t=>String(t.dtx||t.dt||'').slice(0,10)>=lim&&(typeof isOpen==='function'?!isOpen(t):t.exit!=null));
     if(!list.length)return null;
     let mN=0,mW=0,tN=0,tW=0,semStop=0,totPL=0;
     const porAtivo={};
@@ -777,7 +777,7 @@
   }
   function ultimosRegistrosDia(){
     if(typeof S==='undefined'||!S||!Array.isArray(S.trades))return '';
-    const rec=S.trades.slice().sort((a,b)=>String(b.dtx||b.dt||'').localeCompare(String(a.dtx||a.dt||''))).slice(0,4);
+    const rec=tradesTodos().slice().sort((a,b)=>String(b.dtx||b.dt||'').localeCompare(String(a.dtx||a.dt||''))).slice(0,4);
     if(!rec.length)return '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.08)"><p style="margin:0"><b>Últimos registros</b></p><p class="mut sm" style="margin:4px 0 0">Nenhum trade registrado ainda. Toque no + em Operações para registrar o primeiro.</p></div>';
     const rows=rec.map(t=>{
       let pl=null;try{pl=typeof cBRL==='function'?cBRL(t)?.pl:null;}catch(_){}
@@ -803,7 +803,7 @@
         else if(tc==='F'){motivos.push('Folga na escala: dia livre.');}
       }
       // 2) Sequência de stops hoje
-      const trs=(typeof S!=='undefined'&&Array.isArray(S?.trades))?S.trades:[];
+      const trs=typeof tradesTodos==='function'?tradesTodos():[];
       const trHoje=trs.filter(t=>String(t.dtx||t.dt||'').slice(0,10)===hoje&&t.status!=='aberta');
       let lossSeq=0;
       for(let i=trHoje.length-1;i>=0;i--){if(Number(trHoje[i].r||0)<0)lossSeq++;else break;}
@@ -859,7 +859,7 @@
   function getTagsMap(){try{return JSON.parse(localStorage.getItem('dt-tags-v924')||'{}')||{}}catch{return {}}}
   function raioxTraderHtml(){
    try{
-    const trs=((typeof S!=='undefined'&&Array.isArray(S?.trades))?S.trades:[]).filter(t=>t&&t.status!=='aberta');
+    const trs=(typeof tradesTodos==='function'?tradesTodos():[]).filter(t=>t&&t.status!=='aberta');
     const comPl=trs.map(t=>{
      let pl=Number(t.r);
      if(!Number.isFinite(pl)){try{pl=Number(typeof cBRL==='function'?cBRL(t)?.pl:NaN)}catch(_){}}
@@ -2434,7 +2434,7 @@
     const pngBtn=event.target.closest('[data-aurea-cardpng]');
     if(pngBtn){
       try{
-        const trs=((typeof S!=='undefined'&&Array.isArray(S?.trades))?S.trades:[]).filter(t=>t&&t.status!=='aberta');
+        const trs=(typeof tradesTodos==='function'?tradesTodos():[]).filter(t=>t&&t.status!=='aberta');
         const pls=trs.map(t=>{let p=Number(t.r);if(!Number.isFinite(p)){try{p=Number(typeof cBRL==='function'?cBRL(t)?.pl:NaN)}catch(_){}}return p;}).filter(Number.isFinite).slice(-150);
         const n=pls.length||1,wins=pls.filter(x=>x>0),losses=pls.filter(x=>x<0);
         const wr=Math.round((wins.length/n)*100);
@@ -2453,7 +2453,7 @@
         const cards=[
           ['TAXA DE ACERTO',wr+'%'],
           ['PAYOFF MÉDIO',payoff.toFixed(2).replace('.',',')+'x'],
-          ['EXPECTATIVA (EM R)',(expR>=0?'+':'')+expR.toFixed(2).replace('.',',')+'R'],
+          ['EXPECTATIVA (× O RISCO)',(expR>=0?'+':'')+expR.toFixed(2).replace('.',',')+'×'],
           ['OPERAÇÕES ANALISADAS',String(pls.length)]
         ];
         cards.forEach((c,i)=>{

@@ -46,7 +46,7 @@
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   function linha(g) {
-    var r = g.rMedio == null ? '' : ' · ' + g.rMedio.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'R';
+    var r = g.rMedio == null ? '' : ' · ' + g.rMedio.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '× o risco';
     return '<li><span class="og-tipo">' + esc(g.tipo) + '</span><b>' + esc(g.nome) + '</b>' +
       '<small>' + g.n + ' trades · ' + Math.round(g.acerto * 100) + '% de acerto' + r + '</small>' +
       '<em class="' + (g.v >= 0 ? 'g' : 'r') + '">' + brl(g.v) + '</em></li>';
@@ -67,8 +67,8 @@
     if (!c.com.n && !c.sem.n) return '';
     var col = function (nome, g) {
       if (!g.n) return '<div><h3>' + esc(nome) + '</h3><p class="og-vazio">Nenhum trade ainda.</p></div>';
-      var r = g.rs.length ? (g.rs.reduce(function (a, b) { return a + b; }, 0) / g.rs.length).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'R' : '—';
-      return '<div><h3>' + esc(nome) + '</h3><ol><li><b>' + g.n + ' trades</b><small>' + Math.round(g.g / g.n * 100) + '% de acerto · R médio ' + r + '</small><em class="' + (g.v >= 0 ? 'g' : 'r') + '">' + brl(g.v) + '</em></li></ol></div>';
+      var r = g.rs.length ? (g.rs.reduce(function (a, b) { return a + b; }, 0) / g.rs.length).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '× o risco' : '—';
+      return '<div><h3>' + esc(nome) + '</h3><ol><li><b>' + g.n + ' trades</b><small>' + Math.round(g.g / g.n * 100) + '% de acerto · média ' + r + '</small><em class="' + (g.v >= 0 ? 'g' : 'r') + '">' + brl(g.v) + '</em></li></ol></div>';
     };
     var n = Math.min(c.com.n, c.sem.n);
     return '<div class="og-conf"><h3>Confirmação entre mercados na entrada</h3><div class="og-cols">' + col('Com confirmação a favor', c.com) + col('Sem confirmação', c.sem) + '</div>' +

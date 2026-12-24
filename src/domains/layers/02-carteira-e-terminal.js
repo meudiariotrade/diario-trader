@@ -1859,7 +1859,7 @@ try {
           return null;
         }
       },
-      Q = () => (Array.isArray(S?.trades) ? S.trades : []),
+      Q = () => (typeof tradesTodos == "function" ? tradesTodos() : S?.trades || []),
       F = (t) => Q().filter((e) => C(e) !== null && (!t || L(e) === t)),
       it = () =>
         Q().filter((t) => {

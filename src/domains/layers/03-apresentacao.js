@@ -172,7 +172,7 @@ try {
         f(() => loc().slice(0, 10), new Date().toISOString().slice(0, 10)),
       ft = () => f(() => (typeof D == "string" ? D : V()), V()),
       Tt = () => f(() => typeof MDM < "u" && MDM === "us", !1),
-      ct = () => f(() => (Array.isArray(S.trades) ? S.trades : []), []),
+      ct = () => f(() => tradesTodos(), []),
       nt = (t) => String(t.dtx || t.dt || "").slice(0, 10),
       R = (t) =>
         f(() => {
@@ -1871,7 +1871,7 @@ try {
           )
           .join("");
         const abertasDia = f(() => Jt().filter((x) => String(x.dt || x.dte || "").slice(0, 10) === t), []);
-        const semSetup = baseTr.filter((x) => !String(x.setup || "").trim()).length;
+        const semSetup = baseTr.filter((x) => !x.forex && !String(x.setup || "").trim()).length;
         const limStop = Number(s || f(() => window.DiarioRisco?.hoje?.()?.limite, 0) || 0);
         const stopOk = limStop > 0 ? plSum >= -Math.abs(limStop) : true;
         const chks = [
@@ -2101,7 +2101,9 @@ try {
         trMobileRows = z.map((d) => {
           const lado = d.side === "V" ? "Venda" : "Compra";
           const pl = R(d);
-          const discBadge = d.rules === "n" || (d.err && d.err !== "Nenhum")
+          const discBadge = d.forex
+            ? '<span class="dt975-tr-disc ok">Forex</span>'
+            : d.rules === "n" || (d.err && d.err !== "Nenhum")
             ? '<span class="dt975-tr-disc no">✕ Fora</span>'
             : '<span class="dt975-tr-disc ok">✓ Plano</span>';
           return `<button type="button" class="dt975-tr-row ${pl >= 0 ? "pos" : "neg"}" data-a="edit" data-id="${b(d.id)}"><span class="dt975-tr-l"><b>${b(d.ativo || "—")}</b><small>${lado}${d.setup ? " · " + b(d.setup) : ""}</small></span><span class="dt975-tr-r"><strong class="${L(pl)}">${j(pl)}</strong>${discBadge}</span></button>`;
@@ -2115,6 +2117,7 @@ try {
             : gt("Nenhum trade encerrado hoje."),
         ),
         U = a
+          .filter((d) => !d.forex)
           .concat(e)
           .sort((d, c) =>
             String(c.dtx || c.dt).localeCompare(String(d.dtx || d.dt)),
@@ -2679,7 +2682,7 @@ try {
       const out = rootSim.querySelector("[data-sim-out]");
       if (out) {
         out.innerHTML = `<div class="dt976-perf-grid">
-          <div><small>Expectativa / trade</small><b class="${expR >= 0 ? "v-pos" : "v-neg"}">${expR >= 0 ? "+" : ""}${expR.toFixed(2)}R (${j(expBrl)})</b></div>
+          <div><small>Expectativa / trade</small><b class="${expR >= 0 ? "v-pos" : "v-neg"}">${expR >= 0 ? "+" : ""}${expR.toFixed(2).replace(".", ",")}× o risco (${j(expBrl)})</b></div>
           <div><small>Chance meta/mês</small><b class="${pMeta >= 50 ? "v-pos" : ""}">${pMeta}%</b></div>
           <div><small>Risco DD ≥ 20%</small><b class="${pDd >= 20 ? "v-neg" : "v-pos"}">${pDd}%</b></div>
           <div><small>Projeção 6 meses</small><b class="${p6 >= cap ? "v-pos" : "v-neg"}">${G(p6)}</b></div>
@@ -6460,7 +6463,7 @@ try {
     function B(e, t) {
       return r(
         () =>
-          S.trades
+          tradesTodos()
             .map((n) => ({ ...n, c: calc(n) }))
             .filter((n) => {
               if (!n.c || n.c.pl == null) return !1;
@@ -6481,9 +6484,10 @@ try {
           '<div class="v430-vt-h"><b>Semana no padrão Van Tharp</b><small>Medido em vezes o risco: +2× quer dizer que o trade pagou o dobro do que você arriscou até o stop.</small></div>';
       if (!a || !a.n)
         return `<div class="card v430-vt" data-v430vt="1">${v}<p class="v430-mut">Nenhum trade encerrado neste período.</p></div>`;
-      const i = a.n
-          ? t.filter((o) => o.rules === "s" && !(o.err && o.err !== "Nenhum"))
-              .length / a.n
+      const jul = t.filter((o) => o.rules === "s" || o.rules === "n"),
+        i = jul.length
+          ? jul.filter((o) => o.rules === "s" && !(o.err && o.err !== "Nenhum"))
+              .length / jul.length
           : null,
         u = a.nR
           ? t.filter((o) => Number.isFinite(o.c.r) && o.c.r < -1.05).length
@@ -6540,7 +6544,7 @@ try {
       const n =
           r(() => RP, "") +
           "|" +
-          r(() => S.trades.length, 0) +
+          r(() => tradesTodos().length, 0) +
           "|" +
           r(() => S.trades.reduce((c, q) => Math.max(c, q.u || 0), 0), 0),
         a = e.querySelector("[data-v430vt]");
@@ -8378,7 +8382,7 @@ try {
         }, {}),
       $ = () =>
         p(
-          () => S.trades.filter((e) => String(e.dt || "").slice(0, 10) === D),
+          () => tradesTodos().filter((e) => String(e.dt || "").slice(0, 10) === D),
           [],
         );
     function H() {
@@ -9289,7 +9293,7 @@ try {
         if (!w.DiarioAnalisesPlus?.temDadosBusca?.() && !hits.some(t=>t.tipo==="acao")) {
           out.push('<p class="mut sm" style="padding:8px 10px;margin:0">Carregando base de ações e FIIs…</p>');
         }
-        const trades = (typeof S !== "undefined" && Array.isArray(S?.trades) ? S.trades : [])
+        const trades = (typeof tradesTodos === "function" ? tradesTodos() : [])
           .filter((t) => norm([t.ativo,t.setup,t.dt,t.tipo,t.err,t.nota,t.emot].join(" ")).includes(q))
           .slice(0, 6);
         if (trades.length) {

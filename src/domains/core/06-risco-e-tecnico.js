@@ -761,9 +761,7 @@ function semResumo(e, t) {
       lim: i,
       limOk: i.filter((v) => v.v >= -v.l).length,
       estouro: l,
-      regras: a.length
-        ? a.filter((v) => v.rules === "s").length / a.length
-        : null,
+      regras: regrasPct(a),
       semStop: a.filter((v) => numN(v.stop) == null).length,
     },
     p = lcItems().filter((v) => v.d >= e && v.d <= t),
@@ -1721,7 +1719,7 @@ function crCalc(e) {
     c = S.trades
       .map((x) => ({ ...x, c: calc(x) }))
       .filter((x) => x.c.pl != null && dOf(x) >= d),
-    p = c.length ? c.filter((x) => x.rules === "s").length / c.length : null,
+    p = regrasPct(c),
     u = s > 0 ? (+e.reserva || 0) / s : null,
     m = s * (+e.mesesReserva || 0),
     f = [
@@ -2528,6 +2526,8 @@ function fxComoTrade(e) {
     target: e.target,
     dt: o,
     dtx: s,
+    exit: e.x !== "" && e.x != null ? e.x : e.entry || "0",
+    qty: e.lots,
     moeda: "USD",
     setup: e.setup || "",
     nota: e.nota || "",
@@ -2600,6 +2600,21 @@ function fxPer(e, t) {
   return s.concat(n);
 }
 const fxDia = (e) => fxPer(e, e);
+/** v1723: regra não marcada não é regra quebrada: a conta usa só os trades em que você respondeu. */
+function regrasPct(e) {
+  const t = e.filter((a) => a.rules === "s" || a.rules === "n");
+  return t.length ? t.filter((a) => a.rules === "s").length / t.length : null;
+}
+/** v1723: todos os trades para leitura (lista do diário + Forex encerrado). As telas que mostram trades leem daqui;
+ *  gravar continua em S.trades e S.ops. */
+function tradesTodos() {
+  const e = Array.isArray(S.trades) ? S.trades : [];
+  try {
+    return e.concat(fxPer("0000-00-00", "9999-12-31").filter((t) => !t.lanc));
+  } catch {
+    return e;
+  }
+}
 (function () {
   const e = capRef;
   capRef = function (t) {
@@ -5754,3 +5769,16 @@ const MDO_INFO = {
     },
   },
   MDO_PESO = { 3: ["Alto", "r"], 2: ["Médio", "am"], 1: ["Baixo", "mut"] };
+/* v1723: trade do Forex tocado em qualquer lista abre a operação na aba Forex (a ficha comum só conhece S.trades). */
+document.addEventListener(
+  "click",
+  (e) => {
+    const t = e.target.closest && e.target.closest('[data-a="edit"][data-id^="fx:"]');
+    if (!t) return;
+    (e.preventDefault(), e.stopImmediatePropagation());
+    const a = t.dataset.id.slice(3);
+    ((AV = "op"), (AOF = "all"), (OX = a), (OC = { id: a }), (tab = "ativos"), render());
+    document.querySelector(`#app [data-a="opx"][data-id="${CSS.escape(a)}"]`)?.scrollIntoView({ block: "center" });
+  },
+  !0,
+);

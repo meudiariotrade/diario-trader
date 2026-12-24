@@ -21754,7 +21754,7 @@ function vRev() {
       RP,
     )}</select></label><div class="mut sm">${e.split("-").reverse().join("/")} a ${t.split("-").reverse().join("/")}</div>` +
     (s
-      ? `<div class="kv" style="margin-top:8px">${KV("Trades", s, "", pc(n.filter((u) => u > 0).length / s) + " de acerto")}${KV("Resultado", mnyMix(somaMoedas(o)), cls(sum(n)), pctConta(totBRL(somaMoedas(o))))}${KV("Média por trade", mnyMix(mediaMoedas(o)), cls(avg(n)))}${KV("Regras seguidas", pc(o.filter((u) => u.rules === "s").length / s))}${KV("Nota média do dia", l.length ? f2(avg(l)) : "–")}${KV("Dias registrados", i.length)}</div>${c ? `<div class="card">Erro mais caro: <b>${esc(c[0])}</b> <span class="r">${money(c[1])}</span></div>` : '<div class="card g">Nenhum erro registrado no período 👏</div>'}`
+      ? `<div class="kv" style="margin-top:8px">${KV("Trades", s, "", pc(n.filter((u) => u > 0).length / s) + " de acerto")}${KV("Resultado", mnyMix(somaMoedas(o)), cls(sum(n)), pctConta(totBRL(somaMoedas(o))))}${KV("Média por trade", mnyMix(mediaMoedas(o)), cls(avg(n)))}${KV("Regras seguidas", regrasPct(o) == null ? "–" : pc(regrasPct(o)))}${KV("Nota média do dia", l.length ? f2(avg(l)) : "–")}${KV("Dias registrados", i.length)}</div>${c ? `<div class="card">Erro mais caro: <b>${esc(c[0])}</b> <span class="r">${money(c[1])}</span></div>` : '<div class="card g">Nenhum erro registrado no período 👏</div>'}`
       : '<p class="mut">Sem trades fechados neste período.</p>') +
     p("repetir", "O que vou repetir (o que funcionou)?") +
     p("parar", "O que vou parar de fazer?") +
@@ -33479,6 +33479,7 @@ function precoManual789(raw, ativo) {
 }
 
 function calc(e) {
+  if (e && e.forex && e.c) return e.c; /* v1723: resultado do Forex já vem pronto da operação */
   const t = e.side === "C" ? 1 : -1,
     a = numN(e.pv) || 1,
     o = numN(e.qty) || 0,
@@ -35905,9 +35906,7 @@ function semResumo(e, t) {
       lim: i,
       limOk: i.filter((v) => v.v >= -v.l).length,
       estouro: l,
-      regras: a.length
-        ? a.filter((v) => v.rules === "s").length / a.length
-        : null,
+      regras: regrasPct(a),
       semStop: a.filter((v) => numN(v.stop) == null).length,
     },
     p = lcItems().filter((v) => v.d >= e && v.d <= t),
@@ -36865,7 +36864,7 @@ function crCalc(e) {
     c = S.trades
       .map((x) => ({ ...x, c: calc(x) }))
       .filter((x) => x.c.pl != null && dOf(x) >= d),
-    p = c.length ? c.filter((x) => x.rules === "s").length / c.length : null,
+    p = regrasPct(c),
     u = s > 0 ? (+e.reserva || 0) / s : null,
     m = s * (+e.mesesReserva || 0),
     f = [
@@ -37672,6 +37671,8 @@ function fxComoTrade(e) {
     target: e.target,
     dt: o,
     dtx: s,
+    exit: e.x !== "" && e.x != null ? e.x : e.entry || "0",
+    qty: e.lots,
     moeda: "USD",
     setup: e.setup || "",
     nota: e.nota || "",
@@ -37744,6 +37745,21 @@ function fxPer(e, t) {
   return s.concat(n);
 }
 const fxDia = (e) => fxPer(e, e);
+/** v1723: regra não marcada não é regra quebrada: a conta usa só os trades em que você respondeu. */
+function regrasPct(e) {
+  const t = e.filter((a) => a.rules === "s" || a.rules === "n");
+  return t.length ? t.filter((a) => a.rules === "s").length / t.length : null;
+}
+/** v1723: todos os trades para leitura (lista do diário + Forex encerrado). As telas que mostram trades leem daqui;
+ *  gravar continua em S.trades e S.ops. */
+function tradesTodos() {
+  const e = Array.isArray(S.trades) ? S.trades : [];
+  try {
+    return e.concat(fxPer("0000-00-00", "9999-12-31").filter((t) => !t.lanc));
+  } catch {
+    return e;
+  }
+}
 (function () {
   const e = capRef;
   capRef = function (t) {
@@ -40898,6 +40914,19 @@ const MDO_INFO = {
     },
   },
   MDO_PESO = { 3: ["Alto", "r"], 2: ["Médio", "am"], 1: ["Baixo", "mut"] };
+/* v1723: trade do Forex tocado em qualquer lista abre a operação na aba Forex (a ficha comum só conhece S.trades). */
+document.addEventListener(
+  "click",
+  (e) => {
+    const t = e.target.closest && e.target.closest('[data-a="edit"][data-id^="fx:"]');
+    if (!t) return;
+    (e.preventDefault(), e.stopImmediatePropagation());
+    const a = t.dataset.id.slice(3);
+    ((AV = "op"), (AOF = "all"), (OX = a), (OC = { id: a }), (tab = "ativos"), render());
+    document.querySelector(`#app [data-a="opx"][data-id="${CSS.escape(a)}"]`)?.scrollIntoView({ block: "center" });
+  },
+  !0,
+);
 function mdoInfoHtml(e, t, a) {
   const o = MDO_INFO[e];
   if (!o) return "";
@@ -50363,9 +50392,10 @@ function relHtml(e, t, a) {
           v = prepDe(m, "n"),
           g = dayPL(f),
           h = f.filter((y) => y.rules === "s").length,
+          w = f.filter((y) => y.rules === "s" || y.rules === "n").length,
           b = (y) =>
             `${y.feita ? "✓" : "–"} <span class="mut">${esc(y.rotina)}</span>`;
-        return `<tr><td>${dsem(u)} ${u.slice(8, 10)}/${u.slice(5, 7)}</td><td>${b(x)}</td><td>${b(v)}</td><td>${f.length}</td><td class="${cls(g)}">${f.length ? money(g) : "–"}</td><td>${f.length ? h + "/" + f.length : "–"}</td></tr>`;
+        return `<tr><td>${dsem(u)} ${u.slice(8, 10)}/${u.slice(5, 7)}</td><td>${b(x)}</td><td>${b(v)}</td><td>${f.length}</td><td class="${cls(g)}">${f.length ? money(g) : "–"}</td><td>${w ? h + "/" + w : "–"}</td></tr>`;
       })
       .join(""),
     r = o.map((u) => dayTr(u)).flat(),
@@ -50381,7 +50411,7 @@ function relHtml(e, t, a) {
     .slice(0, 3);
   return `<section class="card" id="relsem" style="padding:14px;margin-bottom:12px"><div class="top"><b style="font-size:18px">📋 Relatório da semana</b><span class="sm mut">${fmtD(o[0]).slice(0, 5)} a ${fmtD(o[4]).slice(0, 5)}</span></div>
   <div class="g2" style="gap:8px;margin:8px 0"><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Preparação da manhã</div><b>${l} de 5 dias</b></div><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Preparação da noite</div><b>${d} de 5 dias</b></div>
-  <div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Operações</div><b>${r.length}</b> <span class="sm ${cls(i)}">${money(i)}</span></div><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Seguiu as regras</div><b>${r.length ? Math.round((r.filter((u) => u.rules === "s").length / r.length) * 100) + "%" : "–"}</b></div></div>
+  <div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Operações</div><b>${r.length}</b> <span class="sm ${cls(i)}">${money(i)}</span></div><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Seguiu as regras</div><b>${regrasPct(r) == null ? "–" : Math.round(regrasPct(r) * 100) + "%"}</b></div></div>
   <div style="overflow-x:auto"><table style="width:100%;font-size:13px"><tr><th>Dia</th><th>Manhã</th><th>Noite</th><th>Trades</th><th>Resultado</th><th>Regras</th></tr>${n}</table></div>
   ${p.length ? `<div class="sm" style="margin-top:6px">Erros mais frequentes: ${p.map(([u, m]) => `<b>${esc(u)}</b> (${m}x)`).join(" · ")}</div>` : ""}
   <div style="margin-top:10px"><div class="top"><b class="sm">🧭 Comentário da IA</b><button class="btn s" data-relia="${a}">${s ? "↻ Refazer" : "Gerar"}</button></div><div id="relbox">${s ? coachHtml(s, "📌 Para a próxima semana") : '<div class="sm mut">A IA lê os checklists e as operações da semana e aponta padrões, pontos fortes e o que mudar.</div>'}</div></div></section>`;
@@ -54453,7 +54483,7 @@ function mesNum(e, t) {
     dd: u,
     diasPos: f.filter((I) => I > 0).length,
     diasNeg: f.filter((I) => I < 0).length,
-    regras: n ? a.filter((I) => I.rules === "s").length / n : null,
+    regras: regrasPct(a),
     erros: Object.entries(x).sort((I, J) => I[1].pl - J[1].pl),
     setups: Object.entries(v).sort((I, J) => J[1].pl - I[1].pl),
     tipos: g,
@@ -62393,6 +62423,7 @@ function dshRegistro(t) {
     us: ehUS(t),
     emo: t.emo2 || "",
     ok: t.rules === "s",
+    av: t.rules === "s" || t.rules === "n",
     err: t.err && t.err !== "Nenhum" ? t.err : "",
     /* v1270: contexto de mercado gravado na entrada (confluência a favor do lado da operação?) */
     cm: t.ctxMercado && t.ctxMercado.sinal ? ((t.side === "V" ? t.ctxMercado.sinal === "resistencia_confirmada" : t.ctxMercado.sinal === "suporte_confirmado") ? "a favor" : "sem") : null,
@@ -62820,7 +62851,7 @@ function dshCab(e, t, a) {
       ),
       o(
         "Quebrou as regras",
-        e.filter((k) => !k.ok),
+        e.filter((k) => k.av && !k.ok),
       ),
     ].filter(Boolean),
     i = {};
@@ -62870,7 +62901,7 @@ function dshCab(e, t, a) {
       I = 10 + A * v;
     g += `<rect x="${(I + v * 0.2).toFixed(1)}" y="${(x - 22 - C).toFixed(1)}" width="${(v * 0.6).toFixed(1)}" height="${Math.max(k ? 2 : 0, C).toFixed(1)}" rx="4" fill="${a.r}" fill-opacity="${A === 5 ? 0.55 : 0.9}"/><text x="${(I + v / 2).toFixed(1)}" y="${(x - 26 - C).toFixed(1)}" font-size="11" text-anchor="middle" fill="${a.mut}">${k ? dshK(-k) : ""}</text><text x="${(I + v / 2).toFixed(1)}" y="${x - 6}" font-size="11" text-anchor="middle" fill="${a.mut}">${m[+c[A].slice(5, 7) - 1]}</text>`;
   });
-  const h = e.filter((k) => !k.ok),
+  const h = e.filter((k) => k.av && !k.ok),
     b = e.filter((k) => k.ok && !k.fx),
     y = h.length ? sum(h.map((k) => k.v)) / h.length : null,
     j = b.length ? sum(b.map((k) => k.v)) / b.length : null;
@@ -63647,6 +63678,7 @@ function stDsh(e) {
           us: !!o.forex || ehUS(o),
           emo: o.emo2 || "",
           ok: o.rules === "s",
+          av: o.rules === "s" || o.rules === "n",
           err: o.err && o.err !== "Nenhum" ? o.err : "",
           fx: o.forex ? 1 : 0,
         };
@@ -64565,6 +64597,7 @@ function simRows() {
         risk: r(s.risk),
         setup: String(o.setup || "").trim() || "Sem setup",
         ok: o.rules === "s",
+        av: o.rules === "s" || o.rules === "n",
         tilt: !!o.tilt,
       };
     })
@@ -64652,8 +64685,8 @@ function simESe(e, t) {
         .join(" e ")})`,
       e.filter((f) => l.slice(0, 2).some((x) => x[0] === f.setup)),
     ]),
-    e.some((f) => !f.ok) &&
-      o.push(["Sem quebrar as regras", e.filter((f) => f.ok)]),
+    e.some((f) => f.av && !f.ok) &&
+      o.push(["Sem quebrar as regras", e.filter((f) => f.ok || !f.av)]),
     e.some((f) => f.tilt) &&
       o.push(["Sem os trades em tilt", e.filter((f) => !f.tilt)]));
   const d = [],
@@ -71553,7 +71586,7 @@ function trLinha(e) {
   return `<div class="trow" data-a="edit" data-id="${esc(e.id)}"><span class="tic16 ${o}">${a ? ICO_OPN : t.pl >= 0 ? ICO_UP : ICO_DN}</span><div class="tnm16"><b>${esc(e.ativo || "")}</b><small>${esc(trDesc(e))}</small></div><div class="tvl16"><b class="${a ? "" : cls(t.pl)}">${a ? "em aberto" : mT(e, t.pl)}</b><small>${r}</small></div>${trBadge(t, a)}</div>`;
 }
 function ultHtml() {
-  const e = S.trades
+  const e = tradesTodos()
     .slice()
     .sort((t, a) => String(a.dtx || a.dt).localeCompare(String(t.dtx || t.dt)))
     .slice(0, 5);
