@@ -2753,7 +2753,8 @@ function modLinhas() {
     .map((t) => ({ ...t, m: modDe(t.t) }));
   try {
     fxPer("0000-00-00", "9999-12-31").forEach((t) =>
-      e.push({ t, c: t.c, m: "fx" }),
+      /* v1722: era "fx" fixo; a modalidade se chama "ex" desde a junção EUA e Forex, e o Forex sumia dos números. */
+      e.push({ t, c: t.c, m: modDe(t) }),
     );
   } catch {}
   return e;
