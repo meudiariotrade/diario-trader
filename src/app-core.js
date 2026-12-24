@@ -34295,10 +34295,12 @@ function vStats() {
       "dia",
       x.map((b) => b.pl),
       x.map((b) => b.k.slice(8) + "/" + b.k.slice(5, 7)),
+      s,
     )}<div class="kv">${KV("Dias ganhos / perdidos", n.diasGanhos + " / " + n.diasPerdidos)}${KV("Melhor / pior dia", s(n.melhorDia) + " / " + s(n.piorDia))}</div><h2>Últimos ${h.length} trades</h2>${barChart(
       "tr",
       h.map((b) => b.c.pl),
       h.map((b) => fdt(b.dtx || b.dt).slice(0, 5)),
+      s,
     )}`;
   } else if (ST.aba === "risco") {
     const x = n.regras;
@@ -62336,8 +62338,9 @@ function dshCor() {
   const e = getComputedStyle(document.body),
     t = (a, o) => e.getPropertyValue(a).trim() || o;
   return {
-    g: t("--g", "#2e8a5c"),
-    r: t("--r", "#d93d25"),
+    /* v1722: no grafite, --g e --r podem valer preto e branco; ganho e perda têm cor própria. */
+    g: t("--gf-ganho", "#3fb97c"),
+    r: t("--gf-perda", "#f87171"),
     ac: t("--ac", "#588bb8"),
     am: t("--am", "#cfab69"),
     bd: t("--bd", "#e8e6e3"),
@@ -63565,11 +63568,11 @@ function pchBarras(e, t, a, o) {
           .join("")
       : "",
     A = t.filter((C) => C > 0).length;
-  return `<div class="card pch"><div class="sm mut" id="chr-${e}">${A} de ${p} positivo(s) · média ${o(h)} · toque numa barra</div><svg viewBox="0 0 ${n} ${r}" class="dshsv" data-pch="${e}" style="touch-action:pan-y" role="img">${b}<line x1="${i}" x2="${n - l}" y1="${v.toFixed(1)}" y2="${v.toFixed(1)}" stroke="${s.mut}" stroke-width=".8"/>${y}
-${p > 2 ? `<line x1="${i}" x2="${n - l}" y1="${x(h).toFixed(1)}" y2="${x(h).toFixed(1)}" stroke="${s.ac}" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${n - l}" y="${(x(h) - 4).toFixed(1)}" font-size="10.5" text-anchor="end" fill="${s.ac}">média</text>` : ""}${k}</svg></div>`;
+  return `<div class="card pch"><div class="sm mut" id="chr-${e}">${A} de ${p} positivo(s) · média ${o(h)}${p > 2 ? " (tracejado)" : ""} · toque numa barra</div><svg viewBox="0 0 ${n} ${r}" class="dshsv" data-pch="${e}" style="touch-action:pan-y" role="img">${b}<line x1="${i}" x2="${n - l}" y1="${v.toFixed(1)}" y2="${v.toFixed(1)}" stroke="${s.mut}" stroke-width=".8"/>${y}
+${p > 2 ? `<line x1="${i}" x2="${n - l}" y1="${x(h).toFixed(1)}" y2="${x(h).toFixed(1)}" stroke="${s.ac}" stroke-dasharray="5 4" stroke-width="1.2"/>` : ""}${k}</svg></div>`;
 }
-((barChart = function (e, t, a) {
-  return pchBarras(e, t, a, (o) => money(o));
+((barChart = function (e, t, a, f) {
+  return pchBarras(e, t, a, f || ((o) => money(o)));
 }),
   (barChartU = function (e, t, a) {
     return pchBarras(e, t, a, (o) => usd(o));
@@ -67768,7 +67771,8 @@ function modLinhas() {
     .map((t) => ({ ...t, m: modDe(t.t) }));
   try {
     fxPer("0000-00-00", "9999-12-31").forEach((t) =>
-      e.push({ t, c: t.c, m: "fx" }),
+      /* v1722: era "fx" fixo; a modalidade se chama "ex" desde a junção EUA e Forex, e o Forex sumia dos números. */
+      e.push({ t, c: t.c, m: modDe(t) }),
     );
   } catch {}
   return e;
@@ -69903,7 +69907,7 @@ function linhasM(e) {
         dt: a,
         d: a.slice(0, 10),
         mes: a.slice(0, 7),
-        h: /T\d\d/.test(o) ? +o.slice(11, 13) : null,
+        h: /T\d\d/.test(o) && !t.t.lanc ? +o.slice(11, 13) : null,
         cost: emBRL(numN(t.t.cost) || 0, moedaT(t.t)),
       };
     })
@@ -70815,7 +70819,7 @@ function horasHtml(e) {
     s = janM(e) || {},
     n = dshCor();
   return `${o ? `<div class="sm" style="margin-bottom:6px">Sua janela boa até aqui: <b>${o.de}h às ${o.ate}h59</b> (${o.n} trades, <b class="g">${money(o.v)}</b>).</div>` : ""}
-<table class="sm"><tr><th>Hora</th><th>Trades</th><th>Acerto</th><th style="width:40%">Resultado</th></tr>${t.map((r) => `<tr><td>${r.h}h</td><td>${r.n}</td><td>${Math.round((r.g / r.n) * 100)}%</td><td><div style="display:flex;align-items:center;gap:6px"><i style="display:block;height:8px;border-radius:8px;width:${Math.max(2, (Math.abs(r.v) / a) * 60)}%;background:${r.v >= 0 ? n.g : n.r}"></i><span class="${cls(r.v)}">${dshK(r.v)}</span></div></td></tr>`).join("")}</table>
+<table class="sm"><tr><th>Hora</th><th>Trades</th><th>Acerto</th><th style="width:40%">Resultado</th></tr>${t.map((r) => `<tr><td>${r.h}h</td><td>${r.n}</td><td>${Math.round((r.g / r.n) * 100)}%</td><td><div style="display:flex;align-items:center;gap:6px"><i style="display:block;height:8px;border-radius:8px;width:${Math.max(2, (Math.abs(r.v) / a) * 60)}%;background:${r.v >= 0 ? n.g : n.r}!important"></i><span class="${cls(r.v)}">${dshK(r.v)}</span></div></td></tr>`).join("")}</table>
 <div class="g3" style="margin-top:8px;align-items:end"><label class="sm">Opero das<select data-janm="${e}|de">${[...Array(24).keys()].map((r) => `<option value="${r}"${(s.de ?? (o ? o.de : 9)) === r ? " selected" : ""}>${r}h</option>`).join("")}</select></label><label class="sm">até<select data-janm="${e}|ate">${[...Array(24).keys()].map((r) => `<option value="${r}"${(s.ate ?? (o ? o.ate : 11)) === r ? " selected" : ""}>${r}h59</option>`).join("")}</select></label>
 <label class="ck sm"><input type="checkbox" data-janm="${e}|av"${s.av ? " checked" : ""}><span>Avisar fora</span></label></div>`;
 }
@@ -71189,7 +71193,7 @@ function custoModHtml(e) {
     .filter((f) => f[1] || f[0] === "Ficou com você" || f[0] === "Ganho bruto")
     .map(
       ([f, x, v]) =>
-        `<div class="sm" style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="flex:0 0 44%">${f}</span><i style="display:block;height:10px;border-radius:8px;background:${v};width:${Math.max(1, (Math.abs(x) / m) * 50)}%"></i><b class="${cls(x)}">${money(x)}</b></div>`,
+        `<div class="sm" style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="flex:0 0 44%">${f}</span><i style="display:block;height:10px;border-radius:8px;background:${v}!important;width:${Math.max(1, (Math.abs(x) / m) * 50)}%"></i><b class="${cls(x)}">${money(x)}</b></div>`,
     )
     .join("")}
 <div class="sm" style="margin-top:6px">${n > 0 ? `De cada R$ 100 que ${esc(MOD_NOME(e))} rendeu em ${t}, <b>R$ ${dshN(((s + d + c) / n) * 100, 0)}</b> ficaram com corretora, bolsa, mesas e governo.` : "Ainda sem ganho bruto no ano."}</div>
@@ -71211,8 +71215,12 @@ document.addEventListener(
     if (t.open) {
       if (!NUMA.has(a)) {
         NUMA.add(a);
-        const o = scrollY;
-        (render(), scrollTo(0, o));
+        /* v1722: preenche só este bloco; redesenhar a tela inteira fazia tudo piscar. */
+        const o = document.createElement("template"),
+          s = t.querySelector("summary + div");
+        o.innerHTML = numFerrHtml();
+        const n = o.content.querySelector(`details[data-nfer="${a}"] > summary + div`);
+        n && s ? s.replaceChildren(...n.childNodes) : render();
       }
     } else NUMA.delete(a);
   },

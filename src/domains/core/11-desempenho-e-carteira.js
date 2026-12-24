@@ -2333,8 +2333,9 @@ function dshCor() {
   const e = getComputedStyle(document.body),
     t = (a, o) => e.getPropertyValue(a).trim() || o;
   return {
-    g: t("--g", "#2e8a5c"),
-    r: t("--r", "#d93d25"),
+    /* v1722: no grafite, --g e --r podem valer preto e branco; ganho e perda têm cor própria. */
+    g: t("--gf-ganho", "#3fb97c"),
+    r: t("--gf-perda", "#f87171"),
     ac: t("--ac", "#588bb8"),
     am: t("--am", "#cfab69"),
     bd: t("--bd", "#e8e6e3"),
@@ -3562,11 +3563,11 @@ function pchBarras(e, t, a, o) {
           .join("")
       : "",
     A = t.filter((C) => C > 0).length;
-  return `<div class="card pch"><div class="sm mut" id="chr-${e}">${A} de ${p} positivo(s) · média ${o(h)} · toque numa barra</div><svg viewBox="0 0 ${n} ${r}" class="dshsv" data-pch="${e}" style="touch-action:pan-y" role="img">${b}<line x1="${i}" x2="${n - l}" y1="${v.toFixed(1)}" y2="${v.toFixed(1)}" stroke="${s.mut}" stroke-width=".8"/>${y}
-${p > 2 ? `<line x1="${i}" x2="${n - l}" y1="${x(h).toFixed(1)}" y2="${x(h).toFixed(1)}" stroke="${s.ac}" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${n - l}" y="${(x(h) - 4).toFixed(1)}" font-size="10.5" text-anchor="end" fill="${s.ac}">média</text>` : ""}${k}</svg></div>`;
+  return `<div class="card pch"><div class="sm mut" id="chr-${e}">${A} de ${p} positivo(s) · média ${o(h)}${p > 2 ? " (tracejado)" : ""} · toque numa barra</div><svg viewBox="0 0 ${n} ${r}" class="dshsv" data-pch="${e}" style="touch-action:pan-y" role="img">${b}<line x1="${i}" x2="${n - l}" y1="${v.toFixed(1)}" y2="${v.toFixed(1)}" stroke="${s.mut}" stroke-width=".8"/>${y}
+${p > 2 ? `<line x1="${i}" x2="${n - l}" y1="${x(h).toFixed(1)}" y2="${x(h).toFixed(1)}" stroke="${s.ac}" stroke-dasharray="5 4" stroke-width="1.2"/>` : ""}${k}</svg></div>`;
 }
-((barChart = function (e, t, a) {
-  return pchBarras(e, t, a, (o) => money(o));
+((barChart = function (e, t, a, f) {
+  return pchBarras(e, t, a, f || ((o) => money(o)));
 }),
   (barChartU = function (e, t, a) {
     return pchBarras(e, t, a, (o) => usd(o));

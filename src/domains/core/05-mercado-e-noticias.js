@@ -2238,10 +2238,12 @@ function vStats() {
       "dia",
       x.map((b) => b.pl),
       x.map((b) => b.k.slice(8) + "/" + b.k.slice(5, 7)),
+      s,
     )}<div class="kv">${KV("Dias ganhos / perdidos", n.diasGanhos + " / " + n.diasPerdidos)}${KV("Melhor / pior dia", s(n.melhorDia) + " / " + s(n.piorDia))}</div><h2>Últimos ${h.length} trades</h2>${barChart(
       "tr",
       h.map((b) => b.c.pl),
       h.map((b) => fdt(b.dtx || b.dt).slice(0, 5)),
+      s,
     )}`;
   } else if (ST.aba === "risco") {
     const x = n.regras;

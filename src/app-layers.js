@@ -43307,7 +43307,10 @@ try {
               maximumFractionDigits: a,
             }),
       $ = () => f(() => tab, ""),
+      /* v1722: guarda também na memória; com o armazenamento do iPhone cheio a escolha se perdia no toque. */
+      MEM512 = {},
       x = (e, a) => {
+        if (e in MEM512) return MEM512[e];
         try {
           const t = localStorage.getItem(e);
           return t ? JSON.parse(t) : a;
@@ -43316,6 +43319,7 @@ try {
         }
       },
       w = (e, a) => {
+        MEM512[e] = a;
         try {
           localStorage.setItem(e, JSON.stringify(a));
         } catch {}
@@ -43408,7 +43412,15 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
       const a = e
           .map((s) => ({
             t: s,
-            c: f(() => (typeof cBRL == "function" ? cBRL(s) : calc(s)), {}),
+            c: f(
+              () =>
+                s.forex
+                  ? { ...s.c, pl: emBRL(s.c.pl, "USD") }
+                  : typeof cBRL == "function"
+                    ? cBRL(s)
+                    : calc(s),
+              {},
+            ),
           }))
           .filter((s) => s.c && s.c.pl != null && isFinite(s.c.pl)),
         t = a.filter((s) => s.c.pl > 0),
@@ -43437,8 +43449,9 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
         o = f(() => S.trades, []).filter(
           (l) => String(l.dtx || l.dt || "").slice(0, 10) >= t,
         ),
-        i = se(o.filter((l) => l.mk !== "US")),
-        r = se(o.filter((l) => l.mk === "US")),
+        us = (l) => l.mk === "US" || f(() => moedaT(l), "") === "USD",
+        i = se(o.filter((l) => !us(l))),
+        r = se(o.filter(us).concat(f(() => fxPer(t, "9999-12-31"), []))),
         s = (l, p) =>
           `<div><b>${l}</b><dl><dt>Trades</dt><dd>${p.n}</dd><dt>Acerto</dt><dd>${p.acerto == null ? "—" : v(p.acerto, 0) + "%"}</dd><dt>Resultado</dt><dd class="${p.res > 0 ? "v512-pos" : p.res < 0 ? "v512-neg" : ""}">${M(p.res)}</dd><dt>Ganho médio</dt><dd>${M(p.mg)}</dd><dt>Perda média</dt><dd>${M(p.mp)}</dd><dt>Média</dt><dd>${p.r == null ? "—" : v(p.r, 2) + "× o risco"}</dd></dl></div>`;
       let c = "";
@@ -43448,7 +43461,7 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
         c =
           l === p
             ? "Empate no período."
-            : `Melhor resultado no período: <b>${l > p ? "Brasil" : "EUA"}</b>.`;
+            : `Melhor resultado no período: <b>${l > p ? "Brasil" : "EUA e Forex"}</b>.`;
       } else c = "Com 5 trades fechados em cada mercado aparece a comparação.";
       return `<section class="v512-card" id="v512-placar"><h3>Placar Brasil × EUA</h3><div class="mut">${c}</div>
   <div class="v512-seg">${[
@@ -43461,7 +43474,7 @@ body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls
         `<button type="button" data-v512per="${l}" class="${e === l ? "on" : ""}">${p}</button>`,
     )
     .join("")}</div>
-  <div class="v512-pl">${s("Brasil", i)}${s("EUA", r)}</div><div class="mut" style="margin-top:8px">Valores em reais (EUA convertido). Só trades fechados.</div></section>`;
+  <div class="v512-pl">${s("Brasil", i)}${s("EUA e Forex", r)}</div><div class="mut" style="margin-top:8px">Valores em reais (dólar convertido). Só trades fechados.</div></section>`;
     }
     function ie() {
       if ($() !== "stats") return;
