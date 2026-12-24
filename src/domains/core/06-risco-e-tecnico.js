@@ -2051,8 +2051,9 @@ async function profitImporta(e) {
         throw new Error(
           "A conta ou o diário mudou. A importação não foi confirmada no Profit.",
         );
-      if (s.length)
-        await rq("/rest/v1/operacoes_profit?id=in.(" + s.join(",") + ")", {
+      // v1721: de 20 em 20, porque o servidor recusa filtro com mais de 500 letras.
+      for (let k = 0; k < s.length; k += 20)
+        await rq("/rest/v1/operacoes_profit?id=in.(" + s.slice(k, k + 20).join(",") + ")", {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -2672,7 +2673,7 @@ ${e ? `<div style="font-size:28px;font-weight:700;margin-top:4px" class="${e.at 
   vAtivos = function () {
     const a = e(),
       o = a.indexOf("</div>", a.indexOf('<div class="seg">'));
-    return o < 0 ? a : a.slice(0, o + 6) + fxCapCard() + a.slice(o + 6);
+    return o < 0 ? a : a.slice(0, o + 6) + (window.DiarioExness?.cartao() || "") + fxCapCard() + a.slice(o + 6);
   };
   const t = capTotal;
   capTotal = function () {

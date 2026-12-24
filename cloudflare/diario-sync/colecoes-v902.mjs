@@ -183,3 +183,21 @@ export const COLECOES=Object.freeze({
     ]
   }
 });
+
+// v1721: coleções que nasceram na Cloudflare. Ficam fora de COLECOES para não entrarem na migração do Supabase,
+// que ficaria eternamente incompleta (lá não existe tabela com esses nomes).
+export const COLECOES_D1=Object.freeze({
+  "conta_mt5": {
+    "owner": "user_id",
+    "keys": [
+      "user_id",
+      "conta"
+    ]
+  },
+  "operacoes_mt5": {
+    "owner": "user_id",
+    "keys": [
+      "id"
+    ]
+  }
+});

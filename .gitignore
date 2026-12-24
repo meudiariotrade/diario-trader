@@ -11,4 +11,5 @@ bridge-video/dicionario-voz.json
 __pycache__/
 *.pyc
 bridge-profit/sessao_ponte.json
-
+bridge-mt5/sessao_ponte_mt5.json
+bridge-mt5/estado_ponte_mt5.json

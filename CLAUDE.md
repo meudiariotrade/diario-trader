@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1720)
+# CLAUDE.md — Diário de Trader (v1721)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -75,6 +75,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - Pedido servido do cache da Cloudflare também conta. Economia vem de pedir menos, não de cachear mais.
 - Ponte do Profit: 2,5 s no pregão, 30 s fora dele. Mudou a ponte, suba `PONTE_VERSAO` e `PONTE_ATUAL` juntos.
 - **Mercado fechado (v1683):** com B3 e Nova York fechadas, `DiarioNuvem` aplica um intervalo mínimo por rota (`LISTA_PISO`, `ROTA_PISO`, `LONGAS`): 2 min em futuros, índices, moedas e commodities; 5 min em cripto e ADRs; 15 min em ações, candles e painéis; fim de semana, até 15 min. Rota nova de leitura pública entra numa dessas listas. Botão de atualizar fura o piso; 3× mais espaçado se ninguém mexe há 10 min. Pregão aberto não muda.
+- **Ponte da Exness (v1721):** `bridge-mt5/ponte_mt5.py` lê o MetaTrader 5 e é só leitura: função de ordem é proibida (`tests/v1721-ponte-exness.test.cjs`). Login próprio, separado da ponte do Profit. Envia a cada 20 s com posição aberta e a cada 10 min sem posição; o app (`src/operations/exness-v1721.js`) só lê seguido com a tela do Forex aberta.
 - Diário inteiro sobe em pedaços: no máximo um envio automático por minuto (`syncSoon`).
 - `DiarioNuvem.uso()` no console mostra pedidos feitos, economizados e segurados.
 
