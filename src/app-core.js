@@ -24608,7 +24608,7 @@ function opCard(e) {
       open: "▶ Em andamento",
       closed: "✅ Encerrada",
     }[e.st];
-  return `<div class="card"><div class="top" data-a="opx" data-id="${e.id}" style="cursor:pointer"><div><b>${esc(e.s)}</b> · ${e.side === "C" ? "Compra" : "Venda"} ${f2(e.lots)} lote(s)<div class="mut sm">${r}${opDataTxt(e)} · entrada ${esc(e.entry)} · stop ${esc(e.stop)}${e.target ? " · alvo " + esc(e.target) : ""}${s ? " · ganho/risco " + f2(s) + " para 1" : ""}</div></div><div class="rt ${e.st === "closed" ? cls(e.res) : ""}">${e.st === "closed" ? usd(e.res) : '<span class="mut sm">' + usd(e.rk || 0) + " em risco</span>"}</div></div>${OX === e.id ? opPanel(e) : ""}</div>`;
+  return `<div class="card"><div class="top" data-a="opx" data-id="${e.id}" style="cursor:pointer"><div><b>${esc(e.s)}</b> · ${e.side === "C" ? "Compra" : "Venda"} ${f2(e.lots)} lote(s)<div class="mut sm">${r}${opDataTxt(e)} · entrada ${esc(e.entry)} · ${e.stop ? "stop " + esc(e.stop) : "sem stop"}${e.target ? " · alvo " + esc(e.target) : ""}${s ? " · ganho/risco " + f2(s) + " para 1" : ""}</div></div><div class="rt ${e.st === "closed" ? cls(e.res) : ""}">${e.st === "closed" ? usd(e.res) : '<span class="mut sm">' + usd(e.rk || 0) + " em risco</span>"}</div></div>${OX === e.id ? opPanel(e) : ""}</div>`;
 }
 function vOps() {
   const e = S.ops || [],
@@ -37193,8 +37193,9 @@ async function profitImporta(e) {
         throw new Error(
           "A conta ou o diário mudou. A importação não foi confirmada no Profit.",
         );
-      if (s.length)
-        await rq("/rest/v1/operacoes_profit?id=in.(" + s.join(",") + ")", {
+      // v1721: de 20 em 20, porque o servidor recusa filtro com mais de 500 letras.
+      for (let k = 0; k < s.length; k += 20)
+        await rq("/rest/v1/operacoes_profit?id=in.(" + s.slice(k, k + 20).join(",") + ")", {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -37814,7 +37815,7 @@ ${e ? `<div style="font-size:28px;font-weight:700;margin-top:4px" class="${e.at 
   vAtivos = function () {
     const a = e(),
       o = a.indexOf("</div>", a.indexOf('<div class="seg">'));
-    return o < 0 ? a : a.slice(0, o + 6) + fxCapCard() + a.slice(o + 6);
+    return o < 0 ? a : a.slice(0, o + 6) + (window.DiarioExness?.cartao() || "") + fxCapCard() + a.slice(o + 6);
   };
   const t = capTotal;
   capTotal = function () {

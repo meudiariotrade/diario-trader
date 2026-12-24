@@ -1,4 +1,4 @@
-import {COLECOES} from './colecoes-v902.mjs';
+import {COLECOES,COLECOES_D1} from './colecoes-v902.mjs';
 import {autenticarUsuario} from './auth-jwks-v931.mjs';
 import {rotaEstudosAlertasV1501,chaveListaV1501,chaveEstadoV1501} from './estudos-alertas-v1501.mjs';
 /* v900: snapshots privados. Sem dados de mercado, service-role ou cookies. */
@@ -502,7 +502,7 @@ const RECORD_SELECT_FIELD=/^([A-Za-z_][A-Za-z0-9_]{0,63}):([A-Za-z_][A-Za-z0-9_]
 const RECORD_ACTIVE=new Set([
  'atalhos_tokens','aulas','aulas_audio_jobs','aulas_fila','aulas_glossario_tts','aulas_imagens_jobs',
  'carteira_cfg','carteira_relatorios','estado_diario','fluxo_acoes','fluxo_negocios','limpeza_backup',
- 'notas_inbox','noticias_urgentes_notificadas','opcoes_grade','operacoes_profit','parceiro',
+ 'notas_inbox','noticias_urgentes_notificadas','opcoes_grade','operacoes_profit','conta_mt5','operacoes_mt5','parceiro',
  'profit_prints','push_subs','radar_cfg','radar_sinais','resumos','weekly_reports','analises_trabalhos',
  'diario_backup','cotacoes'
 ]);
@@ -569,7 +569,7 @@ function recordProject(data,sel){
 }
 async function privateRecords(req,env,uid,url,origin){
  const name=decodeURIComponent(url.pathname.slice('/v1/records/'.length));
- const config=COLECOES[name];
+ const config=COLECOES[name]||COLECOES_D1[name];
  if(!RECORD_ACTIVE.has(name)||!config)return out({error:'colecao_nao_permitida'},404,origin,env);
  if(RECORD_READ_ONLY.has(name)&&req.method!=='GET')return out({error:'colecao_somente_leitura'},405,origin,env);
  const query=recordQuery(url,config,uid);

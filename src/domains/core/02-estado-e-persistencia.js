@@ -4652,7 +4652,7 @@ function opCard(e) {
       open: "▶ Em andamento",
       closed: "✅ Encerrada",
     }[e.st];
-  return `<div class="card"><div class="top" data-a="opx" data-id="${e.id}" style="cursor:pointer"><div><b>${esc(e.s)}</b> · ${e.side === "C" ? "Compra" : "Venda"} ${f2(e.lots)} lote(s)<div class="mut sm">${r}${opDataTxt(e)} · entrada ${esc(e.entry)} · stop ${esc(e.stop)}${e.target ? " · alvo " + esc(e.target) : ""}${s ? " · ganho/risco " + f2(s) + " para 1" : ""}</div></div><div class="rt ${e.st === "closed" ? cls(e.res) : ""}">${e.st === "closed" ? usd(e.res) : '<span class="mut sm">' + usd(e.rk || 0) + " em risco</span>"}</div></div>${OX === e.id ? opPanel(e) : ""}</div>`;
+  return `<div class="card"><div class="top" data-a="opx" data-id="${e.id}" style="cursor:pointer"><div><b>${esc(e.s)}</b> · ${e.side === "C" ? "Compra" : "Venda"} ${f2(e.lots)} lote(s)<div class="mut sm">${r}${opDataTxt(e)} · entrada ${esc(e.entry)} · ${e.stop ? "stop " + esc(e.stop) : "sem stop"}${e.target ? " · alvo " + esc(e.target) : ""}${s ? " · ganho/risco " + f2(s) + " para 1" : ""}</div></div><div class="rt ${e.st === "closed" ? cls(e.res) : ""}">${e.st === "closed" ? usd(e.res) : '<span class="mut sm">' + usd(e.rk || 0) + " em risco</span>"}</div></div>${OX === e.id ? opPanel(e) : ""}</div>`;
 }
 function vOps() {
   const e = S.ops || [],
