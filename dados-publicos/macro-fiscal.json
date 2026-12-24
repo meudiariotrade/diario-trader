@@ -1,12 +1,12 @@
 {
   "versao": 2,
-  "gerado_em": "2026-12-24T02:52:40.299Z",
+  "gerado_em": "2026-12-24T23:10:24.799Z",
   "fonte": "Banco Central do Brasil (SGS/Olinda oficial) · FRED / Federal Reserve · Tesouro Direto · Yahoo Finance",
   "brasil": {
     "selic_meta": {
       "valor": 13.75,
       "anterior": 14,
-      "data": "23/12/2026",
+      "data": "24/12/2026",
       "mudou_em": "17/09/2026",
       "vigente_ate": "27/01/2027"
     },
@@ -36,13 +36,13 @@
       "data": "01/11/2026"
     },
     "dolar_ptax": {
-      "valor": 5.6568,
-      "anterior": 5.6635,
-      "data": "23/12/2026"
+      "valor": 5.6779,
+      "anterior": 5.6568,
+      "data": "24/12/2026"
     },
     "ntnb_real": {
-      "valor": 7.32,
-      "data": "2026-12-22",
+      "valor": 7.31,
+      "data": "2026-12-23",
       "titulo": "Tesouro IPCA+ 2037"
     },
     "juro_real_expost": 8.52,
@@ -411,7 +411,7 @@
       ],
       [
         "2026-12",
-        0.82
+        0.87
       ]
     ],
     "cdi_mensal_parcial": "2026-12"
@@ -419,11 +419,11 @@
   "mundo": {
     "us_10y": {
       "valor": 5.03,
-      "var_pct": 1.15
+      "var_pct": 0.98
     },
     "dxy": {
-      "valor": 106.23,
-      "var_pct": -0.06
+      "valor": 106.06,
+      "var_pct": -0.09
     },
     "divida_pib_ref": [
       {
@@ -449,22 +449,22 @@
     ]
   },
   "liquidez_sistemica": {
-    "atualizado_em": "2026-12-24T02:52:40.299Z",
+    "atualizado_em": "2026-12-24T23:10:24.799Z",
     "nivel_geral": "estresse",
     "alertas": [
       {
         "id": "fed_rrp",
         "nivel": "estresse",
-        "titulo": "Reverse Repo do Fed secou para US$ 1.4 bi",
-        "data": "2026-12-23",
+        "titulo": "Reverse Repo do Fed secou para US$ 0.8 bi",
+        "data": "2026-12-24",
         "detalhe": "Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco."
       }
     ],
     "itens": {
       "fed_repo": {
-        "valor": 0.001,
-        "anterior": 0.002,
-        "data": "2026-12-23",
+        "valor": 0,
+        "anterior": 0.001,
+        "data": "2026-12-24",
         "hist": [
           [
             "2025-12-19",
@@ -803,15 +803,15 @@
             0.002
           ],
           [
-            "2026-12-23",
-            0.001
+            "2026-12-24",
+            0
           ]
         ]
       },
       "fed_rrp": {
-        "valor": 1.415,
-        "anterior": 0.262,
-        "data": "2026-12-23",
+        "valor": 0.85,
+        "anterior": 1.415,
+        "data": "2026-12-24",
         "hist": [
           [
             "2025-12-19",
@@ -1150,16 +1150,16 @@
             0.296
           ],
           [
-            "2026-12-23",
-            1.415
+            "2026-12-24",
+            0.85
           ]
         ]
       },
       "sofr_iorb": {
-        "valor": 2,
+        "valor": 4,
         "anterior": 2,
-        "data": "2026-12-22",
-        "sofr": 4.17,
+        "data": "2026-12-23",
+        "sofr": 4.19,
         "iorb": 4.15,
         "hist": [
           [
@@ -1407,15 +1407,15 @@
             2
           ],
           [
-            "2026-12-22",
-            2
+            "2026-12-23",
+            4
           ]
         ]
       },
       "hy_oas": {
-        "valor": 3.58,
-        "anterior": 3.57,
-        "data": "2026-12-22",
+        "valor": 3.55,
+        "anterior": 3.58,
+        "data": "2026-12-23",
         "hist": [
           [
             "2025-12-19",
@@ -1770,15 +1770,15 @@
             3.65
           ],
           [
-            "2026-12-22",
-            3.58
+            "2026-12-23",
+            3.55
           ]
         ]
       },
       "us_10y2y": {
-        "valor": 0.17,
+        "valor": 0.19,
         "anterior": 0.17,
-        "data": "2026-12-23",
+        "data": "2026-12-24",
         "hist": [
           [
             "2025-12-19",
@@ -2119,6 +2119,10 @@
           [
             "2026-12-23",
             0.17
+          ],
+          [
+            "2026-12-24",
+            0.19
           ]
         ]
       },
