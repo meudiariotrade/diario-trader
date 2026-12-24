@@ -213,6 +213,8 @@
       marcas(setas);
       try { c.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 }, visible: false }); } catch {}
       const ps = c.panes(); ps.forEach((p, i) => { try { p.setStretchFactor(i ? 1 : Math.max(3, ps.length)); } catch {} }); if (v) c.timeScale().setVisibleLogicalRange(v); legenda();
+      // A altura de cada painel só existe depois que o gráfico se desenha: sem isto os nomes ficavam empilhados (v1717).
+      w.requestAnimationFrame(() => w.requestAnimationFrame(() => { if (!G.fim) legenda(); }));
     }
     /** Setas de compra e venda sobre as velas (virada do momento). */
     function marcas(L) { const m = L.map((x) => ({ time: G.times[x.i], position: x.s > 0 ? 'belowBar' : 'aboveBar', shape: x.s > 0 ? 'arrowUp' : 'arrowDown', color: x.s > 0 ? pal.up : pal.dn, size: 1 })); G.setas = L; try { if (G.mk && G.mkS === G.ser) G.mk.setMarkers(m); else { G.mk = LW.createSeriesMarkers(G.ser, m); G.mkS = G.ser; } } catch {} }
