@@ -26,7 +26,7 @@
     return { d: u[0], n: u[1], sobem: u[2], caem: u[3], p50, p200, max: u[6], min: u[7], mes: ant ? p50 - pct(ant, 4) : null, melhor: Math.round((menores / L.length) * 100), dias: L.length };
   }
   const DIRETORIA = new Set(['ceo', 'cfo', 'dir', 'con']);
-  const PAPEL = { ceo: 'Presidente', cfo: 'Diretor financeiro', dir: 'Executivo', con: 'Conselheiro', dez: 'Dono de mais de 10%', out: 'Outro ligado à empresa' };
+  const PAPEL = { ceo: 'Presidente', cfo: 'Diretor financeiro', dir: 'Executivo', con: 'Conselheiro', dez: 'Dono de mais de 10%', fun: 'Fundo ou empresa', out: 'Outro ligado à empresa' };
   /** tipo: compra · grupo (3 ou mais pessoas da mesma empresa) · venda. */
   function listaInsiders(doc, { tipo = 'compra', fundos = false } = {}) {
     const l = (doc?.linhas || []).filter((x) => x.c === (tipo === 'venda' ? 'S' : 'P') && (fundos || DIRETORIA.has(x.r)));
@@ -69,7 +69,7 @@ ${grafico(doc.dias)}
 <p class="ed-res">De ${dia(ds[0]?.[0])} a ${dia(ds.at(-1)?.[0])}, diretores e conselheiros fizeram <b>${N(nc)} compras (${usd(c)})</b> e <b>${N(nv)} vendas (${usd(v)})</b>.</p>
 <label class="ed-ck"><input type="checkbox" data-ed-fundos ${S.fundos ? 'checked' : ''}> Incluir fundos e donos de mais de 10%</label>
 ${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="ed-n">${vazio}</p>`}${l.length > vis.length ? `<button type="button" class="ed-mais" data-ed-mais>Mostrar mais ${N(Math.min(100, l.length) - vis.length)}</button>` : ''}
-<p class="ed-n">Compra diz mais que venda: vender costuma ser para pagar imposto ou dividir o dinheiro. Entram compras a partir de US$ 25 mil e vendas a partir de US$ 1 milhão, declaradas à SEC em até 2 dias úteis. Preço muito longe da cotação fica de fora. Não é indicação de compra.</p>`;
+<p class="ed-n">Compra diz mais que venda: vender costuma ser para pagar imposto ou dividir o dinheiro. Entram compras a partir de US$ 25 mil e vendas a partir de US$ 1 milhão, declaradas à SEC em até 2 dias úteis. Transferência entre contas e preço muito longe da cotação ficam de fora. Não é indicação de compra.</p>`;
   }
   const campo = (id, r, v, lista) => `<label class="ed-f" for="${id}">${r}<select id="${id}">${lista.map((t) => `<option${t === v ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></label>`;
   function telaEtf(doc) {

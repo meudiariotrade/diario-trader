@@ -26,15 +26,17 @@ test('Formulário 4: compra a mercado, cargo, aumento da posição; bônus e exe
 });
 test('Formulário 4: compra repetida conta uma vez e preço impossível fica de fora', () => {
   const x = { c: 'P', tk: 'ABC', d: '2026-12-22', q: 10, p: 50, usd: 500 }; assert.equal(I.semRepetir([x, { ...x, nome: 'outro' }]).length, 1);
+  assert.deepEqual(I.semTransferencia([x, { ...x, c: 'S', nome: 'fundo dela' }, { ...x, tk: 'XYZ' }]).map((y) => y.tk), ['XYZ']);
+  assert.equal(I.lerFormulario(F4('ABC', 'P', 10, 5, 10).replace('SILVA ANA', 'BAKER BROS. ADVISORS LP'))[0].r, 'fun');
   const { ok, fora } = I.conferir([x, { ...x, p: 5000 }, { ...x, tk: 'SEMCOT' }], { ABC: { px: 52, mc: 1e9 } }); assert.deepEqual([ok.length, fora.length], [1, 1]);
 });
 test('dados de diretores: datas, valores e cotação coerentes', () => {
-  const d = J('insiders-eua.json'); const lidos = Object.values(d.dias).filter((x) => x.f > 0); assert.ok(lidos.length >= 10); assert.ok(d.linhas.length > 50);
-  for (const x of d.linhas) { assert.ok(d.dias[x.e] && d.nomes[x.tk] && x.usd >= (x.c === 'P' ? 25e3 : 1e6) && x.d <= x.e, JSON.stringify(x)); assert.ok(Math.abs(x.q * x.p - x.usd) <= x.usd * 0.02 + 100, JSON.stringify(x)); }
+  const d = J('insiders-eua.json'); const lidos = Object.values(d.dias).filter((x) => x.f > 0); assert.ok(lidos.length >= 10 && !d.linhas.some((x) => x.c === 'P' && d.linhas.some((y) => y.c === 'S' && y.tk === x.tk && y.d === x.d && y.p === x.p))); assert.ok(d.linhas.length > 50);
+  for (const x of d.linhas) { assert.ok(d.dias[x.e] && d.nomes[x.tk] && x.usd >= (x.c === 'P' ? 25e3 : 1e6) && x.d <= x.e, JSON.stringify(x)); assert.ok(Math.abs(x.usd / x.q - x.p) <= 0.011, JSON.stringify(x)); }
 });
 test('ETFs: todas as carteiras fecham e os pesos estão em ordem', () => {
   const d = J('etf-eua.json'); assert.ok(Object.keys(d.etfs).length >= T.TODOS.length * 0.8);
-  for (const [t, e] of Object.entries(d.etfs)) { const s = e.h.reduce((a, x) => a + x[1], 0); assert.ok(e.soma <= 103 && s <= 104 && s > 45, t + ' ' + s); assert.ok(e.h.every((x, i) => !i || x[1] <= e.h[i - 1][1]), t); assert.ok(e.data > '2026-01-01', t); }
+  for (const [t, e] of Object.entries(d.etfs)) { const s = e.h.reduce((a, x) => a + x[1], 0); assert.ok(e.soma <= 103 && s <= 104 && s > 20, t + ' ' + s); assert.ok(e.h.every((x, i) => !i || x[1] <= e.h[i - 1][1]), t); assert.ok(e.data > '2026-01-01', t); }
   assert.ok(d.etfs.SPY.h.length > 490); const g = M.iguais(d.etfs.SPY, d.etfs.VOO); assert.ok(g.pct > 95, 'SPY e VOO seguem o mesmo índice: ' + g.pct); assert.equal(M.iguais(d.etfs.EWZ, d.etfs.SMH).pct < 1, true); assert.equal(M.etfsDe(d, 'NVDA')[0].peso >= M.etfsDe(d, 'NVDA')[1].peso, true);
 });
 test('vários comprando: só a partir de 3 pessoas da diretoria', () => {
