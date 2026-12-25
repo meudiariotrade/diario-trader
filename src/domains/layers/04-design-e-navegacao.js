@@ -3867,6 +3867,13 @@ try {
       if (!l) throw new Error("Não consegui montar a planilha.");
       return { blob: await n.DIARIO_V507.monta(l), n: c };
     }
+    /* v1728: os trades da semana vão no pedido. O diário mora na Cloudflare e o servidor do e-mail lia uma cópia parada. */
+    function semanaDoApp(de, ate) {
+      const dentro = (x) => x >= de && x <= ate, days = {};
+      for (const k of Object.keys(S.days || {})) if (dentro(k)) days[k] = { preOkEm: S.days[k]?.preOkEm, emocao: S.days[k]?.emocao };
+      return { days, trades: S.trades.filter((i) => i && i.dt && dentro(String(i.dt).slice(0, 10))).slice(0, 1000)
+        .map(({ dt, ativo, side, qty, entry, exit, stop, setup, err, pv, cost }) => ({ dt, ativo, side, qty, entry, exit, stop, setup, err, pv, cost })) };
+    }
     async function d(t) {
       if (!u(() => SESS && SESS.uid, null)) return "Entre na sua conta.";
       const e = h(t);
@@ -3924,6 +3931,7 @@ try {
             xlsx: l,
             pdf: pdf601,
             forca: !!t,
+            semana: semanaDoApp(e.de, e.ate),
           }),
         }),
         g = await i.json().catch(() => ({}));

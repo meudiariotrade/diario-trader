@@ -101,7 +101,7 @@ function parseFluxo(html: string): LinhaFluxo[] {
     if (v.length < 5 || v.some((x) => x == null)) continue;
     out.push({ d: `${dm[3]}-${dm[2]}-${dm[1]}`, est: v[0]!, inst: v[1]!, pf: v[2]!, ifin: v[3]!, out: v[4]! });
   }
-  return out.sort((a, b) => (a.d < b.d ? 1 : -1));
+  return out.sort((a, b) => (a.d < b.d ? 1 : -1)).filter((x, i, L) => !i || L[i - 1].d !== x.d); // v1728: a fonte repetiu um dia e ele contava duas vezes no mês
 }
 function resumoFluxo(L: LinhaFluxo[]) {
   if (!L.length) return null;
@@ -168,7 +168,9 @@ Deno.serve(async (req) => {
     if (A.length) {
       // v941: somente os símbolos são necessários aqui. A RPC executa no banco,
       // com privilégios service_role; nunca transfere o Diário inteiro para Edge.
-      const ativosRPC = await db('rpc/movimentos_ativos_v941', { method: 'POST', body: '{}' }).catch(() => null);
+      // v1728: a cópia do diário no Supabase parou; o app manda a lista junto das preferências de aviso.
+      const doApp = todos.filter((s: any) => s.user_id && Array.isArray(s.prefs?.ats)).map((s: any) => ({ user_id: s.user_id, ativos: s.prefs.ats }));
+      const ativosRPC = doApp.length ? doApp : await db('rpc/movimentos_ativos_v941', { method: 'POST', body: '{}' }).catch(() => null);
       const meus: Record<string, Set<string>> = {};
       if (Array.isArray(ativosRPC)) {
         for (const row of ativosRPC) {
@@ -202,7 +204,8 @@ Deno.serve(async (req) => {
   } catch { /* segue */ }
   // fluxo forte por ação (dados que a ponte de cada usuário manda): estrangeiras pesadas numa ação, WIN ou WDO
   if (pregao) try {
-    const F = (await db(`fluxo_acoes?select=user_id,ativo,est_compra,est_venda,ag_compra,ag_venda&dia=eq.${dia}`)) || [];
+    const donos = [...new Set(todos.filter((s: any) => s.user_id && s.prefs?.on?.fla !== false).map((s: any) => String(s.user_id)))];
+    const F = donos.length ? (await db(`fluxo_acoes?select=user_id,ativo,est_compra,est_venda,ag_compra,ag_venda&dia=eq.${dia}&user_id=in.(${donos.join(',')})`)) || [] : [];
     for (const f of F) {
       const fut = /^(WIN|WDO|IND|DOL)/.test(f.ativo), est = (+f.est_compra) - (+f.est_venda);
       const lim = /^(WDO|DOL)/.test(f.ativo) ? 2000 : fut ? 5000 : 30e6; if (Math.abs(est) < lim) continue;
@@ -217,7 +220,8 @@ Deno.serve(async (req) => {
   } catch { /* sem ponte */ }
   // fluxo estrangeiro: avisa uma vez por dia novo quando o estrangeiro mexe R$ 1 bi ou mais
   try {
-    const f: any = await fluxo();
+    // v1728: a tabela mercado_cache parou; o número vem do mesmo cache público que o app mostra.
+    const f: any = hora >= 8 && min % 30 < 5 ? await fetch(SB + '/functions/v1/macro', { method: 'POST', headers: h, signal: AbortSignal.timeout(12_000), body: '{"modo":"fluxo"}' }).then((r) => (r.ok ? r.json() : null)) : null;
     if (f?.ultimo && Math.abs(f.ultimo.est) >= 1000 && hora >= 8) {
       const d = f.ultimo.d, tit = `Estrangeiro ${f.ultimo.est > 0 ? 'comprou' : 'vendeu'} ${bi(f.ultimo.est).slice(1)} na B3`;
       const corpo = `Dia ${d.slice(8)}/${d.slice(5, 7)}. No mês: ${bi(f.mes)}. ${f.dias_seguidos > 1 ? f.dias_seguidos + ' dias seguidos de ' + f.sentido + '. ' : ''}${f.ultimo.est > 0 ? 'Entrada de estrangeiro costuma dar força ao Ibovespa/WIN e pressionar o dólar para baixo.' : 'Saída de estrangeiro costuma pesar no Ibovespa/WIN e puxar o dólar para cima.'}`;

@@ -2107,6 +2107,7 @@ function lembDados() {
     },
     semStop: r,
     pend: i,
+    fech: !!(t.fech || (t.us && t.us.fech)),
   };
 }
 {
@@ -2115,6 +2116,8 @@ function lembDados() {
     const t = e();
     try {
       t.lemb = lembDados();
+      /* v1728: ativos que opera ou acompanha, para os avisos de ações e de diretores (o servidor não lê o diário). */
+      t.ats = [...new Set([...S.trades.slice(-400).map((l) => l && l.ativo), ...(S.olho || []).map((l) => l && l.a)].map((l) => String(l || "").toUpperCase().replace(/F$/, "")).filter((l) => /^[A-Z0-9.]{2,12}$/.test(l)))].slice(-80);
     } catch {}
     return t;
   };

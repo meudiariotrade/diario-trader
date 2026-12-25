@@ -97,9 +97,24 @@ async function push() {
   w.setVapidDetails(ENV('VAPID_SUBJECT') || 'mailto:contato@exemplo.com', ENV('VAPID_PUBLIC'), ENV('VAPID_PRIVATE'));
   return (wp = w);
 }
+/** Quem operou hoje e ainda não fechou o dia. Vale o aparelho que viu mais trades; se um deles fechou, está fechado. */
+export function pendentesFechamento(subs: any[], dia: string): { user_id: string; trades: number }[] {
+  const por = new Map<string, { trades: number; feito: boolean }>();
+  for (const s of subs || []) {
+    const l = s?.lemb; if (!s?.user_id || !l || l.dia !== dia) continue;
+    const br = Math.max(0, +l.br?.n || 0), us = Math.max(0, +l.us?.n || 0), a = por.get(s.user_id) || { trades: 0, feito: false };
+    a.trades = Math.max(a.trades, br + us);
+    a.feito = a.feito || (l.fech !== undefined ? !!l.fech : (!br || !!l.br?.deb) && (!us || !!l.us?.deb) && br + us > 0);
+    por.set(s.user_id, a);
+  }
+  return [...por].filter(([, a]) => a.trades > 0 && !a.feito).map(([user_id, a]) => ({ user_id, trades: a.trades }));
+}
 async function fechamento(dia: string) {
   const t0 = Date.now();
-  const pend: { user_id: string; trades: number }[] = (await db('rpc/rotina_fechamento_pendentes', { method: 'POST', body: JSON.stringify({ p_dia: dia }) })) || [];
+  // v1728: o diário mora na Cloudflare; a cópia do Supabase ficou parada e o lembrete não achava ninguém.
+  // O app já manda, com as preferências de aviso, quantos trades houve no dia e se o fechamento foi feito.
+  const todas: any[] = (await db('push_subs?select=id,sub,user_id,lemb:prefs->lemb&limit=50')) || [];
+  const pend = pendentesFechamento(todas, dia);
   const out: Record<string, string> = {};
   for (const p of pend) {
     const chave = `fech-lembrete|${p.user_id}|${dia}`;
@@ -107,7 +122,7 @@ async function fechamento(dia: string) {
     if (j?.length) { out[p.user_id.slice(0, 6)] = 'já avisado'; continue; }
     const corpo = `${p.trades} trade(s) hoje e o fechamento pós-operação ainda está pendente. São 2 minutos: trades, regras, disciplina e uma frase.`;
     let enviados = 0;
-    const subs: any[] = (await db(`push_subs?select=id,sub&user_id=eq.${p.user_id}`).catch(() => [])) || [];
+    const subs: any[] = todas.filter((x) => x.user_id === p.user_id);
     if (subs.length && ENV('VAPID_PUBLIC') && ENV('VAPID_PRIVATE')) {
       const w = await push().catch(() => null);
       for (const s of subs) {

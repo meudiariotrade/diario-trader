@@ -1,6 +1,7 @@
 import { entregar, retentar } from './entrega.ts';
 import { dispararNoticias, coletarNoticias } from './noticias-urgentes.ts';
 import { conferirAlertas } from './alertas-preco.ts';
+import { avisosVivos, naHora } from './avisos-vivos.ts';
 /** Calendário B3: fins de semana, feriados fixos, móveis e encerramentos de fim de ano. */
 export function b3SemPregao(dia: string): boolean {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))return true;
@@ -199,7 +200,7 @@ export function limpaDarf(x: any): Darf[] {
 }
 const somaDia = (d: string, n: number) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 export function darfAvisos(L: Darf[], dia: string, agora: number): { title: string; body: string; chave: string }[] {
-  if (agora < 600 || agora >= 603) return [];
+  if (!naHora(agora, 600)) return []; // v1728: o ciclo roda de 5 em 5 min
   const out: { title: string; body: string; chave: string }[] = [];
   const pregao = (d: string) => util(d) && !FERIADOS.b3.includes(d);
   let ant = somaDia(dia, 1); while (!pregao(ant)) ant = somaDia(ant, 1); // próximo dia útil
@@ -291,7 +292,7 @@ export function travaAvisos(t: Trava | null, dia: string, agora: number): { chav
   const m = t.mot.length ? t.mot.join(', ') : 'limite do dia';
   if (t.desde && agora < 22 * 60) {
     const d = agora - (+t.desde.slice(0, 2) * 60 + +t.desde.slice(3, 5));
-    if (d >= 0 && d % 15 < 3) {
+    if (d >= 0 && d % 15 < 10) {
       const n = Math.floor(d / 15), [ti, bo] = BRONCAS[n % BRONCAS.length];
       out.push({ chave: `trv|${dia}|${n}`, title: ti, body: bo.replace('{m}', m) });
     }
@@ -493,7 +494,7 @@ export function parseFluxo(html: string): LinhaFluxo[] {
     if (v.length < 5 || v.some((x) => x == null)) continue;
     out.push({ d: `${dm[3]}-${dm[2]}-${dm[1]}`, est: v[0]!, inst: v[1]!, pf: v[2]!, ifin: v[3]!, out: v[4]! });
   }
-  return out.sort((a, b) => (a.d < b.d ? 1 : -1));
+  return out.sort((a, b) => (a.d < b.d ? 1 : -1)).filter((x, i, L) => !i || L[i - 1].d !== x.d); // v1728: a fonte repetiu um dia e ele contava duas vezes no mês
 }
 export function resumoFluxo(L: LinhaFluxo[]) {
   if (!L.length) return null;
@@ -775,7 +776,7 @@ export function opcAvisos(L: Opc[], dia: string, agora: number, px: Record<strin
     const d = dif(dia, os[0].v), p = os[0].sub ? px[os[0].sub] : undefined;
     const itm = os.filter((o) => o.ven && o.k > 0 && p && (o.t === 'C' ? p > o.k : p < o.k));
     const risco = itm.map((o) => `${o.t === 'C' ? 'call' : 'put'} vendida ${fx(o.k)} dentro do dinheiro (${o.sub} a ${fx(p!)})`);
-    if (d <= 3 && agora >= 600 && agora < 603) {
+    if (d <= 3 && naHora(agora, 600)) {
       out.push({ chave: `opc|${k}|${dia}`, title: `⏳ ${os[0].a} vence ${d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'}`,
         body: (risco.length ? 'Risco de exercício: ' + risco.join('; ') + '. ' : '') + 'Decida: encerrar, rolar ou deixar vencer. Confira no app.' });
     }
@@ -899,21 +900,21 @@ export function limpaEstudo(x: any): Estudo | null {
   return Object.keys(por).length ? { h, por } : null;
 }
 export function avisoEstudo(e: Estudo | null, dia: string, agora: number) {
-  if (!e) return null; const o = e.por[dia]; if (!o || agora - e.h < 0 || agora - e.h >= 3) return null;
+  if (!e) return null; const o = e.por[dia]; if (!o || !naHora(agora, e.h)) return null;
   return { title: '📚 Hora de estudar', body: `Hoje: ${o.n} tarefa(s) no seu plano${o.m ? ' (' + o.m + ')' : ''}. Toque para ver.`, chave: 'estudo-' + dia };
 }
 
 // ---------- lembretes inteligentes (v177): debriefing pendente e dados faltando ----------
-export type Lemb = { dia: string; br: { n: number; deb: boolean }; us: { n: number; deb: boolean }; semStop: number; pend: number };
+export type Lemb = { dia: string; br: { n: number; deb: boolean }; us: { n: number; deb: boolean }; semStop: number; pend: number; fech?: boolean };
 export function limpaLemb(x: any): Lemb | null {
   if (!x || typeof x !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.dia || ''))) return null;
   const n = (v: any) => Math.max(0, Math.min(999, Math.round(+v) || 0)), m = (v: any) => ({ n: n(v?.n), deb: !!v?.deb });
-  return { dia: String(x.dia), br: m(x.br), us: m(x.us), semStop: n(x.semStop), pend: n(x.pend) };
+  return { dia: String(x.dia), br: m(x.br), us: m(x.us), semStop: n(x.semStop), pend: n(x.pend), ...(x.fech === undefined ? {} : { fech: !!x.fech }) };
 }
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 export function avisosLemb(l: Lemb | null, dia: string, agora: number, semana: string) {
   const out: { title: string; body: string; chave: string; r: string; go: string }[] = []; if (!l) return out;
-  const na = (h: number) => agora - h >= 0 && agora - h < 3;
+  const na = (h: number) => naHora(agora, h);
   if (l.dia === dia && l.br.n > 0 && !l.br.deb && na(1260)) out.push({ title: '📝 Debriefing da B3 pendente', body: `Você fez ${l.br.n} trade(s) na B3 hoje e ainda não escreveu o resumo. Leva 2 minutos e é o que mais ensina.`, chave: 'lemb-br-' + dia, r: 'deb', go: 'dia' });
   if (l.dia === dia && l.us.n > 0 && !l.us.deb && na(1410)) out.push({ title: '📝 Debriefing dos EUA pendente', body: `Você fez ${l.us.n} trade(s) nos EUA hoje e ainda não fechou o dia. Anote o que funcionou antes de dormir.`, chave: 'lemb-us-' + dia, r: 'debus', go: 'dia' });
   if (semana === 'Sun' && na(1140) && diasEntre(l.dia, dia) <= 7 && (l.pend > 0 || l.semStop > 0)) {
@@ -1088,7 +1089,7 @@ const MOEDAS: Record<string, string> = {
 
 type Turno = { on: boolean; dias: Record<string, string>; niv: Record<string, string> };
 type Semana = { id: string; titulo: string; corpo: string };
-type Prefs = { m: string; n: string; sem: string; lead: number; cur: string[]; imp: 'high' | 'med'; on: { m: boolean; n: boolean; ev: boolean; sem: boolean; ab: boolean; tr: boolean; trv: boolean; ol: boolean; br: boolean; bal: boolean; giro: boolean; coach: boolean; rel: boolean; opc: boolean; opciv: boolean; ir: boolean; ewz: boolean; lemb: boolean; jr: boolean; pl: boolean; kw: boolean; urg: boolean; res: boolean; intel: boolean }; kw: string[]; br: string; bal: string; turno: Turno | null; copom: boolean; semana: Semana | null; semres: Semana | null; alpx: Alpx[]; en: EnLemb | null; mk: Mk[]; abertos: Aberto[]; trava: Trava | null; olho: Olho[]; opc: Opc[]; opa: OpAlvo[]; ivh: IvResumo; darf: Darf[]; scan: Scan | null; estudo: Estudo | null; lemb: Lemb | null; alc: Alc[]; dqp: boolean; pano: Pano; intelAtivos: string[] };
+type Prefs = { m: string; n: string; sem: string; lead: number; cur: string[]; imp: 'high' | 'med'; on: { m: boolean; n: boolean; ev: boolean; sem: boolean; ab: boolean; tr: boolean; trv: boolean; ol: boolean; br: boolean; bal: boolean; giro: boolean; coach: boolean; rel: boolean; opc: boolean; opciv: boolean; ir: boolean; ewz: boolean; pt: boolean; lemb: boolean; jr: boolean; pl: boolean; kw: boolean; urg: boolean; res: boolean; intel: boolean }; kw: string[]; br: string; bal: string; turno: Turno | null; copom: boolean; semana: Semana | null; semres: Semana | null; alpx: Alpx[]; en: EnLemb | null; mk: Mk[]; abertos: Aberto[]; trava: Trava | null; olho: Olho[]; opc: Opc[]; opa: OpAlvo[]; ivh: IvResumo; darf: Darf[]; scan: Scan | null; estudo: Estudo | null; lemb: Lemb | null; alc: Alc[]; dqp: boolean; ats: string[]; pano: Pano; intelAtivos: string[] };
 /** Resumo da semana calculado pelo app (o servidor não lê os trades): id = segunda-feira da semana. */
 export function limpaSemana(x: any): Semana | null {
   if (!x || typeof x !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.id))) return null;
@@ -1113,7 +1114,8 @@ export const JANELA: Record<string, string> = {
   '0': 'Você saiu do turno da madrugada (00h–08h): durma antes. Se for operar, só à tarde e com a mão menor.',
 };
 // datas de decisão do Copom (quarta-feira); atualizar quando o BC divulgar o calendário do ano seguinte
-export const COPOM_DECISAO = ['2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-08-05', '2026-09-16', '2026-11-04', '2026-12-09'];
+export const COPOM_DECISAO = ['2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-08-05', '2026-09-16', '2026-11-04', '2026-12-09',
+  '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16', '2027-08-04', '2027-09-22', '2027-10-27', '2027-12-08'];
 const diaMais = (d: string, n: number) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 /** Texto do aviso da manhã e da noite conforme turno e Copom. */
 export function avisoDia(p: Prefs, dia: string, quando: 'm' | 'n') {
@@ -1144,13 +1146,13 @@ function limpaPrefs(p: any): Prefs {
     lead: Number.isInteger(+p.lead) && +p.lead >= 1 && +p.lead <= 60 ? +p.lead : 5,
     cur: cur.length ? cur : ['USD'],
     imp: p.imp === 'med' ? 'med' : 'high',
-    on: { m: p.on?.m !== false, n: p.on?.n !== false, ev: p.on?.ev !== false, sem: p.on?.sem !== false, ab: p.on?.ab !== false, tr: p.on?.tr !== false, trv: p.on?.trv !== false, ol: p.on?.ol !== false, br: p.on?.br !== false, bal: p.on?.bal !== false, giro: p.on?.giro !== false, coach: p.on?.coach !== false, rel: p.on?.rel !== false, opc: p.on?.opc !== false, opciv: p.on?.opciv !== false, ir: p.on?.ir !== false, ewz: p.on?.ewz === true , lemb: p.on?.lemb !== false, jr: p.on?.jr !== false, pl: p.on?.pl !== false, kw: p.on?.kw !== false, urg: p.on?.urg !== false, res: p.on?.res !== false, intel: p.on?.intel === true },
+    on: { m: p.on?.m !== false, n: p.on?.n !== false, ev: p.on?.ev !== false, sem: p.on?.sem !== false, ab: p.on?.ab !== false, tr: p.on?.tr !== false, trv: p.on?.trv !== false, ol: p.on?.ol !== false, br: p.on?.br !== false, bal: p.on?.bal !== false, giro: p.on?.giro !== false, coach: p.on?.coach !== false, rel: p.on?.rel !== false, opc: p.on?.opc !== false, opciv: p.on?.opciv !== false, ir: p.on?.ir !== false, ewz: p.on?.ewz === true, pt: p.on?.pt !== false, lemb: p.on?.lemb !== false, jr: p.on?.jr !== false, pl: p.on?.pl !== false, kw: p.on?.kw !== false, urg: p.on?.urg !== false, res: p.on?.res !== false, intel: p.on?.intel === true },
     kw: (Array.isArray(p.kw) ? p.kw : []).map((x: unknown) => String(x || '').trim().slice(0, 30)).filter((x: string) => x.length >= 2).slice(0, 12),
     bal: hhmm(p.bal) ? p.bal : '07:00',
     br: hhmm(p.br) ? p.br : '09:30',
     turno: limpaTurno(p.turno), copom: p.copom !== false, semana: limpaSemana(p.semana), semres: limpaSemana(p.semres),
     mk: (Array.isArray(p.mk) ? p.mk : ['b3', 'ny', 'tk']).filter((x: string) => ['b3', 'ny', 'tk'].includes(x)) as Mk[],
-    abertos: limpaAbertos(p.abertos), trava: limpaTrava(p.trava), olho: limpaOlho(p.olho), alpx: limpaAlpx(p.alpx), en: limpaEn(p.en), opc: limpaOpc(p.opc), opa: limpaOpa(p.opa), ivh: limpaIvh(p.ivh), darf: limpaDarf(p.darf), scan: limpaScan(p.scan), estudo: limpaEstudo(p.estudo), lemb: limpaLemb(p.lemb), alc: limpaAlc(p.alc), dqp: p.dqp === true, pano: limpaPano(p.pano), intelAtivos: [...new Set((Array.isArray(p.intelAtivos) ? p.intelAtivos : []).map((v: unknown) => String(v || '').toUpperCase().trim()).filter((v: string) => /^[A-Z0-9.^_-]{2,24}$/.test(v)))].slice(0,40),
+    abertos: limpaAbertos(p.abertos), trava: limpaTrava(p.trava), olho: limpaOlho(p.olho), alpx: limpaAlpx(p.alpx), en: limpaEn(p.en), opc: limpaOpc(p.opc), opa: limpaOpa(p.opa), ivh: limpaIvh(p.ivh), darf: limpaDarf(p.darf), scan: limpaScan(p.scan), estudo: limpaEstudo(p.estudo), lemb: limpaLemb(p.lemb), alc: limpaAlc(p.alc), ats: [...new Set<string>((Array.isArray(p.ats) ? p.ats : []).map((x: unknown) => String(x || '').toUpperCase()).filter((x: string) => /^[A-Z0-9.]{2,12}$/.test(x)))].slice(0, 80), dqp: p.dqp === true, pano: limpaPano(p.pano), intelAtivos: [...new Set((Array.isArray(p.intelAtivos) ? p.intelAtivos : []).map((v: unknown) => String(v || '').toUpperCase().trim()).filter((v: string) => /^[A-Z0-9.^_-]{2,24}$/.test(v)))].slice(0,40),
   };
 }
 
@@ -1708,20 +1710,43 @@ async function atualizarCalendarioPush() {
 
 // v1274: inscrições lidas pelo ciclo leve, reaproveitadas pelos alertas de preço (sem segunda leitura).
 let subsLeveV1274: any[] = [];
+let rodadaV1728: { dia: string; minuto: number; semana: string } | null = null;
+// v1728: chave já reservada hoje não volta ao banco a cada rodada (o preço continua no nível e o aviso já saiu).
+let jaFoiV1728 = { dia: '', L: new Set<string>() };
+async function enviaUmaVezV1728(sub: any, dia: string, chave: string, payload: Record<string, unknown>) {
+  if (jaFoiV1728.dia !== dia) jaFoiV1728 = { dia, L: new Set() };
+  const k = `${sub.id}|${chave}`; if (jaFoiV1728.L.has(k)) return false;
+  const ok = await envia(sub, payload, k); jaFoiV1728.L.add(k); return ok;
+}
+type FontesV1728 = { cotacoes: (uids: string[]) => Promise<any[]>; candles: (ativo: string) => Promise<any> };
+/** Cotações e candles de uma rodada: cada um é lido uma vez, mesmo com vários avisos no mesmo ativo. */
+function fontesV1728(): FontesV1728 {
+  let c: Promise<any[]> | null = null; const m = new Map<string, Promise<any>>();
+  return {
+    cotacoes: (uids) => (c ??= (async () => { const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at,user_id').in('user_id', uids).gte('updated_at', new Date(Date.now() - 80 * 60_000).toISOString()); return (data || []) as any[]; })()),
+    candles: (ativo) => { if (!m.has(ativo)) m.set(ativo, fetch(CF_PUBLICO_V1274 + '/v1/candles?ativo=' + encodeURIComponent(ativo) + '&intervalo=5m', { signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null))); return m.get(ativo)!; },
+  };
+}
+async function avisosVivosV1728(subs: any[], fontes: FontesV1728) {
+  const x = rodadaV1728; if (!x || !subs.length) return { enviados: 0 };
+  const publico = async (rota: string) => { const r = await fetch(CF_PUBLICO_V1274 + rota, { signal: AbortSignal.timeout(12_000) }); return r.ok ? await r.json() : null; };
+  return avisosVivos({
+    subs, dia: x.dia, agora: x.minuto, semana: x.semana, pregao: !b3SemPregao(x.dia), prefs: (s) => limpaPrefs(s.prefs), ...fontes,
+    enviar: (sub, chave, title, body, go, r) => enviaUmaVezV1728(sub, x.dia, chave, { title: title.slice(0, 120), body, tag: chave.split('|').slice(0, 3).join('-'), data: { go, ...(r ? { r } : {}) } }),
+    diario: (s, range) => publico('/v1/diario?t=' + encodeURIComponent(s) + '&range=' + range),
+    balancos: () => publico('/v1/macro?modo=balancos'),
+    agenda: () => publico('/v1/macro?modo=agenda&semana=0'),
+    grade: async (uids) => { const { data } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', uids).gte('updated_at', new Date(Date.now() - 30 * 60_000).toISOString()); return data || []; },
+    f: { niveisTocados, olhoAcionou, opcAvisos, avisosGrade, avalia, fracPregao, avaliaRegra, horaEn, textoBalancos, segunda, primeiroUtilMes, NOME_SET, toMin },
+  });
+}
 const CF_PUBLICO_V1274 = 'https://diario-trader.lucianosilva43567.workers.dev';
 /** Alertas de preço com o app fechado: Profit (ponte na Cloudflare) ou candle público de 5 min; nada no Supabase além do aviso. */
-async function alertasPrecoV1274(subs: any[]) {
+async function alertasPrecoV1274(subs: any[], fontes: FontesV1728 = fontesV1728()) {
   const fx = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 4 : 2 });
   return conferirAlertas(subs, {
     alertas: (sub) => limpaPrefs(sub.prefs).alpx,
-    cotacoes: async (uids) => {
-      const { data } = await (await db()).from('cotacoes').select('ticker,ult,updated_at,user_id').in('user_id', uids).gte('updated_at', new Date(Date.now() - 10 * 60_000).toISOString());
-      return (data || []) as any[];
-    },
-    candles: async (ativo) => {
-      const r = await fetch(CF_PUBLICO_V1274 + '/v1/candles?ativo=' + encodeURIComponent(ativo) + '&intervalo=5m', { signal: AbortSignal.timeout(8_000) });
-      return r.ok ? await r.json() : null;
-    },
+    ...fontes,
     enviar: (sub, a, px, fonte) => envia(sub, {
       title: `🔔 ${a.c} ${a.op === '>' ? 'chegou a' : 'caiu para'} ${fx(a.v)}`,
       body: a.b ? `Agora perto de ${fx(px + a.b)} (${fonte} ${fx(px)} + diferença de ${fx(a.b)} medida quando você criou o alerta).` : `Agora em ${fx(px)} (${fonte}).`,
@@ -1768,27 +1793,28 @@ async function tickLeve() {
       if (await envia(sub, { title, body, tag: chave.split('|').slice(-2).join('-'),
         data: { go, ...(r ? { r } : {}) } }, sub.id + '|' + chave)) enviados++;
     };
-    if (temChecklistManha(dia) && p.on.m && minuto >= toMin(p.m) && minuto - toMin(p.m) < 3) {
+    if (temChecklistManha(dia) && p.on.m && naHora(minuto, toMin(p.m))) {
       const a = avisoDia(p, dia, 'm');
       await enviar('m|' + dia, a.title || '☀️ Hora do checklist da manhã',
         a.title ? (a.extra ? a.extra + ' ' : '') + 'Use o dia para estudar e revisar trades.'
           : 'Revise a agenda, defina seu risco do dia e marque a rotina antes de operar.' + (a.extra ? ' ' + a.extra : ''),
         a.title ? 'home' : 'dia', 'm');
     }
-    if (temChecklistNoite(dia) && p.on.n && minuto >= toMin(p.n) && minuto - toMin(p.n) < 3) {
+    if (temChecklistNoite(dia) && p.on.n && naHora(minuto, toMin(p.n))) {
       const a = avisoDia(p, dia, 'n');
       await enviar('n|' + dia, '🌐 Checklist da abertura americana',
         'Faça o checklist antes da sessão noturna. Confirme seu limite de risco.' +
         (a.extra ? ' ' + a.extra : ''), 'dia', 'n');
     }
     if (p.on.ab) for (const a of aberturasHoje) {
-      if (!p.mk.includes(a.mk) || minuto < a.min || minuto - a.min >= 3) continue;
-      await enviar('ab|' + a.mk + '|' + dia, a.titulo, a.corpo, 'mercado');
+      if (!p.mk.includes(a.mk) || !naHora(minuto, a.min)) continue;
+      const c = p.turno?.on ? p.turno.dias[dia] : undefined, turno = !!c && (p.turno!.niv[c] || 'g') === 'r' && a.mk !== 'tk';
+      await enviar('ab|' + a.mk + '|' + dia, a.titulo, a.corpo + (turno ? ` Hoje é dia de turno (${TH[c!]}): não opere.` : ''), 'mercado');
     }
     if (p.on.ev) for (const e of agenda) {
       if (!p.cur.includes(e.cur) || (p.imp === 'high' && e.imp !== 'high')) continue;
       const mins = (Date.parse(e.d) - now.getTime()) / 60000;
-      if (!(mins > 0 && mins <= p.lead)) continue;
+      if (!(mins > 0 && mins <= Math.max(5, p.lead))) continue; // v1728: com 3 min, a rodada de 5 em 5 min pulava o aviso
       const detalhe = [e.f && 'Previsão ' + e.f, e.p && 'Anterior ' + e.p].filter(Boolean).join(' · ');
       await enviar('ev|' + e.id + '|' + p.lead,
         '⏰ Em ' + Math.max(1, Math.round(mins)) + ' min: ' + e.t + ' (' + MOEDAS[e.cur] + ')',
@@ -1804,11 +1830,12 @@ async function tickLeve() {
     { const a = avisoEstudo(p.estudo, dia, minuto);
       if (a) await enviar(a.chave, a.title, a.body, 'estudos', 'estudo'); }
     if (partes.weekday === 'Sun' && p.on.sem && p.semana && p.semana.id === segunda(dia)) {
-      if (minuto >= toMin(p.sem) && minuto - toMin(p.sem) < 3)
+      if (naHora(minuto, toMin(p.sem)))
         await enviar('sem|' + p.semana.id, p.semana.titulo,
           p.semana.corpo || 'Toque para fazer a revisão da semana.', 'home', 'rev');
     }
   }
+  rodadaV1728 = { dia, minuto, semana: partes.weekday };
   return { modo: 'leve', enviados, inscricoes: subs.length, agenda: agenda.length };
 }
 
@@ -1826,7 +1853,9 @@ Deno.serve(async (req) => {
       case 'tick_leve': {
         if (!(await agendamentoAutorizado(req))) return out({ error: 'Não autorizado' }, 401);
         const leve: any = await tickLeve();
-        try { leve.alertasPreco = await alertasPrecoV1274(subsLeveV1274); } catch { leve.alertasPreco = { erro: true }; }
+        const fontes = fontesV1728();
+        try { leve.alertasPreco = await alertasPrecoV1274(subsLeveV1274, fontes); } catch { leve.alertasPreco = { erro: true }; }
+        try { leve.vivos = await avisosVivosV1728(subsLeveV1274, fontes); } catch { leve.vivos = { erro: true }; }
         return out(leve);
       }
       case 'atualizar_calendario': {
@@ -1941,9 +1970,9 @@ Deno.serve(async (req) => {
         const { data: meus } = await sb.from('push_subs').select('id').eq('user_id', uid);
         const ult: Record<string, string> = {};
         for (const m of meus || []) {
-          const { data } = await sb.from('push_log').select('chave').like('chave', `${m.id}|%`).limit(500);
+          const { data } = await sb.from('push_log').select('chave,em').like('chave', `${m.id}|%`).order('em', { ascending: false }).limit(500);
           for (const x of data || []) {
-            const p = String(x.chave).split('|'), tipo = p[1], dia = p.find((y: string) => /^\d{4}-\d{2}-\d{2}$/.test(y)) || '';
+            const p = String(x.chave).split('|'), tipo = p[1], dia = x.em ? hmDia(x.em) : p.find((y: string) => /^\d{4}-\d{2}-\d{2}$/.test(y)) || '';
             const k = tipo === 'giro' ? `giro:${p[3] || ''}` : tipo;
             if (dia && (!ult[k] || ult[k] < dia)) ult[k] = dia;
           }

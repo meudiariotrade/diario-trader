@@ -23,7 +23,7 @@ export async function atenderProfitV1245(input, init, { screeners, sync } = {}) 
   try { u = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input?.url); } catch { return null; }
   const metodo = String(init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
   if (u.origin !== SUPA || metodo !== 'GET') return null;
-  const tabela = u.pathname === '/rest/v1/cotacoes' ? 'cotacoes' : u.pathname === '/rest/v1/opcoes_grade' ? 'opcoes_grade' : '';
+  const tabela = u.pathname === '/rest/v1/cotacoes' ? 'cotacoes' : u.pathname === '/rest/v1/opcoes_grade' ? 'opcoes_grade' : u.pathname === '/rest/v1/fluxo_acoes' ? 'fluxo_acoes' : '';
   if (!tabela) return null;
   const f = lerFiltros(u);
   if (!f.uids.length) return null; // sem filtro por usuário: segue o caminho antigo
@@ -31,6 +31,11 @@ export async function atenderProfitV1245(input, init, { screeners, sync } = {}) 
     if (!screeners || typeof screeners.cotacoesProfit !== 'function') return null;
     const rows = await screeners.cotacoesProfit(f.uids);
     return resposta(rows.filter(r => !f.desde || Date.parse(r.updated_at) >= f.desde).map(r => projeta(r, f.campos)));
+  }
+  if (tabela === 'fluxo_acoes') { // v1728
+    if (!sync || typeof sync.fluxoAcoes !== 'function') return null;
+    const dia = (/^eq\.(.+)$/.exec(u.searchParams.get('dia') || '') || [])[1] || '';
+    return resposta((await sync.fluxoAcoes(f.uids, dia)).map(r => projeta(r, f.campos)));
   }
   if (!sync || typeof sync.gradeOpcoes !== 'function') return null;
   const rows = await sync.gradeOpcoes(f.uids, f.desde ? new Date(f.desde).toISOString() : '');

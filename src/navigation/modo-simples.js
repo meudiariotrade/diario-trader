@@ -94,8 +94,8 @@
  }
 
  /* ---------- Alertas: três escolhas prontas ---------- */
- const ESSENCIAL=['m','n','trv','tr','br','lemb','ir','mov'];
- const DAYTRADE=[...ESSENCIAL,'ab','ol','ev','giro','coach','rel','div','flx','fla','acs','jr'];
+ const ESSENCIAL=['m','n','trv','tr','pt','lemb','ir','mov'];
+ const DAYTRADE=[...ESSENCIAL,'ab','ol','ev','coach','rel','div','flx','fla','acs'];
  function presets(){
   try{
    if(typeof alAbHtml!=='function'||alAbHtml.__msPresets)return;

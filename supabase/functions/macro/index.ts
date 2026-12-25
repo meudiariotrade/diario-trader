@@ -540,7 +540,7 @@ export function parseFluxo(html: string): LinhaFluxo[] {
     if (v.length < 5 || v.some((x) => x == null)) continue;
     out.push({ d: `${dm[3]}-${dm[2]}-${dm[1]}`, est: v[0]!, inst: v[1]!, pf: v[2]!, ifin: v[3]!, out: v[4]! });
   }
-  return out.sort((a, b) => (a.d < b.d ? 1 : -1));
+  return out.sort((a, b) => (a.d < b.d ? 1 : -1)).filter((x, i, L) => !i || L[i - 1].d !== x.d); // v1728: a fonte repetiu um dia e ele contava duas vezes no mês
 }
 export function resumoFluxo(L: LinhaFluxo[]) {
   if (!L.length) return null;

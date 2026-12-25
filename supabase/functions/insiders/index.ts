@@ -57,21 +57,24 @@ async function manda(sub: any, title: string, body: string, tag: string) {
 const mi = (v: number) => 'R$ ' + (Math.abs(v) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
 async function avisa(L: any[]) {
   const subs = ((await db('push_subs?select=id,user_id,sub,prefs').catch(() => [])) || []).filter((x: any) => x.prefs?.on?.ins !== false);
-  const dia = await db('diario?select=user_id,data').catch(() => []);
+  // v1728: ativos que a pessoa opera ou acompanha, mandados pelo app com as preferências (a cópia do diário no Supabase parou).
   const tkUser: Record<string, Set<string>> = {};
-  for (const d of dia || []) { const s = new Set<string>(); for (const t of (d.data?.trades || []).slice(-400)) { const a = String(t.ativo || '').toUpperCase().replace(/F$/, ''); if (MAPA[a]) s.add(a); } for (const o of d.data?.olho || []) { const a = String(o.a || '').toUpperCase(); if (MAPA[a]) s.add(a); } tkUser[d.user_id] = s; }
-  const fortes = L.filter((o) => Math.abs(o.liquido) >= 1e6);
+  for (const x of subs) for (const t of Array.isArray(x.prefs?.ats) ? x.prefs.ats : []) if (MAPA[t]) (tkUser[x.user_id] ??= new Set()).add(t);
+  // só o mês mais novo publicado, os maiores primeiro e no máximo 3 avisos por rodada
+  const ultMes = L.reduce((m: string, o) => (o.mes > m ? o.mes : m), ''), fortes = L.filter((o) => o.mes === ultMes && Math.abs(o.liquido) >= 1e6).sort((a, b) => Math.abs(b.liquido) - Math.abs(a.liquido));
   let n = 0;
   for (const s of subs) {
     const meus = tkUser[s.user_id]?.size ? tkUser[s.user_id] : new Set(['PETR4', 'VALE3', 'ITUB4', 'BBAS3', 'BBDC4']);
+    let foi = 0;
     for (const o of fortes) {
+      if (foi >= 3) break;
       const tk = o.tickers.split(',').find((t: string) => meus.has(t)); if (!tk) continue;
       const k = `ins:${s.id}:${o.empresa}:${o.mes}:${o.cargo}:${o.liquido > 0 ? 'c' : 'v'}`.slice(0, 200);
       if ((await db(`push_log?select=chave&chave=eq.${encodeURIComponent(k)}`))?.length) continue;
       const quem = /COMPANHIA|TESOURARIA|EMISSORA/i.test(sa(o.cargo)) ? 'A própria empresa' : /CONTROLADOR/i.test(sa(o.cargo)) ? 'O controlador' : /CONSELHO/i.test(sa(o.cargo)) ? 'O conselho' : 'A diretoria';
       const ok = await manda(s, `${tk}: ${o.liquido > 0 ? 'insiders compraram' : 'insiders venderam'}`, `${quem} ${o.liquido > 0 ? 'comprou' : 'vendeu'} ${mi(o.liquido)} em ações em ${o.mes.slice(5)}/${o.mes.slice(0, 4)} (dado da CVM, sai com cerca de 10 dias de atraso).`, 'ins-' + tk);
       await db('push_log', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ chave: k, em: new Date().toISOString() }) }).catch(() => {});
-      if (ok) n++;
+      foi++; if (ok) n++;
     }
   }
   return n;

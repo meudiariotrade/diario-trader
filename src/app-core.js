@@ -30403,7 +30403,7 @@ const NP = Object.assign(
   ls.get("diario-np") || {},
 );
 ((NP.on = Object.assign(
-  { m: !0, n: !0, ev: !0, urg: !0, ab: !0, tr: !0, trv: !0 },
+  { m: !0, n: !0, ev: !0, urg: !0, ab: !0, tr: !0, trv: !0, pt: !0 },
   NP.on || {},
 )),
   Array.isArray(NP.mk) || (NP.mk = ["b3", "ny", "tk"]));
@@ -30792,7 +30792,7 @@ ${a("ev", "⏰ Notícias importantes")}${a("urg", "⚡ Notícias urgentes · Bre
   )}</select></label></div>
 <div class="sm mut" style="margin-top:6px">Países</div>
 <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${AL_CUR.map(([o, s]) => `<button class="btn${NP.cur.includes(o) ? "" : " s"}" data-alc="${o}">${esc(s)}</button>`).join("")}</div>
-${typeof alAbHtml == "function" ? alAbHtml(a) : ""}<div class="sm mut">Checklists: segunda a sexta, horário de Brasília. O calendário vem do Forex Factory e não inclui eventos do Brasil.</div>
+${typeof alAbHtml == "function" ? alAbHtml(a) : ""}<div class="sm mut" style="margin:8px 0">O Jornal, o Pulso do mercado, os dados econômicos e o resumo dos EUA chegam pelo Telegram.</div><div class="sm mut">Checklists: segunda a sexta, horário de Brasília. O calendário vem do Forex Factory e não inclui eventos do Brasil.</div>
 <h3 style="margin-top:14px">Próximos eventos</h3>${alEvList()}`;
 }
 function alPaint() {
@@ -41214,8 +41214,9 @@ function alAbHtml(e) {
     ];
   return `${e("ab", "🔔 Abertura dos mercados")}<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${a.map(([o, s]) => `<button class="btn${NP.mk.includes(o) ? "" : " s"}" data-alm="${o}">${s}</button>`).join("")}</div>
   <div class="sm mut" style="margin-bottom:8px">Horário de Brasília. Nova York abre às 9h30 de lá e o app acompanha o horário de verão americano sozinho${t ? `: a partir de ${t.d.slice(8, 10)}/${t.d.slice(5, 7)} passa para <b>${t.b}</b>` : ""}. Sem aviso em fim de semana e feriado da bolsa. Em dia de turno, o aviso lembra que é para não operar.</div>
-  ${e("trv", "🔒 Lembrete de 15 em 15 min quando o dia travar")}<div class="sm mut" style="margin-bottom:8px">Do momento em que bater a regra do dia até as 22h. Se entrar trade depois da trava, chega um alerta na hora.</div>
-  ${e("tr", "🎯 Stop e alvo dos trades abertos")}<div class="sm mut" style="margin-bottom:8px">Usa a cotação da ponte do Profit (precisa estar ligada). Avisa uma vez quando o preço tocar o stop ou cada alvo.</div>`;
+  ${e("trv", "🔒 Lembrete de 15 em 15 min quando o dia travar")}<div class="sm mut" style="margin-bottom:8px">Do momento em que bater a regra do dia até as 22h. Se entrar trade depois da trava, chega um alerta em até 5 minutos.</div>
+  ${e("tr", "🎯 Stop e alvo dos trades abertos")}<div class="sm mut" style="margin-bottom:8px">Confere a cada 5 minutos no pregão, com o preço do Profit ou, sem ele, a cotação pública (WIN e WDO só com o Profit ligado). Avisa uma vez por nível. Não substitui a ordem de stop na corretora.</div>
+  ${e("pt", "🔌 Ponte do Profit parada no pregão")}<div class="sm mut" style="margin-bottom:8px">Avisa se a ponte estava enviando e ficou 10 minutos sem mandar cotação. Em dia de turno, não avisa.</div>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-alm]");
@@ -48220,34 +48221,12 @@ try {
       ls.set("diario-np", NP)));
 } catch {}
 {
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("br", "☀️ Briefing antes da abertura (9h30)")}<div class="sm mut" style="margin-bottom:8px">Às 9h30 dos dias úteis chega um resumo: S&P futuro, EWZ no pré-mercado ou overnight, petróleo, minério (SGX e Dalian), dólar, as notícias fortes do dia e os trades de olho que estão perto da entrada.</div>`
-    );
-  };
-}
-{
   const e = vStatus;
   vStatus = function () {
     return (
       e.apply(this, arguments) +
       `<div class="card" style="margin-top:10px"><h2 style="margin:0 0 6px">🧹 Funções que o app usa</h2><div class="sm">O app só chama estas ${FN_LISTA.length} funções do Supabase:</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin:8px 0">${FN_LISTA.map(([t]) => `<code style="background:var(--bg2,rgba(127,127,127,0.12));padding:2px 7px;border-radius:8px;font-size:12px">${esc(t)}</code>`).join("")}</div><div class="sm mut">Qualquer outra função que aparecer em Edge Functions no Supabase (por exemplo <b>analise-ia</b> ou testes antigos) não é usada e pode ser apagada: abra a função → Settings (ou os três pontinhos) → Delete. Apagar uma dessa lista desliga a parte do app correspondente.</div></div>`
     );
-  };
-}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return e
-      .apply(this, arguments)
-      .replace(
-        '<div class="sm mut" style="margin-bottom:8px">Às 9h30',
-        '<div class="sm" style="display:flex;align-items:center;gap:8px;margin:-2px 0 6px 26px">Horário: <input type="time" data-brh value="' +
-          esc(NP.br || "09:30") +
-          '" style="width:auto;padding:4px 8px;margin:0"></div><div class="sm mut" style="margin-bottom:8px">No horário escolhido (padrão 9h30)',
-      );
   };
 }
 document.addEventListener("change", (e) => {
@@ -49313,15 +49292,6 @@ try {
     NP.on.giro === void 0 &&
     ((NP.on.giro = !0), ls.set("diario-np", NP));
 } catch {}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("giro", "📰 Giro do mercado (7h, 9h10, 10h, 12h, 15h e 17h20)")}<div class="sm mut" style="margin-bottom:8px">Um resumo pronto do pregão, com os números e os motivos do dia, para ler ou mandar no grupo.</div>`
-    );
-  };
-}
 var grCarrega;
 function grPinta() {
   const e = document.getElementById("grbox");
@@ -49853,6 +49823,13 @@ const DG = {
     rel: "Relatório de sexta",
     sem: "Revisão de domingo",
     ev: "Notícias",
+    ab: "Abertura",
+    trv: "Trava do dia",
+    tr: "Stop e alvo",
+    ol: "Trades de olho",
+    opc: "Opções",
+    alpx: "Preço",
+    ponte: "Ponte parada",
   };
 async function dgTesta() {
   if (DG.busy) return;
@@ -49921,8 +49898,8 @@ function dgCorpo() {
   return `${DG.fontes.map(e).join("")}
   <div style="display:grid;grid-template-columns:22px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd,#f4f3f1)"><span>${t.erro ? "❌" : a ? "✅" : "⚠️"}</span><span><b>IA do Google (Gemini)</b><div class="sm mut">${t.erro ? esc(t.erro) : `Teste: ${esc(t.teste || "—")} (${((t.ms || 0) / 1e3).toFixed(1).replace(".", ",")}s) · principal ${esc(t.principal || "—")} · Giro e resumos ${esc(t.giro || "—")} · reservas ${esc((t.reservas || []).join(", ") || "—")}`}</div></span></div>
   ${DG.uso ? `<div class="sm" style="margin-top:8px">🤖 Uso da IA hoje: <b>${DG.uso.ilimitado ? "Sem limite diário do aplicativo" : DG.uso.hoje + " de " + DG.uso.limite}</b> análises${DG.uso.dono ? "" : " (limite definido pelo dono do app)"}.</div>` : ""}
-  <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s).</div>`}
-  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["giro:07", "giro:0910", "giro:10", "giro:12", "giro:15", "giro:1720", "br", "bal", "m", "n", "coach", "rel", "sem", "jornal", "plantao"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
+  <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s). Mostra os últimos 3 dias; sem data, nenhum motivo para avisar.</div>`}
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
   <div class="sm mut" style="margin-top:6px">Testado às ${new Date(DG.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Se alguma fonte ficar com ❌ por mais de um dia, me mande um print.</div>`;
 }
 {
@@ -58604,15 +58581,6 @@ try {
   (GOR.ewz = () => {
     tab === "mercado" && ((GO.r = null), (MKT.tab = "fl"), render());
   }));
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("ewz", "🐋 EWZ: boletas acima de US$ 1 milhão nas opções")}`
-    );
-  };
-}
 try {
   FN_LISTA.push(["ewz", "Fluxo de opções do EWZ"]);
 } catch {}
@@ -62131,6 +62099,7 @@ function lembDados() {
     },
     semStop: r,
     pend: i,
+    fech: !!(t.fech || (t.us && t.us.fech)),
   };
 }
 {
@@ -62139,6 +62108,8 @@ function lembDados() {
     const t = e();
     try {
       t.lemb = lembDados();
+      /* v1728: ativos que opera ou acompanha, para os avisos de ações e de diretores (o servidor não lê o diário). */
+      t.ats = [...new Set([...S.trades.slice(-400).map((l) => l && l.ativo), ...(S.olho || []).map((l) => l && l.a)].map((l) => String(l || "").toUpperCase().replace(/F$/, "")).filter((l) => /^[A-Z0-9.]{2,12}$/.test(l)))].slice(-80);
     } catch {}
     return t;
   };
@@ -81165,15 +81136,6 @@ try {
       e && ls.set("diario-np", NP));
   }
 } catch {}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("jr", "📰 Jornal do Pregão pronto (6h30; fim de semana 8h)")}<div class="sm mut" style="margin-bottom:8px">Chega com a manchete do dia. Toque para abrir a edição.</div>${t("pl", "⚡ Plantão dos indicadores")}<div class="sm mut" style="margin-bottom:8px">Uma matéria curta uns 15 minutos depois de cada dado forte do Brasil e dos EUA (IPCA, Copom, payroll, CPI, Fed…), com o número divulgado e a reação.</div>`
-    );
-  };
-}
 try {
   ((DG_NOME.jornal = "Jornal 6h30"), (DG_NOME.plantao = "Plantão"));
 } catch {}
@@ -82717,15 +82679,6 @@ function kwDe(e) {
 try {
   NP.on && NP.on.kw === void 0 && ((NP.on.kw = !0), alSave());
 } catch {}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("kw", "🔎 Palavras que você acompanha no jornal")}<div class="sm mut" style="margin-bottom:8px">${kwL().length ? "Avisa quando a edição ou um plantão falar de: <b>" + kwL().map(esc).join(", ") + "</b>." : 'Cadastre as palavras no Jornal (seção "Palavras que você acompanha").'}</div>`
-    );
-  };
-}
 function kwHtml() {
   return JRN.arq
     ? ""
@@ -104783,6 +104736,14 @@ Validação do app: atenção a ` +
         "2026-09-16",
         "2026-11-04",
         "2026-12-09",
+        "2027-01-27",
+        "2027-03-17",
+        "2027-04-28",
+        "2027-06-16",
+        "2027-08-04",
+        "2027-09-22",
+        "2027-10-27",
+        "2027-12-08",
       ],
       fomc: [
         "2023-02-01",
@@ -104817,6 +104778,14 @@ Validação do app: atenção a ` +
         "2026-09-16",
         "2026-10-28",
         "2026-12-09",
+        "2027-01-27",
+        "2027-03-17",
+        "2027-04-28",
+        "2027-06-09",
+        "2027-07-28",
+        "2027-09-15",
+        "2027-10-27",
+        "2027-12-08",
       ],
     };
     function Je() {

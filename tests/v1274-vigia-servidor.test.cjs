@@ -49,7 +49,7 @@ test('servidor: ciclo leve reaproveita as inscrições e aceita os formatos anti
  const e=R('supabase/functions/notificar/index.ts');
  assert.match(e,/import \{ conferirAlertas \} from '\.\/alertas-preco\.ts';/);
  assert.match(e,/subsLeveV1274 = subs \|\| \[\];/);
- assert.match(e,/leve\.alertasPreco = await alertasPrecoV1274\(subsLeveV1274\)/);
+ assert.match(e,/leve\.alertasPreco = await alertasPrecoV1274\(subsLeveV1274, fontes\)/);
  assert.match(e,/o\.op === '>' \|\| o\.op === '>='/);
  assert.match(e,/s = 'US:' \+ s/);
  const fn=e.slice(e.indexOf('async function alertasPrecoV1274'),e.indexOf('async function tickLeve()'));

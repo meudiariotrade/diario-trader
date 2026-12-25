@@ -17,7 +17,7 @@ test('v941: RPC com RLS invoker, nunca acessível a anônimos, auth ou PUBLIC',(
  assert.doesNotMatch(sql,/SECURITY DEFINER/);
 });
 test('Movimentos mantém alertas gerais sem ler o Diário inteiro quando a RPC falha',()=>{
- const start=edge.indexOf('const ativosRPC = await db');
+ const start=edge.indexOf('const ativosRPC = doApp.length');
  assert.ok(start>0);
  const section=edge.slice(start,start+1500);
  assert.match(section,/rpc\/movimentos_ativos_v941/);
