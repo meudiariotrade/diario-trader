@@ -60,3 +60,6 @@ test('tela: blocos no Pulso e no Fluxo, sem rolagem lateral, no claro e no escur
     await vai('cq'); assert.equal(await p.locator('[data-ed24]').count(), 0); await p.close();
   }
 }));
+test('PC: lugar da barra de rolagem reservado, a busca do cabeçalho não anda', () => {
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'grafite-v1674.css'), 'utf8'), /@media \(min-width:1100px\)\{html\.gf1674\{scrollbar-gutter:stable\}\}/);
+});
