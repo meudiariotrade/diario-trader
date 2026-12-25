@@ -1,4 +1,4 @@
-name: Radar dos EUA: inflação, preço da bolsa e Reddit (v1725)
+name: Radar dos EUA (v1725)
 on:
   push:
     paths:
@@ -31,6 +31,6 @@ jobs:
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "dados: Radar dos EUA: inflação, preço da bolsa e Reddit (v1725)"
+          git commit -m "dados: Radar dos EUA (v1725)"
           for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
           exit 1

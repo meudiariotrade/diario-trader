@@ -19,16 +19,17 @@ const tag = (b, n) => (b.match(new RegExp('<(?:\\w+:)?' + n + '>\\s*([^<]*?)\\s*
 const limpo = (t) => String(t || '').replace(/&amp;/g, '&').replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').trim();
 /** Soma as linhas do mesmo papel. Opção de compra e de venda fica de fora, contada à parte. */
 function ler13f(xml) {
-  const m = new Map(); let opcoes = 0;
+  const m = new Map(); let opcoes = 0, divida = 0;
   for (const b of xml.match(/<(?:\w+:)?infoTable>[\s\S]*?<\/(?:\w+:)?infoTable>/g) || []) {
     const v = Number(tag(b, 'value')), q = Number(tag(b, 'sshPrnamt')), c = tag(b, 'cusip').toUpperCase().padStart(9, '0'); if (!(v >= 0) || !(q > 0)) continue;
-    if (tag(b, 'putCall')) { opcoes += v; continue; } if (tag(b, 'sshPrnamtType') === 'PRN') continue;
+    if (tag(b, 'putCall')) { opcoes += v; continue; } if (tag(b, 'sshPrnamtType') === 'PRN') { divida += v; continue; }
     const o = m.get(c) || { c, nome: limpo(tag(b, 'nameOfIssuer')), q: 0, v: 0 }; o.q += q; o.v += v; m.set(c, o);
   }
-  return { papeis: [...m.values()], opcoes };
+  return { papeis: [...m.values()], opcoes, divida };
 }
-const RUIDO = /\b(INC|CORP|CORPORATION|LTD|LIMITED|PLC|CO|COMPANY|NV|SA|SE|AG|GROUP|GRP|HOLDINGS?|HLDGS?|THE|NEW|CLASS|CL|A|B|C|ADR|ADS|SPONSORED|SPON|COM|ORD|SHS|TECHNOLOGY|TECHNOLOGIES|TECH)\b/g;
-const chave = (n) => String(n || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(RUIDO, ' ').replace(/\s+/g, '');
+const RUIDO = /\b(INC|PUBLIC|HLDNGS?|PL|DEL|CORP|CORPORATION|LTD|LIMITED|PLC|CO|COMPANY|NV|SA|SE|AG|GROUP|GRP|HOLDINGS?|HLDGS?|THE|NEW|CLASS|CL|[A-Z]|ADR|ADS|SPONSORED|SPON|COM|ORD|SHS|TECHNOLOGY|TECHNOLOGIES|TECH)\b/g;
+const ABREV = [[/\bINDS\b/g, 'INDUSTRIES'], [/\bFINL\b/g, 'FINANCIAL'], [/\bINTL\b/g, 'INTERNATIONAL'], [/\bPHARMACEUTICALS\b/g, 'PHARMACEUTICAL'], [/\bLABS\b/g, 'LABORATORIES']];
+const chave = (n) => ABREV.reduce((t, [a, b]) => t.replace(a, b), String(n || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ')).replace(RUIDO, ' ').replace(/\s+/g, '');
 /** Desdobramento entre os dois trimestres: preço cai e quantidade sobe na mesma proporção. Devolve por quanto multiplicar a quantidade antiga. */
 function desdobrou(a, b) { const p = a.v / a.q / (b.v / b.q), q = b.q / a.q; for (const k of [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50]) { if (Math.abs(p / k - 1) < 0.3 && Math.abs(q / k - 1) < 0.3) return k; if (Math.abs(p * k - 1) < 0.3 && Math.abs(q * k - 1) < 0.3) return 1 / k; } return 1; }
 /** Compara dois trimestres. var = % de ações a mais ou a menos; ausente = igual; 'novo' = não tinha. */
@@ -51,26 +52,29 @@ async function entrega(pasta) {
 async function main() {
   const cod = await codigos(), fundos = {}, falhas = [], nomes = {};
   const papel = (x) => { let t = cod.cus.get(x.c); if (!t) { const k = cod.nom.get(chave(x.nome)), px = x.v / x.q; if (k && cod.inf[k][1] > 0 && px / cod.inf[k][1] > 0.4 && px / cod.inf[k][1] < 2.5) t = k; } if (t) nomes[t] = cod.inf[t]; return t || '~' + x.nome.slice(0, 32); };
+  // O código da SEC muda quando a empresa troca de sede ou de classe: a comparação é pela ação, não pelo código.
+  const porAcao = (g) => { const m = new Map(); for (const x of g.papeis) { const t = papel(x), o = m.get(t); if (o) { o.q += x.q; o.v += x.v; } else m.set(t, { ...x, c: t }); } g.papeis = [...m.values()]; };
   for (const [id, [cik, re, nome, quem, robo]] of Object.entries(FUNDOS)) try {
     const x = await sec(`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=13F-HR&count=10&output=atom`); if (!re.test((x.match(/<conformed-name>([^<]+)/) || [])[1] || '')) throw Error('CIK trocado');
     const fs13 = [...x.matchAll(/<filing-date>([^<]+)<[\s\S]*?<filing-href>([^<]+)<[\s\S]*?<filing-type>([^<]+)/g)].filter((m) => m[3] === '13F-HR').slice(0, 2); if (fs13.length < 2) throw Error('menos de 2 trimestres');
     const [ag, an] = [await entrega(fs13[0][2].replace(/[^/]+$/, '')), await entrega(fs13[1][2].replace(/[^/]+$/, ''))];
     if (!ag.papeis.length || !an.papeis.length || !(ag.tri > an.tri) || Date.parse(ag.tri) - Date.parse(an.tri) > 100 * 864e5) throw Error('trimestres não seguidos: ' + an.tri + ' e ' + ag.tri);
-    const soma = ag.papeis.reduce((s, y) => s + y.v, 0) + ag.opcoes; if (ag.total > 0 && Math.abs(soma / ag.total - 1) > 0.05) throw Error('soma não fecha: ' + (soma / ag.total).toFixed(3));
-    const mil = (g) => { const r = g.papeis.map((y) => { const t = cod.cus.get(y.c); return t && cod.inf[t][1] > 0 ? y.v / y.q / cod.inf[t][1] : 0; }).filter(Boolean).sort((a, b) => a - b); if (r[r.length >> 1] < 0.02) for (const y of g.papeis) y.v *= 1000; }; mil(ag); mil(an); // quem ainda declara em milhares
-    const c = comparar(ag.papeis, an.papeis), li = (y) => L.limpa({ t: papel(y), p: y.p == null ? undefined : L.r2(y.p), v: L.r0(y.v), px: L.r2(y.v / y.q), d: y.novo ? 'novo' : y.saiu ? 'saiu' : Math.abs(y.d) >= 1 ? L.r0(y.d) : undefined, m: Math.abs(y.mov) >= 1e6 ? L.r0(y.mov) : undefined });
+    const soma = ag.papeis.reduce((s, y) => s + y.v, 0) + ag.opcoes + ag.divida; if (ag.total > 0 && Math.abs(soma / ag.total - 1) > 0.05) throw Error('soma não fecha: ' + (soma / ag.total).toFixed(3));
+    const mil = (g) => { const r = g.papeis.map((y) => { const t = cod.cus.get(y.c); return t && cod.inf[t][1] > 0 ? y.v / y.q / cod.inf[t][1] : 0; }).filter(Boolean).sort((a, b) => a - b); if (r[r.length >> 1] < 0.02) for (const y of g.papeis) y.v *= 1000; }; mil(ag); mil(an); porAcao(ag); porAcao(an); // quem ainda declara em milhares
+    const c = comparar(ag.papeis, an.papeis), li = (y) => L.limpa({ t: y.c, p: y.p == null ? undefined : L.r2(y.p), v: L.r0(y.v), px: L.r2(y.v / y.q), d: y.novo ? 'novo' : y.saiu ? 'saiu' : Math.abs(y.d) >= 1 ? L.r0(y.d) : undefined, m: Math.abs(y.mov) >= 1e6 ? L.r0(y.mov) : undefined });
     const mov = [...c.l.filter((y) => y.novo || Math.abs(y.d) >= 1), ...c.saiu];
     fundos[id] = L.limpa({ nome, quem, robo, tri: ag.tri, entregue: fs13[0][1], total: L.r0(c.tot), antes: L.r0(an.papeis.reduce((s, y) => s + y.v, 0)), n: c.l.length, opcoes: ag.opcoes > c.tot * 0.02 ? L.r0(ag.opcoes) : undefined, h: c.l.slice(0, 20).map(li), compras: mov.filter((y) => y.mov > 0).sort((a, b) => b.mov - a.mov).slice(0, 10).map(li), vendas: mov.filter((y) => y.mov < 0).sort((a, b) => a.mov - b.mov).slice(0, 10).map(li) });
-    if (!robo) fundos[id]._todos = [...c.l.filter((y) => y.v >= 1e7), ...c.saiu.filter((y) => y.v >= 1e7)].map((y) => [papel(y), y.novo || y.d >= 10 ? 1 : y.saiu || y.d <= -10 ? -1 : 0, y.mov, y.saiu ? 0 : y.v]);
+    if (!robo) fundos[id]._todos = [...c.l.filter((y) => y.v >= 1e7), ...c.saiu.filter((y) => y.v >= 1e7)].map((y) => [y.c, y.novo || y.d >= 10 ? 1 : y.saiu || y.d <= -10 ? -1 : 0, y.mov, y.saiu ? 0 : y.v]);
     await L.espera(200);
   } catch (e) { falhas.push(id + ': ' + e.message); }
   const F = Object.values(fundos), tri = F.map((f) => f.tri).sort().at(-1); for (const [k, f] of Object.entries(fundos)) if (f.tri !== tri) { falhas.push(k + ': parou em ' + f.tri); delete fundos[k]; }
   const m = new Map(); for (const [k, f] of Object.entries(fundos)) { for (const [t, s, mv, v] of f._todos || []) { if (t[0] === '~') continue; const o = m.get(t) || { t, tem: [], comprou: [], vendeu: [], mov: 0, v: 0 }; m.set(t, o); if (v) { o.tem.push(k); o.v += v; } if (s > 0) o.comprou.push(k); if (s < 0) o.vendeu.push(k); o.mov += mv; } delete f._todos; }
   const juntos = [...m.values()].filter((o) => o.tem.length >= 3 || o.comprou.length >= 2 || o.vendeu.length >= 2).map((o) => ({ ...o, mov: L.r0(o.mov), v: L.r0(o.v) })).sort((a, b) => b.tem.length - a.tem.length || b.v - a.v).slice(0, 160);
   console.log('Fundos', Object.keys(fundos).length, 'de', Object.keys(FUNDOS).length, 'trimestre', tri, 'falhas:', falhas.join(' | ') || 'nenhuma');
-  for (const [k, f] of Object.entries(fundos)) console.log(k, f.tri, f.n, (f.total / 1e9).toFixed(1) + ' bi', JSON.stringify(f.h.slice(0, 4)), '| C', JSON.stringify(f.compras.slice(0, 2)), '| V', JSON.stringify(f.vendas.slice(0, 2)));
+  for (const [k, f] of Object.entries(fundos)) console.log(k, f.tri, f.n, (f.total / 1e9).toFixed(1) + ' bi', JSON.stringify(f.h.slice(0, 4)), '| C', JSON.stringify((f.compras || []).slice(0, 2)), '| V', JSON.stringify((f.vendas || []).slice(0, 2)));
+  console.log('Mais comuns', JSON.stringify(juntos.slice(0, 8).map((o) => [o.t, o.tem.length, o.comprou.length, o.vendeu.length])), 'sem código:', [...new Set(Object.values(fundos).flatMap((f) => [...f.h, ...(f.compras || []), ...(f.vendas || [])].map((y) => y.t)).filter((t) => t[0] === '~'))].join(', '));
   if (Object.keys(fundos).length < 12) throw Error('menos de 12 fundos; arquivo anterior mantido');
-  const uso = new Set([...juntos.map((o) => o.t), ...Object.values(fundos).flatMap((f) => [...f.h, ...f.compras, ...f.vendas].map((y) => y.t))]);
+  const uso = new Set([...juntos.map((o) => o.t), ...Object.values(fundos).flatMap((f) => [...f.h, ...(f.compras || []), ...(f.vendas || [])].map((y) => y.t))]);
   const out = { versao: 1725, gerado_em: new Date().toISOString(), fonte: 'SEC, Formulário 13F; nome e cotação pelo TradingView', tri, nomes: Object.fromEntries(Object.entries(nomes).filter(([k]) => uso.has(k))), fundos, juntos };
   fs.writeFileSync(SAIDA, JSON.stringify(out) + '\n'); console.log('Gravado', fs.statSync(SAIDA).size, 'bytes');
 }
