@@ -385,7 +385,7 @@
       if (Array.isArray(rows) && rows.length) opcoes = rows.slice(0, 40).map((r) => ({ ativo: r.ativo, spot: r.spot, updated_at: r.updated_at, series: r.series }));
       else if (typeof root.opgCarrega === 'function' && conta) root.opgCarrega();
     } catch {}
-    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, opcoes, carteira: carteiraDoApp(), alertas: alertasDoApp(), ts: Date.now() };
+    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, carteira: carteiraDoApp(), alertas: alertasDoApp(), opcoes, ts: Date.now() };
   }
   /* v1730: carteira e alertas para o PORT e o ALRT do Terminal. Só entre janelas do próprio app, neste aparelho. */
   const estadoDoApp = () => { try { return typeof S !== 'undefined' && S ? S : root.S || null; } catch { return root.S || null; } };
