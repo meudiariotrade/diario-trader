@@ -5639,14 +5639,6 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   m624Grafico(e.target.dataset.tv, e.target.dataset.nome);
 });
-// Botão discreto ⌘K no topo (só no desktop; o CSS esconde no celular).
-setInterval(() => {
-  try {
-    if (!m623Desk()) return;
-    const a = document.querySelector(".dt393-topactions");
-    if (a && !a.querySelector("[data-m624-k]")) a.insertAdjacentHTML("afterbegin", `<button type="button" class="m624-kbtn" data-m624-k aria-label="Busca rápida (Ctrl + K)" title="Busca rápida · ${/Mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl"} + K"><span>${/Mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl"}</span>K</button>`);
-  } catch {}
-}, 1500);
 // Saiu do Mercado (ou foi para o celular): desliga o Modo Monitor.
 setInterval(() => {
   M624.mon && (!m623Desk() || typeof tab > "u" || tab !== "mercado" || MKT.tab !== "cq" || !m623Ativo()) && m624Monitor(!1);

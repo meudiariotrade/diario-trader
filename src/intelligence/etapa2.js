@@ -15,7 +15,11 @@
  const date=x=>{const ts=Date.parse(x||'');return Number.isFinite(ts)?new Date(ts).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'sem horário verificável';};
  const ss=()=>typeof S!=='undefined'&&S?S:{};
  const posicoes=()=>{try{return typeof carSnap==='function'?carSnap():null}catch(_){return null}};
- const auditar=()=>core.auditarOperacoes(ss().trades||[],{
+ /* v1723: dentro de uma modalidade, só os trades dela. Antes Swing e Opções repetiam os trades de Day trade. */
+ function daModalidade(L){
+   try{const m=modAtual();return m&&typeof modDe==='function'?L.filter(t=>modDe(t)===m):L}catch(_){return L}
+ }
+ const auditar=()=>core.auditarOperacoes(daModalidade(ss().trades||[]),{
   isOpen:t=>typeof isOpen==='function'?isOpen(t):t.exit==null||t.exit==='',
   pnl:t=>{const x=typeof cBRL==='function'?cBRL(t):null;return x?.pl;},
   r:t=>{const x=typeof calc==='function'?calc(t):null;return x?.r;}
@@ -211,7 +215,7 @@
    if(panel&&panel.dataset.route!==route){panel.remove();panel=null;}
    if(!panel){panel=painel(heading,html);panel.dataset.route=route;
      // v1054: no celular o radar da Carteira vem depois do conteúdo principal (antes ele abria a tela).
-     const depois=route==='carteira'&&w.matchMedia?.('(max-width: 767px)').matches;
+     const depois=route==='operacoes'||route==='carteira'&&w.matchMedia?.('(max-width: 767px)').matches; // v1723: em Trades a lista vem primeiro
      depois?el.append(panel):el.prepend(panel);}
    else {const node=panel.querySelector('[data-intel-2-content]');if(node.innerHTML!==html)node.innerHTML=html;}
    if(changed){

@@ -3214,8 +3214,8 @@ html:root body.v4-on:is([data-v4route="home"],[data-v4route="dia"]){
     box-sizing:border-box!important;
     width:100%!important;max-width:none!important;min-width:0!important;
     margin-left:0!important;margin-right:0!important;
-    padding-left:clamp(16px,2.2vw,36px)!important;
-    padding-right:clamp(16px,2.2vw,36px)!important;
+    padding-left:max(16px,2.4vw)!important; /* v1723: a mesma margem das outras telas; 3 px a menos faziam as abas de Trades andarem no Histórico */
+    padding-right:max(16px,2.4vw)!important;
   }
   html:root body[data-v4route="home"] #app .v4-panel,
   html:root body[data-v4route="dia"] #app .v4-panel{
@@ -6664,21 +6664,6 @@ html body #app#app .dt975-day .v4-emo .v4-emo-row button.on{
 @media(min-width:900px){#app .dt975-day .v829-kpis .ui-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}}
 
 /* ---- TELA 3: TRADES 3D ---- */
-#app .org-opsnav{
- padding:4px!important;border-radius:16px!important;gap:4px!important;margin:0 0 12px!important;
- background:linear-gradient(180deg,rgb(var(--gf-nv3,28 34 46)/0.9),rgb(var(--gf-nv1,14 18 26)/0.96))!important;
- border:1px solid rgba(255,255,255,.11)!important;
- box-shadow:0 8px 20px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.12)!important
-}
-#app .org-opsnav button{
- height:38px!important;border-radius:12px!important;border:1px solid transparent!important;
- background:transparent!important;color:var(--gf-cz,#9aa4b6)!important;font-weight:700!important;font-size:13px!important
-}
-#app .org-opsnav button.on{
- background:linear-gradient(180deg,var(--gf-amb-bg,#e8c67e),var(--gf-amb-bg,#c4963f))!important;color:#111318!important;
- border-color:var(--gf-amb-bd,rgba(255,236,184,.58))!important;
- box-shadow:0 4px 12px var(--gf-amb-sh,rgba(196,150,63,.35)),inset 0 1px 0 rgba(255,248,225,.65)!important
-}
 #app .dt975-ops-hero{
  margin:0 0 12px!important;padding:16px 15px!important;
  border-color:var(--gf-amb-bd,rgba(212,175,105,.38))!important;
@@ -6745,17 +6730,14 @@ html:root:root:root[data-v427-tema="claro"] #app#app :is(.dt975-home,.dt975-day,
  box-shadow:0 10px 26px rgba(15,23,42,.08),inset 0 1.5px 0 #ffffff!important
 }
 html:root:root:root[data-v427-tema="claro"] #app#app .dt975-home .v810-modebar,
-html:root:root:root[data-v427-tema="claro"] #app#app .dt975-rot-step,
-html:root:root:root[data-v427-tema="claro"] #app#app .org-opsnav{
+html:root:root:root[data-v427-tema="claro"] #app#app .dt975-rot-step{
  background:linear-gradient(180deg,#ffffff,var(--gf-cla,#edf1f7))!important;
  border:1px solid rgb(var(--gf-nvb,15 23 42)/0.1)!important;
  box-shadow:0 6px 18px rgba(15,23,42,.08),inset 0 1.5px 0 #ffffff!important
 }
 html:root:root:root[data-v427-tema="claro"] #app#app .dt975-home .dt975-phase button,
-html:root:root:root[data-v427-tema="claro"] #app#app .dt975-rot-step>button[data-v4phase],
-html:root:root:root[data-v427-tema="claro"] #app#app .org-opsnav button{color:#475569!important}
-html:root:root:root[data-v427-tema="claro"] #app#app .dt975-home .dt975-phase button.on,
-html:root:root:root[data-v427-tema="claro"] #app#app .org-opsnav button.on{
+html:root:root:root[data-v427-tema="claro"] #app#app .dt975-rot-step>button[data-v4phase]{color:#475569!important}
+html:root:root:root[data-v427-tema="claro"] #app#app .dt975-home .dt975-phase button.on{
  background:linear-gradient(180deg,var(--gf-amb-bg,#e8c67e),var(--gf-amb-bg,#c7983e))!important;color:#111318!important;border-color:var(--gf-amb-bd,rgba(154,107,26,.45))!important
 }
 html:root:root:root[data-v427-tema="claro"] #app#app .dt975-rot-step>button[data-v4phase].on{
@@ -10845,3 +10827,8 @@ html:root body #va1718#va1718 [data-va-op]{justify-content:flex-start;text-align
 .va-ctl{padding:0 12px 8px}#va1718 .va-ctl input{width:100%;height:32px;margin:0;accent-color:var(--va-tx)}.va-ctl>div{display:flex;align-items:center;justify-content:center;gap:10px;position:relative}.va-ctl [data-va-tempo]{position:absolute;left:4px;font-size:13px;color:var(--va-mut);font-variant-numeric:tabular-nums}html:root body #va1718#va1718 .va-toca{width:56px;height:56px;border-radius:50%;background:var(--va-ac);color:var(--va-aci)}html:root body #va1718#va1718 [data-va=vel]{position:absolute;right:0;font-variant-numeric:tabular-nums}
 @media(max-height:480px){.va-leg{min-height:3em;padding:4px 16px}#va1718 header{padding:0 8px}.va-ctl{padding-bottom:2px}html:root body #va1718#va1718 .va-toca{width:44px;height:44px}}
 html:root body .cu .va-convite.va-convite{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;margin:0 0 18px;padding:12px 16px;border:1px solid var(--gf-bd);border-radius:16px;background:var(--gf-l1);color:var(--gf-tx);text-align:left;cursor:pointer}html:root body .cu .va-convite.va-convite.va-convite:has(+.va-convite){margin-bottom:0}.va-convite>span:first-child{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--gf-ac);color:var(--gf-ac-ink)}.va-convite b,.va-convite small{display:block}.va-convite b{font-size:17px}.va-convite small{font-size:14px;color:var(--gf-tx2);font-weight:400}
+/* v1723: Trades tem três barras iguais (Hoje/Histórico/Desempenho, modalidade, sub-aba), no mesmo lugar em todas as telas. */
+html body #app#app>.org-opsnav.v4-tabs{display:flex;margin:0 0 8px}
+html body #app#app #v4-subnav .v4-tabs{margin:0 0 8px}
+@media (max-width:760px){html body #app#app :is(.org-opsnav.v4-tabs,#v4-subnav .modchips,#v4-subnav .v4-primary)>button{flex:1 1 auto!important;min-width:0!important;padding-inline:8px!important}}
+.dt393-perf-total{display:block;margin:0 12px 8px;text-align:right;color:var(--gf-tx2,#a9adb4)}

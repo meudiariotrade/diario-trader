@@ -56,29 +56,13 @@ html body .dt394-nav-list.org-buscando .org-grp{display:none}
 html body.modo-simples #app[data-tela=dia] .dt393-phase-inner{display:none!important}
 html body.modo-simples #app[data-ms-passo-atual] .v4-day>section.v4-card[data-ms-passo="1"]:has(.dt393-checklist){display:block!important}
 html body.modo-simples #app[data-tela=dia] #v508-falta .v508-grupo{display:none!important}
-html body #app[data-tela=dia] #v4-subnav .v4-primary{padding:0!important;border:0!important;background:none!important;gap:8px!important;margin-bottom:8px!important}
-html body #app[data-tela=dia] #v4-subnav .v4-primary button{height:32px!important;min-height:32px!important;padding:0 16px!important;border-radius:999px!important;border:1px solid #2a2b2f!important;background:none!important;color:#cfcdc8!important;font-size:13px!important}
-html body #app[data-tela=dia] #v4-subnav .v4-primary button.on{border-color:#d4a85a!important;color:#d4a85a!important}
-html body #app[data-tela=dia] #v4-subnav .v4-secondary button{font-size:13px!important;padding:4px 8px!important;min-height:32px!important}
 @media (max-width:420px){html body .ms-passo{grid-template-rows:auto!important}html body .ms-passo b{grid-row:auto!important}}
 /* Operações: Hoje / Desempenho */
-.org-opsnav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}
-.org-opsnav button{height:40px;border-radius:8px;border:1px solid #2a2b2f;background:#0f1011;color:#cfcdc8;font:inherit;font-weight:650;cursor:pointer}
-.org-opsnav button.on{background:#d4a85a;border-color:#d4a85a;color:#111}
-@media (min-width:761px){.org-opsnav{max-width:480px}}
 html body #app[data-tela=ops] .v4-two:not(:has(>:nth-child(2))){grid-template-columns:1fr!important}
 html body #app[data-tela=stats] .v4-journal>section:has(.dt393-phase){display:none!important}
-html body #app[data-tela=stats]:not(.org-stats-mod) #v4-subnav .v4-back{display:none!important}
 /* v574: Histórico dentro de Operações */
 html body #app[data-tela=dia]:not(.org-hist) #v4-subnav .v4-secondary [data-v4p="3"]{display:none!important}
 html body #app.org-hist #v4-subnav .v4-secondary,html body #app.org-hist #ms-passos{display:none!important}
-.org-opsnav{grid-template-columns:repeat(3,1fr)!important}
-@media (min-width:761px){.org-opsnav{max-width:600px!important}}
-/* v574: modalidades em chips, sem cortar */
-html body #app[data-tela=stats]:not(.org-stats-mod) #v4-subnav .v4-primary{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;gap:6px!important;padding:0!important;border:0!important;background:none!important;width:auto!important;margin:0 0 8px!important}
-html body #app[data-tela=stats]:not(.org-stats-mod) #v4-subnav .v4-primary button{flex:none!important;width:auto!important;height:32px!important;min-height:32px!important;padding:0 12px!important;border-radius:999px!important;border:1px solid #2a2b2f!important;background:none!important;color:#cfcdc8!important;font-size:13px!important;box-shadow:none!important}
-html body #app[data-tela=stats]:not(.org-stats-mod) #v4-subnav .v4-primary button.on{border-color:#d4a85a!important;color:#d4a85a!important}
-html body #app[data-tela=stats]:not(.org-stats-mod) #v4-subnav .v4-primary [data-v4p="5"]{order:-1}
 html body #app[data-tela=stats] #v4-subnav .v4-secondary{flex-wrap:wrap!important;overflow:visible!important}
 html body #app[data-tela=ops] .v4-tools-head .v4-tabs button{flex:1 1 auto!important;width:auto!important}
 
@@ -203,7 +187,7 @@ html body #app[data-tela=import] .dt395-native-import>h1{font-size:20px!importan
   const tape=$('#tape');const topo=tape&&getComputedStyle(tape).display!=='none'?Math.max(0,tape.getBoundingClientRect().bottom):0;
   side.style.setProperty('--org-top',topo+'px');
   const a=app(),tela=a?.dataset.tela||'';
-  const rota=tela==='stats'||tela==='import'||(tela==='dia'&&modo==='hist')?'ops':tela;
+  const rota=tela==='stats'||tela==='rev'||DE_TRADES.has(tela)||tela==='import'||(tela==='dia'&&modo==='hist')?'ops':tela;
   for(const b of $$('button',side)){const selected=b.dataset.orgRota===rota;b.classList.toggle('on',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  }
 
@@ -226,7 +210,7 @@ html body #app[data-tela=import] .dt395-native-import>h1{font-size:20px!importan
  function irHistorico(){modo='hist';root.DiarioContexto?.set('ops.modo',modo);const b=$('#v4-bnav [data-dt393-route="dia"]')||$('[data-dt393-route="dia"]');interno=true;try{b?.click()}finally{interno=false}agenda()}
  function navOps(a,ativa){
   const velho=a.querySelector(':scope>.org-opsnav');if(velho&&velho.dataset.ativa===ativa)return;velho?.remove();
-  const n=el('div','org-opsnav');n.setAttribute('role','tablist');n.dataset.ativa=ativa;
+  const n=el('div','org-opsnav v4-tabs');n.setAttribute('role','tablist');n.dataset.ativa=ativa;
   for(const [r,t] of [['ops','Hoje'],['hist','Histórico'],['stats','Desempenho']]){const b=el('button',r===ativa?'on':'',t);b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(r===ativa));
    if(r!==ativa){if(r==='hist'){b.dataset.orgHist='1';b.addEventListener('click',irHistorico)}else b.dataset.dt393Route=r}n.append(b)}
   a.prepend(n);
@@ -252,25 +236,10 @@ html body #app[data-tela=import] .dt395-native-import>h1{font-size:20px!importan
   const imp=a.querySelector('[data-v563-import]');if(imp&&imp.textContent.trim()!=='Importar'){imp.textContent='Importar';imp.setAttribute('aria-label','Importar do Profit')}
   const ws=a.querySelector('.v4-tools-head h2 span');if(ws&&ws.textContent!=='Por modalidade')ws.textContent='Por modalidade';
  }
- /* v1458: "Números" e "Geral" abertos de dentro de uma modalidade (Day trade, Swing…) continuam com a cara
-    da modalidade: mesmo título e abas, sem a barra Hoje/Histórico/Desempenho. Pela aba Desempenho, fica como antes. */
- const MODS=new Set(['trades','swing','opc','fx','futuros']);let viaMod=false;
- root.addEventListener('click',e=>{const t=e.target.closest?.('#v4-subnav button,[data-dt393-route],[data-dt414-go],[data-org-hist]');if(!t)return;
-  if(t.closest('#v4-subnav')){const tela=app()?.dataset.tela;if(tela!=='stats')viaMod=MODS.has(tela)}else viaMod=false},true);
- function desempenho(a){
-  a.classList.toggle('org-stats-mod',viaMod);
-  if(viaMod){
-   a.querySelector(':scope>.org-opsnav')?.remove();
-   const k=a.querySelector('#v4-subnav .v4-primary button.on[data-v4p]')?.dataset.v4p;
-   const nome={1:'Day trade',2:'Swing trade',3:'Opções',4:'EUA e Forex'}[k]||'Trades';
-   const t=$('.dt393-title');if(t&&t.textContent!==nome)t.textContent=nome;
-   return;
-  }
-  navOps(a,'stats');
-  const NOMES={1:'Day',2:'Swing',4:'EUA/FX',5:'Todas'};
-  for(const [k,v] of Object.entries(NOMES)){const b=a.querySelector(`#v4-subnav .v4-primary [data-v4p="${k}"]`);if(b&&b.textContent!==v)b.textContent=v}
-  const t=$('.dt393-title');if(t&&t.textContent!=='Desempenho')t.textContent='Desempenho';
- }
+ /* v1723: Trades é uma tela só: Hoje/Histórico/Desempenho, modalidade e sub-aba, sempre no mesmo lugar e com o mesmo título.
+    Antes, tocar numa modalidade tirava a primeira barra, trocava os nomes e mudava o título. */
+ const DE_TRADES=new Set(['trades','swing','opc','ativos','opfluxo','opcart','swbt','dtrpy']);
+ function tituloTrades(){const t=$('.dt393-title');if(t&&t.textContent!=='Trades')t.textContent='Trades'}
 
  function carteira(a){
   const tabs=a.querySelector('.pftabs');if(!tabs)return;
@@ -286,7 +255,7 @@ html body #app[data-tela=import] .dt395-native-import>h1{font-size:20px!importan
   try{
    const a=app();
    doc.body.classList.toggle('org-fora-inicio',!!a&&a.dataset.tela!=='home'&&!a.classList.contains('home-view'));
-   if(a){const t=a.dataset.tela;if(t!=='dia')a.classList.remove('org-hist');if(t!=='stats')a.classList.remove('org-stats-mod');if(t==='dia'){historico(a);meuDia(a)}else if(t==='ops')operacoes(a);else if(t==='stats')desempenho(a);else if(t==='carteiras')carteira(a);}
+   if(a){const t=a.dataset.tela;if(t!=='dia')a.classList.remove('org-hist');if(t==='dia'){historico(a);meuDia(a)}else if(t==='ops'){operacoes(a);tituloTrades()}else if(t==='stats'||t==='rev'){navOps(a,'stats');tituloTrades()}else if(DE_TRADES.has(t)){navOps(a,'ops');tituloTrades()}else if(t==='carteiras')carteira(a);}
    menu();lateral();
   }catch(e){console.warn('[org v573]',e)}
  }

@@ -77,11 +77,18 @@
   gancho();
   var _gInt = setInterval(function () { gancho(); if (root.render0 && root.render0.__cl568) clearInterval(_gInt); }, 1000);
   // v1374: coalesce mutações no próximo rAF (zero varredura síncrona por nó adicionado)
+  // v1723: o que acabou de entrar é clareado antes de pintar. Esperar o quadro seguinte fazia os botões nascerem pretos e clarearem.
   new MutationObserver(function (lista) {
-    if (!claro() || fila) return;
+    if (!claro()) return;
+    var onde = [];
     for (var i = 0; i < lista.length; i++) {
-      if (lista[i].addedNodes && lista[i].addedNodes.length) { agenda(); return; }
+      var alvo = lista[i].addedNodes && lista[i].addedNodes.length && lista[i].target;
+      if (alvo && alvo.isConnected && onde.indexOf(alvo) < 0) onde.push(alvo);
     }
+    if (!onde.length) return;
+    if (onde.length > 8) passa(doc.getElementById('app'));
+    else for (var j = 0; j < onde.length; j++) if (!onde.some(function (o) { return o !== onde[j] && o.contains(onde[j]); })) passa(onde[j]);
+    agenda();
   }).observe(doc.getElementById('app') || doc.body, { childList: true, subtree: true });
   new MutationObserver(function () { visto = new WeakMap(); vtx = new WeakSet(); agenda(); }).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-v427-tema'] });
   agenda();

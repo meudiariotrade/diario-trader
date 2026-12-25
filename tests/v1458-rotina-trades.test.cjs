@@ -120,12 +120,12 @@ for (const transicao of [false, true]) {
       await page.waitForTimeout(900);
       visto = await vai(() => page.locator('#v4-subnav button', { hasText: 'Números' }).first().click());
       assert.deepEqual(visto, ['ops'], `Números acendeu outra aba do menu: ${visto}`);
-      assert.equal(await titulo(), 'Day trade');
-      assert.deepEqual(await opsnav(), [], 'Números dentro do Day trade não deve trocar a tela');
+      assert.equal(await titulo(), 'Trades');
+      assert.deepEqual(await opsnav(), ['Hoje', 'Histórico', 'Desempenho*'], 'v1723: as três barras ficam em todas as telas de Trades');
 
-      visto = await vai(() => page.locator('#v4-subnav button', { hasText: 'Geral' }).first().click());
-      assert.deepEqual(visto, ['ops'], `Geral acendeu outra aba do menu: ${visto}`);
-      assert.deepEqual(await opsnav(), []);
+      visto = await vai(() => page.locator('#v4-subnav button', { hasText: 'Todas' }).first().click());
+      assert.deepEqual(visto, ['ops'], `Todas acendeu outra aba do menu: ${visto}`);
+      assert.deepEqual(await opsnav(), ['Hoje', 'Histórico', 'Desempenho*']);
       assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, 'rolagem lateral');
       await page.close();
     });

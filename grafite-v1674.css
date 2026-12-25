@@ -171,3 +171,19 @@ html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app deta
 html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app :is(.mtv-ic,.mtv-eia,.mtv-pbtn,.mtv-plink,.v592-ajuda,.dt970-ls-swap,.dt970-ls-chip,.dt981-bkp-x,.dt970-ag-week button,.pro-region button,.sw9tabs button,[data-aurea-prog]){min-height:40px!important;min-width:40px}
 html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app .v512-aula>summary{min-height:40px!important;line-height:40px}
 }
+
+/* v1723: um modelo só de barra de abas no app inteiro. Havia mais de vinte (caixa branca, quadrado, pílula, sem fundo).
+   Barra: fundo do cartão, borda de 1 px, canto 14. Aba: sem caixa, canto 10; a escolhida fica cheia. Barra nova entra nesta lista. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app :is(.v4-tabs,.m403-primary-tabs,.an830-seg,.pftabs,.org-pfextra,.cfg1657-tabs,.rtq-tabs,.mtv-modos,.seg.studio-tabs,.pro-subtabs.studio-tabs,.mv16-sw,.cr1277-seg,.v4-seg,.dt393-phase-inner){background:var(--gf-l1)!important;border:1px solid var(--gf-bd)!important;border-radius:14px!important;padding:4px!important;box-shadow:none!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app :is(.v4-tabs,.m403-primary-tabs,.an830-seg,.pftabs,.org-pfextra,.cfg1657-tabs,.rtq-tabs,.mtv-modos,.seg.studio-tabs,.pro-subtabs.studio-tabs,.mv16-sw,.cr1277-seg,.v4-seg,.dt393-phase-inner)>button{min-height:40px!important;border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;color:var(--gf-tx2)!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;font-weight:650!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app :is(.v4-tabs,.m403-primary-tabs,.an830-seg,.pftabs,.org-pfextra,.cfg1657-tabs,.rtq-tabs,.mtv-modos,.seg.studio-tabs,.pro-subtabs.studio-tabs,.mv16-sw,.cr1277-seg,.v4-seg,.dt393-phase-inner)>button::after{display:none!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app :is(.v4-tabs,.m403-primary-tabs,.an830-seg,.pftabs,.org-pfextra,.cfg1657-tabs,.rtq-tabs,.mtv-modos,.seg.studio-tabs,.pro-subtabs.studio-tabs,.mv16-sw,.cr1277-seg,.v4-seg,.dt393-phase-inner)>button:is(.on,.active,.mkt549-on,[aria-selected=true]){background:var(--gf-ac)!important;border-color:var(--gf-ac)!important;color:var(--gf-ac-ink)!important}
+/* Filtros (período, canais, listas): botões soltos com o mesmo canto. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app :is(.pfchs,.v512-seg,.mtv-canais,.mtv-dord,.aurea-ed-bar,.mc1599-pills,.mc1599-acts,.tech-tv-acts,.mv16-chips)>button{border-radius:10px!important}
+/* v1723: título com largura fixa no PC; a busca não anda quando o nome da tela muda. */
+@media (min-width:1100px){html:root:root:root body:not([data-v4route=term]) #dt393-global-head#dt393-global-head .dt393-topbar .dt393-title.dt393-title{flex:0 0 240px!important;width:240px!important;overflow:hidden;text-overflow:ellipsis}}
+/* v1723: Research (inclusive a aba Opções) começa na mesma altura das outras telas, com as abas do mesmo tamanho. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app #an-root.an-page{padding-top:0!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app .an-subs.an830-bar{margin:0 0 14px!important;padding:0!important;border-bottom:0!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app .an-subs .an830-seg>button{padding:0 14px!important;font-size:13px!important}
+@media (min-width:1100px){html:root:root body.dt393-active #dt393-global-head .dt393-topbar .dt393-topactions{min-width:303px!important;justify-content:flex-end!important}}

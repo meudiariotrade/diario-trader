@@ -806,6 +806,11 @@ try {
       v.getElementById("v4-subnav")?.remove();
       const e = t.querySelector(":scope > .modh"),
         a = [...t.querySelectorAll(":scope > .seg.hub, :scope > .hub2")];
+      /* v1723: Trades › Hoje também mostra as modalidades, na mesma barra das outras telas de Trades. */
+      if (et() === "ops" && !a.length && typeof modBarra === "function") {
+        const o = v.createElement("template");
+        ((o.innerHTML = modBarra("")), a.push(o.content.firstElementChild), t.prepend(a[0]));
+      }
       if (
         (t
           .querySelectorAll(":scope > .platform-area")
@@ -3059,6 +3064,7 @@ try {
         dtrpy: "ops",
         analises: "analises",
         carteiras: "carteiras",
+        rev: "ops", // v1723: Revisão da semana é parte de Trades.
         stats: "ops", // v1458: Desempenho/Números/Geral é parte de Trades; antes acendia "Mais".
         import: "ops", // v1464: Importar é a terceira aba de Trades; antes acendia "Mais".
         // mercado, juros, live, graf, estudos e livro ficam fora da barra → acendem "Mais".

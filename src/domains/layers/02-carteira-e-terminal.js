@@ -2140,7 +2140,7 @@ try {
           rev: "Revisão",
           mais: "Configurações",
         }[tab === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : tab] || "Diário de Trader";
-      return `<header class="dt393-topbar"><button class="dt393-menubtn" type="button" aria-label="Abrir menu do aplicativo" data-dt393-action="menu">${a("layers", 23)}</button><div class="dt393-brand"><span class="dt393-brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Diário de Trader</span></div><span class="dt393-title">${c(t)}</span><button class="dt954-search-pill" aria-label="Buscar no aplicativo" type="button" data-dt393-action="search">${a("search", 15)}<span>Buscar…</span></button><div class="dt393-topactions"><button aria-label="Abrir notificações" type="button" data-dt393-route="mais">${a("bell", 20)}</button></div></header>`;
+      return `<header class="dt393-topbar"><button class="dt393-menubtn" type="button" aria-label="Abrir menu do aplicativo" data-dt393-action="menu">${a("layers", 23)}</button><div class="dt393-brand"><span class="dt393-brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Diário de Trader</span></div><span class="dt393-title">${c(t)}</span><button class="dt954-search-pill" aria-label="Buscar no aplicativo" type="button" data-dt393-action="search">${a("search", 15)}<span>Buscar…</span></button><div class="dt393-topactions">${/* v1723: nasce com o cabeçalho; entrava até 1,5 s depois e empurrava a busca a cada troca de tela */ `<button type="button" class="m624-kbtn" data-m624-k aria-label="Busca rápida (Ctrl + K)" title="Busca rápida · Ctrl + K"><span>${/Mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl"}</span>K</button>`}<button aria-label="Abrir notificações" type="button" data-dt393-route="mais">${a("bell", 20)}</button></div></header>`;
     }
     const ht = ["IBOV", "S&P 500", "NASDAQ", "DXY", "USD/BRL", "PETR4"];
     function gt(t) {
@@ -2310,7 +2310,7 @@ try {
           )
           .join(" "),
         p = (180 - ((0 - i) / l) * 155).toFixed(1);
-      return `<svg class="dt393-perf-svg" role="img" aria-label="Curva acumulada de resultados de ${e.length} trades encerrados" data-uim-vals="${o.map((u) => u.toFixed(2)).join(",")}" data-uim-datas="${e.map((u) => String(L(u)).slice(0, 10)).join(",")}" data-uim-x0="5" data-uim-xw="590" data-uim-y0="180" data-uim-yh="155" data-uim-min="${i}" data-uim-rng="${l}" viewBox="0 0 600 210" preserveAspectRatio="none"><g class="dt393-gridlines">${[25, 65, 105, 145, 185].map((u) => `<path d="M0 ${u}H600"/>`).join("")}</g><path class="dt393-zero" d="M0 ${p}H600"/><polyline points="${n}" fill="none" stroke="#f6f5f4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="592" y="15" text-anchor="end">P&L acumulado · ${f(s)}</text></svg>`;
+      return `<svg class="dt393-perf-svg" role="img" aria-label="Curva acumulada de resultados de ${e.length} trades encerrados" data-uim-vals="${o.map((u) => u.toFixed(2)).join(",")}" data-uim-datas="${e.map((u) => String(L(u)).slice(0, 10)).join(",")}" data-uim-x0="5" data-uim-xw="590" data-uim-y0="180" data-uim-yh="155" data-uim-min="${i}" data-uim-rng="${l}" viewBox="0 0 600 210" preserveAspectRatio="none"><g class="dt393-gridlines">${[25, 65, 105, 145, 185].map((u) => `<path d="M0 ${u}H600"/>`).join("")}</g><path class="dt393-zero" d="M0 ${p}H600"/><polyline points="${n}" fill="none" stroke="var(--gf-tx,#f6f5f4)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg><small class="dt393-perf-total">Acumulado: <b class="${E(s)}">${f(s)}</b></small>`;
     }
     function $t() {
       const t = V(),
@@ -3031,13 +3031,20 @@ try {
       const t = r.getElementById("app");
       if (!(!t || t.dataset.dt393Decorated === "1"))
         try {
-          (r.body.classList.add("dt393-active"),
-            r.getElementById("dt393-global-head")?.remove());
-          const e = r.createElement("div");
-          ((e.id = "dt393-global-head"),
-            (e.innerHTML = mt() + ct()),
-            t.before(e),
-            at(),
+          r.body.classList.add("dt393-active");
+          /* v1723: o cabeçalho fica; só o título e a marca da tela atual mudam. Antes ele era jogado fora e refeito a cada
+             troca de tela, e o olho, a conversa e a conta sumiam por até 70 ms. */
+          const atual = r.getElementById("dt393-global-head"),
+            e = atual?.querySelector(":scope>.dt393-topbar") ? atual : r.createElement("div");
+          if (e === atual) {
+            const novo = r.createElement("template");
+            novo.innerHTML = mt() + ct();
+            for (const q of [".dt393-title", ".dt394-quicknav"]) {
+              const x = e.querySelector(q), y = novo.content.querySelector(q);
+              x && y && x.outerHTML !== y.outerHTML && x.replaceWith(y);
+            }
+          } else (atual?.remove(), (e.id = "dt393-global-head"), (e.innerHTML = mt() + ct()), t.before(e));
+          (at(),
             pt(),
             ot());
           const s = ["home", "dia", "stats", "estudos"].includes(tab),
@@ -3274,29 +3281,7 @@ try {
             tab === "dia" && render();
           }, 20);
       }),
-      r.addEventListener(
-        "click",
-        function (t) {
-          t.target?.closest?.(
-            "#app [data-modcard],#app [data-modgo],#app [data-modsub],#app [data-modhub]",
-          ) &&
-            setTimeout(() => {
-              const s = r.querySelector("#app .dt393-native");
-              if (!s) return;
-              const i =
-                  r.getElementById("tape")?.getBoundingClientRect().height || 0,
-                d =
-                  r.getElementById("dt393-global-head")?.getBoundingClientRect()
-                    .height || 0,
-                l = Math.max(
-                  0,
-                  s.getBoundingClientRect().top + window.scrollY - i - d - 12,
-                );
-              window.scrollTo({ top: l, behavior: "auto" });
-            }, 85);
-        },
-        !0,
-      ),
+/* v1723: saiu a rolagem que, 85 ms depois de tocar numa modalidade, escondia as abas atrás do topo. */
       window.TraderUI?.onRender)
     ) {
       window.TraderUI.onRender("design-v402", {
@@ -6465,7 +6450,7 @@ try {
         ativos: "Ativos",
         livro: "Livro",
         dash: "Estatísticas",
-        opgrade: "Grade de opções",
+        opgrade: "Research", // v1723: é a aba Opções do Research
         opfluxo: "Fluxo",
         opcart: "Carteira de opções",
         swbt: "Backtest",
@@ -6720,7 +6705,8 @@ try {
       let e = d();
       render = function (...r) {
         const o = t.apply(this, r);
-        b();
+        /* v1723: com a troca ainda por desenhar, a tela no ar é a antiga: "← Configurações" e os cartões apareciam nela por um instante. */
+        if (!window.__dtDesenhoAdiado) b();
         const a = d();
         return (
           a !== e &&

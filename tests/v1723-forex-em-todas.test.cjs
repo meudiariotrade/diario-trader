@@ -59,3 +59,27 @@ test('v1723: Carteira e Imposto redesenham prontos: nada nasce preto no tema cla
   await p.evaluate(() => DiarioRotas.navigate('imposto')); await p.waitForTimeout(1500);
   const topo = await acompanha('[data-a="vw"]', 'topo'); assert.equal(topo.length, 1, topo.join(' → '));
 }));
+test('v1723: Trades tem as mesmas barras em todas as telas e o cabeçalho não é refeito', { timeout: 120000 }, () => withApp(async (browser, base) => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.addInitScript(() => localStorage.setItem('diario-theme', '"light"'));
+  await p.goto(base + '/?demo=1'); await p.locator('#splash').waitFor({ state: 'hidden' });
+  const barras = () => p.evaluate(() => [document.querySelector('.dt393-title').textContent, ...['.org-opsnav', '#v4-subnav .v4-primary'].map((q) => { const e = document.querySelector('#app ' + q); return e.innerText.replace(/\n+/g, '/') + '@' + Math.round(e.getBoundingClientRect().left) + ',' + Math.round(e.getBoundingClientRect().top + scrollY); })].join('|'));
+  await p.evaluate(() => DiarioRotas.navigate('ops')); await p.waitForTimeout(900);
+  const modelo = await barras();
+  for (const t of ['trades', 'swing', 'opc', 'ativos', 'stats', 'rev']) { await p.evaluate((x) => { tab = x; render(); }, t); await p.waitForTimeout(300); assert.equal(await barras(), modelo, t); }
+  // Em Desempenho, tocar numa modalidade continua em Desempenho.
+  await p.evaluate(() => { tab = 'stats'; STMOD = ''; render(); }); await p.waitForTimeout(300);
+  await p.locator('#v4-subnav .v4-primary button', { hasText: 'Swing' }).click(); await p.waitForTimeout(500);
+  assert.deepEqual(await p.evaluate(() => [tab, STMOD, scrollY, document.querySelector('.org-opsnav .on').textContent]), ['stats', 'sw', 0, 'Desempenho']);
+  // O cabeçalho e a busca ficam parados na troca de tela; nada da tela nova entra na antiga.
+  await p.evaluate(() => { window.__topo = document.querySelector('#dt393-global-head .dt393-topactions'); });
+  const xs = new Set();
+  for (const r of ['home', 'mercado', 'analises', 'mais', 'imposto', 'dia']) { await p.evaluate((x) => DiarioRotas.navigate(x), r); await p.waitForTimeout(500); xs.add(await p.evaluate(() => Math.round(document.querySelector('.dt954-search-pill').getBoundingClientRect().left))); assert.equal(await p.evaluate(() => window.__topo.isConnected), true, r); }
+  assert.equal(xs.size, 1, [...xs].join(' '));
+}));
+test('v1723: no claro, botão que chega depois nasce claro', { timeout: 60000 }, () => withApp(async (browser, base) => {
+  const p = await browser.newPage(); await p.addInitScript(() => localStorage.setItem('diario-theme', '"light"'));
+  await p.goto(base + '/?demo=1'); await p.locator('#splash').waitFor({ state: 'hidden' });
+  const lum = await p.evaluate(async () => { const b = document.createElement('button'); b.className = 'btn s'; b.textContent = 'novo'; document.querySelector('#app').append(b); await Promise.resolve(); await null; return +getComputedStyle(b).backgroundColor.match(/\d+/)[0]; });
+  assert.ok(lum > 200, String(lum));
+}));

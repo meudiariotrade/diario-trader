@@ -128,6 +128,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 
 ### 10.4 Abas
 - Sub-aba é `<div role="tablist">`, **nunca** `<nav>` (as regras globais de `nav` são da barra inferior).
+- **Um modelo só (v1723):** toda barra de abas usa o desenho único do fim de `grafite-v1674.css`; classe nova entra naquela lista. Trades tem sempre as mesmas barras no mesmo lugar: Hoje/Histórico/Desempenho, modalidade (`modBarra`) e sub-aba. O cabeçalho não é refeito na troca de tela: só o título muda.
 - Barra rolável no celular: `overflow-x:auto; touch-action:pan-x pan-y`. As abas do Mercado cabem todas, em 2 linhas de 4.
 - Módulo de uma aba limpa suas classes do `body` ao sair.
 
