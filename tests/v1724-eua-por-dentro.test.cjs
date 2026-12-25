@@ -54,7 +54,7 @@ test('tela: blocos no Pulso e no Fluxo, sem rolagem lateral, no claro e no escur
     await p.goto(base + '/?demo=1'); await p.locator('#splash').waitFor({ state: 'hidden' }); await p.evaluate((x) => Object.assign(DiarioEuaPorDentro._dados, x), d);
     const vai = async (t) => { await p.evaluate((x) => { DiarioRotas.navigate('mercado'); MKT.tab = x; render(); }, t); await p.waitForTimeout(500); };
     await vai('lab'); assert.equal(await p.locator('[data-ed24]').count(), 3); assert.match(await p.textContent('[data-ed24="forca"]'), /subiram/);
-    await vai('fl'); assert.equal(await p.locator('[data-ed24]').count(), 4); const no = await p.evaluateHandle(() => document.querySelector('[data-ed24="etf"] table')); await p.evaluate(() => DiarioEuaPorDentro.montar()); assert.equal(await no.evaluate((e) => e.isConnected), true, 'redesenho não refaz o bloco');
+    await vai('fl'); assert.equal(await p.locator('[data-ed24]').count(), 5); const no = await p.evaluateHandle(() => document.querySelector('[data-ed24="etf"] table')); await p.evaluate(() => DiarioEuaPorDentro.montar()); assert.equal(await no.evaluate((e) => e.isConnected), true, 'redesenho não refaz o bloco');
     await p.fill('#ed-tk', 'aapl'); await p.press('#ed-tk', 'Enter'); assert.match(await p.textContent('[data-ed24="etf"]'), /AAPL está em \d+ dos/);
     for (const k of ['comp', 'lista']) { await p.click(`[data-ed-etf="${k}"]`); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-ed24] .ed-tb')].every((e) => e.scrollWidth <= e.clientWidth + 1)), true, k); }
     await vai('cq'); assert.equal(await p.locator('[data-ed24]').count(), 0); await p.close();

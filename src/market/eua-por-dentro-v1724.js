@@ -5,10 +5,10 @@
   const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.DiarioEuaPorDentro = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/', ARQ = { forca: 'sp500-largura.json', ins: 'insiders-eua.json', etf: 'etf-eua.json', prev: 'radar-eua.json', caro: 'radar-eua.json', red: 'radar-eua.json', fun: 'fundos-13f.json' };
-  const TIT = { forca: 'Força do S&P 500 por dentro', ins: 'EUA: quem é de dentro comprando ou vendendo', etf: 'ETFs dos EUA por dentro', prev: 'EUA: prévia da inflação', caro: 'Bolsa americana: cara ou barata', red: 'EUA: ações mais citadas no Reddit', fun: 'EUA: carteira dos grandes fundos' };
+  const BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/', ARQ = { forca: 'sp500-largura.json', ins: 'insiders-eua.json', etf: 'etf-eua.json', prev: 'radar-eua.json', caro: 'radar-eua.json', red: 'radar-eua.json', fun: 'fundos-13f.json', hoje: 'eua-hoje.json', sin: 'eua-hoje.json' };
+  const TIT = { forca: 'Força do S&P 500 por dentro', ins: 'EUA: quem é de dentro comprando ou vendendo', etf: 'ETFs dos EUA por dentro', prev: 'EUA: prévia da inflação', caro: 'Bolsa americana: cara ou barata', red: 'EUA: ações mais citadas no Reddit', fun: 'EUA: carteira dos grandes fundos', hoje: 'EUA hoje', sin: 'EUA: compras para estudar' };
   const D = {}, EM = {}, IDA = {}, ERRO = {}, LIM = 15;
-  const S = { ab: { forca: true, ins: false, etf: false, prev: false, caro: false, red: false, fun: false }, caro: 'pl', fun: 'fundo', fundo: 'BERKSHIRE', maisRed: false, ins: 'compra', fundos: false, mais: false, etf: 'acao', tk: 'NVDA', a: 'QQQ', b: 'SMH', grupo: 'Mercado todo' };
+  const S = { ab: { forca: true, ins: false, etf: false, prev: false, caro: false, red: false, fun: false, hoje: true, sin: false }, maisSin: false, caro: 'pl', fun: 'fundo', fundo: 'BERKSHIRE', maisRed: false, ins: 'compra', fundos: false, mais: false, etf: 'acao', tk: 'NVDA', a: 'QQQ', b: 'SMH', grupo: 'Mercado todo' };
   try { const g = JSON.parse(w.localStorage?.getItem('diario-ed24') || 'null'); if (g?.ab) Object.assign(S.ab, g.ab); if (/^[A-Z.]{1,6}$/.test(g?.tk || '')) S.tk = g.tk; } catch { /* sem armazenamento */ }
   const guarda = () => { try { w.localStorage.setItem('diario-ed24', JSON.stringify({ ab: S.ab, tk: S.tk })); } catch { /* sem armazenamento */ } };
   const E = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -132,15 +132,25 @@ ${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="e
     }
     return h + `<p class="ed-n">Serve para estudar, não para copiar a entrada: a foto é de ${quando(doc.tri)} e só chega até 45 dias depois, então o fundo já pode ter mudado. Só aparecem ações compradas nos EUA; posição vendida, caixa e outros países ficam de fora. Valor das compras e vendas pelo preço do fim do trimestre. Fonte: SEC, Formulário 13F.</p>`;
   }
+  /* v1727 — "EUA hoje" na Rotina (antes da abertura) e lista das compras para estudar. */
+  function telaHoje(j) { return `<ul class="ed-hj">${j.linhas.map((x) => `<li><button type="button" data-ed-vai="${E(x.b)}" data-ed-bloco="${E(x.k)}">${E(x.t)}<i aria-hidden="true">›</i></button></li>`).join('')}</ul>${j.total ? `<button type="button" class="ed-mais" data-ed-vai="fl" data-ed-bloco="sin">Ver ${N(j.total)} compras para estudar</button>` : ''}`; }
+  function telaSin(j) {
+    const t = j.teste?.sinais || {}, nm = { diretor: 'Compra de diretor', fundos: 'Compra de 2 fundos ou mais', tendencia: 'Preço acima da média de 200 dias', diretor_tendencia: 'Diretor e preço acima da média', fundos_tendencia: 'Fundos e preço acima da média' }, l = S.maisSin ? j.sinais : j.sinais.slice(0, LIM), ok = Object.keys(nm).filter((k) => t[k]?.passa);
+    const porque = (x) => [x.dir && `${N(x.dir[1])} ${x.dir[1] > 1 ? 'diretores ou conselheiros compraram' : 'diretor ou conselheiro comprou'} ${usd(x.dir[0])}`, x.fun && `${N(x.fun[0])} grandes fundos compraram${x.fun[1] ? `, ${N(x.fun[1])} ${x.fun[1] > 1 ? 'venderam' : 'vendeu'}` : ''}`, Number.isFinite(x.mm) && `preço ${N(Math.abs(x.mm))}% ${x.mm >= 0 ? 'acima' : 'abaixo'} da média de 200 dias`].filter(Boolean).join(' · ');
+    return `<p class="ed-res">${N(j.total)} ações com pelo menos dois destes pontos ao mesmo tempo: diretor comprando, grandes fundos comprando e preço acima da média de 200 dias.</p>
+<p class="ed-res"><b>${ok.length ? 'No teste, passou: ' + ok.map((k) => nm[k].toLowerCase()).join(', ') + '.' : 'Não é sinal de compra: no teste, nenhum bateu a média das ações.'}</b></p>
+<ul class="ed-li">${l.map((x) => `<li class="ed-i"><div>${ativo(x.t)}<span class="ed-emp">${E(x.nome)}</span><small>${porque(x)}</small></div><b>5 dias<em${cor(x.w)}>${P(x.w)}</em></b></li>`).join('')}</ul>${j.sinais.length > l.length ? `<button type="button" class="ed-mais" data-ed-maissin>Mostrar mais ${N(j.sinais.length - l.length)}</button>` : ''}
+${t.diretor ? `<h4>O teste, de ${mesAno(j.teste.de)} a ${mesAno(j.teste.ate)}</h4><div class="ed-tb"><table><thead><tr><th>Comprar todo mês</th><th>Contra a média, por mês</th><th>Meses em que ganhou</th></tr></thead><tbody>${Object.entries(nm).filter(([k]) => t[k]).map(([k, n]) => `<tr><td>${n}<small>${N(t[k].acoes)} ações por mês</small></td><td>${t[k].mes > 0 ? '+' : t[k].mes < 0 ? '−' : ''}${N(Math.abs(t[k].mes), 2)}%</td><td>${N(t[k].ganhou)}%</td></tr>`).join('')}</tbody></table></div><p class="ed-n">Usa só o que já era público em cada fim de mês e compra no pregão seguinte, comparando com a média de umas ${N(Math.round(j.teste.acoes / 100) * 100)} ações dos EUA. Diferença pequena assim é sorte ou ruído. A lista é das empresas que existem hoje, então quem quebrou não aparece. Sem custos.</p>` : ''}`;
+  }
   const aviso = (k) => `<div class="ed-esp" role="status">${w.DIARIO_DEMO ? 'Desligado na demonstração.' : ERRO[k] ? E(ERRO[k]) + ` <button type="button" class="ed-mais" data-ed-denovo="${k}">Tentar de novo</button>` : 'Carregando…'}</div>`;
-  const TELA = { forca: telaForca, ins: telaIns, etf: telaEtf, prev: telaPrev, caro: telaCaro, red: telaRed, fun: telaFun };
+  const TELA = { forca: telaForca, ins: telaIns, etf: telaEtf, prev: telaPrev, caro: telaCaro, red: telaRed, fun: telaFun, hoje: telaHoje, sin: telaSin };
   function html(k) {
-    const ab = S.ab[k], d = D[k], quando = { forca: () => 'fechamento de ' + dia(d.fechamento), ins: () => 'até ' + dia(Object.entries(d.dias).filter(([, x]) => x.f > 0).map(([x]) => x).sort().at(-1)), etf: () => N(Object.keys(d.etfs).length) + ' fundos', prev: () => 'CPI de ' + mes(d.cpi.aberto[0].mes), caro: () => mesAno(d.cape.d), red: () => dia(d.em), fun: () => 'posição de ' + dia(d.tri) }[k];
+    const ab = S.ab[k], d = D[k], quando = { forca: () => 'fechamento de ' + dia(d.fechamento), ins: () => 'até ' + dia(Object.entries(d.dias).filter(([, x]) => x.f > 0).map(([x]) => x).sort().at(-1)), etf: () => N(Object.keys(d.etfs).length) + ' fundos', prev: () => 'CPI de ' + mes(d.cpi.aberto[0].mes), caro: () => mesAno(d.cape.d), red: () => dia(d.em), fun: () => 'posição de ' + dia(d.tri), hoje: () => dia(d.dia), sin: () => dia(d.dia) }[k];
     return `<button type="button" class="ed-h" data-ed-abre="${k}" aria-expanded="${ab}"><span>${E(TIT[k])}</span><em>${ab && d ? quando() : ''}<i aria-hidden="true">${ab ? '−' : '+'}</i></em></button>${ab ? `<div class="ed-c">${d ? TELA[k](d) : aviso(k)}</div>` : ''}`;
   }
   function pinta(el) { const h = html(el.dataset.ed24); if (el.__h !== h) { el.__h = h; el.innerHTML = h; } }
   const repinta = (k) => w.document?.querySelectorAll(`[data-ed24="${k}"]`).forEach(pinta);
-  const bom = { forca: (j) => Array.isArray(j?.dias) && j.dias.length > 20 && Array.isArray(j.setores), ins: (j) => Array.isArray(j?.linhas) && j.dias && j.nomes, etf: (j) => j?.etfs && j.grupos, prev: (j) => j?.cpi?.aberto?.length && j.cpi.saiu?.length && j.cpi.acerto, caro: (j) => j?.cape?.s?.length && j.buffett?.s?.length && j.depois?.caro1, red: (j) => j?.l?.length, fun: (j) => j?.fundos && j.juntos && j.nomes };
+  const bom = { forca: (j) => Array.isArray(j?.dias) && j.dias.length > 20 && Array.isArray(j.setores), ins: (j) => Array.isArray(j?.linhas) && j.dias && j.nomes, etf: (j) => j?.etfs && j.grupos, prev: (j) => j?.cpi?.aberto?.length && j.cpi.saiu?.length && j.cpi.acerto, caro: (j) => j?.cape?.s?.length && j.buffett?.s?.length && j.depois?.caro1, red: (j) => j?.l?.length, fun: (j) => j?.fundos && j.juntos && j.nomes, hoje: (j) => j?.linhas?.length && Date.now() - Date.parse(j.gerado_em) < 5 * 864e5, sin: (j) => j?.sinais?.length };
   const parte = (k, j) => (ARQ[k] === 'radar-eua.json' ? j?.[k] : j);
   function carregar(k) {
     if (w.DIARIO_DEMO || !w.document) return Promise.resolve(null); if (IDA[k]) return IDA[k]; if (EM[k] && Date.now() - EM[k] < (D[k] ? 36e5 : 6e4)) return Promise.resolve(D[k] || null); EM[k] = Date.now();
@@ -163,10 +173,10 @@ ${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="e
   }
   /** Coloca cada bloco no fim da sua aba. Aba errada: tira o bloco. */
   function montar() {
-    const d = w.document; let t = ''; try { if (tab === 'mercado' && !w.__dtDesenhoAdiado) t = MKT.tab; } catch { /* fora do app */ }
-    const casa = t === 'lab' || t === 'fl' ? d.querySelector('#app .dt393-native') || d.getElementById('app') : null, quer = t === 'lab' ? ['forca', 'prev', 'caro'] : t === 'fl' ? ['ins', 'fun', 'etf', 'red'] : [];
+    const d = w.document; let t = ''; try { if (tab === 'mercado' && !w.__dtDesenhoAdiado) t = MKT.tab; else if (tab === 'dia' && !w.__dtDesenhoAdiado && !d.querySelector('#app.org-hist') && d.querySelector('#app [data-v810-phase=pre]')) t = 'rotina'; } catch { /* fora do app */ }
+    const casa = t === 'rotina' ? d.querySelector('#app .v829-split>.ui-main') : t === 'lab' || t === 'fl' ? d.querySelector('#app .dt393-native') || d.getElementById('app') : null, quer = t === 'lab' ? ['forca', 'prev', 'caro'] : t === 'fl' ? ['sin', 'ins', 'fun', 'etf', 'red'] : t === 'rotina' ? ['hoje'] : [];
     d.querySelectorAll('[data-ed24]').forEach((e) => { if (!quer.includes(e.dataset.ed24) || !casa) e.remove(); }); if (!casa) return; css();
-    const antes = t === 'lab' ? casa.querySelector(':scope>#ib1301') : [...casa.querySelectorAll(':scope>h2')].find((x) => /EWZ/.test(x.textContent));
+    const antes = t === 'rotina' ? casa.children[1] : t === 'lab' ? casa.querySelector(':scope>#ib1301') : [...casa.querySelectorAll(':scope>h2')].find((x) => /EWZ/.test(x.textContent));
     for (const k of quer) { let el = casa.querySelector(`[data-ed24="${k}"]`); if (!el) { el = d.createElement('section'); el.className = 'ed24'; el.dataset.ed24 = k; el.setAttribute('aria-label', TIT[k]); antes ? antes.before(el) : casa.append(el); } if (S.ab[k]) carregar(k); pinta(el); }
   }
   const X = 'html:root:root:root body #app#app .ed24';
@@ -189,18 +199,27 @@ ${X} .ed-ck{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14
 ${X} .ed-i{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--gf-bd)}${X} .ed-i>div{min-width:0}${X} .ed-emp{margin-left:8px;font-size:14px}${X} .ed-i small{display:block;font-size:13px;line-height:1.45;color:var(--gf-tx2)}${X} .ed-i>b{text-align:right;white-space:nowrap;font-size:13px}${X} .ed-i em{display:block;font-style:normal;font-size:16px}
 ${X} .ed-mais{margin-top:12px!important}${X} .ed-bus{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px}${X} .ed-f{display:block;font-size:13px;color:var(--gf-tx2);min-width:130px;margin:0 0 4px}${X} .ed-bus .ed-f{margin:0}
 ${X} .ed-tb{overflow-x:auto}${X} table{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-size:14px;margin:8px 0 0}${X} th,${X} td{padding:8px 6px!important;border-top:1px solid var(--gf-bd);text-align:right!important;background:none!important;min-width:0!important}${X} thead th{border-top:0;font-size:13px;font-weight:600;color:var(--gf-tx2)}${X} th:first-child,${X} td:first-child{text-align:left!important;padding-left:0!important;white-space:normal!important}${X} thead th{white-space:normal!important}${X} th:first-child{width:38%}${X} td small{display:block;white-space:normal!important;overflow-wrap:anywhere;font-size:12px;color:var(--gf-tx2)}
+${X} .ed-hj li{border-top:1px solid var(--gf-bd)}${X} .ed-hj li:first-child{border-top:0}${X} .ed-hj button{display:flex!important;justify-content:space-between;align-items:center;gap:12px;width:100%!important;border:0!important;background:none!important;padding:8px 0!important;text-align:left!important;white-space:normal!important;line-height:1.45!important;font-weight:400!important;font-size:15px!important}${X} .ed-hj i{font-style:normal;font-size:18px;color:var(--gf-tx2)}${X}[data-ed24=hoje] .ed-esp{min-height:150px}
 ${X} .ed-f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}${X} .ed-f13 .ed-tk{display:block}${X} .ed-f13 small{overflow-wrap:anywhere}${X} .ed-nm{display:block;min-height:32px;line-height:32px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}${X} .ed-sep{height:16px}${X}[data-ed24=fun] select{max-width:300px}
 @media(max-width:760px){${X} .ed-f3{grid-template-columns:minmax(0,1fr)}${X} .ed-2{grid-template-columns:minmax(0,1fr)}${X} .ed-3{grid-template-columns:minmax(0,1fr)}${X} .ed-ks{grid-template-columns:repeat(2,minmax(0,1fr))}${X}{padding:0 12px}}`;
   function css() { const d = w.document; if (d.getElementById('ed1724')) return; const s = d.createElement('style'); s.id = 'ed1724'; s.textContent = ESTILO; d.head.appendChild(s); }
   if (w.document?.addEventListener) {
     const d = w.document, foca = (k, q) => { repinta(k); if (q) d.querySelector(`[data-ed24="${k}"] ${q}`)?.focus({ preventScroll: true }); };
+    /** Da Rotina para o detalhe: abre a aba certa do Mercado, com o bloco aberto e à vista. */
+    const vai = (aba, bloco) => {
+      if (aba === 'fx') { w.DiarioRotas?.navigate?.('ops'); const toca = (q) => d.querySelector('#app ' + q)?.click(); w.setTimeout(() => { toca('[data-modgo=ex]'); w.setTimeout(() => toca('[data-modsub=fx]'), 150); }, 150); return; }
+      S.ab[bloco] = true; guarda(); w.DiarioRotas?.navigate?.('mercado'); try { MKT.tab = aba; render(); } catch { return; } // eslint-disable-line no-undef
+      w.setTimeout(() => { const el = d.querySelector(`[data-ed24="${bloco}"]`); el?.scrollIntoView({ block: 'start' }); w.scrollBy(0, -160); el?.querySelector('.ed-h')?.focus({ preventScroll: true }); }, 350);
+    };
     d.addEventListener('click', (e) => {
-      const b = e.target.closest?.('[data-ed24] :is([data-ed-abre],[data-ed-ins],[data-ed-etf],[data-ed-mais],[data-ed-denovo],[data-ed-caro],[data-ed-fun],[data-ed-maisred])'); if (!b) return; const k = b.closest('[data-ed24]').dataset.ed24, x = b.dataset;
+      const b = e.target.closest?.('[data-ed24] :is([data-ed-abre],[data-ed-ins],[data-ed-etf],[data-ed-mais],[data-ed-denovo],[data-ed-caro],[data-ed-fun],[data-ed-maisred],[data-ed-maissin],[data-ed-vai])'); if (!b) return; const k = b.closest('[data-ed24]').dataset.ed24, x = b.dataset;
       if (x.edAbre) { S.ab[k] = !S.ab[k]; guarda(); if (S.ab[k]) carregar(k); foca(k, '.ed-h'); }
       else if (x.edIns) { S.ins = x.edIns; S.mais = false; foca(k, `[data-ed-ins="${S.ins}"]`); }
       else if (x.edEtf) { S.etf = x.edEtf; foca(k, `[data-ed-etf="${S.etf}"]`); }
       else if (x.edCaro) { S.caro = x.edCaro; foca(k, `[data-ed-caro="${S.caro}"]`); }
       else if (x.edFun) { S.fun = x.edFun; foca(k, `[data-ed-fun="${S.fun}"]`); }
+      else if (x.edMaissin != null) { S.maisSin = true; foca(k, '.ed-h'); }
+      else if (x.edVai) vai(x.edVai, x.edBloco);
       else if (x.edMaisred != null) { S.maisRed = true; foca(k, '.ed-h'); }
       else if (x.edDenovo) { EM[k] = 0; ERRO[k] = ''; carregar(k); foca(k, '.ed-h'); }
       else { S.mais = true; foca(k, '.ed-ck input'); }

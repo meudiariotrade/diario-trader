@@ -1,0 +1,45 @@
+'use strict';
+// v1727 — "EUA hoje": o que mudou nos dados dos EUA, em poucas linhas, e a lista "Compras para estudar" (diretor, grandes fundos e tendência: dois ou mais juntos).
+// Lê os arquivos já coletados e, no TradingView, preço e média de 200 dias das ações candidatas e as moedas. Usado na Rotina, no Pulso e no Telegram.
+// O peso de cada sinal vem de sinais-eua-teste.json; sinal que não passou no teste aparece como contexto.
+const fs = require('node:fs'), path = require('node:path'); const L = require('./fichas-lib.cjs'), FX = require('../src/operations/forex-lote-v1725.js');
+const P = (f) => path.resolve('dados-publicos', f), le = (f) => { try { return JSON.parse(fs.readFileSync(P(f), 'utf8')); } catch { return null; } }, SAIDA = P('eua-hoje.json');
+const N = (v, c = 0) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }).replace('-', '−'), dia = (d) => String(d).slice(8, 10) + '/' + String(d).slice(5, 7), usd = (v) => 'US$ ' + (v >= 1e9 ? N(v / 1e9, 1) + ' bi' : v >= 1e6 ? N(v / 1e6, 1) + ' mi' : N(v / 1e3) + ' mil');
+const MESES = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' '), menos = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+const MOEDA = { USD: 'o dólar', EUR: 'o euro', GBP: 'a libra', JPY: 'o iene', CHF: 'o franco suíço', CAD: 'o dólar canadense', AUD: 'o dólar australiano', NZD: 'o dólar neozelandês' }, CARGO = { ceo: 'presidente', cfo: 'diretor financeiro', dir: 'diretor', con: 'conselheiro' };
+const curto = (n) => String(n || '').replace(/,? (Inc|Corp|Corporation|Company|Holdings|Ltd|Limited|plc|Class [A-C]|N\.V|S\.A|Co|Sponsored ADR|Common Stock)\b\.?/gi, '').replace(/[ ,]+$/, '').slice(0, 32);
+/** Compras de diretores e conselheiros por ação, nos últimos 30 dias pela data de entrega. Mesma regra do teste. */
+function comprasDe(ins, hoje, minimo = 1e5) { const de = menos(hoje, 30), m = new Map(); for (const x of ins?.linhas || []) { if (x.c !== 'P' || !CARGO[x.r] || !(x.e > de)) continue; const o = m.get(x.tk) || { usd: 0, quem: new Set(), e: '' }; o.usd += x.usd; o.quem.add(x.nome); if (x.e > o.e) o.e = x.e; m.set(x.tk, o); } return new Map([...m].filter(([, o]) => o.usd >= minimo)); }
+const comprasFundos = (fun) => new Map((fun?.juntos || []).filter((x) => x.comprou.length >= 2 && x.comprou.length > x.vendeu.length).map((x) => [x.t, x]));
+/** Junta os sinais. merc: { TICKER: {px, mm200, cap, nome, w} }. Entram as ações com dois ou mais. */
+function sinaisJuntos({ ins, fun, merc, hoje, passou = {} }) {
+  const D = comprasDe(ins, hoje), F = comprasFundos(fun), l = [];
+  for (const t of new Set([...D.keys(), ...F.keys()])) { const m = merc[t]; if (!m || !(m.px >= 5) || !(m.cap >= 1e9)) continue; const d = D.get(t), f = F.get(t), alta = m.mm200 > 0 && m.px > m.mm200; if (!!d + !!f + alta < 2) continue; l.push(L.limpa({ t, nome: curto(m.nome), px: L.r2(m.px), w: L.r2(m.w), mm: m.mm200 > 0 ? L.r0((m.px / m.mm200 - 1) * 100) : undefined, dir: d ? [L.r0(d.usd), d.quem.size, d.e] : undefined, fun: f ? [f.comprou.length, f.vendeu.length, f.tem.length] : undefined, alta: alta ? 1 : undefined, n: !!d + !!f + alta })); }
+  const forte = (x) => (x.dir && passou.diretor ? 1 : 0) + (x.fun && passou.fundos ? 1 : 0) + (x.alta && passou.tendencia ? 1 : 0);
+  return l.sort((a, b) => b.n - a.n || forte(b) - forte(a) || (b.dir?.[1] || 0) - (a.dir?.[1] || 0) || (b.dir?.[0] || 0) - (a.dir?.[0] || 0) || (b.fun?.[0] || 0) - (a.fun?.[0] || 0) || a.t.localeCompare(b.t));
+}
+/** As linhas do dia. b = onde abre no app (aba do Mercado e bloco). Só entra o que mudou desde a última vez ou acabou de sair. */
+function linhas({ forca, prev, ins, fun, red, moedas, hoje }) {
+  const o = []; const f = forca?.dias?.at(-1), a = forca?.dias?.at(-2);
+  if (f && f[0] >= menos(hoje, 5)) { const p = Math.round((f[4] / f[1]) * 100), q = a ? Math.round((a[4] / a[1]) * 100) : p; o.push({ k: 'forca', b: 'lab', t: `Bolsa em ${dia(f[0])}: das ${N(f[1])} ações do S&P 500, ${N(f[2])} subiram e ${N(f[3])} caíram. ${p}% estão acima da média de 50 dias${p === q ? '' : `, ${p > q ? 'mais' : 'menos'} que os ${q}% da véspera`}.` }); }
+  const c = prev?.cpi?.aberto?.[0]; if (c?.cam?.length) { const u = c.cam.at(-1)[1], v = c.cam.at(-2)?.[1], mudou = v != null && Math.abs(u - v) >= 0.02, seg = new Date(hoje + 'T12:00:00Z').getUTCDay() === 1; if (mudou || seg) o.push({ k: 'prev', b: 'lab', t: `Inflação dos EUA: a prévia de ${MESES[+c.mes.slice(5) - 1]} está em ${N(u, 2)}% no mês${mudou ? ` (era ${N(v, 2)}%)` : ''} e ${N(c.a12, 2)}% em 12 meses.` }); }
+  const ult = (ins?.linhas || []).reduce((m, x) => (x.e > m ? x.e : m), ''), nov = (ins?.linhas || []).filter((x) => x.c === 'P' && CARGO[x.r] && x.e === ult && x.usd >= 1e5); if (nov.length && ult >= menos(hoje, 4)) { const s = new Map(); for (const x of nov) { const y = s.get(x.tk) || { usd: 0, r: x.r, top: 0 }; y.usd += x.usd; if (x.usd > y.top) { y.top = x.usd; y.r = x.r; } s.set(x.tk, y); } const [t, y] = [...s].sort((p, q) => q[1].usd - p[1].usd)[0]; o.push({ k: 'ins', b: 'fl', t: `Diretores compraram ações da própria empresa em ${N(s.size)} ${s.size > 1 ? 'companhias' : 'companhia'} nos avisos de ${dia(ult)}. A maior: ${t}${ins.nomes?.[t] ? ' (' + curto(ins.nomes[t][0]) + ')' : ''}, ${usd(y.usd)}, ${CARGO[y.r]}.` }); }
+  const ent = Object.values(fun?.fundos || {}).filter((x) => x.entregue >= menos(hoje, 3)); if (ent.length) o.push({ k: 'fun', b: 'fl', t: `Carteira nova de ${ent.map((x) => x.nome).slice(0, 3).join(', ')}${ent.length > 3 ? ` e mais ${ent.length - 3}` : ''}, com a posição de ${dia(fun.tri)}.` });
+  if (moedas?.length === 8 && moedas[0].v - moedas[7].v >= 0.3) o.push({ k: 'fx', b: 'fx', t: `Moedas: ${MOEDA[moedas[0].m]} é a mais forte e ${MOEDA[moedas[7].m]} a mais fraca do dia. Diferença de ${N(moedas[0].v - moedas[7].v, 2)}%.` });
+  const r = (red?.l || []).filter((x) => !x.fundo && x.a && x.m >= 20 && x.m >= x.a * 2).sort((p, q) => q.m / q.a - p.m / p.a)[0]; if (r) o.push({ k: 'red', b: 'fl', t: `Assunto do Reddit: ${r.t} foi de ${N(r.a)} para ${N(r.m)} citações${Number.isFinite(r.w) ? `, com o preço em ${r.w > 0 ? '+' : ''}${N(r.w, 1)}% na semana` : ''}. É conversa, não análise.` });
+  return o.slice(0, 5);
+}
+const TV = async (m, corpo) => (await L.json(`https://scanner.tradingview.com/${m}/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 40_000, body: JSON.stringify(corpo) })).data || [];
+async function main() {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()), ins = le('insiders-eua.json'), fun = le('fundos-13f.json'), forca = le('sp500-largura.json'), radar = le('radar-eua.json'), teste = le('sinais-eua-teste.json'); if (!ins || !fun || !forca) throw Error('faltam dados de base');
+  const cand = [...new Set([...comprasDe(ins, hoje).keys(), ...comprasFundos(fun).keys()])], merc = {};
+  for (const { d } of await TV('america', { filter: [{ left: 'name', operation: 'in_range', right: cand }, { left: 'exchange', operation: 'in_range', right: ['NYSE', 'NASDAQ', 'AMEX'] }], columns: ['name', 'description', 'close', 'SMA200', 'market_cap_basic', 'Perf.W'], range: [0, 1000] })) merc[d[0]] = { nome: d[1], px: d[2], mm200: d[3], cap: d[4], w: d[5] };
+  if (Object.keys(merc).length < cand.length * 0.5) throw Error('preços incompletos: ' + Object.keys(merc).length + ' de ' + cand.length);
+  let moedas = null; try { const v = {}; for (const { s, d } of await TV('forex', { symbols: { tickers: ['EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDJPY', 'USDCHF', 'USDCAD'].map((x) => 'FX:' + x) }, columns: ['change'] })) v[s.slice(3)] = d[0]; moedas = FX.forca((p) => v[p]); } catch (e) { console.log('moedas:', e.message); }
+  const passou = Object.fromEntries(Object.entries(teste?.sinais || {}).map(([k, x]) => [k, !!x?.passa])), sinais = sinaisJuntos({ ins, fun, merc, hoje, passou }), out = { versao: 1727, gerado_em: new Date().toISOString(), dia: hoje, linhas: linhas({ forca, prev: radar?.prev, ins, fun, red: radar?.red, moedas, hoje }), sinais: sinais.slice(0, 60), total: sinais.length, tri: fun.tri, teste: teste && { de: teste.de, ate: teste.ate, acoes: teste.acoes, sinais: teste.sinais } };
+  const { textoSemana, textoDia } = await import('../cloudflare/diario-noticias/telegram-eua-v1727.mjs'); out.semana = textoSemana(out, { forca, ins, etf: le('etf-eua.json') }, hoje); console.log(textoDia(out) + '\n-----\n' + out.semana);
+  console.log(JSON.stringify(out.linhas, null, 1)); console.log('sinais', sinais.length, 'com três:', sinais.filter((x) => x.n === 3).length); for (const x of sinais.slice(0, 15)) console.log(JSON.stringify(x)); if (!out.linhas.length) throw Error('nenhuma linha');
+  fs.writeFileSync(SAIDA, JSON.stringify(out) + '\n'); console.log('Gravado', fs.statSync(SAIDA).size, 'bytes');
+}
+module.exports = { comprasDe, comprasFundos, sinaisJuntos, linhas };
+if (require.main === module) main().catch((e) => { console.error('Falha no EUA hoje:', e); process.exitCode = 1; });
