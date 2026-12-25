@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-25T02:29:55.579Z",
+  "atualizado_em": "2026-12-25T17:23:54.418Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -57,7 +57,7 @@
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "duro com a inflação",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2026-12-25T02:29:55.576Z"
+        "travadoEm": "2026-12-25T17:23:54.414Z"
       }
     },
     {
@@ -72,7 +72,7 @@
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2026-12-25T02:29:55.576Z"
+        "travadoEm": "2026-12-25T17:23:54.414Z"
       }
     }
   ],
@@ -84,7 +84,7 @@
     },
     "FOMC": {
       "taxa": "4.00%–4.25%",
-      "data": "2026-12-24",
+      "data": "2026-12-25",
       "fonte": "FRED DFEDTARL/DFEDTARU"
     }
   },
@@ -132,16 +132,6 @@
       "acertou": false
     },
     {
-      "banco": "COPOM",
-      "data": "2026-12-09",
-      "antes": 13.75,
-      "esperado": 13.75,
-      "veio": 13.75,
-      "previsto": "manter",
-      "decisao": "manter",
-      "acertou": true
-    },
-    {
       "banco": "FOMC",
       "data": "2026-12-09",
       "antes": 4,
@@ -159,16 +149,6 @@
       "veio": 4,
       "previsto": "alta de 25 pb",
       "decisao": "alta de 25 pb",
-      "acertou": true
-    },
-    {
-      "banco": "COPOM",
-      "data": "2026-11-04",
-      "antes": 13.75,
-      "esperado": 13.75,
-      "veio": 13.75,
-      "previsto": "manter",
-      "decisao": "manter",
       "acertou": true
     },
     {
@@ -309,16 +289,6 @@
       "veio": 3.75,
       "previsto": "manter",
       "decisao": "manter",
-      "acertou": true
-    },
-    {
-      "banco": "COPOM",
-      "data": "2026-04-29",
-      "antes": 14.75,
-      "esperado": 14.5,
-      "veio": 14.5,
-      "previsto": "corte de 25 pb",
-      "decisao": "corte de 25 pb",
       "acertou": true
     },
     {
@@ -740,7 +710,7 @@
     },
     "COPOM": {
       "v": 13.75,
-      "em": "2026-12-09"
+      "em": "2026-09-16"
     }
   }
 }
