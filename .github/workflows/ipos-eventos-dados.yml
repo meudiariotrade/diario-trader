@@ -7,6 +7,9 @@ on:
       - scripts/atualizar-ipos-eventos.mjs
   schedule:
     - cron: '43 9 * * *'
+    # v1724: segunda e terceira rodadas, só para o que falhou na primeira (a Nasdaq nem sempre responde).
+    - cron: '17 14 * * *'
+    - cron: '37 20 * * *'
   workflow_dispatch:
 
 permissions:

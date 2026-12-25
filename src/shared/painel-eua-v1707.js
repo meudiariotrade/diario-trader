@@ -23,6 +23,7 @@
       g('Índice de atividade do Fed de Chicago', [['Média de 3 meses', 'CFNAIMA3', 'n']], 'pts', 'Fed de Chicago · FRED', { ref: -0.7, refT: 'Alerta −0,7', c: 2 }),
       g('Pedidos de seguro-desemprego', [['Média do mês', 'ICSA', 'n', 1e3]], 'mil', 'Dep. do Trabalho · FRED', { c: 0, corte: [0, 1000], n: 'A escala para em 1 milhão; na pandemia passou de 4 milhões.' }),
       g('Crédito das empresas Baa menos 10 anos', [['Baa − 10a', 'BAA10Y', 'n']], 'p.p.', "Moody's · FRED", { c: 2, n: 'Quanto a empresa paga acima do Tesouro. O índice de alto risco (ICE) só é liberado para os últimos 3 anos, por isso não entra.' }),
+      g('Vendas de caminhões pesados', [['Média de 3 meses', 'HTRUCKSSAAR', 'mm3', 1e-3]], 'mil por ano', 'BEA · FRED', { c: 0, n: 'Desde 1970 a média ficou 20% abaixo do topo de 3 anos em 9 ocasiões: 6 com recessão por perto; 1971, 2016 e 2025, sem. Não marca o topo da bolsa: nas 5 quedas grandes do S&P desde 1985, o topo dos caminhões veio de 3 a 33 meses antes.' }),
       g('Desemprego', [['Desemprego', 'UNRATE', 'n']], P, 'BLS · FRED', { c: 1 })] },
     { id: 'atividade', n: 'Atividade', g: [
       g('PIB, trimestre anualizado', [['PIB real', 'A191RL1Q225SBEA', 'n']], P, 'BEA · FRED', { ref: 0, c: 1, corte: [-12, 12], n: 'A escala vai de −12% a +12%; 2020 passou disso nos dois sentidos.' }),

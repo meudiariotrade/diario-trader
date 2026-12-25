@@ -187,3 +187,5 @@ html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app 
 html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app .an-subs.an830-bar{margin:0 0 14px!important;padding:0!important;border-bottom:0!important}
 html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app .an-subs .an830-seg>button{padding:0 14px!important;font-size:13px!important}
 @media (min-width:1100px){html:root:root body.dt393-active #dt393-global-head .dt393-topbar .dt393-topactions{min-width:303px!important;justify-content:flex-end!important}}
+/* v1724: a barra de rolagem tem lugar reservado no PC; a busca do cabeçalho não anda quando a tela é curta. */
+@media (min-width:1100px){html.gf1674{overflow-y:scroll}}

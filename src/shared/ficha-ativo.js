@@ -463,10 +463,12 @@ async function montar(tk){
   sec('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico.</p></div>','tec')+
   sec('fund','Fundamentos','<p class="fa-mut">Carregando…</p>')+
   sec('agenda','Agenda e proventos','<p class="fa-mut">Carregando…</p>')+
+  (w.DiarioEuaPorDentro&&!ehBR(tk)&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(tk)&&!/^(BTC|ETH|SOL|XRP|BNB|DOGE|ADA)$/.test(tk)?sec('dentro','ETFs que têm e quem é de dentro','<p class="fa-mut">Carregando…</p>'):'')+
   sec('news','Notícias ligadas',nt.length?'<ul class="fa-news">'+nt.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'<p class="fa-mut">Nenhuma notícia recente ligada a este ativo.</p>')+
   sec('vig','Vigia de preço',vigHtml(tk))+
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
  pintaReacoes(tk,body,sig).catch(()=>{});
+ {const c=body.querySelector('[data-fa-sec="dentro"] .fa-in');if(c)w.DiarioEuaPorDentro?.pintarFicha?.(tk,c,sig)?.catch?.(()=>{})}
  if(ehBR(tk)&&!emb)w.DiarioCaixaReal?.pintarFicha?.(tk,body,sig)?.catch?.(()=>{});
  if(!w.DiarioConsensoBtc&&!w.DIARIO_DEMO)Promise.resolve(w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)).then(()=>{const ev=body.querySelector('[data-fa-sec="ev"] .fa-in');if(!sig.aborted&&aberto===tk&&ev&&w.DiarioConsensoBtc)ev.innerHTML=eventosHtml(tk)}).catch(()=>{});
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
@@ -521,7 +523,7 @@ async function pintaComp(tk,f){
  if(aberto!==tk)return;box.innerHTML=compHtml({tk,q:preco(tk),f},lista);
 }
 /* Seção da ficha → sub-aba do detalhe do Rankings. */
-const ABA={central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa',info:'visao',justo:'visao',conf:'tec'};
+const ABA={central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',dentro:'fund',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa',info:'visao',justo:'visao',conf:'tec'};
 /* v1500: ficha única. Ações, FIIs e ações dos EUA abrem em Research › Rankings › ativo, com cada área numa sub-aba.
  * v1501: futuros (WIN, WDO, USTEC, ouro…), índices, moedas e cripto também (sub-abas sem fundamentos).
  * A folha (#fa-sheet) fica só de reserva: sem o Rankings carregado, ou com o.folha. */

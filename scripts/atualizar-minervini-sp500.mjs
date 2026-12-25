@@ -99,6 +99,35 @@ export function planoSepa(c,rs){
  return {entrada:r2(entrada),stop:r2(stop),alvo:r2(alvo),rr:r2((alvo-entrada)/(entrada-stop)),gatilho:r2(s.gatilho),stopBase:r2(s.stop),
   rompeu,vcp:/^VCP/.test(String(s.setup||'')),estado:s.estado};
 }
+// v1724: força do S&P por dentro. Para cada pregão dos últimos 12 meses: quantas subiram e caíram, quantas estão acima
+// das médias de 50 e 200 dias e quantas tocaram a máxima ou a mínima de 52 semanas. Usa os membros de hoje do índice.
+export function largura(lista,n=252){
+ const dias=new Map();
+ for(const a of lista){
+  const c=a.candles;if(!c||c.length<252)continue;
+  let s50=0,s200=0;
+  for(let i=0;i<c.length;i++){
+   s50+=c[i].c-(i>=50?c[i-50].c:0);s200+=c[i].c-(i>=200?c[i-200].c:0);
+   if(i<251)continue;
+   const d=new Date(c[i].t).toISOString().slice(0,10),o=dias.get(d)||[0,0,0,0,0,0,0];dias.set(d,o);
+   let mx=0,mn=Infinity;for(let k=i-251;k<i;k++){if(c[k].h>mx)mx=c[k].h;if(c[k].l<mn)mn=c[k].l}
+   o[0]++;if(c[i].c>c[i-1].c)o[1]++;else if(c[i].c<c[i-1].c)o[2]++;
+   if(c[i].c>s50/50)o[3]++;if(c[i].c>s200/200)o[4]++;if(c[i].h>=mx)o[5]++;if(c[i].l<=mn)o[6]++;
+  }
+ }
+ const maior=Math.max(0,...[...dias.values()].map(x=>x[0]));
+ return [...dias].filter(([,o])=>o[0]>=maior*.95).sort((a,b)=>a[0].localeCompare(b[0])).slice(-n).map(([d,o])=>[d,...o]);
+}
+// Arquivo pequeno para a tela (Mercado › Pulso): não precisa baixar as 500 ações.
+export function resumoLargura(out,dias){
+ const v=out.ativos.filter(a=>a.score!==null),set=new Map();
+ for(const a of v){const o=set.get(a.setor)||[a.setor,0,0,0,0];set.set(a.setor,o);o[1]++;if(a.var>0)o[2]++;if(a.preco>a.mm50)o[3]++;if(a.preco>a.mm200)o[4]++}
+ const curto=a=>[a.t,a.nome,a.var],ord=[...v].filter(a=>Number.isFinite(a.var)).sort((a,b)=>b.var-a.var);
+ return {versao:1724,geradoEm:out.geradoEm,fechamento:out.fechamento,fonte:out.fonte,
+  campos:['dia','ações','subiram','caíram','acima da média de 50','acima da média de 200','máxima de 52 semanas','mínima de 52 semanas'],dias,
+  setores:[...set.values()].sort((a,b)=>b[3]/b[1]-a[3]/a[1]),altas:ord.slice(0,8).map(curto),baixas:ord.slice(-8).reverse().map(curto),
+  perto:v.filter(a=>a.abaixoMax<=1).sort((a,b)=>a.abaixoMax-b.abaixoMax).slice(0,20).map(curto)};
+}
 export function avaliar(lista,agora=new Date()){
  const brutos=lista.map(a=>({...a,rsBruto:a.candles?.length>=253?forcaBruta(a.candles.map(x=>x.c)):null}));
  const base=brutos.map(a=>a.rsBruto).filter(Number.isFinite);
@@ -222,6 +251,7 @@ async function main(){
  if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});
  fs.writeFileSync(OUT,JSON.stringify(out)+'\n');
+ fs.writeFileSync(path.join(path.dirname(OUT),'sp500-largura.json'),JSON.stringify(resumoLargura(out,largura(lista)))+'\n');
  console.log('Gravado '+path.relative(process.cwd(),OUT));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message||e);process.exit(1)});

@@ -18,7 +18,7 @@ test('a ficha desenha num host: folha ou detalhe do Rankings, sem seletor preso 
 
 test('cada seção diz a sub-aba dela e o detalhe não repete o caixa real que já tem aba própria',()=>{
  /* v1501: + info, justo e conf (seções do futuro) */
- assert.match(F,/const ABA=\{central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa',info:'visao',justo:'visao',conf:'tec'\};/);
+ assert.match(F,/const ABA=\{central:'visao',memhist:'ev',pos:'ops',ops:'ops',ev:'ev',tec:'tec',fund:'fund',agenda:'div',dentro:'fund',news:'ev',vig:'tec',comp:'raiox',caixareal:'caixa',info:'visao',justo:'visao',conf:'tec'\};/);
  assert.match(F,/data-fa-aba="'\+\(aba\|\|ABA\[id\]\|\|''\)\+'"/);
  assert.match(F,/sec\('pos','Posição pelo risco','<div data-fa-posin><p class="fa-mut">Aguardando os níveis do técnico\.<\/p><\/div>','tec'\)/);
  assert.match(F,/w\.DiarioCaixaReal&&ehBR\(tk\)&&!emb\?sec\('caixareal'/);
