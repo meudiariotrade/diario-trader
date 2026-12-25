@@ -90,5 +90,5 @@
   d.addEventListener('change', (e) => { if (e.target.id !== 'fxc-pa') return; Q.par = e.target.value; Q.ent = Q.stop = ''; for (const i of ['fxc-en', 'fxc-st']) d.getElementById(i).value = ''; guarda(); vivo(); });
   d.addEventListener('keydown', (e) => { const t = e.target.closest?.('.nv30-abas [role=tab]'); if (!t || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); const f = [...t.parentNode.children], n = f[(f.indexOf(t) + (e.key === 'ArrowRight' ? 1 : f.length - 1)) % f.length], id = n.id; n.click(); d.getElementById(id)?.focus(); });
   for (const def of fns) if (w.DiarioTerminalProExt?.register) w.DiarioTerminalProExt.register(def); else (w.__dtProExtFila = w.__dtProExtFila || []).push(def);
-  w.DiarioTerminalNovidades = Object.freeze({ TELAS, fns, _q: Q });
+  w.DiarioTerminalNovidades = Object.freeze({ TELAS, fns, casca, _q: Q });
 })(window);

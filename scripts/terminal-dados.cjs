@@ -39,7 +39,7 @@ async function main() {
   }
   const q = Object.keys(out.contratos).length; console.log('COT', q, 'contratos; fora:', JSON.stringify(out.fora)); for (const [k, c] of Object.entries(out.contratos)) console.log(k, c.oficial, JSON.stringify(c.s.at(-1)));
   if (q >= 20) fs.writeFileSync(path.join(PUB, 'cot-cftc.json'), JSON.stringify(out)); else throw new Error('CFTC: poucos contratos');
-  const ids = PRAZOS.map((p) => p[0]), csv = await pega('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + ids.join(',') + '&cosd=' + iso(new Date(agora - 400 * 864e5)), 'text'), dias = curva(csv, ids);
+  const ids = PRAZOS.map((p) => p[0]), csv = await pega('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + ids.join(',') + '&cosd=' + iso(new Date(agora - 400 * 864e5)), 'text'), dias = curva(csv, ids).slice(-290); // o FRED devolve desde 1981 quando são várias séries
   if (dias.length < 200 || agora - Date.parse(dias.at(-1)[0]) > 10 * 864e5) throw new Error('Curva dos EUA velha ou curta: ' + dias.length);
   fs.writeFileSync(path.join(PUB, 'curva-eua.json'), JSON.stringify({ versao: 1730, gerado_em: agora.toISOString(), fonte: 'Tesouro dos EUA, pelo FRED', prazos: PRAZOS.map((p) => [p[1], p[2]]), dias })); console.log('Curva', dias.length, JSON.stringify(dias.at(-1)));
 }

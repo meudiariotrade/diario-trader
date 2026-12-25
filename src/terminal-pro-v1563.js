@@ -197,6 +197,11 @@
   };
 
   /* ---------- Estado Global ---------- */
+  // v1730: painel do MONTAR (terminal.html?pane=1 dentro do Terminal). Lê a rede e as cotações pelo Terminal de fora:
+  // seis painéis abertos pedem à nuvem o mesmo que um só.
+  const PANE = (() => { try { return new URLSearchParams(root.location.search).get('pane') === '1' && root.parent !== root && root.parent.DiarioTerminalProApp ? root.parent : null; } catch { return null; } })();
+  if (PANE) root.fetch = (u, o) => PANE.fetch(typeof u === 'string' ? u : u?.url || String(u), o);
+
   const state = {
     fn: 'GIP',
     tk: 'IBOV',
@@ -745,6 +750,8 @@
       for (const r of msg.opcoes) if (r && r.ativo && Array.isArray(r.series)) m[String(r.ativo).toUpperCase()] = r;
       state.cache.opcPonte = m;
     }
+    if (msg.carteira && typeof msg.carteira === 'object') state.cache.carteira = msg.carteira; // v1730: PORT e ALRT
+    if (Array.isArray(msg.alertas)) { state.cache.alertas = msg.alertas; try { doc.dispatchEvent(new CustomEvent('dt1730:conta')); } catch {} }
     if (msg.profitSaved && typeof msg.profitSaved === 'object') {
       state.cache.liveProfitSaved = Object.assign({}, state.cache.liveProfitSaved || {}, msg.profitSaved);
     }
@@ -907,8 +914,16 @@
   let livePollInFlight = false;
   let cotacoesInFlight = null;
 
+  /* v1730: no painel, preço ao vivo, conta e velas são os do Terminal de fora. */
+  if (PANE) for (const k of ['cotacoes', 'cotacoesUpdatedAt', 'liveCripto', 'liveProfit', 'liveProfitSaved', 'liveSources', 'account', 'candles', 'opcPonte', 'profitEm', 'carteira', 'alertas']) {
+    Object.defineProperty(state.cache, k, { configurable: true, enumerable: true, get: () => PANE.DiarioTerminalProApp.state.cache[k], set: (v) => { PANE.DiarioTerminalProApp.state.cache[k] = v; } });
+  }
+  const usaTk = (fn = state.fn) => fn === 'GIP' || fn === 'FICHA' || fn === 'OMON' || !!EXT_FNS.get(fn)?.tk;
+  /** Toque num ativo dentro de uma lista do painel: vai para o grupo da mesma cor. Verdadeiro se alguém recebeu. */
+  const mandaGrupo = (tk) => { try { return !!(PANE && tk && !usaTk() && root.frameElement?.__envia?.(normTicker(tk))); } catch { return false; } };
+
   function startBinanceStream() {
-    if (typeof WebSocket === 'undefined' || binanceWs) return;
+    if (PANE || typeof WebSocket === 'undefined' || binanceWs) return;
     if (binanceReconnectTimer) { clearTimeout(binanceReconnectTimer); binanceReconnectTimer = null; }
     try {
       const streams = CRIPTO_LIST.map((c) => c.sym.toLowerCase() + '@ticker').join('/');
@@ -970,6 +985,7 @@
     if (livePollInFlight) return;
     livePollInFlight = true;
     try {
+      if (PANE) { espelharProfitCQ(); scheduleLiveRefresh(); const x = EXT_FNS.get(state.fn); if (x?.live) await x.live(extApi); return; }
       const deveProfit = b3AbertaTerm1681() || Date.now() - lastProfitClosedPoll >= 900000;
       if (deveProfit && !b3AbertaTerm1681()) lastProfitClosedPoll = Date.now();
       const [cot, edgeOk, localOk] = await Promise.all([
@@ -4689,9 +4705,14 @@
     state.cache.renderSeq = (state.cache.renderSeq || 0) + 1;
     // v1644: funções novas de módulos externos (terminal-funcoes-v1644.js) desenham a tela inteira.
     const extDef = EXT_FNS.get(state.fn);
+    if (extDef?.montar && ws.__montado === state.fn && ws.firstElementChild) return; // v1730: tela que se redesenha sozinha (painéis não recarregam)
+    ws.__montado = extDef?.montar ? state.fn : null;
     if (extDef) {
       doc.querySelectorAll('#bbg-fn-bar .bk').forEach((b) => { b.classList.toggle('active', b.dataset.fn === state.fn); });
+      const fc = doc.activeElement, dig = fc?.id && ws.contains(fc) && fc.tagName === 'INPUT' ? [fc.id, fc.value] : null; // v1730: dado que chega não apaga o que está sendo digitado
       try { ws.innerHTML = extDef.render(extApi); } catch (err) { ws.innerHTML = `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">${E(state.fn)}</div></div><div class="pane-body"><div class="empty-msg" style="padding:14px">Não consegui montar esta tela: ${E(err?.message || 'erro')}</div></div></section>`; }
+      const nv = dig && doc.getElementById(dig[0]); if (nv) { nv.value = dig[1]; nv.focus({ preventScroll: true }); }
+      if (extDef.montar) try { extDef.montar(extApi, ws); } catch {}
       return;
     }
 
@@ -5954,14 +5975,16 @@
     ensureFiscal, ensureJuros, ensureAgenda, ensureCotacoes, ensureFred,
     usQuote, fundUnico, macroUnico, fedPoliticaAtual, // v1652: mesmas regras de preço, fundamentos e macro nas funções externas
     CF_V1, renderWorkspace: () => renderWorkspace(), setStatus,
-    abrir: (fn, tk) => { if (tk) state.tk = normTicker(tk); const f = FN_ALIASES[String(fn || '').toUpperCase()] || String(fn || '').toUpperCase(); if (FN_SET.has(f)) state.fn = f; syncUrl(); loadCurrentView(); },
+    ensureNoticias, renderNewsHtml, ensureConsensoBtc, ensureFundUs, ensureMacroGlobal, usaTk, noPainel: !!PANE, // v1730
+    comandos: () => SUGGESTIONS.filter(([k]) => FN_SET.has(FN_ALIASES[k] || k)), executar: (c) => execCommand(c),
+    abrir: (fn, tk) => { if (tk && mandaGrupo(tk)) return; if (tk) state.tk = normTicker(tk); const f = FN_ALIASES[String(fn || '').toUpperCase()] || String(fn || '').toUpperCase(); if (FN_SET.has(f)) state.fn = f; syncUrl(); loadCurrentView(); },
     recarregar: (force = false) => loadCurrentView(force),
     funcoes: () => [...EXT_FNS.values()]
   };
   function registerExtFn(def) {
-    if (!def || !/^[A-Z0-9]{2,8}$/.test(String(def.fn || '')) || typeof def.render !== 'function') return false;
+    if (!def || !/^[A-Z0-9]{1,8}$/.test(String(def.fn || '')) || typeof def.render !== 'function') return false;
     EXT_FNS.set(def.fn, def);
-    FN_SET.add(def.fn);
+    FN_SET.add(def.fn); delete FN_ALIASES[def.fn]; // v1730: comando próprio vale mais que apelido antigo (GC, WIRP)
     for (const a of def.aliases || []) if (/^[A-Z0-9]{2,12}$/.test(a) && !FN_SET.has(a) && !FN_ALIASES[a]) FN_ALIASES[a] = def.fn;
     if (def.titulo && !SUGGESTIONS.some(([k]) => k === def.fn)) SUGGESTIONS.push([def.fn, def.titulo]);
     return true;
@@ -6023,6 +6046,7 @@
       if (state.fn === 'GIP' || state.fn === 'FICHA' || state.fn === 'OMON' || EXT_FNS.get(state.fn)?.tk) p.set('tk', state.tk);
       if (state.fn === 'BIBLIOTECA') p.set('est', state.bibId);
       if (state.fn === 'HS') { p.set('a', state.hsA); p.set('b', state.hsB); p.set('op', state.hsOp); }
+      if (PANE) { root.frameElement?.__mudou?.(p.toString(), state.fn, state.tk); p.set('pane', '1'); p.set('embed', '1'); }
       history.replaceState(null, '', '?' + p.toString());
     } catch {}
   }
@@ -6100,6 +6124,7 @@
       return;
     }
     const openTk = t.closest('[data-open-tk]');
+    if (openTk && mandaGrupo(openTk.dataset.openTk)) return;
     if (openTk) {
       state.tk = normTicker(openTk.dataset.openTk);
       state.fn = 'GIP';
@@ -6206,6 +6231,7 @@
       return;
     }
     const fichaTk = t.closest('[data-ficha-tk]');
+    if (fichaTk && mandaGrupo(fichaTk.dataset.fichaTk)) return;
     if (fichaTk) {
       state.tk = normTicker(fichaTk.dataset.fichaTk);
       state.fn = 'FICHA';
@@ -6386,7 +6412,7 @@
   function showSug() {
     if (!cmdInput || !cmdSug) return;
     const q = cmdInput.value.trim().toUpperCase();
-    const hits = SUGGESTIONS.filter(([k, d]) => !q || k.includes(q) || d.toUpperCase().includes(q)).slice(0, 8);
+    const hits = SUGGESTIONS.filter(([k, d]) => !q || k.includes(q) || d.toUpperCase().includes(q)).sort((a, b) => (b[0] === q) - (a[0] === q) || b[0].startsWith(q) - a[0].startsWith(q)).slice(0, 10);
     if (!hits.length) { cmdSug.classList.remove('open'); return; }
     cmdSug.innerHTML = hits.map(([k, d]) => `<div class="bbg-sug-it" data-sug="${E(k)}"><b>${E(k)}</b><span>${E(d)}</span></div>`).join('');
     cmdSug.classList.add('open');
@@ -6465,7 +6491,7 @@
 
   // Canal de sincronização unificada com a conta e Profit do Diário principal
   let bridgeBc = null;
-  try {
+  if (!PANE) try {
     bridgeBc = new BroadcastChannel('diario-terminal-v1563');
     bridgeBc.onmessage = (ev) => {
       const msg = ev.data;
@@ -6504,7 +6530,7 @@
       });
     }
   } catch {}
-  try { if (root.parent && root.parent !== root) root.parent.postMessage({ type: 'dt1575:request-sync' }, root.location.origin); } catch {}
+  try { if (!PANE && root.parent && root.parent !== root) root.parent.postMessage({ type: 'dt1575:request-sync' }, root.location.origin); } catch {}
   try { if (bridgeBc) bridgeBc.postMessage({ type: 'dt1575:request-sync' }); } catch {}
 
   // v1644: registra as funções externas carregadas antes deste arquivo e aceita as que vierem depois.
@@ -6515,7 +6541,7 @@
   const qs = new URLSearchParams(root.location.search);
   const isEmbedded = qs.get('embed') === '1' || (() => { try { return root.self !== root.top; } catch { return true; } })();
   if (isEmbedded) {
-    doc.body?.classList?.add('bbg-embedded');
+    doc.body?.classList?.add('bbg-embedded'); if (PANE) doc.body?.classList?.add('bbg-pane');
     const backBtn = doc.getElementById('bbg-back-diario');
     if (backBtn) backBtn.style.display = 'none';
   }
@@ -6531,5 +6557,5 @@
     cmd: qs.get('cmd') || ''
   });
 
-  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1584', execCommand, applyParams, state });
+  root.DiarioTerminalProApp = Object.freeze({ VERSION: 'v1584', execCommand, applyParams, state, usaTk });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

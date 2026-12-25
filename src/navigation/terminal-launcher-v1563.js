@@ -385,8 +385,35 @@
       if (Array.isArray(rows) && rows.length) opcoes = rows.slice(0, 40).map((r) => ({ ativo: r.ativo, spot: r.spot, updated_at: r.updated_at, series: r.series }));
       else if (typeof root.opgCarrega === 'function' && conta) root.opgCarrega();
     } catch {}
-    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, opcoes, ts: Date.now() };
+    return { type: 'dt1575:account-sync', user, edgeAt, edgeExp, profit, profitSaved, opcoes, carteira: carteiraDoApp(), alertas: alertasDoApp(), ts: Date.now() };
   }
+  /* v1730: carteira e alertas para o PORT e o ALRT do Terminal. Só entre janelas do próprio app, neste aparelho. */
+  const estadoDoApp = () => { try { return typeof S !== 'undefined' && S ? S : root.S || null; } catch { return root.S || null; } };
+  let cartMemo = null;
+  function carteiraDoApp() {
+    if (cartMemo && Date.now() - cartMemo.em < 20000) return cartMemo;
+    try {
+      const c = root.pfCalc?.(); if (!c) return cartMemo;
+      cartMemo = { em: Date.now(), v: c.v, res: c.res, resPct: c.resPct, prov: c.prov, dia: c.dia, diaPct: c.diaPct, pos: (c.pos || []).map((p) => ({ tk: p.tk, nome: p.nome, q: p.q, pm: p.pm, pa: p.pa, d1: p.d1, v: p.v, pc: p.pc, peso: p.peso, setor: p.setor, mk: p.mk, cl: p.cl, moeda: p.moeda })) };
+    } catch {}
+    return cartMemo;
+  }
+  function alertasDoApp() { const e = estadoDoApp(); return e ? (e.ax?.alpx || []).map((a) => ({ id: a.id, s: a.s, c: a.c, op: a.op, v: a.v, dp: a.dp, fired: a.fired || null })) : null; }
+  function alertaDoTerminal(m) {
+    const e = estadoDoApp(); if (!e || typeof save !== 'function') return; const ax = e.ax ?? (e.ax = {}), l = ax.alpx ?? (ax.alpx = []);
+    if (m.acao === 'apaga') { if (!l.some((a) => a.id === m.id)) return; ax.alpx = l.filter((a) => a.id !== m.id); }
+    else if (m.acao === 'cria') {
+      const tk = String(m.tk || '').toUpperCase(), v = Number(m.v); if (!/^[A-Z0-9.!]{2,12}$/.test(tk) || !(v > 0) || !['>', '<'].includes(m.op) || l.filter((a) => !a.fired).length >= 20) return;
+      if (l.some((a) => !a.fired && a.c === tk && a.op === m.op && a.v === v)) return; // o mesmo pedido chega por mais de um canal
+      l.push({ id: 't' + Date.now().toString(36), s: simboloDoAlerta(tk), c: tk, op: m.op, v, dp: v < 10 ? 4 : 2, em: Date.now(), orig: 'terminal' });
+    } else return;
+    save(); try { turnoPushSync(true); } catch {} pushAccountSync();
+  }
+  /** Símbolo que o vigia de preços entende: ação da B3 ou o mesmo código das listas de Cotações. */
+  function simboloDoAlerta(tk) { if (/^[A-Z]{4}\d/.test(tk)) return 'BMFBOVESPA:' + tk; const c = cotacoesDoApp(); for (const l of Object.values(c?.d || {})) { const i = l?.itens?.find((x) => String(x.c || '').replace(/[^A-Z0-9]/gi, '').toUpperCase() === tk); if (i) return i.s; } return tk; }
+  const ROTAS_TERM = ['ops', 'dia', 'carteiras', 'analises', 'estudos', 'imposto', 'mercado', 'home', 'mais'];
+  function irPeloTerminal(r) { if (ROTAS_TERM.includes(r)) { root.DiarioRotas?.navigate?.(r); try { root.focus(); } catch {} } }
+  try { const r = new URLSearchParams(root.location.search).get('ir'); if (r) { root.addEventListener('load', () => setTimeout(() => irPeloTerminal(r), 600), { once: true }); root.history.replaceState(null, '', root.location.pathname + root.location.hash); } } catch {}
 
   function pushAccountSync() {
     const payload = buildAccountPayload();
@@ -406,6 +433,8 @@
     if (!data || typeof data !== 'object') return;
     if (data.type === 'dt1571:aurea') { handleAureaIntent(data); return; }
     if (data.type === 'dt1575:request-sync') { pushAccountSync(); }
+    if (data.type === 'dt1730:alerta') alertaDoTerminal(data);
+    if (data.type === 'dt1730:ir') irPeloTerminal(String(data.rota || ''));
   }
 
   doc.addEventListener('diario:profit-cotacoes', pushAccountSync);

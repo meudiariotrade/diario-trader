@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 29430d58a5b3e91e1529f725fefd7cc3071d06eddb29ef882027f92bf7bc438c */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 db67e39ea03489c5cf0d8638bb09a0853e14a49f4f000e722e1b9c82e3e21ea7 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -578,3 +578,6 @@ tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
   .pane-hd>.pane-title{flex:1 0 auto;max-width:100%;overflow:visible;white-space:normal}
   .bbg-tbl td .un-1681{display:block;font-size:10px;line-height:1.2;white-space:normal}
 }
+
+/* v1730: painel do MONTAR, sem cabeçalho próprio */
+body.bbg-pane .bbg-top{display:none}

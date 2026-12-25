@@ -577,3 +577,6 @@ tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
   .pane-hd>.pane-title{flex:1 0 auto;max-width:100%;overflow:visible;white-space:normal}
   .bbg-tbl td .un-1681{display:block;font-size:10px;line-height:1.2;white-space:normal}
 }
+
+/* v1730: painel do MONTAR, sem cabeçalho próprio */
+body.bbg-pane .bbg-top{display:none}
