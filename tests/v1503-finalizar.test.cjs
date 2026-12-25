@@ -16,8 +16,8 @@ test('worker de notícias: histórico de reação guarda emoção e peso e vai a
 
 test('worker de notícias: /v1/macro?modo=sazonal usa o motor com a Selic das decisões do Copom e cache próprio', () => {
   const s = ler('cloudflare/diario-noticias/producao-snapshot-v894.mjs');
-  assert.ok(s.includes(`c.modo==='balancos'||c.modo==='sazonal'?macroBalancosV1169(c):Ro(c)`));
-  assert.ok(s.includes('c.modo==="sazonal"?"1503":"1032"'));
+  assert.ok(s.includes(`c.modo==='balancos'||c.modo==='sazonal'||c.modo==='fluxo'?macroBalancosV1169(c):Ro(c)`));
+  assert.ok(s.includes('c.modo==="sazonal"?"1503":c.modo==="fluxo"?"1729":"1032"'));
   assert.ok(s.includes("macroResponder as macroBalancosV1169"));
   assert.match(ler('cloudflare/diario-noticias/macro-gerado.mjs'), /sazonal\s*:/);
 });
