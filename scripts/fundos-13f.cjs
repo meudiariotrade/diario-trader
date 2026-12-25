@@ -31,7 +31,7 @@ const RUIDO = /\b(INC|PUBLIC|HLDNGS?|PL|DEL|CORP|CORPORATION|LTD|LIMITED|PLC|CO|
 const ABREV = [[/\bINDS\b/g, 'INDUSTRIES'], [/\bFINL\b/g, 'FINANCIAL'], [/\bINTL\b/g, 'INTERNATIONAL'], [/\bPHARMACEUTICALS\b/g, 'PHARMACEUTICAL'], [/\bLABS\b/g, 'LABORATORIES']];
 const chave = (n) => ABREV.reduce((t, [a, b]) => t.replace(a, b), String(n || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ')).replace(RUIDO, ' ').replace(/\s+/g, '');
 /** Desdobramento entre os dois trimestres: preço cai e quantidade sobe na mesma proporção. Devolve por quanto multiplicar a quantidade antiga. */
-function desdobrou(a, b) { const p = a.v / a.q / (b.v / b.q), q = b.q / a.q; for (const k of [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50]) { if (Math.abs(p / k - 1) < 0.3 && Math.abs(q / k - 1) < 0.3) return k; if (Math.abs(p * k - 1) < 0.3 && Math.abs(q * k - 1) < 0.3) return 1 / k; } return 1; }
+function desdobrou(a, b) { const p = a.v / a.q / (b.v / b.q), q = b.q / a.q; let m = 1, e = 0.3; for (const n of [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50]) for (const k of [n, 1 / n]) { const x = Math.abs(p / k - 1), y = Math.abs(q / k - 1); if (x < 0.3 && y < e) { e = y; m = k; } } return m; }
 /** Compara dois trimestres. var = % de ações a mais ou a menos; ausente = igual; 'novo' = não tinha. */
 function comparar(ag, an) {
   const A = new Map(an.map((x) => [x.c, x])), tot = ag.reduce((s, x) => s + x.v, 0), l = [];
