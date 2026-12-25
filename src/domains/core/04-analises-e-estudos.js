@@ -2562,7 +2562,7 @@ const NP = Object.assign(
   ls.get("diario-np") || {},
 );
 ((NP.on = Object.assign(
-  { m: !0, n: !0, ev: !0, urg: !0, ab: !0, tr: !0, trv: !0 },
+  { m: !0, n: !0, ev: !0, urg: !0, ab: !0, tr: !0, trv: !0, pt: !0 },
   NP.on || {},
 )),
   Array.isArray(NP.mk) || (NP.mk = ["b3", "ny", "tk"]));
@@ -2951,7 +2951,7 @@ ${a("ev", "⏰ Notícias importantes")}${a("urg", "⚡ Notícias urgentes · Bre
   )}</select></label></div>
 <div class="sm mut" style="margin-top:6px">Países</div>
 <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${AL_CUR.map(([o, s]) => `<button class="btn${NP.cur.includes(o) ? "" : " s"}" data-alc="${o}">${esc(s)}</button>`).join("")}</div>
-${typeof alAbHtml == "function" ? alAbHtml(a) : ""}<div class="sm mut">Checklists: segunda a sexta, horário de Brasília. O calendário vem do Forex Factory e não inclui eventos do Brasil.</div>
+${typeof alAbHtml == "function" ? alAbHtml(a) : ""}<div class="sm mut" style="margin:8px 0">O Jornal, o Pulso do mercado, os dados econômicos e o resumo dos EUA chegam pelo Telegram.</div><div class="sm mut">Checklists: segunda a sexta, horário de Brasília. O calendário vem do Forex Factory e não inclui eventos do Brasil.</div>
 <h3 style="margin-top:14px">Próximos eventos</h3>${alEvList()}`;
 }
 function alPaint() {

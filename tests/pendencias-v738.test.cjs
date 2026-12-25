@@ -12,9 +12,10 @@ test('relatório semanal independe de Resend e exige chave interna',()=>{
  assert.ok(action>0&&provider>action);
  const flow=src.slice(action,provider);
  assert.match(flow,/if \(!job\)/);
- assert.match(flow,/salvaResumo\(/);
- assert.match(flow,/if\(KEY&&x\.data\.emailSemana!==false\)/);
- assert.match(flow,/limit=150/);
+ // v1728: usa o resumo que o app mandou (a cópia do diário no Supabase está parada)
+ assert.match(flow,/KEY\?await enviaResumoCurto\(/);
+ assert.match(flow,/limit=50/);
+ assert.match(src,/salvaResumo\(uid, dados/);
  assert.match(flow,/semMigrarOperacoes:true/);
  assert.match(src,/on_conflict=user_id,semana_fim/);
 });

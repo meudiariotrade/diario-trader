@@ -2061,34 +2061,12 @@ try {
       ls.set("diario-np", NP)));
 } catch {}
 {
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("br", "☀️ Briefing antes da abertura (9h30)")}<div class="sm mut" style="margin-bottom:8px">Às 9h30 dos dias úteis chega um resumo: S&P futuro, EWZ no pré-mercado ou overnight, petróleo, minério (SGX e Dalian), dólar, as notícias fortes do dia e os trades de olho que estão perto da entrada.</div>`
-    );
-  };
-}
-{
   const e = vStatus;
   vStatus = function () {
     return (
       e.apply(this, arguments) +
       `<div class="card" style="margin-top:10px"><h2 style="margin:0 0 6px">🧹 Funções que o app usa</h2><div class="sm">O app só chama estas ${FN_LISTA.length} funções do Supabase:</div><div style="display:flex;flex-wrap:wrap;gap:5px;margin:8px 0">${FN_LISTA.map(([t]) => `<code style="background:var(--bg2,rgba(127,127,127,0.12));padding:2px 7px;border-radius:8px;font-size:12px">${esc(t)}</code>`).join("")}</div><div class="sm mut">Qualquer outra função que aparecer em Edge Functions no Supabase (por exemplo <b>analise-ia</b> ou testes antigos) não é usada e pode ser apagada: abra a função → Settings (ou os três pontinhos) → Delete. Apagar uma dessa lista desliga a parte do app correspondente.</div></div>`
     );
-  };
-}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return e
-      .apply(this, arguments)
-      .replace(
-        '<div class="sm mut" style="margin-bottom:8px">Às 9h30',
-        '<div class="sm" style="display:flex;align-items:center;gap:8px;margin:-2px 0 6px 26px">Horário: <input type="time" data-brh value="' +
-          esc(NP.br || "09:30") +
-          '" style="width:auto;padding:4px 8px;margin:0"></div><div class="sm mut" style="margin-bottom:8px">No horário escolhido (padrão 9h30)',
-      );
   };
 }
 document.addEventListener("change", (e) => {
@@ -3154,15 +3132,6 @@ try {
     NP.on.giro === void 0 &&
     ((NP.on.giro = !0), ls.set("diario-np", NP));
 } catch {}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("giro", "📰 Giro do mercado (7h, 9h10, 10h, 12h, 15h e 17h20)")}<div class="sm mut" style="margin-bottom:8px">Um resumo pronto do pregão, com os números e os motivos do dia, para ler ou mandar no grupo.</div>`
-    );
-  };
-}
 var grCarrega;
 function grPinta() {
   const e = document.getElementById("grbox");
@@ -3694,6 +3663,13 @@ const DG = {
     rel: "Relatório de sexta",
     sem: "Revisão de domingo",
     ev: "Notícias",
+    ab: "Abertura",
+    trv: "Trava do dia",
+    tr: "Stop e alvo",
+    ol: "Trades de olho",
+    opc: "Opções",
+    alpx: "Preço",
+    ponte: "Ponte parada",
   };
 async function dgTesta() {
   if (DG.busy) return;
@@ -3762,8 +3738,8 @@ function dgCorpo() {
   return `${DG.fontes.map(e).join("")}
   <div style="display:grid;grid-template-columns:22px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd,#f4f3f1)"><span>${t.erro ? "❌" : a ? "✅" : "⚠️"}</span><span><b>IA do Google (Gemini)</b><div class="sm mut">${t.erro ? esc(t.erro) : `Teste: ${esc(t.teste || "—")} (${((t.ms || 0) / 1e3).toFixed(1).replace(".", ",")}s) · principal ${esc(t.principal || "—")} · Giro e resumos ${esc(t.giro || "—")} · reservas ${esc((t.reservas || []).join(", ") || "—")}`}</div></span></div>
   ${DG.uso ? `<div class="sm" style="margin-top:8px">🤖 Uso da IA hoje: <b>${DG.uso.ilimitado ? "Sem limite diário do aplicativo" : DG.uso.hoje + " de " + DG.uso.limite}</b> análises${DG.uso.dono ? "" : " (limite definido pelo dono do app)"}.</div>` : ""}
-  <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s).</div>`}
-  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["giro:07", "giro:0910", "giro:10", "giro:12", "giro:15", "giro:1720", "br", "bal", "m", "n", "coach", "rel", "sem", "jornal", "plantao"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
+  <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s). Mostra os últimos 3 dias; sem data, nenhum motivo para avisar.</div>`}
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
   <div class="sm mut" style="margin-top:6px">Testado às ${new Date(DG.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Se alguma fonte ficar com ❌ por mais de um dia, me mande um print.</div>`;
 }
 {

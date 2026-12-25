@@ -27,7 +27,7 @@ function janelaNoticiaRapidaV943(ms){
 export const JOBS_V932=Object.freeze([
  job('calendario-push-v724',x=>x.m===17&&every(x.h,2),'notificar',{acao:'atualizar_calendario'}),
  job('email-semana',x=>x.d===1&&x.h===0&&x.m===0,'email-semana',{acao:'rotina_semanal'}),
- job('insiders',x=>x.d===1&&x.h===13&&x.m===10,'insiders',{semAviso:true}),
+ job('insiders',x=>x.d===1&&x.h===13&&x.m===10,'insiders',{}),
  job('jornal-mesa',x=>days(x.d)&&x.m===30&&(x.h===10||x.h===21),'rotina-cron',{acao:'jornal_agendado'}),
  job('jornal-mesa-retentativa',x=>days(x.d)&&x.m===45&&(x.h===10||x.h===21),'rotina-cron',{acao:'jornal_agendado'}),
  job('jornal-mesa-retentativa-2',x=>days(x.d)&&x.m===0&&(x.h===11||x.h===22),'rotina-cron',{acao:'jornal_agendado'}),

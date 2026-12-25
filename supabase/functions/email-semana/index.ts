@@ -101,6 +101,19 @@ async function enviaUm(uid: string, dados: any, forca: boolean, ateX = '', xlsx 
   await db('push_log', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ chave, em: new Date().toISOString() }) }).catch(() => {});
   return 'enviado para ' + para.replace(/(.).+@/, '$1***@');
 }
+/** Domingo, quando o app não foi aberto: resultado, acerto, melhor e pior trade, sem anexo. Não repete o e-mail do app (que conta a semana até sábado). */
+async function enviaResumoCurto(uid: string, r: { titulo: string; corpo: string }, de: string, ate: string) {
+  const sab = new Date(ate + 'T12:00:00Z'); sab.setUTCDate(sab.getUTCDate() - 1);
+  const chaves = [ate, sab.toISOString().slice(0, 10)].map((x) => `email-semana:${uid}:${x}`);
+  const ja = await db(`push_log?select=chave&chave=in.(${chaves.map((c) => encodeURIComponent('"' + c + '"')).join(',')})`); if (ja?.length) return 'já enviado';
+  const u = await (await fetch(SB + '/auth/v1/admin/users/' + uid, { headers: svc })).json(); const para = u?.email; if (!para) return 'sem e-mail';
+  const titulo = String(r.titulo || 'Sua semana').replace(/^\P{L}+/u, '').slice(0, 120), br = (d: string) => d.split('-').reverse().join('/');
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;color:#13201c"><h2 style="margin:0 0 4px">Sua semana no Diário de Trader</h2><div style="color:#667">${br(de)} a ${br(ate)}</div><p style="font-size:22px;margin:16px 0"><b>${esc(titulo)}</b></p><p>${esc(String(r.corpo || '').slice(0, 400))}</p><p style="color:#667;font-size:12px">Resumo curto. Para receber com a planilha e o PDF, abra o app no fim de semana.</p></div>`;
+  const e = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: ENV('EMAIL_DE') || 'Diário de Trader <onboarding@resend.dev>', to: [para], subject: titulo, html }) });
+  if (!e.ok) return 'resend ' + e.status;
+  await db('push_log', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ chave: chaves[0], em: new Date().toISOString() }) }).catch(() => {});
+  return 'enviado para ' + para.replace(/(.).+@/, '$1***@');
+}
 Deno.serve(async (req) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Content-Type': 'application/json' };
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -116,25 +129,21 @@ Deno.serve(async (req) => {
     if (!job) return new Response(JSON.stringify({error:'Não autorizado'}),{status:401,headers:cors});
     const [de,ate]=semana();
     let relatorios=0,enviados=0,semOperacoes=0,falhas=0;
-    // Limite explícito: evita transferência descontrolada de documentos no Supabase.
-    const contas=await db('diario?select=user_id,data&limit=150').catch(()=>[]);
-    for(const x of contas||[]){
-      if(!x.user_id||typeof x.data!=='object'||!x.data){continue;}
+    // v1728: o diário mora na Cloudflare; a cópia do Supabase ficou parada e a semana saía vazia. O app envia o e-mail
+    // completo (planilha e PDF) quando é aberto da sexta à noite ao domingo. Se não foi aberto, vai este resumo, com os
+    // números da semana que ele já mandou junto das preferências de aviso.
+    const subs=await db('push_subs?select=user_id,semres:prefs->semres&limit=50').catch(()=>{falhas++;return[]});
+    const vistos=new Set<string>();
+    for(const x of subs||[]){
+      const r=x?.semres;
+      if(!x?.user_id||vistos.has(x.user_id)||!r||r.id!==de)continue;
+      if(/sem trades/i.test(String(r.titulo||''))){semOperacoes++;vistos.add(x.user_id);continue;}
+      vistos.add(x.user_id);
       try{
-        const trades=(Array.isArray(x.data.trades)?x.data.trades:[]).filter(
-          (t:any)=>t?.dt&&String(t.dt).slice(0,10)>=de&&String(t.dt).slice(0,10)<=ate
-        );
-        if(!trades.length){semOperacoes++;continue;}
-        if(KEY&&x.data.emailSemana!==false){
-          const status=await enviaUm(x.user_id,x.data,false);
-          if(status.startsWith('enviado para '))enviados++;
-          if(status.startsWith('resend '))falhas++;
-          // Mesmo se o e-mail falhar, o histórico é gerado antes da tentativa de envio.
-          relatorios++;
-        }else{
-          await salvaResumo(x.user_id,x.data,trades,de,ate);
-          relatorios++;
-        }
+        const status=KEY?await enviaResumoCurto(x.user_id,r,de,ate):'sem chave';
+        if(status.startsWith('enviado para '))enviados++;
+        if(status.startsWith('resend '))falhas++;
+        relatorios++;
       }catch(_){falhas++;}
     }
     return new Response(JSON.stringify({ok:falhas===0,semanaFim:ate,relatorios,
@@ -148,7 +157,10 @@ Deno.serve(async (req) => {
   if (b.acao === 'agora') {
     const u = await (await fetch(SB + '/auth/v1/user', { headers: { apikey: ENV('SUPABASE_ANON_KEY'), Authorization: 'Bearer ' + tk } })).json().catch(() => null);
     if (!u?.id) return new Response(JSON.stringify({ error: 'Entre na sua conta.' }), { status: 401, headers: cors });
-    const d = await db(`diario?select=data&user_id=eq.${u.id}`); out.r = await enviaUm(u.id, d?.[0]?.data, b.forca !== false, String(b.ate || ''), String(b.xlsx || ''), String(b.pdf || ''));
+    // v1728: os trades da semana vêm do próprio app; a cópia do Supabase só serve a versões antigas do app.
+    const doApp = Array.isArray(b.semana?.trades) ? { trades: b.semana.trades.filter((t: any) => t && typeof t.dt === 'string').slice(0, 1000), days: b.semana.days && typeof b.semana.days === 'object' ? b.semana.days : {} } : null;
+    const dados = doApp || (await db(`diario?select=data&user_id=eq.${u.id}`))?.[0]?.data;
+    out.r = await enviaUm(u.id, dados, b.forca !== false, String(b.ate || ''), String(b.xlsx || ''), String(b.pdf || ''));
     return new Response(JSON.stringify(out), { headers: cors });
   }
   if (typeof b.teste === 'string' && /^[0-9a-f]{6}$/.test(b.teste)) {

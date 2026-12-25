@@ -1390,15 +1390,6 @@ try {
       e && ls.set("diario-np", NP));
   }
 } catch {}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("jr", "📰 Jornal do Pregão pronto (6h30; fim de semana 8h)")}<div class="sm mut" style="margin-bottom:8px">Chega com a manchete do dia. Toque para abrir a edição.</div>${t("pl", "⚡ Plantão dos indicadores")}<div class="sm mut" style="margin-bottom:8px">Uma matéria curta uns 15 minutos depois de cada dado forte do Brasil e dos EUA (IPCA, Copom, payroll, CPI, Fed…), com o número divulgado e a reação.</div>`
-    );
-  };
-}
 try {
   ((DG_NOME.jornal = "Jornal 6h30"), (DG_NOME.plantao = "Plantão"));
 } catch {}
@@ -2942,15 +2933,6 @@ function kwDe(e) {
 try {
   NP.on && NP.on.kw === void 0 && ((NP.on.kw = !0), alSave());
 } catch {}
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("kw", "🔎 Palavras que você acompanha no jornal")}<div class="sm mut" style="margin-bottom:8px">${kwL().length ? "Avisa quando a edição ou um plantão falar de: <b>" + kwL().map(esc).join(", ") + "</b>." : 'Cadastre as palavras no Jornal (seção "Palavras que você acompanha").'}</div>`
-    );
-  };
-}
 function kwHtml() {
   return JRN.arq
     ? ""

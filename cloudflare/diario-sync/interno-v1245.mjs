@@ -14,6 +14,19 @@ export async function gradeOpcoesV1245(db,uids,desdeIso){
   out.push({user_id:row.owner,ativo:String(v.ativo),spot:Number(v.spot)||null,series:Array.isArray(v.series)?v.series:[],updated_at:row.updated_at});}
  return out;
 }
+/** v1728 — Fluxo por ação do dia gravado pela ponte (D1), para o aviso "fluxo forte": a tabela do Supabase parou com a ponte nova. */
+export async function fluxoAcoesV1728(db,uids,dia){
+ const donos=[...new Set((Array.isArray(uids)?uids:[]).map(String).filter(u=>UUID.test(u)))].slice(0,20);
+ if(!db||!donos.length||!/^\d{4}-\d{2}-\d{2}$/.test(String(dia||'')))return [];
+ const r=await db.prepare('SELECT owner,payload FROM private_documents WHERE collection=? AND owner IN ('+donos.map(()=>'?').join(',')+') AND updated_at>=? ORDER BY updated_at DESC LIMIT 300')
+  .bind('fluxo_acoes',...donos,dia+'T03:00:00.000Z').all();
+ const out=[];
+ for(const row of r.results||[]){let v;try{v=JSON.parse(row.payload)}catch{continue}
+  if(!v||typeof v!=='object'||!v.ativo||String(v.dia||'').slice(0,10)!==dia)continue;
+  const n=k=>Number(v[k])||0;
+  out.push({user_id:row.owner,ativo:String(v.ativo),dia,est_compra:n('est_compra'),est_venda:n('est_venda'),ag_compra:n('ag_compra'),ag_venda:n('ag_venda')});}
+ return out;
+}
 /** Saúde da ponte: só horários das últimas gravações e o tamanho do banco (sem dono, sem conteúdo).
  * v1256 — inclui fluxo e candles e o tamanho do D1, para separar "ponte parada" de "banco recusando escrita". */
 export async function saudePonteV1245(db){

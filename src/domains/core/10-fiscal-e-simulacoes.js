@@ -2743,15 +2743,6 @@ try {
   (GOR.ewz = () => {
     tab === "mercado" && ((GO.r = null), (MKT.tab = "fl"), render());
   }));
-{
-  const e = alAbHtml;
-  alAbHtml = function (t) {
-    return (
-      e.apply(this, arguments) +
-      `${t("ewz", "🐋 EWZ: boletas acima de US$ 1 milhão nas opções")}`
-    );
-  };
-}
 try {
   FN_LISTA.push(["ewz", "Fluxo de opções do EWZ"]);
 } catch {}
