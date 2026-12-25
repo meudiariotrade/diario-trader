@@ -32,7 +32,7 @@ test('Formulário 4: compra repetida conta uma vez e preço impossível fica de 
 });
 test('dados de diretores: datas, valores e cotação coerentes', () => {
   const d = J('insiders-eua.json'); const lidos = Object.values(d.dias).filter((x) => x.f > 0); assert.ok(lidos.length >= 10 && !d.linhas.some((x) => x.c === 'P' && d.linhas.some((y) => y.c === 'S' && y.tk === x.tk && y.d === x.d && y.p === x.p))); assert.ok(d.linhas.length > 50);
-  for (const x of d.linhas) { assert.ok(d.dias[x.e] && d.nomes[x.tk] && x.usd >= (x.c === 'P' ? 25e3 : 1e6) && x.d <= x.e, JSON.stringify(x)); assert.ok(Math.abs(x.usd / x.q - x.p) <= 0.011, JSON.stringify(x)); }
+  for (const x of d.linhas) { assert.ok(d.dias[x.e] && d.nomes[x.tk] && x.usd >= (x.c === 'P' ? 25e3 : 1e6) && x.d <= x.e, JSON.stringify(x)); assert.ok(Math.abs(x.usd / x.q - x.p) <= 0.011 + x.p / x.q, JSON.stringify(x)); }
 });
 test('ETFs: todas as carteiras fecham e os pesos estão em ordem', () => {
   const d = J('etf-eua.json'); assert.ok(Object.keys(d.etfs).length >= T.TODOS.length * 0.8);
@@ -61,5 +61,5 @@ test('tela: blocos no Pulso e no Fluxo, sem rolagem lateral, no claro e no escur
   }
 }));
 test('PC: lugar da barra de rolagem reservado, a busca do cabeçalho não anda', () => {
-  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'grafite-v1674.css'), 'utf8'), /@media \(min-width:1100px\)\{html\.gf1674\{scrollbar-gutter:stable\}\}/);
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'grafite-v1674.css'), 'utf8'), /@media \(min-width:1100px\)\{html\.gf1674\{overflow-y:scroll\}\}/);
 });

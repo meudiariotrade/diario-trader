@@ -69,7 +69,8 @@ async function main() {
   }
   if (!novos && ant.versao) { console.log('Nenhum dia novo; arquivo mantido.'); return; }
   if (!Object.values(dias).some((x) => x.f > 0)) throw Error('nenhum dia lido');
-  linhas = semTransferencia(semRepetir(linhas)).sort((a, b) => b.e.localeCompare(a.e) || b.usd - a.usd);
+  // Operação com data depois da entrega é erro de digitação no próprio formulário.
+  linhas = semTransferencia(semRepetir(linhas)).filter((x) => x.d <= x.e).sort((a, b) => b.e.localeCompare(a.e) || b.usd - a.usd);
   const nomes = {}; for (const x of linhas) if (cot[x.tk]) nomes[x.tk] = [cot[x.tk].n, Math.round(cot[x.tk].mc / 1e6), L.r2(cot[x.tk].px)];
   linhas = linhas.filter((x) => nomes[x.tk]);
   const out = { versao: VERSAO, gerado_em: agora.toISOString(), fonte: 'SEC, Formulário 4 (índice diário); nome, valor de mercado e conferência de preço pelo TradingView', regra: { dias: DIAS, compra_min: MIN_C, venda_min: MIN_V }, dias, nomes, linhas };

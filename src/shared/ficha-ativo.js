@@ -468,7 +468,7 @@ async function montar(tk){
   sec('vig','Vigia de preço',vigHtml(tk))+
   sec('comp','Comparar','<div class="fa-vig"><label>Ticker<input type="text" data-fa-comp-in placeholder="'+(ehBR(tk)?'VALE3':'MSFT')+'" autocapitalize="characters" autocomplete="off"></label><button type="button" data-fa-comp-add="1">Adicionar</button>'+(comparar.length?'<button type="button" data-fa-comp-limpar="1">Limpar</button>':'')+'</div><div data-fa-comp></div>');
  pintaReacoes(tk,body,sig).catch(()=>{});
- {const c=body.querySelector('[data-fa-sec="dentro"] .fa-in');if(c)w.DiarioEuaPorDentro.pintarFicha(tk,c,sig).catch(()=>{})}
+ {const c=body.querySelector('[data-fa-sec="dentro"] .fa-in');if(c)w.DiarioEuaPorDentro?.pintarFicha?.(tk,c,sig)?.catch?.(()=>{})}
  if(ehBR(tk)&&!emb)w.DiarioCaixaReal?.pintarFicha?.(tk,body,sig)?.catch?.(()=>{});
  if(!w.DiarioConsensoBtc&&!w.DIARIO_DEMO)Promise.resolve(w.DiarioAnalisesPlus?.carregarConsensoBtc?.(false)).then(()=>{const ev=body.querySelector('[data-fa-sec="ev"] .fa-in');if(!sig.aborted&&aberto===tk&&ev&&w.DiarioConsensoBtc)ev.innerHTML=eventosHtml(tk)}).catch(()=>{});
  tecnico(tk,sig).then(x=>{if(sig.aborted||aberto!==tk)return;
