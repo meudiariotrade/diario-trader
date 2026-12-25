@@ -43,6 +43,7 @@
   }
 
   /* ---------- tela ---------- */
+  const api30 = { pintor: null }; // v1730: no Terminal, quem redesenha é a janela dele
   const d = w.document, ST = { pais: 'eua', i: -1, tm: 0, dados: null, voo: null, volta: 0, erro: false };
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const mes = (m) => MES[+m.slice(5) - 1] + '/' + m.slice(2, 4);
@@ -114,7 +115,7 @@
         <small>${p.metodo} Os meses se sobrepõem, então o número de vezes vale mais que o de meses. Não é recomendação de compra ou venda. Atualizado em ${new Date(ST.dados.gerado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. Ideia do relógio: Raphael Figueredo; contas próprias com dados públicos.</small></section></div>`;
   }
   const legenda = (u) => `${FASES[fase(u.x, u.y)].n}. Lucro ${pc(u.y)}, condições ${nb(u.x, 2)}.${fin(u.r) ? ` Nos 12 meses seguintes a bolsa fez ${pc(u.r)}, com queda máxima de ${nb(u.q)}%.` : ''}`;
-  function repinta() { try { w.DiarioExtremos?.repinta?.(); } catch {} }
+  function repinta() { try { if (api30.pintor) api30.pintor(); else w.DiarioExtremos?.repinta?.(); } catch {} }
   /** Move o ponto sem redesenhar a tela. */
   function mover(i) {
     const p = P(), r = d.querySelector('[data-rc-raiz]'); if (!p || !r) return parar(); ST.i = i; const u = p.pontos[i], q = (s) => r.querySelector(s);
@@ -132,5 +133,5 @@
     /* Preço ao vivo só com a tela aberta; lê o que o app já tem na memória, sem pedido novo. */
     setInterval(() => { const v = d.hidden ? null : d.querySelector('[data-rc-vivo]'); if (!v) return; const h = vivo(); if (h && h !== v.__h) { v.__h = h; v.innerHTML = h; v.parentNode.hidden = false; } }, 5000);
   }
-  return { VERSAO: 1707, FASES, fase, folga, seguinte, porFase, parecidos, soma, html, vivo, _st: ST };
+  return { VERSAO: 1707, FASES, fase, folga, seguinte, porFase, parecidos, soma, html, vivo, pintarCom: (f) => { api30.pintor = f; }, _st: ST };
 });
