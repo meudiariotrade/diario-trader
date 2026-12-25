@@ -1,0 +1,37 @@
+name: EUA hoje (v1727)
+on:
+  push:
+    paths:
+      - scripts/eua-hoje.cjs
+      - .github/workflows/eua-hoje-dados.yml
+  schedule:
+    # Três rodadas cedo: o robô do GitHub atrasa e o Telegram sai às 08h35 de Brasília (11h35 UTC). A de sábado é para o resumo das 10h.
+    - cron: '10 8 * * 1-6'
+    - cron: '45 9 * * 1-6'
+    - cron: '5 11 * * 1-6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eua-hoje-dados-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar dados públicos, sem Supabase
+        run: node scripts/eua-hoje.cjs
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/eua-hoje.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: EUA hoje (v1727)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1
