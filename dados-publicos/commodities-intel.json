@@ -1,6 +1,6 @@
 {
   "versao": "v1555",
-  "atualizado_em": "2026-12-25T02:48:02.754Z",
+  "atualizado_em": "2026-12-25T23:12:38.099Z",
   "regras_integridade": [
     "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
     "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
@@ -8,7 +8,7 @@
   ],
   "total_commodities": 18,
   "total_com_cotacao": 16,
-  "total_com_cftc": 12,
+  "total_com_cftc": 10,
   "painel_macro": {
     "dxy": {
       "valor": 106.12,
@@ -450,9 +450,9 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": {
-        "preco": 3636.51,
-        "var_pct": 0.3,
-        "var_abs": 10.996,
+        "preco": 3636.59,
+        "var_pct": 0.31,
+        "var_abs": 11.076,
         "max_dia": 3662.54,
         "min_dia": 3606.75,
         "volume": 0,
@@ -460,24 +460,7 @@
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-21",
-        "contrato_cftc": "GOLD - COMMODITY EXCHANGE INC.",
-        "open_interest": 370718,
-        "oi_var_sem": 5397,
-        "mm_long": 129294,
-        "mm_short": 23643,
-        "mm_net": 105651,
-        "mm_net_var_sem": -1259,
-        "prod_net": -851,
-        "swap_net": -191346,
-        "mm_net_pct_52s": 48,
-        "mm_net_min_52s": 89752,
-        "mm_net_max_52s": 144747,
-        "amostra_semanas": 52,
-        "leitura": "Fundos comprados (zona neutra)"
-      },
+      "cftc": null,
       "cftc_nota": "Posicionamento CFTC refere-se ao contrato futuro de Ouro na COMEX (Nova York).",
       "eia_indicadores": [],
       "irmas": [
@@ -1085,24 +1068,7 @@
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-21",
-        "contrato_cftc": "SUGAR NO. 11 - ICE FUTURES U.S.",
-        "open_interest": 1109433,
-        "oi_var_sem": -4506,
-        "mm_long": 215467,
-        "mm_short": 87252,
-        "mm_net": 128215,
-        "mm_net_var_sem": 1634,
-        "prod_net": -236646,
-        "swap_net": 86862,
-        "mm_net_pct_52s": 65,
-        "mm_net_min_52s": -238217,
-        "mm_net_max_52s": 264530,
-        "amostra_semanas": 52,
-        "leitura": "Fundos comprados (zona neutra)"
-      },
+      "cftc": null,
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [],
