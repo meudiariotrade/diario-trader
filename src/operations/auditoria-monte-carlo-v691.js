@@ -240,7 +240,7 @@ function auditMarkup(){
 // A rota Operações pode ser reconstruída por uma camada posterior.
 // Encaixa a auditoria no DOM final, sem manter qualquer outra aba montada.
 function mount(){
- if(typeof tab==='undefined'||tab!=='ops')return;
+ if(typeof tab==='undefined'||tab!=='ops'||w.__dtDesenhoAdiado)return; // v1723: a tela antiga ainda está no ar
  const app=d.getElementById('app');
  if(!app||app.querySelector('#ops-audit-691'))return;
  const anchor=app.querySelector('.modg')||app.querySelector('h1');

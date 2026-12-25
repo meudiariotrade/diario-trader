@@ -939,7 +939,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
       carrega(false);
     } else doc.getElementById('mtv-inicio')?.remove();
     if (tabAtual() !== 'home') doc.getElementById('mtv-bcs')?.remove();
-    if (tabAtual() === 'dia') {
+    if (tabAtual() === 'dia' && !app.classList.contains('org-hist')) { // v1723: em Trades › Histórico o Pulso empurrava as abas para baixo
       const diaHost = app.querySelector('.v4-page') || app;
       const phHtml = blocoPulsoHome();
       let ph = doc.getElementById('mtv-pulso-home');

@@ -1157,7 +1157,7 @@ function monitorWithQuote(ticker,quote){
     tipo:motivo==='alvo'?'alvo_atingido':motivo==='prazo'?'prazo_encerrado':'stop_atingido',
     ticker:tk,teseId:t.id,
     titulo:(motivo==='alvo'?'Alvo atingido':motivo==='prazo'?'Tese encerrada por prazo':'Stop acionado')+' · '+tk,
-    detalhe:'Resultado simulado: '+(t.resultadoR>=0?'+':'')+fmt(t.resultadoR,2)+'R (MFE '+fmt(t.mfeR,2)+'R / MAE '+fmt(t.maeR,2)+'R).'
+    detalhe:'Resultado simulado: '+(t.resultadoR>=0?'+':'')+fmt(t.resultadoR,2)+'× risco (MFE '+fmt(t.mfeR,2)+'× risco / MAE '+fmt(t.maeR,2)+'× risco).'
    });
    tgEnviarEvento({
     id:'swg-out-'+t.id,tipo:'saida',
@@ -3303,7 +3303,7 @@ function gerarRelatorioPeriodo(periodo='semanal'){
   '   Retorno ponderado: '+(retEtf>=0?'+':'')+fmt(retEtf,2)+'% · Alocação: '+(posEtf.slice(0,5).map(x=>x.ticker+' '+x.pesoPct+'%').join(', ')||'—'),
   '5) SWING TRADE & FORWARD TEST',
   '   Sinais: '+metSwing.total+' ('+metSwing.abertas+' abertos · '+metSwing.encerradas+' encerrados)',
-  '   Acerto: '+(metSwing.winRate!=null?fmt(metSwing.winRate,1)+'%':'N/D')+' · Expectativa: '+(metSwing.expectancyR!=null?fmt(metSwing.expectancyR,2)+'R':'N/D')+' · Profit Factor: '+(metSwing.profitFactor!=null?fmt(metSwing.profitFactor,2):'N/D'),
+  '   Acerto: '+(metSwing.winRate!=null?fmt(metSwing.winRate,1)+'%':'N/D')+' · Expectativa: '+(metSwing.expectancyR!=null?fmt(metSwing.expectancyR,2)+'× risco':'N/D')+' · Profit Factor: '+(metSwing.profitFactor!=null?fmt(metSwing.profitFactor,2):'N/D'),
   '6) CARTEIRA DE OPÇÕES (RISCO DEFINIDO · '+opsProfit+' c/ grade Profit)',
   '   Estruturas: '+opsAtv.length+' ativas · '+opsEnc.length+' encerradas · Retorno médio: '+(retOps>=0?'+':'')+fmt(retOps,1)+'%',
   '7) TESES FUNDAMENTALISTAS MONITORADAS: '+funds.length+' ativa(s)',
@@ -5882,7 +5882,7 @@ function renderDayTrade1604(){
   '<div class="rtq-kpi"><span>Capital Virtual</span><b>R$ '+fmt(eq,2)+'</b><small>'+(plRs>=0?'+':'')+'R$ '+fmt(plRs,2)+'</small></div>'+
   '<div class="rtq-kpi"><span>Operações</span><b>'+encerr.length+' encerr.</b><small>'+ativas.length+' aberta(s) · '+sinais.length+' sinais</small></div>'+
   '<div class="rtq-kpi"><span>Taxa de Acerto</span><b>'+(acerto!==null?fmt(acerto,1)+'%':'—')+'</b><small>'+wins.length+' gain · '+loss.length+' loss</small></div>'+
-  '<div class="rtq-kpi"><span>Retorno Médio</span><b>'+(rMed!==null?(rMed>=0?'+':'')+fmt(rMed,2)+'R':'—')+'</b><small>PF '+(pf!==null?fmt(pf,2):'—')+'</small></div>'+
+  '<div class="rtq-kpi"><span>Retorno Médio</span><b>'+(rMed!==null?(rMed>=0?'+':'')+fmt(rMed,2)+'× risco':'—')+'</b><small>PF '+(pf!==null?fmt(pf,2):'—')+'</small></div>'+
   '<div class="rtq-kpi"><span>Max Drawdown</span><b>'+fmt(maxDd,2)+'%</b><small>Stop-first + EOD</small></div>'+
   '</div>';
  const curva=encerr.length>=1&&typeof svgCurvaCapital==='function'
@@ -5973,7 +5973,7 @@ function renderCentralTeses(manualHtml){
    {k:'us',cls:'us',tag:'AÇÕES EUA · US$',nome:'Ações Americanas (Top 10)',ret:(retUS>=0?'+':'')+fmt(retUS,2)+'%',ok:retUS>=0,m1:posUS.length+' ações em US$',m2:'S&P / Nasdaq Quant',top:posUS.slice(0,4).map(x=>x.ticker).join(', ')||'Carregando…'},
    {k:'fiis',cls:'fiis',tag:'CARTEIRA FIIs',nome:'Fundos Imobiliários (Top 8)',ret:'DY '+fmt(fiis?.dyMedio||0,1)+'%',ok:true,m1:posF.length+' fundos (Tijolo+Papel)',m2:'Renda ~'+fmt((fiis?.dyMedio||0)/12,2)+'%/mês · P/VP '+fmt(fiis?.pvpMedio||0,2)+'x',top:posF.slice(0,4).map(x=>x.ticker).join(', ')||'Carregando…'},
    {k:'etfs',cls:'etfs',tag:'ETFs ALL WEATHER',nome:'Alocação Macro ('+(etfs?.regimeRotulo||'Neutro')+')',ret:(retE>=0?'+':'')+fmt(retE,2)+'%',ok:retE>=0,m1:posE.length+' ETFs (100%)',m2:'Dólar + IPCA+ + Ouro + BR',top:posE.slice(0,4).map(x=>x.ticker+' '+x.pesoPct+'%').join(', ')||'—'},
-   {k:'tec',cls:'swing',tag:'SWING TRADE',nome:'Entradas Táticas & Forward',ret:metSw.winRate!=null?fmt(metSw.winRate,0)+'% acerto':metSw.abertas+' abertas',ok:true,m1:metSw.total+' sinais ('+metSw.abertas+' ab.)',m2:'Exp. '+(metSw.expectancyR!=null?fmt(metSw.expectancyR,2)+'R':'em formação'),top:tecs.slice(0,4).map(x=>x.ticker).join(', ')||'—'},
+   {k:'tec',cls:'swing',tag:'SWING TRADE',nome:'Entradas Táticas & Forward',ret:metSw.winRate!=null?fmt(metSw.winRate,0)+'% acerto':metSw.abertas+' abertas',ok:true,m1:metSw.total+' sinais ('+metSw.abertas+' ab.)',m2:'Exp. '+(metSw.expectancyR!=null?fmt(metSw.expectancyR,2)+'× risco':'em formação'),top:tecs.slice(0,4).map(x=>x.ticker).join(', ')||'—'},
    {k:'opcoes',cls:'opcoes',tag:'OPÇÕES · PROFIT',nome:'Travas de Risco Definido',ret:(retOps>=0?'+':'')+fmt(retOps,1)+'%',ok:retOps>=0,m1:opsAtv.length+' ativas · '+opsProf+' Profit',m2:'100% risco definido',top:opsAtv.slice(0,4).map(x=>x.ticker).join(', ')||'—'}
   ];
 
@@ -6397,11 +6397,11 @@ function renderCentralTeses(manualHtml){
  }else if(sub==='fwd'||sub==='cart'||sub==='rank'||sub==='mem'){
   const m=calcularMetricasForward(fwds),cs=carteirasVirtuais({incluirMesa:true}),rk=rankingEstrategias();
   body='<div class="rtq-kpis">'+
-   [['Sinais prospectivos',m.total],['Em aberto',m.abertas],['Encerradas',m.encerradas],['Acerto',m.winRate!=null?fmt(m.winRate,1)+'%':'N/D'],['Expectativa',m.expectancyR!=null?fmt(m.expectancyR,3)+'R':'N/D'],['Profit Factor',m.profitFactor!=null?fmt(m.profitFactor,2):'N/D'],['Max Drawdown',fmt(m.maxDrawdownR,2)+'R'],['Memória descartes',mems.length]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
+   [['Sinais prospectivos',m.total],['Em aberto',m.abertas],['Encerradas',m.encerradas],['Acerto',m.winRate!=null?fmt(m.winRate,1)+'%':'N/D'],['Expectativa',m.expectancyR!=null?fmt(m.expectancyR,3)+'× risco':'N/D'],['Profit Factor',m.profitFactor!=null?fmt(m.profitFactor,2):'N/D'],['Max Drawdown',fmt(m.maxDrawdownR,2)+'× risco'],['Memória descartes',mems.length]].map(([l,v])=>'<div class="rtq-kpi"><span>'+l+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+
    '<div class="rtq-grid" style="margin:12px 0">'+cs.map(c=>'<article class="rtq-card"><div class="rtq-card-top"><div><b>'+E(c.nome)+'</b><small>'+E(c.regra)+'</small></div><span class="rtq-pill ativa">'+(c.retornoPct>=0?'+':'')+fmt(c.retornoPct,2)+'%</span></div>'+
    '<div class="rtq-kv"><div><span>Capital virtual</span><b>R$ '+fmt(c.capitalAtual,0)+'</b></div><div><span>Posições</span><b>'+c.posicoesAbertas+' ab. / '+c.encerradas+' enc.</b></div><div><span>Benchmark</span><b>'+E(c.benchmark)+'</b></div></div></article>').join('')+'</div>'+
    '<div class="scr-table-wrap"><table class="tech-table"><thead><tr><th>Estratégia</th><th>Amostra Fwd</th><th>Acerto</th><th>Exp. (R)</th><th>PF</th><th>DD Máx</th><th>Consistência</th></tr></thead><tbody>'+
-   rk.map(r=>'<tr><th>'+E(r.nome)+'</th><td class="tech-num">'+r.prospectivo.total+' ('+r.prospectivo.encerradas+' enc.)</td><td class="tech-num">'+(r.prospectivo.winRate!=null?fmt(r.prospectivo.winRate,1)+'%':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.expectancyR!=null?fmt(r.prospectivo.expectancyR,3)+'R':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.profitFactor!=null?fmt(r.prospectivo.profitFactor,2):'N/D')+'</td><td class="tech-num">'+fmt(r.prospectivo.maxDrawdownR,2)+'R</td><td>'+E(r.consistencia)+'</td></tr>').join('')+'</tbody></table></div>'+
+   rk.map(r=>'<tr><th>'+E(r.nome)+'</th><td class="tech-num">'+r.prospectivo.total+' ('+r.prospectivo.encerradas+' enc.)</td><td class="tech-num">'+(r.prospectivo.winRate!=null?fmt(r.prospectivo.winRate,1)+'%':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.expectancyR!=null?fmt(r.prospectivo.expectancyR,3)+'× risco':'N/D')+'</td><td class="tech-num">'+(r.prospectivo.profitFactor!=null?fmt(r.prospectivo.profitFactor,2):'N/D')+'</td><td class="tech-num">'+fmt(r.prospectivo.maxDrawdownR,2)+'R</td><td>'+E(r.consistencia)+'</td></tr>').join('')+'</tbody></table></div>'+
    (evs.length?'<section class="rtq-events"><h4>Acompanhamento Inteligente da Áurea ('+evs.length+' eventos)</h4>'+evs.slice(0,6).map(ev=>'<div class="rtq-ev"><b>'+E(ev.titulo)+'</b><span>'+E(ev.detalhe)+'</span></div>').join('')+'</section>':'');
  }else if(sub==='lab'){
   /* v1445: Laboratório de estratégias (src/analysis/laboratorio-estrategias.js) — compara os backtests que o app já tem com a mesma régua. */
@@ -6981,7 +6981,7 @@ function gerarCarrosselPng(modo='semanal'){
   {
    kicker:'RADAR TÁTICO · SWING TRADE & OPÇÕES',titulo:'Forward Test e Travas de Risco Definido',
    kpis:[['Sinais Swing',rel.metSwing.total],['Abertas',rel.metSwing.abertas],['Travas Opções',rel.opsAtv.length],['Profit',rel.opsProfit+' reais']],
-   paragrafos:['Swing Trade: acerto '+(rel.metSwing.winRate!=null?fmt(rel.metSwing.winRate,1)+'%':'em formação')+' · Expectativa '+(rel.metSwing.expectancyR!=null?fmt(rel.metSwing.expectancyR,2)+'R':'N/D')+' (regra stop-first conservadora).','Opções: 100% travas verticais de risco definido (Call/Put) — zero venda descoberta.']
+   paragrafos:['Swing Trade: acerto '+(rel.metSwing.winRate!=null?fmt(rel.metSwing.winRate,1)+'%':'em formação')+' · Expectativa '+(rel.metSwing.expectancyR!=null?fmt(rel.metSwing.expectancyR,2)+'× risco':'N/D')+' (regra stop-first conservadora).','Opções: 100% travas verticais de risco definido (Call/Put) — zero venda descoberta.']
   },
   {
    kicker:'MULTI-ATIVO · RESUMO EXECUTIVO',titulo:'Todas as 6 Carteiras em Um Só Painel',

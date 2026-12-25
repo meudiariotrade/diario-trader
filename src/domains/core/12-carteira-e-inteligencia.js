@@ -2697,17 +2697,22 @@ function modVai(e, t) {
     } catch {}
   (irPara(tab), scrollTo(0, 0));
 }
+/* v1723: a mesma barra de modalidades em todas as telas de Trades: mesmos nomes, mesma ordem, mesmo lugar. */
+const MOD_CURTO = { dt: "Day", sw: "Swing", op: "Opções", ex: "EUA/FX" };
+function modBarra(e) {
+  return `<div class="seg hub modchips" style="margin:2px 0 8px"><button class="${e ? "" : "on"}" data-modgo="">Todas</button>${MODS.map(([s, n]) => `<button class="${s === e ? "on" : ""}" data-modgo="${s}">${MOD_CURTO[s] || n}</button>`).join("")}</div>`;
+}
 function modHeader() {
   const e = modAtual(),
     t = modSubAtual(),
-    a = `<div class="seg hub modchips" style="margin:2px 0 8px">${MODS.map(([s, n]) => `<button class="${s === e ? "on" : ""}" data-modgo="${s}">${n}</button>`).join("")}<button class="${e ? "" : "on"}" data-modgo="">Geral</button></div>`,
+    a = modBarra(e),
     o = e
       ? MOD_SUB[e]
       : [
           ["geral", "Estatísticas gerais"],
           ["rev", "Revisão da semana"],
         ];
-  return `<div class="modh"><button class="modv" data-modhub="1">‹ Operações</button></div>${a}<div class="hub2" style="margin-bottom:10px">${o.map(([s, n]) => `<button class="${s === t ? "on" : ""}" data-modsub="${s}">${n}</button>`).join("")}</div>`;
+  return `${a}<div class="hub2" style="margin-bottom:10px">${o.map(([s, n]) => `<button class="${s === t ? "on" : ""}" data-modsub="${s}">${n}</button>`).join("")}</div>`;
 }
 ((segOps = function () {
   return modHeader();
@@ -2718,7 +2723,10 @@ function modHeader() {
       const t = e.target.closest("[data-modgo]");
       if (t) {
         const s = t.dataset.modgo;
-        modVai(s, s ? (modSubAtual() === "num" ? "num" : "ops") : "geral");
+        /* v1723: em Desempenho, a modalidade filtra os números; em Hoje, abre as operações dela. */
+        const desempenho = tab === "stats" || tab === "rev";
+        if (!s && !desempenho) (irPara("ops"), scrollTo(0, 0));
+        else modVai(s, s ? (desempenho ? "num" : "ops") : "geral");
         return;
       }
       const a = e.target.closest("[data-modsub]");

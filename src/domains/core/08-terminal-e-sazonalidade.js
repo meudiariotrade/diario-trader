@@ -4222,9 +4222,10 @@ function relHtml(e, t, a) {
           v = prepDe(m, "n"),
           g = dayPL(f),
           h = f.filter((y) => y.rules === "s").length,
+          w = f.filter((y) => y.rules === "s" || y.rules === "n").length,
           b = (y) =>
             `${y.feita ? "✓" : "–"} <span class="mut">${esc(y.rotina)}</span>`;
-        return `<tr><td>${dsem(u)} ${u.slice(8, 10)}/${u.slice(5, 7)}</td><td>${b(x)}</td><td>${b(v)}</td><td>${f.length}</td><td class="${cls(g)}">${f.length ? money(g) : "–"}</td><td>${f.length ? h + "/" + f.length : "–"}</td></tr>`;
+        return `<tr><td>${dsem(u)} ${u.slice(8, 10)}/${u.slice(5, 7)}</td><td>${b(x)}</td><td>${b(v)}</td><td>${f.length}</td><td class="${cls(g)}">${f.length ? money(g) : "–"}</td><td>${w ? h + "/" + w : "–"}</td></tr>`;
       })
       .join(""),
     r = o.map((u) => dayTr(u)).flat(),
@@ -4240,7 +4241,7 @@ function relHtml(e, t, a) {
     .slice(0, 3);
   return `<section class="card" id="relsem" style="padding:14px;margin-bottom:12px"><div class="top"><b style="font-size:18px">📋 Relatório da semana</b><span class="sm mut">${fmtD(o[0]).slice(0, 5)} a ${fmtD(o[4]).slice(0, 5)}</span></div>
   <div class="g2" style="gap:8px;margin:8px 0"><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Preparação da manhã</div><b>${l} de 5 dias</b></div><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Preparação da noite</div><b>${d} de 5 dias</b></div>
-  <div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Operações</div><b>${r.length}</b> <span class="sm ${cls(i)}">${money(i)}</span></div><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Seguiu as regras</div><b>${r.length ? Math.round((r.filter((u) => u.rules === "s").length / r.length) * 100) + "%" : "–"}</b></div></div>
+  <div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Operações</div><b>${r.length}</b> <span class="sm ${cls(i)}">${money(i)}</span></div><div class="card" style="margin:0;padding:8px 10px"><div class="sm mut">Seguiu as regras</div><b>${regrasPct(r) == null ? "–" : Math.round(regrasPct(r) * 100) + "%"}</b></div></div>
   <div style="overflow-x:auto"><table style="width:100%;font-size:13px"><tr><th>Dia</th><th>Manhã</th><th>Noite</th><th>Trades</th><th>Resultado</th><th>Regras</th></tr>${n}</table></div>
   ${p.length ? `<div class="sm" style="margin-top:6px">Erros mais frequentes: ${p.map(([u, m]) => `<b>${esc(u)}</b> (${m}x)`).join(" · ")}</div>` : ""}
   <div style="margin-top:10px"><div class="top"><b class="sm">🧭 Comentário da IA</b><button class="btn s" data-relia="${a}">${s ? "↻ Refazer" : "Gerar"}</button></div><div id="relbox">${s ? coachHtml(s, "📌 Para a próxima semana") : '<div class="sm mut">A IA lê os checklists e as operações da semana e aponta padrões, pontos fortes e o que mudar.</div>'}</div></div></section>`;

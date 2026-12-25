@@ -47,14 +47,13 @@ test('v1650: linha suave passa por todos os pontos e não inventa pico nem vale'
   assert.match(G.suavizarD('M30,10 L20,20 L10,5 L0,30'), /^M30,10C26\.67,13\.33 /);
 });
 
-test('v1650: Fade + Slide com direção, morph, crossfade e esqueleto no CSS; movimento reduzido desliga', () => {
+test('v1650: dissolve, morph, crossfade e esqueleto no CSS; movimento reduzido desliga', () => {
   const css = ler('src/app-theme.css');
-  assert.match(css, /:root\[data-dt-nav="1"\]\{--dt-nav-x:28px/);
-  assert.match(css, /@keyframes dt1325VtIn\{from\{opacity:0;transform:translate3d\(var\(--dt-nav-x\),var\(--dt-nav-y\),0\)/);
+  assert.match(css, /::view-transition-old\(dt-page-stage\),::view-transition-new\(dt-page-stage\)\{animation-duration:160ms/, 'v1723: antiga e nova no mesmo ritmo, sem tela vazia no meio');
+  assert.doesNotMatch(css, /dt1325VtOut|dt1325-page-enter/);
   assert.match(css, /::view-transition-group\(dt-morph1650\)/);
   assert.match(css, /\.mov1650-pilha>\*\{grid-area:1\/1/);
   assert.match(css, /@media \(min-width:901px\) and \(prefers-reduced-motion:no-preference\)\{\n \.sk1650::before/, 'brilho do esqueleto só no PC e sem movimento reduzido');
-  assert.match(ler('src/domains/core/03-render-e-operacoes.js'), /dataset\.dtNav = String\(window\.DiarioTransicao\?\.direcaoRota\?\.\(abaAnterior, tab\)/);
   const t = ler('src/shared/transicao-tela-v1303.js');
   assert.match(t, /startViewTransition\(\(\) => new Promise/);
   assert.match(t, /navigator\.webdriver/);

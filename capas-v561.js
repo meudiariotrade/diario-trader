@@ -671,7 +671,7 @@
     masthead(c, W, M, pal, { dia }, 'MEU FECHAMENTO PESSOAL');
 
     const big = ctx.ocultar
-      ? (somaR != null ? (somaR > 0 ? '+' : somaR < 0 ? '−' : '') + nf(Math.abs(somaR), 2) + 'R' : (soma >= 0 ? 'DIA POSITIVO' : 'DIA NEGATIVO'))
+      ? (somaR != null ? (somaR > 0 ? '+' : somaR < 0 ? '−' : '') + nf(Math.abs(somaR), 2) + '× RISCO' : (soma >= 0 ? 'DIA POSITIVO' : 'DIA NEGATIVO'))
       : (soma > 0 ? '+' : soma < 0 ? '−' : '') + 'R$ ' + nf(Math.abs(soma), 2);
 
     const cy = H - M - 260;

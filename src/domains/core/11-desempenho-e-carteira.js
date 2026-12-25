@@ -2388,6 +2388,7 @@ function dshRegistro(t) {
     us: ehUS(t),
     emo: t.emo2 || "",
     ok: t.rules === "s",
+    av: t.rules === "s" || t.rules === "n",
     err: t.err && t.err !== "Nenhum" ? t.err : "",
     /* v1270: contexto de mercado gravado na entrada (confluência a favor do lado da operação?) */
     cm: t.ctxMercado && t.ctxMercado.sinal ? ((t.side === "V" ? t.ctxMercado.sinal === "resistencia_confirmada" : t.ctxMercado.sinal === "suporte_confirmado") ? "a favor" : "sem") : null,
@@ -2815,7 +2816,7 @@ function dshCab(e, t, a) {
       ),
       o(
         "Quebrou as regras",
-        e.filter((k) => !k.ok),
+        e.filter((k) => k.av && !k.ok),
       ),
     ].filter(Boolean),
     i = {};
@@ -2865,7 +2866,7 @@ function dshCab(e, t, a) {
       I = 10 + A * v;
     g += `<rect x="${(I + v * 0.2).toFixed(1)}" y="${(x - 22 - C).toFixed(1)}" width="${(v * 0.6).toFixed(1)}" height="${Math.max(k ? 2 : 0, C).toFixed(1)}" rx="4" fill="${a.r}" fill-opacity="${A === 5 ? 0.55 : 0.9}"/><text x="${(I + v / 2).toFixed(1)}" y="${(x - 26 - C).toFixed(1)}" font-size="11" text-anchor="middle" fill="${a.mut}">${k ? dshK(-k) : ""}</text><text x="${(I + v / 2).toFixed(1)}" y="${x - 6}" font-size="11" text-anchor="middle" fill="${a.mut}">${m[+c[A].slice(5, 7) - 1]}</text>`;
   });
-  const h = e.filter((k) => !k.ok),
+  const h = e.filter((k) => k.av && !k.ok),
     b = e.filter((k) => k.ok && !k.fx),
     y = h.length ? sum(h.map((k) => k.v)) / h.length : null,
     j = b.length ? sum(b.map((k) => k.v)) / b.length : null;
@@ -3642,6 +3643,7 @@ function stDsh(e) {
           us: !!o.forex || ehUS(o),
           emo: o.emo2 || "",
           ok: o.rules === "s",
+          av: o.rules === "s" || o.rules === "n",
           err: o.err && o.err !== "Nenhum" ? o.err : "",
           fx: o.forex ? 1 : 0,
         };
@@ -4560,6 +4562,7 @@ function simRows() {
         risk: r(s.risk),
         setup: String(o.setup || "").trim() || "Sem setup",
         ok: o.rules === "s",
+        av: o.rules === "s" || o.rules === "n",
         tilt: !!o.tilt,
       };
     })
@@ -4647,8 +4650,8 @@ function simESe(e, t) {
         .join(" e ")})`,
       e.filter((f) => l.slice(0, 2).some((x) => x[0] === f.setup)),
     ]),
-    e.some((f) => !f.ok) &&
-      o.push(["Sem quebrar as regras", e.filter((f) => f.ok)]),
+    e.some((f) => f.av && !f.ok) &&
+      o.push(["Sem quebrar as regras", e.filter((f) => f.ok || !f.av)]),
     e.some((f) => f.tilt) &&
       o.push(["Sem os trades em tilt", e.filter((f) => !f.tilt)]));
   const d = [],

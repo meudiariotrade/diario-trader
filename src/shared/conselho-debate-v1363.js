@@ -309,7 +309,7 @@
         debateNaMesa(tk);
       }
     });
-    d.addEventListener('diario:render', () => w.requestAnimationFrame(injetarBotoes));
+    d.addEventListener('diario:render', () => injetarBotoes()); // v1723: no mesmo desenho; um quadro depois, piscava
     // v1507: a tela do Conselho também se redesenha sozinha (dados chegando, resposta da Áurea); o botão do debate volta junto.
     d.addEventListener('diario:analises-render', () => w.requestAnimationFrame(injetarBotoes));
     d.addEventListener('click', (e) => {

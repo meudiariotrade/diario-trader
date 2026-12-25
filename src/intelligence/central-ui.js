@@ -102,6 +102,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
     if (!el || !el.isConnected) return 0;
     css();
     const tok = ++precMercTok;
+    /* v1723: guarda o lugar enquanto lê; a linha entrava depois e empurrava as notícias para baixo. */
+    if (!el.firstElementChild) el.innerHTML = '<details class="ct-det ct1446 ct-prec" data-ct-prec="mercado"><summary>Já aconteceu antes? (suas investigações)</summary></details>';
     let L = [];
     try { L = (await w.DiarioHistoricoDados?.investigacoes?.()) || []; } catch { L = []; }
     if (tok !== precMercTok || !el.isConnected) return 0;

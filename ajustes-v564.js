@@ -203,6 +203,8 @@
   function fila() { if (!q) { q = 1; setTimeout(monta, 150); } }
   new MutationObserver(fila).observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   fila();
+  // v1723: na troca de tela aplica no mesmo desenho; 150 ms depois, o cabeçalho sumia e a tela pulava.
+  doc.addEventListener('diario:render', function () { try { monta(); } catch (e) { fila(); } });
   // v570: limite de perda e meta de ganho do dia editáveis direto em "Capital e metas" (valores padrão de todo dia).
   function editorMetas() {
     var velho = doc.getElementById('v570-metas'); if (velho) velho.remove();

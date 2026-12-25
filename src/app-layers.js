@@ -1087,7 +1087,7 @@ try {
         const o = S.days[loc().slice(0, 10)] || {},
           F = l(o),
           N = (S.rules || []).length,
-          e = (S.trades || []).filter(
+          e = tradesTodos().filter(
             (Y) => String(Y.dt || "").slice(0, 10) === loc().slice(0, 10),
           ),
           i = [r(o.plano), e.length > 0, r(o.resumo)],
@@ -2673,7 +2673,7 @@ try {
           )}</tbody></table></div><p class="wf-note">Classificação informada por você. Não mistura moedas e não prova causalidade. Amostras pequenas e operações diferentes limitam a comparação.</p>`;
       }
       function m() {
-        const v = s.weekly(S.trades, O(), i, calc, moedaT),
+        const v = s.weekly(tradesTodos(), O(), i, calc, moedaT),
           I = (j().weekly || {})[v.from];
         return `<section class="card wf-weekly"><h2>Revisão do processo</h2><label>Semana de referência<input type="date" id="wf-week" value="${v.from}"></label><p class="mut sm">${v.from} a ${v.to} · data de encerramento das operações</p>${P(v.comparison)}
       <h3>Erros registrados</h3>${
@@ -2962,7 +2962,7 @@ try {
             tab === "stats" &&
               v.insertAdjacentHTML(
                 "beforeend",
-                `<section class="card"><h2>Execução e resultado</h2>${P(s.compare(S.trades, calc, moedaT))}<p class="wf-note">Esta comparação considera todas as operações encerradas, independentemente do filtro das estatísticas acima.</p></section>`,
+                `<section class="card"><h2>Execução e resultado</h2>${P(s.compare(tradesTodos(), calc, moedaT))}<p class="wf-note">Esta comparação considera todas as operações encerradas, independentemente do filtro das estatísticas acima.</p></section>`,
               ),
             tab === "import" &&
               (v.insertAdjacentHTML("beforeend", R()),
@@ -3140,7 +3140,7 @@ try {
               return;
             }
             if (L === "weekly-save") {
-              const $ = s.weekly(S.trades, O(), i, calc, moedaT),
+              const $ = s.weekly(tradesTodos(), O(), i, calc, moedaT),
                 w = l("#wf-action")?.value.trim();
               if (!w) return toast("Escreva uma ação observável.");
               const b = s.addDays($.from, 7),
@@ -24018,7 +24018,7 @@ try {
           return null;
         }
       },
-      Q = () => (Array.isArray(S?.trades) ? S.trades : []),
+      Q = () => (typeof tradesTodos == "function" ? tradesTodos() : S?.trades || []),
       F = (t) => Q().filter((e) => C(e) !== null && (!t || L(e) === t)),
       it = () =>
         Q().filter((t) => {
@@ -24299,7 +24299,7 @@ try {
           rev: "Revisão",
           mais: "Configurações",
         }[tab === "dia" && window.DiarioOrganizacao?.modo === "hist" ? "ops" : tab] || "Diário de Trader";
-      return `<header class="dt393-topbar"><button class="dt393-menubtn" type="button" aria-label="Abrir menu do aplicativo" data-dt393-action="menu">${a("layers", 23)}</button><div class="dt393-brand"><span class="dt393-brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Diário de Trader</span></div><span class="dt393-title">${c(t)}</span><button class="dt954-search-pill" aria-label="Buscar no aplicativo" type="button" data-dt393-action="search">${a("search", 15)}<span>Buscar…</span></button><div class="dt393-topactions"><button aria-label="Abrir notificações" type="button" data-dt393-route="mais">${a("bell", 20)}</button></div></header>`;
+      return `<header class="dt393-topbar"><button class="dt393-menubtn" type="button" aria-label="Abrir menu do aplicativo" data-dt393-action="menu">${a("layers", 23)}</button><div class="dt393-brand"><span class="dt393-brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Diário de Trader</span></div><span class="dt393-title">${c(t)}</span><button class="dt954-search-pill" aria-label="Buscar no aplicativo" type="button" data-dt393-action="search">${a("search", 15)}<span>Buscar…</span></button><div class="dt393-topactions">${/* v1723: nasce com o cabeçalho; entrava até 1,5 s depois e empurrava a busca a cada troca de tela */ `<button type="button" class="m624-kbtn" data-m624-k aria-label="Busca rápida (Ctrl + K)" title="Busca rápida · Ctrl + K"><span>${/Mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl"}</span>K</button>`}<button aria-label="Abrir notificações" type="button" data-dt393-route="mais">${a("bell", 20)}</button></div></header>`;
     }
     const ht = ["IBOV", "S&P 500", "NASDAQ", "DXY", "USD/BRL", "PETR4"];
     function gt(t) {
@@ -24469,7 +24469,7 @@ try {
           )
           .join(" "),
         p = (180 - ((0 - i) / l) * 155).toFixed(1);
-      return `<svg class="dt393-perf-svg" role="img" aria-label="Curva acumulada de resultados de ${e.length} trades encerrados" data-uim-vals="${o.map((u) => u.toFixed(2)).join(",")}" data-uim-datas="${e.map((u) => String(L(u)).slice(0, 10)).join(",")}" data-uim-x0="5" data-uim-xw="590" data-uim-y0="180" data-uim-yh="155" data-uim-min="${i}" data-uim-rng="${l}" viewBox="0 0 600 210" preserveAspectRatio="none"><g class="dt393-gridlines">${[25, 65, 105, 145, 185].map((u) => `<path d="M0 ${u}H600"/>`).join("")}</g><path class="dt393-zero" d="M0 ${p}H600"/><polyline points="${n}" fill="none" stroke="#f6f5f4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><text x="592" y="15" text-anchor="end">P&L acumulado · ${f(s)}</text></svg>`;
+      return `<svg class="dt393-perf-svg" role="img" aria-label="Curva acumulada de resultados de ${e.length} trades encerrados" data-uim-vals="${o.map((u) => u.toFixed(2)).join(",")}" data-uim-datas="${e.map((u) => String(L(u)).slice(0, 10)).join(",")}" data-uim-x0="5" data-uim-xw="590" data-uim-y0="180" data-uim-yh="155" data-uim-min="${i}" data-uim-rng="${l}" viewBox="0 0 600 210" preserveAspectRatio="none"><g class="dt393-gridlines">${[25, 65, 105, 145, 185].map((u) => `<path d="M0 ${u}H600"/>`).join("")}</g><path class="dt393-zero" d="M0 ${p}H600"/><polyline points="${n}" fill="none" stroke="var(--gf-tx,#f6f5f4)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg><small class="dt393-perf-total">Acumulado: <b class="${E(s)}">${f(s)}</b></small>`;
     }
     function $t() {
       const t = V(),
@@ -25190,13 +25190,20 @@ try {
       const t = r.getElementById("app");
       if (!(!t || t.dataset.dt393Decorated === "1"))
         try {
-          (r.body.classList.add("dt393-active"),
-            r.getElementById("dt393-global-head")?.remove());
-          const e = r.createElement("div");
-          ((e.id = "dt393-global-head"),
-            (e.innerHTML = mt() + ct()),
-            t.before(e),
-            at(),
+          r.body.classList.add("dt393-active");
+          /* v1723: o cabeçalho fica; só o título e a marca da tela atual mudam. Antes ele era jogado fora e refeito a cada
+             troca de tela, e o olho, a conversa e a conta sumiam por até 70 ms. */
+          const atual = r.getElementById("dt393-global-head"),
+            e = atual?.querySelector(":scope>.dt393-topbar") ? atual : r.createElement("div");
+          if (e === atual) {
+            const novo = r.createElement("template");
+            novo.innerHTML = mt() + ct();
+            for (const q of [".dt393-title", ".dt394-quicknav"]) {
+              const x = e.querySelector(q), y = novo.content.querySelector(q);
+              x && y && x.outerHTML !== y.outerHTML && x.replaceWith(y);
+            }
+          } else (atual?.remove(), (e.id = "dt393-global-head"), (e.innerHTML = mt() + ct()), t.before(e));
+          (at(),
             pt(),
             ot());
           const s = ["home", "dia", "stats", "estudos"].includes(tab),
@@ -25433,29 +25440,7 @@ try {
             tab === "dia" && render();
           }, 20);
       }),
-      r.addEventListener(
-        "click",
-        function (t) {
-          t.target?.closest?.(
-            "#app [data-modcard],#app [data-modgo],#app [data-modsub],#app [data-modhub]",
-          ) &&
-            setTimeout(() => {
-              const s = r.querySelector("#app .dt393-native");
-              if (!s) return;
-              const i =
-                  r.getElementById("tape")?.getBoundingClientRect().height || 0,
-                d =
-                  r.getElementById("dt393-global-head")?.getBoundingClientRect()
-                    .height || 0,
-                l = Math.max(
-                  0,
-                  s.getBoundingClientRect().top + window.scrollY - i - d - 12,
-                );
-              window.scrollTo({ top: l, behavior: "auto" });
-            }, 85);
-        },
-        !0,
-      ),
+/* v1723: saiu a rolagem que, 85 ms depois de tocar numa modalidade, escondia as abas atrás do topo. */
       window.TraderUI?.onRender)
     ) {
       window.TraderUI.onRender("design-v402", {
@@ -28624,7 +28609,7 @@ try {
         ativos: "Ativos",
         livro: "Livro",
         dash: "Estatísticas",
-        opgrade: "Grade de opções",
+        opgrade: "Research", // v1723: é a aba Opções do Research
         opfluxo: "Fluxo",
         opcart: "Carteira de opções",
         swbt: "Backtest",
@@ -28879,7 +28864,8 @@ try {
       let e = d();
       render = function (...r) {
         const o = t.apply(this, r);
-        b();
+        /* v1723: com a troca ainda por desenhar, a tela no ar é a antiga: "← Configurações" e os cartões apareciam nela por um instante. */
+        if (!window.__dtDesenhoAdiado) b();
         const a = d();
         return (
           a !== e &&
@@ -31909,7 +31895,7 @@ try {
         f(() => loc().slice(0, 10), new Date().toISOString().slice(0, 10)),
       ft = () => f(() => (typeof D == "string" ? D : V()), V()),
       Tt = () => f(() => typeof MDM < "u" && MDM === "us", !1),
-      ct = () => f(() => (Array.isArray(S.trades) ? S.trades : []), []),
+      ct = () => f(() => tradesTodos(), []),
       nt = (t) => String(t.dtx || t.dt || "").slice(0, 10),
       R = (t) =>
         f(() => {
@@ -32543,6 +32529,11 @@ try {
       v.getElementById("v4-subnav")?.remove();
       const e = t.querySelector(":scope > .modh"),
         a = [...t.querySelectorAll(":scope > .seg.hub, :scope > .hub2")];
+      /* v1723: Trades › Hoje também mostra as modalidades, na mesma barra das outras telas de Trades. */
+      if (et() === "ops" && !a.length && typeof modBarra === "function") {
+        const o = v.createElement("template");
+        ((o.innerHTML = modBarra("")), a.push(o.content.firstElementChild), t.prepend(a[0]));
+      }
       if (
         (t
           .querySelectorAll(":scope > .platform-area")
@@ -33608,7 +33599,7 @@ try {
           )
           .join("");
         const abertasDia = f(() => Jt().filter((x) => String(x.dt || x.dte || "").slice(0, 10) === t), []);
-        const semSetup = baseTr.filter((x) => !String(x.setup || "").trim()).length;
+        const semSetup = baseTr.filter((x) => !x.forex && !String(x.setup || "").trim()).length;
         const limStop = Number(s || f(() => window.DiarioRisco?.hoje?.()?.limite, 0) || 0);
         const stopOk = limStop > 0 ? plSum >= -Math.abs(limStop) : true;
         const chks = [
@@ -33838,7 +33829,9 @@ try {
         trMobileRows = z.map((d) => {
           const lado = d.side === "V" ? "Venda" : "Compra";
           const pl = R(d);
-          const discBadge = d.rules === "n" || (d.err && d.err !== "Nenhum")
+          const discBadge = d.forex
+            ? '<span class="dt975-tr-disc ok">Forex</span>'
+            : d.rules === "n" || (d.err && d.err !== "Nenhum")
             ? '<span class="dt975-tr-disc no">✕ Fora</span>'
             : '<span class="dt975-tr-disc ok">✓ Plano</span>';
           return `<button type="button" class="dt975-tr-row ${pl >= 0 ? "pos" : "neg"}" data-a="edit" data-id="${b(d.id)}"><span class="dt975-tr-l"><b>${b(d.ativo || "—")}</b><small>${lado}${d.setup ? " · " + b(d.setup) : ""}</small></span><span class="dt975-tr-r"><strong class="${L(pl)}">${j(pl)}</strong>${discBadge}</span></button>`;
@@ -33852,6 +33845,7 @@ try {
             : gt("Nenhum trade encerrado hoje."),
         ),
         U = a
+          .filter((d) => !d.forex)
           .concat(e)
           .sort((d, c) =>
             String(c.dtx || c.dt).localeCompare(String(d.dtx || d.dt)),
@@ -34416,7 +34410,7 @@ try {
       const out = rootSim.querySelector("[data-sim-out]");
       if (out) {
         out.innerHTML = `<div class="dt976-perf-grid">
-          <div><small>Expectativa / trade</small><b class="${expR >= 0 ? "v-pos" : "v-neg"}">${expR >= 0 ? "+" : ""}${expR.toFixed(2)}R (${j(expBrl)})</b></div>
+          <div><small>Expectativa / trade</small><b class="${expR >= 0 ? "v-pos" : "v-neg"}">${expR >= 0 ? "+" : ""}${expR.toFixed(2).replace(".", ",")}× o risco (${j(expBrl)})</b></div>
           <div><small>Chance meta/mês</small><b class="${pMeta >= 50 ? "v-pos" : ""}">${pMeta}%</b></div>
           <div><small>Risco DD ≥ 20%</small><b class="${pDd >= 20 ? "v-neg" : "v-pos"}">${pDd}%</b></div>
           <div><small>Projeção 6 meses</small><b class="${p6 >= cap ? "v-pos" : "v-neg"}">${G(p6)}</b></div>
@@ -34793,6 +34787,7 @@ try {
         dtrpy: "ops",
         analises: "analises",
         carteiras: "carteiras",
+        rev: "ops", // v1723: Revisão da semana é parte de Trades.
         stats: "ops", // v1458: Desempenho/Números/Geral é parte de Trades; antes acendia "Mais".
         import: "ops", // v1464: Importar é a terceira aba de Trades; antes acendia "Mais".
         // mercado, juros, live, graf, estudos e livro ficam fora da barra → acendem "Mais".
@@ -38197,7 +38192,7 @@ try {
     function B(e, t) {
       return r(
         () =>
-          S.trades
+          tradesTodos()
             .map((n) => ({ ...n, c: calc(n) }))
             .filter((n) => {
               if (!n.c || n.c.pl == null) return !1;
@@ -38218,9 +38213,10 @@ try {
           '<div class="v430-vt-h"><b>Semana no padrão Van Tharp</b><small>Medido em vezes o risco: +2× quer dizer que o trade pagou o dobro do que você arriscou até o stop.</small></div>';
       if (!a || !a.n)
         return `<div class="card v430-vt" data-v430vt="1">${v}<p class="v430-mut">Nenhum trade encerrado neste período.</p></div>`;
-      const i = a.n
-          ? t.filter((o) => o.rules === "s" && !(o.err && o.err !== "Nenhum"))
-              .length / a.n
+      const jul = t.filter((o) => o.rules === "s" || o.rules === "n"),
+        i = jul.length
+          ? jul.filter((o) => o.rules === "s" && !(o.err && o.err !== "Nenhum"))
+              .length / jul.length
           : null,
         u = a.nR
           ? t.filter((o) => Number.isFinite(o.c.r) && o.c.r < -1.05).length
@@ -38277,7 +38273,7 @@ try {
       const n =
           r(() => RP, "") +
           "|" +
-          r(() => S.trades.length, 0) +
+          r(() => tradesTodos().length, 0) +
           "|" +
           r(() => S.trades.reduce((c, q) => Math.max(c, q.u || 0), 0), 0),
         a = e.querySelector("[data-v430vt]");
@@ -40115,7 +40111,7 @@ try {
         }, {}),
       $ = () =>
         p(
-          () => S.trades.filter((e) => String(e.dt || "").slice(0, 10) === D),
+          () => tradesTodos().filter((e) => String(e.dt || "").slice(0, 10) === D),
           [],
         );
     function H() {
@@ -41026,7 +41022,7 @@ try {
         if (!w.DiarioAnalisesPlus?.temDadosBusca?.() && !hits.some(t=>t.tipo==="acao")) {
           out.push('<p class="mut sm" style="padding:8px 10px;margin:0">Carregando base de ações e FIIs…</p>');
         }
-        const trades = (typeof S !== "undefined" && Array.isArray(S?.trades) ? S.trades : [])
+        const trades = (typeof tradesTodos === "function" ? tradesTodos() : [])
           .filter((t) => norm([t.ativo,t.setup,t.dt,t.tipo,t.err,t.nota,t.emot].join(" ")).includes(q))
           .slice(0, 6);
         if (trades.length) {
@@ -41130,7 +41126,7 @@ try {
         a = s.cl || {},
         o = s.chk || {},
         n = p(
-          () => S.trades.filter((r) => String(r.dt || "").slice(0, 10) === e),
+          () => tradesTodos().filter((r) => String(r.dt || "").slice(0, 10) === e),
           [],
         ),
         m = n.map((r) => p(() => calc(r), null)).filter(Boolean),
@@ -41149,8 +41145,8 @@ try {
         c = p(() => epeetNota(s.epeet), null),
         t = +s.maxT || +(s.pl2 && s.pl2.max) || 0,
         F = (r) => r.exit != null && r.exit !== "",
-        b = n.filter((r) => !r.pin || (F(r) && !r.pout)).length,
-        X = n.filter((r) => !r.rules).length,
+        b = n.filter((r) => !r.forex && (!r.pin || (F(r) && !r.pout))).length,
+        X = n.filter((r) => !r.forex && !r.rules).length,
         J = m.filter((r) => r.semStop).length;
       return {
         d: e,
@@ -41180,7 +41176,7 @@ try {
         ),
       );
       return (
-        p(() => S.trades, []).forEach((s) => {
+        p(() => tradesTodos(), []).forEach((s) => {
           const a = String(s.dt || "").slice(0, 10);
           /^\d{4}-\d{2}-\d{2}$/.test(a) && e.add(a);
         }),
@@ -43336,7 +43332,7 @@ try {
 .v512-pl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .v512-pl>div{background:rgba(255,255,255,0.03);border-radius:8px;padding:8px}
 .v512-pl b{display:block;font-size:13px;margin-bottom:8px}.v512-pl dl{margin:0;display:grid;grid-template-columns:auto auto;gap:4px 8px;font-size:12.5px}
-.v512-pl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.v512-pos{color:#4ec489}.v512-neg{color:#eb7f6f}
+.v512-pl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.v512-pos{color:var(--gf-ganho,#4ec489)}.v512-neg{color:var(--gf-perda,#eb7f6f)}
 .v512-seg{display:flex;gap:8px;margin-top:8px}.v512-seg button{flex:1;min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;font-size:12.5px}
 .v512-seg button.on{background:#3b3e43;border-color:#b58b3d}
 body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls){display:none!important}#v512-ls.v512-pg{position:static!important;inset:auto!important;z-index:auto!important;background:none!important;padding:4px 0 24px!important;overflow:visible!important}#v512-ls.v512-pg .top{display:none}#v512-ls.v512-pg{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}#v512-ls.v512-pg *{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere}#v512-ls.v512-pg .v512-tab{table-layout:fixed}#v512-ls{position:fixed;inset:0;z-index:9000;background:#070708;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 88px;color:#efeeeb}
@@ -44486,7 +44482,7 @@ try {
       ".v514-card table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.v514-card td,.v514-card th{padding:8px 4px;border-top:1px solid rgba(255,255,255,0.07);text-align:right;font-variant-numeric:tabular-nums}.v514-card td:first-child,.v514-card th:first-child{text-align:left}.v514-card ul{margin:8px 0 0;padding-left:16px;font-size:13px;line-height:1.55}.v514-bar{height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin:8px 0}.v514-bar i{display:block;height:100%;background:#b58b3d;border-radius:999px}.v514-row{display:flex;gap:8px;align-items:center;margin-top:8px}.v514-row input{width:90px;min-height:38px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:#0d0d0e;color:inherit;padding:0 8px;font-size:16px}.v514-row button,.v514-btn{min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.35);background:none;color:inherit;padding:0 16px;font-size:13px}"),
       (u.head || u.documentElement).appendChild(M));
     function T() {
-      return m(() => S.trades, [])
+      return m(() => tradesTodos(), [])
         .map((t) => ({
           t,
           c: m(() => (typeof cBRL == "function" ? cBRL(t) : calc(t)), null),
@@ -45179,9 +45175,11 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
     }
     const b = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
     async function u(force = false) {
-      if (force) { l.t = 0; r.getElementById("v518-mov")?.remove(); }
+      /* v1723: atualizar troca só o conteúdo; antes o bloco sumia, nascia fora da gaveta e pulava de volta. */
+      const velho = force ? r.getElementById("v518-mov") : null;
+      if (force) l.t = 0;
       /* v834: Movimentos fortes (qualquer ação que passou do limite, com o motivo) agora ficam no Início. */
-      if (c(() => tab, "") !== "home" || r.getElementById("v518-mov")) return;
+      if (c(() => tab, "") !== "home" || (!velho && r.getElementById("v518-mov"))) return;
       const alvo = r.querySelector("#app:not(.v503-fantasma) .v829-home .v829-split>.ui-main");
       if (!alvo) return;
       const anchor =
@@ -45189,13 +45187,14 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
         alvo.querySelector(".v827-eua") ||
         alvo.querySelector(".v4-iacard") ||
         null;
-      const e = r.createElement("details");
-      ((e.id = "v518-mov"),
+      const e = velho || r.createElement("details"),
+        gaveta = alvo.querySelector(".simple-home-signals");
+      velho || ((e.id = "v518-mov"),
         (e.className = "v518-mov"),
         (e.open = !1),
         (e.innerHTML =
           '<summary class="v518-h" style="cursor:pointer">Movimentos fortes <span class="mut">carregando…</span></summary>'),
-        anchor && anchor.parentElement === alvo ? anchor.after(e) : alvo.append(e));
+        gaveta ? gaveta.querySelector("summary").after(e) : anchor && anchor.parentElement === alvo ? anchor.after(e) : alvo.append(e));
       const a = await v().catch(() => null);
       if (!e.isConnected) return;
       if (!a) {
@@ -46074,7 +46073,7 @@ function auditMarkup(){
 // A rota Operações pode ser reconstruída por uma camada posterior.
 // Encaixa a auditoria no DOM final, sem manter qualquer outra aba montada.
 function mount(){
- if(typeof tab==='undefined'||tab!=='ops')return;
+ if(typeof tab==='undefined'||tab!=='ops'||w.__dtDesenhoAdiado)return; // v1723: a tela antiga ainda está no ar
  const app=d.getElementById('app');
  if(!app||app.querySelector('#ops-audit-691'))return;
  const anchor=app.querySelector('.modg')||app.querySelector('h1');

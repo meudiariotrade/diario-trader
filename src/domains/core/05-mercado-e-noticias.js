@@ -1422,6 +1422,7 @@ function precoManual789(raw, ativo) {
 }
 
 function calc(e) {
+  if (e && e.forex && e.c) return e.c; /* v1723: resultado do Forex já vem pronto da operação */
   const t = e.side === "C" ? 1 : -1,
     a = numN(e.pv) || 1,
     o = numN(e.qty) || 0,

@@ -1032,7 +1032,7 @@ try {
         const o = S.days[loc().slice(0, 10)] || {},
           F = l(o),
           N = (S.rules || []).length,
-          e = (S.trades || []).filter(
+          e = tradesTodos().filter(
             (Y) => String(Y.dt || "").slice(0, 10) === loc().slice(0, 10),
           ),
           i = [r(o.plano), e.length > 0, r(o.resumo)],
@@ -2618,7 +2618,7 @@ try {
           )}</tbody></table></div><p class="wf-note">Classificação informada por você. Não mistura moedas e não prova causalidade. Amostras pequenas e operações diferentes limitam a comparação.</p>`;
       }
       function m() {
-        const v = s.weekly(S.trades, O(), i, calc, moedaT),
+        const v = s.weekly(tradesTodos(), O(), i, calc, moedaT),
           I = (j().weekly || {})[v.from];
         return `<section class="card wf-weekly"><h2>Revisão do processo</h2><label>Semana de referência<input type="date" id="wf-week" value="${v.from}"></label><p class="mut sm">${v.from} a ${v.to} · data de encerramento das operações</p>${P(v.comparison)}
       <h3>Erros registrados</h3>${
@@ -2907,7 +2907,7 @@ try {
             tab === "stats" &&
               v.insertAdjacentHTML(
                 "beforeend",
-                `<section class="card"><h2>Execução e resultado</h2>${P(s.compare(S.trades, calc, moedaT))}<p class="wf-note">Esta comparação considera todas as operações encerradas, independentemente do filtro das estatísticas acima.</p></section>`,
+                `<section class="card"><h2>Execução e resultado</h2>${P(s.compare(tradesTodos(), calc, moedaT))}<p class="wf-note">Esta comparação considera todas as operações encerradas, independentemente do filtro das estatísticas acima.</p></section>`,
               ),
             tab === "import" &&
               (v.insertAdjacentHTML("beforeend", R()),
@@ -3085,7 +3085,7 @@ try {
               return;
             }
             if (L === "weekly-save") {
-              const $ = s.weekly(S.trades, O(), i, calc, moedaT),
+              const $ = s.weekly(tradesTodos(), O(), i, calc, moedaT),
                 w = l("#wf-action")?.value.trim();
               if (!w) return toast("Escreva uma ação observável.");
               const b = s.addDays($.from, 7),

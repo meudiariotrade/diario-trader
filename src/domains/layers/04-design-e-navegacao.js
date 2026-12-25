@@ -39,7 +39,7 @@ try {
         a = s.cl || {},
         o = s.chk || {},
         n = p(
-          () => S.trades.filter((r) => String(r.dt || "").slice(0, 10) === e),
+          () => tradesTodos().filter((r) => String(r.dt || "").slice(0, 10) === e),
           [],
         ),
         m = n.map((r) => p(() => calc(r), null)).filter(Boolean),
@@ -58,8 +58,8 @@ try {
         c = p(() => epeetNota(s.epeet), null),
         t = +s.maxT || +(s.pl2 && s.pl2.max) || 0,
         F = (r) => r.exit != null && r.exit !== "",
-        b = n.filter((r) => !r.pin || (F(r) && !r.pout)).length,
-        X = n.filter((r) => !r.rules).length,
+        b = n.filter((r) => !r.forex && (!r.pin || (F(r) && !r.pout))).length,
+        X = n.filter((r) => !r.forex && !r.rules).length,
         J = m.filter((r) => r.semStop).length;
       return {
         d: e,
@@ -89,7 +89,7 @@ try {
         ),
       );
       return (
-        p(() => S.trades, []).forEach((s) => {
+        p(() => tradesTodos(), []).forEach((s) => {
           const a = String(s.dt || "").slice(0, 10);
           /^\d{4}-\d{2}-\d{2}$/.test(a) && e.add(a);
         }),
@@ -2245,7 +2245,7 @@ try {
 .v512-pl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .v512-pl>div{background:rgba(255,255,255,0.03);border-radius:8px;padding:8px}
 .v512-pl b{display:block;font-size:13px;margin-bottom:8px}.v512-pl dl{margin:0;display:grid;grid-template-columns:auto auto;gap:4px 8px;font-size:12.5px}
-.v512-pl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.v512-pos{color:#4ec489}.v512-neg{color:#eb7f6f}
+.v512-pl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.v512-pos{color:var(--gf-ganho,#4ec489)}.v512-neg{color:var(--gf-perda,#eb7f6f)}
 .v512-seg{display:flex;gap:8px;margin-top:8px}.v512-seg button{flex:1;min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.25);background:none;color:inherit;font-size:12.5px}
 .v512-seg button.on{background:#3b3e43;border-color:#b58b3d}
 body.v512-lsv #app .dt395-native-mercado>:not(.m403-section-header):not(#v512-ls){display:none!important}#v512-ls.v512-pg{position:static!important;inset:auto!important;z-index:auto!important;background:none!important;padding:4px 0 24px!important;overflow:visible!important}#v512-ls.v512-pg .top{display:none}#v512-ls.v512-pg{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}#v512-ls.v512-pg *{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere}#v512-ls.v512-pg .v512-tab{table-layout:fixed}#v512-ls{position:fixed;inset:0;z-index:9000;background:#070708;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 88px;color:#efeeeb}
@@ -3395,7 +3395,7 @@ try {
       ".v514-card table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.v514-card td,.v514-card th{padding:8px 4px;border-top:1px solid rgba(255,255,255,0.07);text-align:right;font-variant-numeric:tabular-nums}.v514-card td:first-child,.v514-card th:first-child{text-align:left}.v514-card ul{margin:8px 0 0;padding-left:16px;font-size:13px;line-height:1.55}.v514-bar{height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin:8px 0}.v514-bar i{display:block;height:100%;background:#b58b3d;border-radius:999px}.v514-row{display:flex;gap:8px;align-items:center;margin-top:8px}.v514-row input{width:90px;min-height:38px;border-radius:8px;border:1px solid rgba(181,139,61,0.25);background:#0d0d0e;color:inherit;padding:0 8px;font-size:16px}.v514-row button,.v514-btn{min-height:40px;border-radius:999px;border:1px solid rgba(181,139,61,0.35);background:none;color:inherit;padding:0 16px;font-size:13px}"),
       (u.head || u.documentElement).appendChild(M));
     function T() {
-      return m(() => S.trades, [])
+      return m(() => tradesTodos(), [])
         .map((t) => ({
           t,
           c: m(() => (typeof cBRL == "function" ? cBRL(t) : calc(t)), null),
@@ -4088,9 +4088,11 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
     }
     const b = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
     async function u(force = false) {
-      if (force) { l.t = 0; r.getElementById("v518-mov")?.remove(); }
+      /* v1723: atualizar troca só o conteúdo; antes o bloco sumia, nascia fora da gaveta e pulava de volta. */
+      const velho = force ? r.getElementById("v518-mov") : null;
+      if (force) l.t = 0;
       /* v834: Movimentos fortes (qualquer ação que passou do limite, com o motivo) agora ficam no Início. */
-      if (c(() => tab, "") !== "home" || r.getElementById("v518-mov")) return;
+      if (c(() => tab, "") !== "home" || (!velho && r.getElementById("v518-mov"))) return;
       const alvo = r.querySelector("#app:not(.v503-fantasma) .v829-home .v829-split>.ui-main");
       if (!alvo) return;
       const anchor =
@@ -4098,13 +4100,14 @@ ${e("div", "Divergência: petróleo × PETR4, minério × VALE3, S&P × Ibovespa
         alvo.querySelector(".v827-eua") ||
         alvo.querySelector(".v4-iacard") ||
         null;
-      const e = r.createElement("details");
-      ((e.id = "v518-mov"),
+      const e = velho || r.createElement("details"),
+        gaveta = alvo.querySelector(".simple-home-signals");
+      velho || ((e.id = "v518-mov"),
         (e.className = "v518-mov"),
         (e.open = !1),
         (e.innerHTML =
           '<summary class="v518-h" style="cursor:pointer">Movimentos fortes <span class="mut">carregando…</span></summary>'),
-        anchor && anchor.parentElement === alvo ? anchor.after(e) : alvo.append(e));
+        gaveta ? gaveta.querySelector("summary").after(e) : anchor && anchor.parentElement === alvo ? anchor.after(e) : alvo.append(e));
       const a = await v().catch(() => null);
       if (!e.isConnected) return;
       if (!a) {

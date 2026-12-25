@@ -1667,7 +1667,7 @@ function trLinha(e) {
   return `<div class="trow" data-a="edit" data-id="${esc(e.id)}"><span class="tic16 ${o}">${a ? ICO_OPN : t.pl >= 0 ? ICO_UP : ICO_DN}</span><div class="tnm16"><b>${esc(e.ativo || "")}</b><small>${esc(trDesc(e))}</small></div><div class="tvl16"><b class="${a ? "" : cls(t.pl)}">${a ? "em aberto" : mT(e, t.pl)}</b><small>${r}</small></div>${trBadge(t, a)}</div>`;
 }
 function ultHtml() {
-  const e = S.trades
+  const e = tradesTodos()
     .slice()
     .sort((t, a) => String(a.dtx || a.dt).localeCompare(String(t.dtx || t.dt)))
     .slice(0, 5);
@@ -5639,14 +5639,6 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   m624Grafico(e.target.dataset.tv, e.target.dataset.nome);
 });
-// Botão discreto ⌘K no topo (só no desktop; o CSS esconde no celular).
-setInterval(() => {
-  try {
-    if (!m623Desk()) return;
-    const a = document.querySelector(".dt393-topactions");
-    if (a && !a.querySelector("[data-m624-k]")) a.insertAdjacentHTML("afterbegin", `<button type="button" class="m624-kbtn" data-m624-k aria-label="Busca rápida (Ctrl + K)" title="Busca rápida · ${/Mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl"} + K"><span>${/Mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl"}</span>K</button>`);
-  } catch {}
-}, 1500);
 // Saiu do Mercado (ou foi para o celular): desliga o Modo Monitor.
 setInterval(() => {
   M624.mon && (!m623Desk() || typeof tab > "u" || tab !== "mercado" || MKT.tab !== "cq" || !m623Ativo()) && m624Monitor(!1);

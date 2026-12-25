@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1722)
+# CLAUDE.md — Diário de Trader (v1723)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -46,6 +46,8 @@ Fundo grafite, cartões chapados um tom acima, borda de 1 px, texto branco e cin
 ## 4. Rotina do trader
 - Antes das 9h: pré-mercado e contagem para a abertura. 9h–17h: durante o pregão e risco aberto. Depois: importação do Profit e fechamento.
 - Nunca destaque o total acumulado de regras ("0 de 54").
+
+- **Trades para ler (v1723):** tela que mostra ou conta trades usa `tradesTodos()` (diário + Forex encerrado), não `S.trades`. Gravar continua em `S.trades` e `S.ops`. Percentual de regras sai de `regrasPct()`: regra não marcada não é regra quebrada.
 
 ## 5. Segurança de dados (crítica, sem exceção)
 - **NUNCA** `DROP`, `TRUNCATE` ou `DELETE` sem filtro no Supabase. Schema só por migration aditiva (`ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`).
@@ -116,7 +118,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - Celular: `backdrop-filter` só em barra fixa; sem animação infinita decorativa. Lista viva com `contain` e `overflow-anchor:none`.
 
 ### 10.2 Movimento
-- **Exceção única — transição de tela (v1303/v1650):** toda animação de entrada mora em `src/shared/transicao-tela-v1303.js`, só na troca de rota, com `transform`/`opacity`, CLS 0 e desligada em `prefers-reduced-motion`. Não crie outra.
+- **Exceção única — transição de tela (v1303/v1650):** toda animação de entrada mora em `src/shared/transicao-tela-v1303.js`, só na troca de rota, com `transform`/`opacity`, CLS 0 e desligada em `prefers-reduced-motion`. Não crie outra. **v1723:** entre telas da mesma barra de abas (`mesmaSecao`) não há transição, e nenhuma pode deixar a tela vazia no meio. O Playwright desliga as transições (`navigator.webdriver`): para testar piscar, force `webdriver` falso e filme a tela.
 - Gráfico SVG no PC: `graficos-proporcionais-v1650.js` (`data-gp-off` tira um gráfico da regra).
 
 ### 10.3 Espaço
@@ -126,6 +128,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 
 ### 10.4 Abas
 - Sub-aba é `<div role="tablist">`, **nunca** `<nav>` (as regras globais de `nav` são da barra inferior).
+- **Um modelo só (v1723):** toda barra de abas usa o desenho único do fim de `grafite-v1674.css`; classe nova entra naquela lista. Trades tem sempre as mesmas barras no mesmo lugar: Hoje/Histórico/Desempenho, modalidade (`modBarra`) e sub-aba. O cabeçalho não é refeito na troca de tela: só o título muda.
 - Barra rolável no celular: `overflow-x:auto; touch-action:pan-x pan-y`. As abas do Mercado cabem todas, em 2 linhas de 4.
 - Módulo de uma aba limpa suas classes do `body` ao sair.
 

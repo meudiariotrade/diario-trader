@@ -537,7 +537,7 @@
     };
     d.addEventListener('diario:render', () => {
       try { if (typeof tab !== 'undefined' && !['home', 'op', 'carteira', 'carteiras'].includes(tab) && !d.getElementById('ts1437')) ctrl?.abort(); } catch {}
-      (w.requestAnimationFrame || setTimeout)(montarBotao);
+      montarBotao(); /* v1723: no mesmo desenho; um quadro depois, o botão nascia preto no tema claro */
     });
     const css = d.createElement('style');
     css.textContent = `

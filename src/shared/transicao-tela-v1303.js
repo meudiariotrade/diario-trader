@@ -48,7 +48,7 @@ function deveAnimar(rotaAnterior, rotaNova, ctx = {}) {
   if (ctx.reduzir || ctx.oculto) return false;
   // v1454: troca de sub-aba dentro da mesma tela (ex.: mercado:cq → mercado:jornal) não é troca de página.
   // Antes refazia o esmaecer da tela inteira, a cascata dos cards e a contagem dos números: era o "piscar".
-  if (String(rotaAnterior || '').split(':')[0] === String(rotaNova).split(':')[0]) return false;
+  if (mesmaSecao(rotaAnterior, rotaNova)) return false;
   if (/^term\b/.test(rotaNova)) return false; // Terminal: gráfico ocupa a tela, sem cascata
   return true;
 }
@@ -71,6 +71,14 @@ function direcaoAba(antIdx, novoIdx) {
   return novoIdx > antIdx ? 1 : -1;
 }
 
+/* v1723: telas que ficam atrás da mesma barra de abas (Trades; Rotina). Trocar entre elas é trocar de aba, não de página:
+ * a tela nova entra direto. Antes a tela inteira apagava e voltava, com a barra de abas junto. */
+const SECOES = Object.freeze([/^(ops|trades|swing|swbt|opc|opgrade|opfluxo|opcart|dtrpy|ativos|stats|dash|rev|import)$/, /^(dia|regras)$/]);
+function mesmaSecao(a, b) {
+  const x = String(a || '').split(':')[0], y = String(b || '').split(':')[0];
+  return x === y || SECOES.some((r) => r.test(x) && r.test(y));
+}
+
 const EASE = 'cubic-bezier(.22,1,.36,1)';
 const CARDS = '.card, .v4-card, .ui-card';
 const NUMEROS = '.ui-kpi b, .dt975-ops-pl, .ib1301-k>b, [data-contar]';
@@ -80,7 +88,7 @@ const SHARED_TRIGGERS = '[data-fa-abrir], [data-tech-detail], [data-mt-ev], [dat
 const GRAFICOS = 'svg[data-uim-vals], svg.v4-chart, svg.eco-plot, svg.m403-line-chart, svg.dt393-perf-svg, svg.pfsvg, svg.gp-spark, svg.dt966-spark, svg.m409-plot, svg.lvg-svg, svg.dt968-svg, svg.tf413-svg, svg.a691-svg, svg.scr-svg, svg.rd-svg, svg.m606-svg';
 const MAX_CARDS = 10, MAX_NUMEROS = 12, MAX_BARRAS = 24, MAX_GRAFICOS = 6;
 
-const API = { versao: 1650, numeroNoTexto, formatar, quadro, deveAnimar, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
+const API = { versao: 1650, numeroNoTexto, formatar, quadro, deveAnimar, mesmaSecao, direcaoRota, direcaoAba, suave, EASE, CARDS, NUMEROS, BARRAS, GRAFICOS, ORDEM_ROTAS };
 const d = w.document;
 if (!d || !d.addEventListener || typeof w.matchMedia !== 'function') return API;
 
@@ -227,8 +235,8 @@ function animarAba(lista, btn) {
   const shift = dir === 0 ? 0 : dir * -12;
   const trDe = vertical ? `translate3d(0, ${shift}px, 0) scale(0.97)` : `translate3d(${shift}px, 0, 0) scale(0.97)`;
   rodarAnim(btn, [
-    { opacity: 0.65, transform: trDe },
-    { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+    { transform: trDe }, /* v1723: sem opacidade; a aba escura clareava e voltava, parecendo piscar */
+    { transform: 'translate3d(0, 0, 0) scale(1)' },
   ], { duration: 200, easing: EASE });
 }
 
@@ -268,8 +276,12 @@ d.addEventListener('click', (e) => {
 }, true);
 
 // Morph suave ao expandir <details> (gavetas do Jornal, Evidências, Fontes, etc.)
+let resumoTocado = null, resumoEm = 0;
+d.addEventListener('click', (e) => { const s = e.target?.closest?.('summary'); if (s) { resumoTocado = s.parentElement; resumoEm = Date.now(); } }, true);
 d.addEventListener('toggle', (e) => {
   const det = e.target;
+  // v1723: bloco que já estava aberto e voltou num redesenho também avisa 'toggle'; só anima o que a pessoa tocou.
+  if (det !== resumoTocado || Date.now() - resumoEm > 500) return;
   if (!det || det.tagName !== 'DETAILS' || !det.open || reduzir()) return;
   const corpo = [...det.children].find((ch) => ch.tagName !== 'SUMMARY');
   if (corpo) animarMorph(corpo, true);

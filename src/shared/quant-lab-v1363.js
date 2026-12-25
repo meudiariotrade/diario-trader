@@ -494,7 +494,7 @@
     d.addEventListener('click', (e) => {
       if (e.target?.closest?.('[data-open-ql1363]')) { e.preventDefault(); abrirLab('tearsheet'); }
     });
-    d.addEventListener('diario:render', () => w.requestAnimationFrame(montarBotaoLab));
+    d.addEventListener('diario:render', () => montarBotaoLab()); // v1723: no mesmo desenho; um quadro depois, piscava
   }
 
   return Object.freeze({
