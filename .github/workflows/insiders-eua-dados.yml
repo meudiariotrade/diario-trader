@@ -1,0 +1,36 @@
+name: Compras e vendas de diretores nos EUA (v1724)
+on:
+  push:
+    paths:
+      - scripts/insiders-mercado.cjs
+      - .github/workflows/insiders-eua-dados.yml
+  schedule:
+    # A SEC fecha o índice do dia por volta das 22h de Nova York. A segunda rodada só trabalha se a primeira falhou.
+    - cron: '25 6 * * 2-6'
+    - cron: '35 12 * * 2-6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: insiders-eua-dados-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar dados públicos, sem Supabase
+        run: node scripts/insiders-mercado.cjs
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/insiders-eua.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: Compras e vendas de diretores nos EUA (v1724)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1

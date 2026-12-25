@@ -1,0 +1,35 @@
+name: ETFs dos EUA por dentro (v1724)
+on:
+  push:
+    paths:
+      - scripts/etf-eua.cjs
+      - .github/workflows/etf-eua-dados.yml
+  schedule:
+    # Taxa, retorno e fluxo mudam todo dia; a carteira, uma vez por trimestre.
+    - cron: '50 5 * * 2,4,6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: etf-eua-dados-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar dados públicos, sem Supabase
+        run: node scripts/etf-eua.cjs
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/etf-eua.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: ETFs dos EUA por dentro (v1724)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1

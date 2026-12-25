@@ -52,7 +52,7 @@ export function splitsUs(doc) {
 }
 /** Junta o bloco novo com o anterior. */
 export function bloco(res, ant, fonte, agora) {
-  if (res.itens) return { estado: 'ok', fonte, coletado_em: agora, antigo: false, itens: res.itens };
+  if (res.itens) return { estado: 'ok', fonte, coletado_em: res.em || agora, antigo: false, itens: res.itens };
   return { estado: 'falhou', fonte, coletado_em: ant?.coletado_em || null, antigo: !!ant?.coletado_em, erro: String(res.erro || 'falha').slice(0, 200), itens: ant?.itens || [] };
 }
 const tentar = async (fn) => { try { return { itens: await fn() }; } catch (e) { return { erro: e.message }; } };
@@ -81,7 +81,8 @@ async function coletarOfertasBr(tickers, hoje) {
   const inv = {}; for (const [t, c] of Object.entries(tickers)) (inv[c] = inv[c] || []).push(t);
   return ofertasBr(ofertasSaida(ofs), inv, somaDias(hoje, -365));
 }
-const nasdaq = (u) => L.json(NASDAQ + u, { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36', headers: { Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9' } }, 3);
+/* v1724: a Nasdaq às vezes deixa o robô esperando até cair. Espera curta e mais tentativas; o que falhar volta nas outras rodadas do dia. */
+const nasdaq = (u) => L.json(NASDAQ + u, { timeout: 15_000, ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36', headers: { Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9' } }, 3);
 async function coletarIposUs(hoje) {
   const [a, m] = hoje.split('-').map(Number), out = [];
   for (const k of [-2, -1, 0, 1]) out.push(...iposUs(await nasdaq('ipo/calendar?date=' + new Date(Date.UTC(a, m - 1 + k, 1)).toISOString().slice(0, 7))));
@@ -99,11 +100,15 @@ async function main() {
   let ant = {}; try { ant = JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { /* primeira coleta */ }
   let tickers = null; try { tickers = JSON.parse(fs.readFileSync('dados-publicos/cvm-historico.json', 'utf8')).tickers; } catch (e) { console.warn('cvm-historico:', e.message); }
   const semTk = () => { throw Error('lista de tickers (cvm-historico.json) indisponível'); };
+  // Bloco que já veio hoje não é pedido de novo; rodada sem nada faltando não regrava o arquivo.
+  const falta = (k) => process.env.IPOS_TUDO === '1' || !(ant[k]?.estado === 'ok' && String(ant[k].coletado_em).slice(0, 10) === agora.slice(0, 10));
+  if (!['br_eventos', 'br_ofertas', 'us_ipos', 'us_splits'].some(falta)) { console.log('Tudo coletado hoje; nada a refazer.'); return; }
+  const usa = (k, fn) => (falta(k) ? tentar(fn) : { itens: ant[k].itens, em: ant[k].coletado_em });
   const [ev, of, ipo, spl] = [
-    await tentar(() => (tickers ? coletarEventosBr(tickers, hoje) : semTk())),
-    await tentar(() => (tickers ? coletarOfertasBr(tickers, hoje) : semTk())),
-    await tentar(() => coletarIposUs(hoje)),
-    await tentar(async () => juntarSplits(splitsUs(await nasdaq('calendar/splits')), ant.us_splits?.itens, hoje)),
+    await usa('br_eventos', () => (tickers ? coletarEventosBr(tickers, hoje) : semTk())),
+    await usa('br_ofertas', () => (tickers ? coletarOfertasBr(tickers, hoje) : semTk())),
+    await usa('us_ipos', () => coletarIposUs(hoje)),
+    await usa('us_splits', async () => juntarSplits(splitsUs(await nasdaq('calendar/splits')), ant.us_splits?.itens, hoje)),
   ];
   for (const [n, r] of Object.entries({ br_eventos: ev, br_ofertas: of, us_ipos: ipo, us_splits: spl })) console.log('[ipos-eventos]', n, r.itens ? r.itens.length + ' itens' : 'FALHOU: ' + r.erro);
   if (![ev, of, ipo, spl].some((r) => r.itens)) { console.warn('Nenhum bloco coletado; arquivo anterior mantido.'); process.exitCode = 1; return; }
