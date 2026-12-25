@@ -1,0 +1,36 @@
+name: Radar dos EUA: inflação, preço da bolsa e Reddit (v1725)
+on:
+  push:
+    paths:
+      - scripts/radar-eua.cjs
+      - .github/workflows/radar-eua-dados.yml
+  schedule:
+    # A prévia do Fed de Cleveland sai por volta das 10h de Nova York; o Reddit muda o dia todo.
+    - cron: '40 11,15,19 * * 1-5'
+    - cron: '40 14 * * 0,6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: radar-eua-dados-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar dados públicos, sem Supabase
+        run: node scripts/radar-eua.cjs
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/radar-eua.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: Radar dos EUA: inflação, preço da bolsa e Reddit (v1725)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1
