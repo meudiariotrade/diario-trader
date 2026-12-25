@@ -34,7 +34,7 @@ function posicao(pts) { const v = pts.map((x) => x[1]), u = pts.at(-1); return {
 const csv = (t) => t.split(/\r?\n/).slice(1).map((l) => l.split(','));
 /** O que aconteceu depois de a bolsa ficar tão cara quanto hoje. Retorno acima da inflação e sem dividendos; os meses se sobrepõem. */
 function depois(S, corte) {
-  const r = (i, k) => (S[i + k] ? (Math.pow(S[i + k].real / S[i].real, 12 / k) - 1) * 100 : null), g = (f, k) => { const l = S.map((x, i) => (x.pe > 0 && f(x.pe) ? r(i, k) : null)).filter(Number.isFinite); return l.length ? { n: l.length, med: L.r2(mediana(l)), sobe: Math.round((l.filter((x) => x > 0).length / l.length) * 100) } : null; };
+  const r = (i, k) => (S[i + k] ? (Math.pow(S[i + k].real / S[i].real, 12 / k) - 1) * 100 : null), g = (f, k) => { const m = S.map((x, i) => [x.d, x.pe > 0 && f(x.pe) ? r(i, k) : null]).filter((x) => Number.isFinite(x[1])), l = m.map((x) => x[1]); return l.length ? { n: l.length, de: m[0][0], ate: m.at(-1)[0], med: L.r2(mediana(l)), sobe: Math.round((l.filter((x) => x > 0).length / l.length) * 100) } : null; };
   return { corte, caro1: g((p) => p >= corte, 12), resto1: g((p) => p < corte, 12), caro10: g((p) => p >= corte, 120), resto10: g((p) => p < corte, 120), de: S.find((x) => x.pe > 0).d };
 }
 async function caro() {
