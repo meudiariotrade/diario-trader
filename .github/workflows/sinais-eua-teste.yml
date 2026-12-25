@@ -1,0 +1,35 @@
+name: Teste dos sinais dos EUA (v1727)
+on:
+  push:
+    paths:
+      - scripts/testar-sinais-eua.cjs
+      - .github/workflows/sinais-eua-teste.yml
+  schedule:
+    # Todo dia 3, refaz o teste com o mês que fechou.
+    - cron: '40 8 3 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sinais-eua-teste-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar dados públicos, sem Supabase
+        run: node scripts/testar-sinais-eua.cjs
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/sinais-eua-teste.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: Teste dos sinais dos EUA (v1727)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1

@@ -78,5 +78,5 @@ async function main() {
   const out = { versao: 1725, gerado_em: new Date().toISOString(), fonte: 'SEC, Formulário 13F; nome e cotação pelo TradingView', tri, nomes: Object.fromEntries(Object.entries(nomes).filter(([k]) => uso.has(k))), fundos, juntos };
   fs.writeFileSync(SAIDA, JSON.stringify(out) + '\n'); console.log('Gravado', fs.statSync(SAIDA).size, 'bytes');
 }
-module.exports = { FUNDOS, ler13f, comparar, desdobrou, chave };
+module.exports = { FUNDOS, ler13f, comparar, desdobrou, chave, codigos, entrega, sec };
 if (require.main === module) main().catch((e) => { console.error('Falha nos fundos:', e); process.exitCode = 1; });
