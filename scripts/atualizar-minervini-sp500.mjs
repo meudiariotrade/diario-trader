@@ -118,6 +118,16 @@ export function largura(lista,n=252){
  const maior=Math.max(0,...[...dias.values()].map(x=>x[0]));
  return [...dias].filter(([,o])=>o[0]>=maior*.95).sort((a,b)=>a[0].localeCompare(b[0])).slice(-n).map(([d,o])=>[d,...o]);
 }
+// Arquivo pequeno para a tela (Mercado › Pulso): não precisa baixar as 500 ações.
+export function resumoLargura(out,dias){
+ const v=out.ativos.filter(a=>a.score!==null),set=new Map();
+ for(const a of v){const o=set.get(a.setor)||[a.setor,0,0,0,0];set.set(a.setor,o);o[1]++;if(a.var>0)o[2]++;if(a.preco>a.mm50)o[3]++;if(a.preco>a.mm200)o[4]++}
+ const curto=a=>[a.t,a.nome,a.var],ord=[...v].filter(a=>Number.isFinite(a.var)).sort((a,b)=>b.var-a.var);
+ return {versao:1724,geradoEm:out.geradoEm,fechamento:out.fechamento,fonte:out.fonte,
+  campos:['dia','ações','subiram','caíram','acima da média de 50','acima da média de 200','máxima de 52 semanas','mínima de 52 semanas'],dias,
+  setores:[...set.values()].sort((a,b)=>b[3]/b[1]-a[3]/a[1]),altas:ord.slice(0,8).map(curto),baixas:ord.slice(-8).reverse().map(curto),
+  perto:v.filter(a=>a.abaixoMax<=1).sort((a,b)=>a.abaixoMax-b.abaixoMax).slice(0,20).map(curto)};
+}
 export function avaliar(lista,agora=new Date()){
  const brutos=lista.map(a=>({...a,rsBruto:a.candles?.length>=253?forcaBruta(a.candles.map(x=>x.c)):null}));
  const base=brutos.map(a=>a.rsBruto).filter(Number.isFinite);
@@ -134,7 +144,6 @@ export function avaliar(lista,agora=new Date()){
    var:ant>0?r2((p/ant-1)*100):null,
    data:new Date(c.at(-1).t).toISOString().slice(0,10),...(tt.score===8?{plano:planoSepa(c,rs)}:{}),...(MAG7.includes(a.t)?{graf:serieGrafico(c)}:{})});
  }
- const larg=largura(lista);
  ativos.sort((a,b)=>(b.score??-1)-(a.score??-1)||(b.rs??-1)-(a.rs??-1)||a.t.localeCompare(b.t));
  const validos=ativos.filter(a=>a.score!==null),passam=validos.filter(a=>a.score===8);
  const porSetor=new Map();
@@ -142,7 +151,6 @@ export function avaliar(lista,agora=new Date()){
  const datas=validos.map(a=>a.data).sort();
  return {versao:1,geradoEm:agora.toISOString(),fechamento:datas.at(-1)||null,fonte:'Yahoo Finance (diário, sujeito a atraso)',
   motor:Engine.VERSION||'tecnico',regraForca:'Percentil 0 a 99 contra o S&P 500: 40% 3m + 20% 6m + 20% 9m + 20% 12m',
-  largura:{campos:['dia','ações','subiram','caíram','acima da média de 50','acima da média de 200','máxima de 52 semanas','mínima de 52 semanas'],dias:larg},
   condicoes:CONDICOES,universo:lista.length,comDados:validos.length,passam8:passam.length,
   setores:[...porSetor].map(([setor,tickers])=>({setor,n:tickers.length,tickers})).sort((a,b)=>b.n-a.n||a.setor.localeCompare(b.setor)),
   ativos};
@@ -243,6 +251,7 @@ async function main(){
  if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});
  fs.writeFileSync(OUT,JSON.stringify(out)+'\n');
+ fs.writeFileSync(path.join(path.dirname(OUT),'sp500-largura.json'),JSON.stringify(resumoLargura(out,largura(lista)))+'\n');
  console.log('Gravado '+path.relative(process.cwd(),OUT));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message||e);process.exit(1)});
