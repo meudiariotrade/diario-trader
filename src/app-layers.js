@@ -24220,10 +24220,9 @@ try {
     }
     function ot() {
       const t = r.getElementById("tape")?.getBoundingClientRect();
-      r.documentElement.style.setProperty(
-        "--dt394-tape-height",
-        Math.max(0, Math.round(t?.height || 0)) + "px",
-      );
+      // v1726: escrever na raiz refaz o estilo da página inteira; só escreve se mudou.
+      const h = Math.max(0, Math.round(t?.height || 0)) + "px", e = r.documentElement.style;
+      e.getPropertyValue("--dt394-tape-height") !== h && e.setProperty("--dt394-tape-height", h);
     }
     (window.addEventListener("resize", ot, { passive: !0 }),
       r.addEventListener("input", (t) => {
@@ -43012,7 +43011,8 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
       const t = d(() => tab, ""),
         a = i.getElementById("v508-ontem");
       /* v829: aviso de trade sem foto só no Meu dia (o Início é a tela do mercado). */
-      if (t !== "dia") {
+      /* v1726: em Trades › Histórico ele entrava depois e empurrava as abas 111 px para baixo. */
+      if (t !== "dia" || window.DiarioOrganizacao?.modo === "hist") {
         a && a.remove();
         return;
       }

@@ -59,7 +59,7 @@
   /* ---------- 2. Botão giratório (Máx. de trades) ---------- */
   var SEL_DIAL = 'input[type=number][data-d="maxT"],input[type=number][data-v789-field="max"],input[type=number][data-uim-dial]';
   function prepararDial(inp) {
-    if (inp.dataset.uimDial === '1' || !inp.offsetParent) return;
+    if (inp.dataset.uimDial === '1') return;
     inp.dataset.uimDial = '1';
     var min = inp.min !== '' ? +inp.min : 0, max = inp.max !== '' ? +inp.max : 20;
     if (min < 1) min = 1;
@@ -133,7 +133,7 @@
   function varrer() {
     agendado = false;
     doc.querySelectorAll('#app input[type=range]:not([data-uim-notch])').forEach(prepararRegua);
-    doc.querySelectorAll(SEL_DIAL).forEach(prepararDial);
+    Array.prototype.filter.call(doc.querySelectorAll(SEL_DIAL), function (i) { return i.dataset.uimDial !== '1' && i.offsetParent; }).forEach(prepararDial);
     doc.querySelectorAll(SEL_TIDE).forEach(prepararMare);
   }
   function iniciar() {

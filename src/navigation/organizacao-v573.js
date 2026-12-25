@@ -184,8 +184,8 @@ html body #app[data-tela=import] .dt395-native-import>h1{font-size:20px!importan
   doc.body.classList.toggle('org-side-term',largo&&noTerm);
   if(largo&&noTerm)doc.body.classList.add('org-side-mini');
   else{try{doc.body.classList.toggle('org-side-mini',root.localStorage.getItem('diario-org-side-mini')==='1')}catch{}}
-  const tape=$('#tape');const topo=tape&&getComputedStyle(tape).display!=='none'?Math.max(0,tape.getBoundingClientRect().bottom):0;
-  side.style.setProperty('--org-top',topo+'px');
+  const tape=largo&&$('#tape');const topo=tape&&getComputedStyle(tape).display!=='none'?Math.max(0,tape.getBoundingClientRect().bottom):0;
+  if(side.style.getPropertyValue('--org-top')!==topo+'px')side.style.setProperty('--org-top',topo+'px');
   const a=app(),tela=a?.dataset.tela||'';
   const rota=tela==='stats'||tela==='rev'||DE_TRADES.has(tela)||tela==='import'||(tela==='dia'&&modo==='hist')?'ops':tela;
   for(const b of $$('button',side)){const selected=b.dataset.orgRota===rota;b.classList.toggle('on',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}

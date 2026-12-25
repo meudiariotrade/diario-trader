@@ -1835,8 +1835,10 @@ function barraAtivoTopo(tk,classeLabel){
 }
 if(!w.__apFichaIndep1672){
  w.__apFichaIndep1672=true;
+ let fichaIndepAtiva=true; /* v1726: sem ficha aberta e já limpo, não varre a página a cada mudança. */
  const syncFichaIndep=()=>{
   const bar=d.querySelector?.('#ap-root .ap-top-bar, #app:not(.v503-fantasma) .ap-top-bar');
+  if(!bar&&!fichaIndepAtiva)return;fichaIndepAtiva=!!bar;
   const titulos=d.querySelectorAll?.('.dt393-title, #hdr h1, .v4-hdr-t, .topbar h1')||[];
   const navs=d.querySelectorAll?.('[data-dt393-route="analises"], [data-navroute="analises"], [data-tab="analises"], [data-dt414-go="analises"], [data-t="analises"]')||[];
   if(bar){

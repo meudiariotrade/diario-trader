@@ -726,14 +726,14 @@
         ? (claro ? 'background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-weight:800' : 'background:rgba(245,158,11,.22);border:1px solid #F59E0B;color:#FDE68A;font-weight:800')
         : `background:${cardBg};border:1px solid ${bd};color:${mut};font-weight:600`;
       return `<span style="padding:3px 8px;border-radius:999px;font-size:11px;${stStyle}">${ativo ? '● ' : ''}${escH(e)}</span>`;
-    }).join('<span style="opacity:.45">→</span>');
+    }).join('<span aria-hidden="true" style="opacity:.75">→</span>');
 
     /* 1. Metodologia Auditável do Termômetro */
     const metRows = (term.componentes || []).map((c) => `
       <div style="background:${cardBg};border:1px solid ${bd};border-radius:8px;padding:8px 10px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px">
           <b>${escH(c.nome)} (${c.peso}%)</b>
-          <span style="font-family:ui-monospace,monospace;font-weight:900;color:${c.disponivel === false ? mut : (c.score <= 25 ? '#16A34A' : c.score <= 50 ? '#D97706' : c.score <= 75 ? '#EA580C' : '#DC2626')}">${c.score != null ? `${c.score}/100 · ${escH(c.faixa_pilar || '')}` : 'Indisponível'}</span>
+          <span style="font-family:ui-monospace,monospace;font-weight:900;color:${c.disponivel === false ? mut : claro ? (c.score <= 25 ? '#166534' : c.score <= 75 ? '#9A3412' : '#B91C1C') : (c.score <= 25 ? (claro ? '#16A34A' : '#4ADE80') : c.score <= 50 ? '#D97706' : c.score <= 75 ? (claro ? '#EA580C' : '#FB923C') : (claro ? '#DC2626' : '#F87171'))}">${c.score != null ? `${c.score}/100 · ${escH(c.faixa_pilar || '')}` : 'Indisponível'}</span>
         </div>
         <div style="font-size:11px;color:${mut};margin-bottom:3px"><b>Fórmula:</b> <code style="background:${codeBg};padding:1px 4px;border-radius:4px;font-size:10.5px">${escH(c.formula || '—')}</code></div>
         <div style="font-size:11px;color:${mut};margin-bottom:2px"><b>Cálculo:</b> <span style="font-family:ui-monospace,monospace">${escH(c.calculo || '—')}</span></div>
@@ -765,7 +765,7 @@
         <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.juros_nominais_taxa)}</td>
         <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(m.pib_nominal)}</td>
         <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(m.primario_pib, '')}</td>
-        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:700;color:${m.ajustes_pib ? '#B45309' : mut}">${fmtS(m.ajustes_pib, '')}</td>
+        <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:700;color:${m.ajustes_pib ? (claro ? '#B45309' : '#FBBF24') : mut}">${fmtS(m.ajustes_pib, '')}</td>
         <td style="padding:4px 4px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800">${fmtN(m.divida_final)}</td>
       </tr>`).join('');
       return `<div style="margin-top:8px">
@@ -795,7 +795,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">Resultado Nominal (12m · BCB)</div>
-          <div style="font-size:19px;font-weight:900;color:#DC2626;margin:3px 0">${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB</div>
+          <div style="font-size:19px;font-weight:900;color:${claro ? '#DC2626' : '#F87171'};margin:3px 0">${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB</div>
           <div style="font-size:11px;color:${mut}">Primário SP (12m): ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${escH(bcb?.resultado_nominal_12m_pib?.periodo || '')}</div>
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
@@ -810,7 +810,7 @@
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">DLSP (% PIB · SGS 4513)</div>
-          <div style="font-size:19px;font-weight:900;color:#2563EB;margin:3px 0">${fmtN(bcb?.divida_liquida_pib?.valor)}</div>
+          <div style="font-size:19px;font-weight:900;color:${claro ? '#2563EB' : '#60A5FA'};margin:3px 0">${fmtN(bcb?.divida_liquida_pib?.valor)}</div>
           <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_liquida_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}</div>
         </div>
       </div>
@@ -837,7 +837,7 @@
             <tbody>
               <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Resultado Primário (Setor Público · SGS 5793)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.primario_sp_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.primario_sp_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.primario_sp_var_12m, ' p.p.')}</td></tr>
               <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Juros Nominais Apropriados (SGS 5727 − 5793)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800;color:var(--gf-amb-tx,#EA580C)">${fmtN(dec.juros_nominais_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtN(dec.juros_nominais_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.juros_nominais_var_12m, ' p.p.')}</td></tr>
-              <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Resultado Nominal (Setor Público · SGS 5727)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800;color:#DC2626">${fmtS(dec.resultado_nominal_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.resultado_nominal_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.resultado_nominal_var_12m, ' p.p.')}</td></tr>
+              <tr><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-weight:700">Resultado Nominal (Setor Público · SGS 5727)</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace;font-weight:800;color:${claro ? '#DC2626' : '#F87171'}">${fmtS(dec.resultado_nominal_pib)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.resultado_nominal_ant_12m)}</td><td style="padding:5px 6px;border-bottom:1px solid ${bd};font-family:ui-monospace,monospace">${fmtS(dec.resultado_nominal_var_12m, ' p.p.')}</td></tr>
             </tbody>
           </table></div>
           <div style="font-size:11.5px;color:${mut};line-height:1.45"><b>Como os juros pressionam a dívida:</b> ${escH(imp.explicacao_juros_divida || '')}</div>
@@ -1425,20 +1425,17 @@
     const cardCss = claro
       ? 'background:#FFFFFF;border:1px solid #CBD5E1;color:#0F172A;box-shadow:0 24px 60px rgba(15,23,42,.24)'
       : 'background:linear-gradient(180deg,#161E2E,#0C111C);border:1px solid rgba(255,255,255,.12);color:#F8FAFC;box-shadow:0 24px 60px rgba(0,0,0,.6)';
-    const tgCss = claro
-      ? 'background:#FEF3C7;border:1px solid #D97706;color:#92400E;font-weight:700'
-      : 'background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:#FDE68A';
     wrap.innerHTML = `<div class="dt1361-card" style="width:min(820px,100%);max-height:92vh;overflow:auto;${cardCss};border-radius:18px;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
         <b style="font-size:15px">${tituloMod}</b>
-        <div style="display:flex;gap:8px;align-items:center">${selHtml}<button type="button" id="dt1361-x" class="btn s" style="min-height:34px;padding:4px 10px">✕</button></div>
+        <div style="display:flex;gap:8px;align-items:center">${selHtml}<button type="button" id="dt1361-x" class="btn s" aria-label="Fechar" style="min-height:40px;min-width:40px;padding:4px 10px">✕</button></div>
       </div>
       ${tabBarHtml}
       <div id="dt1361-pane-card"><img src="${dataUrl}" alt="${tituloMod}" style="width:100%;height:auto;border-radius:12px;border:1px solid ${claro ? '#E2E8F0' : 'rgba(255,255,255,.1)'};display:block"/></div>
       ${(tipo === 'arcabouco' && arcDados) ? `<div id="dt1361-pane-mkt" style="display:none">${htmlAbaImpactoMercado(arcDados, claro)}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
         <button type="button" id="dt1361-dl" class="btn s">⬇ Salvar / Compartilhar PNG</button>
-        <button type="button" id="dt1361-tg" class="btn" style="${tgCss}">✈ Enviar p/ Telegram</button>
+        <button type="button" id="dt1361-tg" class="btn">✈ Enviar p/ Telegram</button>
         <span id="dt1361-st" style="font-size:12px;color:${claro ? '#475569' : '#94A3B8'}"></span>
       </div>
     </div>`;
