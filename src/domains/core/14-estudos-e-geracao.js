@@ -662,8 +662,8 @@ function segGuarda() {
   );
 }
 function segRestaura(e) {
-  document.querySelectorAll(SEG_SEL).forEach((t) => {
-    if (t.scrollWidth <= t.clientWidth + 4) return;
+  // v1726: mede todas antes de mexer; medir e mexer uma a uma refazia a página a cada barra.
+  [...document.querySelectorAll(SEG_SEL)].filter((t) => t.scrollWidth > t.clientWidth + 4).forEach((t) => {
     const a = segSig(t);
     e && e.has(a) && (t.scrollLeft = e.get(a));
     const o = t.querySelector(":scope>.on");

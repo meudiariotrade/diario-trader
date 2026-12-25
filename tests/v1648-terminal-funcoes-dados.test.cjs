@@ -242,7 +242,9 @@ test('v1648 ECDR: total só das ofertas encerradas (dados públicos)', async () 
   const of = ler('fichas-completas-br.json').ofertas;
   const esperado = of.filter((o) => o.situacao === 'Oferta Encerrada').reduce((s, o) => s + o.valor, 0);
   assert.equal(of.filter(h.ofertaConcluida).reduce((s, o) => s + o.valor, 0), esperado);
-  assert.ok(of.some((o) => !h.ofertaConcluida(o)), 'há caducadas e em andamento fora do total');
+  // v1726: exemplos fixos; num dia em que todas as ofertas da CVM estão encerradas, o dado público não tem nenhuma em aberto.
+  for (const situacao of ['Registro Concedido', 'Oferta Caducada', 'Em Andamento', '']) assert.ok(!h.ofertaConcluida({ ...of[0], situacao }), 'fora do total: ' + situacao);
+  assert.ok(h.ofertaConcluida({ ...of[0], situacao: 'Oferta Encerrada' }));
   const m = await montar();
   const ecdr = await abrir(m, 'ECDR');
   const n = of.filter(h.ofertaConcluida).length;

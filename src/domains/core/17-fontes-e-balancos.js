@@ -4147,8 +4147,8 @@ try {
             .forEach((o, s, n) => {
               if (s === n.length - 1) {
                 const r = o.parentElement;
-                r.scrollWidth > r.clientWidth &&
-                  !r.dataset.rolou &&
+                !r.dataset.rolou &&
+                  r.scrollWidth > r.clientWidth &&
                   ((r.scrollLeft = r.scrollWidth), (r.dataset.rolou = 1));
               }
             });

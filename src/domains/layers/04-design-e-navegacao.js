@@ -1925,7 +1925,8 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
       const t = d(() => tab, ""),
         a = i.getElementById("v508-ontem");
       /* v829: aviso de trade sem foto só no Meu dia (o Início é a tela do mercado). */
-      if (t !== "dia") {
+      /* v1726: em Trades › Histórico ele entrava depois e empurrava as abas 111 px para baixo. */
+      if (t !== "dia" || window.DiarioOrganizacao?.modo === "hist") {
         a && a.remove();
         return;
       }

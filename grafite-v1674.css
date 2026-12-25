@@ -189,3 +189,13 @@ html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app 
 @media (min-width:1100px){html:root:root body.dt393-active #dt393-global-head .dt393-topbar .dt393-topactions{min-width:303px!important;justify-content:flex-end!important}}
 /* v1724: a barra de rolagem tem lugar reservado no PC; a busca do cabeçalho não anda quando a tela é curta. */
 @media (min-width:1100px){html.gf1674{overflow-y:scroll}}
+/* v1726: botão de janela aberta por cima da tela (fora do #app). No claro ficava preto no preto ou branco no branco, em todas as janelas. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body:not([data-v4route=term]) .btn:not(#app .btn):not(.d){background:var(--gf-ac)!important;color:var(--gf-ac-ink)!important;-webkit-text-fill-color:var(--gf-ac-ink)!important;border:1px solid var(--gf-ac)!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body:not([data-v4route=term]) .btn.s:not(#app .btn):not(.d){background:var(--gf-l2)!important;color:var(--gf-tx)!important;-webkit-text-fill-color:var(--gf-tx)!important;border-color:var(--gf-bd)!important}
+/* v1726: item já marcado da Rotina continua legível (o risco no meio já diz que foi feito). */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app .dt393-checkitem input:checked+span{opacity:1!important;color:var(--gf-tx2)!important}
+/* v1726: nomes inteiros em Cotações e na Biblioteca. */
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app#app #cotbox.market-quotes .cqr>.cqn>small{white-space:normal!important;overflow:visible!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body #app .fa-bk-card :is(.fa-bk-meta>b,.fa-bk-cover>small){white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden!important}
+html.gf1674:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body:not([data-v4route=term]) .btn.d:not(#app .btn){background:var(--gf-l2)!important;border:1px solid currentColor!important;color:#f58a8a!important;-webkit-text-fill-color:#f58a8a!important}
+html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):not(#g6) body:not([data-v4route=term]) .btn.d:not(#app .btn){color:#b3261e!important;-webkit-text-fill-color:#b3261e!important}
