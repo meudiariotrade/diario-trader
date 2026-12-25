@@ -1,0 +1,4 @@
+name: tmp sonda
+on: {push: {branches: ['tmp/v1724-sonda']}}
+permissions: {contents: read}
+jobs: {s: {runs-on: ubuntu-latest, timeout-minutes: 25, steps: [{uses: actions/checkout@v4}, {uses: actions/setup-node@v4, with: {node-version: 24}}, {run: 'mkdir -p /tmp/o && MINERVINI_SAIDA=/tmp/o/m.json node scripts/atualizar-minervini-sp500.mjs && gzip -9c /tmp/o/sp500-largura.json | base64 -w 800 | sed "s/^/B64:/" && ls -la /tmp/o'}]}}
