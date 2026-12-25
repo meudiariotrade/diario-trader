@@ -35,7 +35,7 @@ async function codigos() {
   const o = {}, nomes = {};
   for (const [merc, bolsas] of [['brazil', ['BMFBOVESPA']], ['america', ['NYSE', 'NASDAQ', 'AMEX']]]) {
     const j = await scan(merc, { filter: [{ left: 'type', operation: 'in_range', right: ['stock', 'dr', 'fund'] }, { left: 'exchange', operation: 'in_range', right: bolsas }], columns: ['name', 'isin', 'description'], range: [0, 15000] });
-    for (const { d } of j.data || []) if (d[1]) { o[d[1]] = d[0]; nomes[d[0]] = String(d[2] || '').slice(0, 40); }
+    for (const { d } of j.data || []) if (d[1]) { if (merc === 'brazil') d[0] = d[0].replace(/(\d)F$/, '$1'); o[d[1]] = d[0]; nomes[d[0]] = String(d[2] || '').slice(0, 40); }
   }
   if (Object.keys(o).length < 4000) throw Error('lista de códigos incompleta: ' + Object.keys(o).length); return { o, nomes };
 }

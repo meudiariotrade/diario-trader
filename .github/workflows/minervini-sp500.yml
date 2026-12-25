@@ -55,7 +55,7 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: bash
         run: |
-          git add dados-publicos/minervini-sp500.json
+          git add dados-publicos/minervini-sp500.json dados-publicos/sp500-largura.json
           if git diff --cached --quiet; then
             echo "Sem mudanças"
             exit 0

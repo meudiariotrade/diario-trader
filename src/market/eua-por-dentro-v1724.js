@@ -1,0 +1,166 @@
+/* v1724 — EUA por dentro: força do S&P 500 (Mercado › Pulso), compras de quem é de dentro e ETFs (Mercado › Fluxo) e o resumo na ficha da ação.
+ * Lê só arquivos públicos do GitHub, um por bloco e só com o bloco aberto (no máximo uma leitura por hora). Não gasta pedido da Cloudflare.
+ * Coleta: scripts/atualizar-minervini-sp500.mjs (sp500-largura.json), insiders-mercado.cjs e etf-eua.cjs. */
+(function (root, factory) {
+  const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.DiarioEuaPorDentro = api;
+})(typeof window !== 'undefined' ? window : globalThis, function (w) {
+  'use strict';
+  const BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/', ARQ = { forca: 'sp500-largura.json', ins: 'insiders-eua.json', etf: 'etf-eua.json' };
+  const TIT = { forca: 'Força do S&P 500 por dentro', ins: 'EUA: quem é de dentro comprando ou vendendo', etf: 'ETFs dos EUA por dentro' };
+  const D = {}, EM = {}, IDA = {}, ERRO = {}, LIM = 15;
+  const S = { ab: { forca: true, ins: false, etf: false }, ins: 'compra', fundos: false, mais: false, etf: 'acao', tk: 'NVDA', a: 'QQQ', b: 'SMH', grupo: 'Mercado todo' };
+  try { const g = JSON.parse(w.localStorage?.getItem('diario-ed24') || 'null'); if (g?.ab) Object.assign(S.ab, g.ab); if (/^[A-Z.]{1,6}$/.test(g?.tk || '')) S.tk = g.tk; } catch { /* sem armazenamento */ }
+  const guarda = () => { try { w.localStorage.setItem('diario-ed24', JSON.stringify({ ab: S.ab, tk: S.tk })); } catch { /* sem armazenamento */ } };
+  const E = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const N = (v, c = 0) => (Number.isFinite(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
+  const P = (v, c = 1) => (Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + N(Math.abs(v), c) + '%' : '—');
+  const cor = (v) => (v > 0 ? ' class="ed-up"' : v < 0 ? ' class="ed-dn"' : '');
+  const usd = (v) => { const a = Math.abs(v || 0), s = v < 0 ? '−' : ''; return s + 'US$ ' + (a >= 1e12 ? N(a / 1e12, 2) + ' tri' : a >= 1e9 ? N(a / 1e9, a >= 1e11 ? 0 : 1) + ' bi' : a >= 1e6 ? N(a / 1e6, a >= 1e8 ? 0 : 1) + ' mi' : N(a / 1e3) + ' mil'); };
+  const dia = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—'), diaAno = (d) => dia(d) + '/' + String(d || '').slice(2, 4);
+
+  /* ---------- contas ---------- */
+  /** Último pregão da largura, com a posição no próprio histórico. */
+  function resumoForca(doc) {
+    const L = doc?.dias || [], u = L.at(-1); if (!u) return null;
+    const pct = (x, i) => (x[i] / x[1]) * 100, p50 = pct(u, 4), p200 = pct(u, 5), ant = L.at(-22), menores = L.filter((x) => pct(x, 4) < p50).length;
+    return { d: u[0], n: u[1], sobem: u[2], caem: u[3], p50, p200, max: u[6], min: u[7], mes: ant ? p50 - pct(ant, 4) : null, melhor: Math.round((menores / L.length) * 100), dias: L.length };
+  }
+  const DIRETORIA = new Set(['ceo', 'cfo', 'dir', 'con']);
+  const PAPEL = { ceo: 'Presidente', cfo: 'Diretor financeiro', dir: 'Executivo', con: 'Conselheiro', dez: 'Dono de mais de 10%', out: 'Outro ligado à empresa' };
+  /** tipo: compra · grupo (3 ou mais pessoas da mesma empresa) · venda. */
+  function listaInsiders(doc, { tipo = 'compra', fundos = false } = {}) {
+    const l = (doc?.linhas || []).filter((x) => x.c === (tipo === 'venda' ? 'S' : 'P') && (fundos || DIRETORIA.has(x.r)));
+    if (tipo !== 'grupo') return l.slice().sort((a, b) => b.usd - a.usd);
+    const m = new Map(); for (const x of l) { const g = m.get(x.tk) || { tk: x.tk, usd: 0, q: 0, gente: new Set(), d: '' }; m.set(x.tk, g); g.usd += x.usd; g.q += x.q; g.gente.add(x.nome); if (x.d > g.d) g.d = x.d; }
+    return [...m.values()].filter((g) => g.gente.size >= 3).map((g) => ({ tk: g.tk, usd: g.usd, p: g.usd / g.q, n: g.gente.size, d: g.d })).sort((a, b) => b.n - a.n || b.usd - a.usd);
+  }
+  function etfsDe(doc, tk) { const o = []; for (const [t, e] of Object.entries(doc?.etfs || {})) { const h = e.h.find((x) => x[0] === tk); if (h) o.push({ t, ...e, peso: h[1] }); } return o.sort((a, b) => b.peso - a.peso); }
+  /** Quanto da carteira é igual: soma do menor peso de cada papel em comum. */
+  function iguais(a, b) { const m = new Map(b.h), c = a.h.filter((x) => m.has(x[0])).map(([t, p]) => [t, p, m.get(t)]); return { pct: c.reduce((s, x) => s + Math.min(x[1], x[2]), 0), n: c.length, lista: c.sort((x, y) => Math.min(y[1], y[2]) - Math.min(x[1], x[2])) }; }
+
+  /* ---------- telas ---------- */
+  const kpi = (r, v, s, c = '') => `<div class="ed-k"><small>${r}</small><b${c}>${v}</b><span>${s || ''}</span></div>`;
+  const abas = (nome, op, sel) => `<div class="ed-abas" role="group">${op.map(([k, r]) => `<button type="button" data-ed-${nome}="${E(k)}" class="${sel === k ? 'ed-sel' : ''}" aria-pressed="${sel === k}">${E(r)}</button>`).join('')}</div>`;
+  const ativo = (tk) => `<button type="button" class="ed-tk" data-fa-abrir="${E(tk)}">${E(tk)}</button>`;
+  function grafico(L) {
+    const n = L.length, x = (i) => (i / (n - 1)) * 1000, y = (v) => 200 - v * 2, linha = (i) => L.map((d, k) => (k ? 'L' : 'M') + x(k).toFixed(1) + ' ' + y((d[i] / d[1]) * 100).toFixed(1)).join('');
+    const marcos = [0, 1, 2, 3, 4].map((k) => L[Math.round((k * (n - 1)) / 4)][0]);
+    return `<div class="ed-leg"><span><i class="ed-l50"></i>Acima da média de 50 dias</span><span><i class="ed-l200"></i>Acima da média de 200 dias</span></div><div class="ed-g"><div class="ed-y" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div><svg data-gp-off viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Parcela das ações do S&amp;P 500 acima das médias, últimos ${n} pregões"><path class="ed-gr" d="M0 0H1000M0 100H1000M0 200H1000"/><path class="ed-c200" d="${linha(5)}"/><path class="ed-c50" d="${linha(4)}"/></svg></div><div class="ed-x" aria-hidden="true">${marcos.map((d) => `<span>${dia(d)}</span>`).join('')}</div>`;
+  }
+  function telaForca(doc) {
+    const r = resumoForca(doc); if (!r) return aviso('forca');
+    const lado = r.sobem >= r.caem ? `${N(r.sobem)} subiram e ${N(r.caem)} caíram` : `${N(r.caem)} caíram e ${N(r.sobem)} subiram`;
+    const mv = (l, t) => `<div><h4>${t}</h4><ul class="ed-mv">${l.slice(0, 6).map(([tk, nome, v]) => `<li>${ativo(tk)}<span>${E(nome)}</span><b${cor(v)}>${P(v, 2)}</b></li>`).join('')}</ul></div>`;
+    return `<p class="ed-res">Em ${diaAno(r.d)}, das ${N(r.n)} ações, <b>${lado}</b>. <b>${N(r.p50)}%</b> estão acima da média de 50 dias, nível maior que em ${r.melhor}% dos últimos 12 meses.</p>
+<div class="ed-ks">${kpi('Subiram / caíram', `${N(r.sobem)} / ${N(r.caem)}`, 'no último pregão')}${kpi('Acima da média de 50', N(r.p50) + '%', r.mes == null ? '' : `${r.mes >= 0 ? '+' : '−'}${N(Math.abs(r.mes))} pontos em 1 mês`)}${kpi('Acima da média de 200', N(r.p200) + '%', r.p200 >= 50 ? 'a maioria em alta longa' : 'a minoria em alta longa')}${kpi('Máximas / mínimas do ano', `${N(r.max)} / ${N(r.min)}`, 'tocadas no dia')}</div>
+${grafico(doc.dias)}
+<div class="ed-2"><div><h4>Por setor: acima da média de 50 dias</h4><ul class="ed-set">${doc.setores.map(([s, n, , a50]) => { const v = (a50 / n) * 100; return `<li><span>${E(s)}</span><i><u style="width:${v.toFixed(0)}%"></u></i><b>${N(v)}%</b></li>`; }).join('')}</ul></div><div class="ed-3">${mv(doc.altas, 'Maiores altas')}${mv(doc.baixas, 'Maiores quedas')}</div></div>
+<p class="ed-n">Como ler: índice subindo com a linha caindo quer dizer que poucas ações estão puxando. Serve para conferir a saúde da alta, não para prever o dia seguinte. Contas do app com o fechamento do Yahoo Finance e os membros atuais do índice.</p>`;
+  }
+  function telaIns(doc) {
+    const l = listaInsiders(doc, { tipo: S.ins, fundos: S.fundos }), vis = S.mais ? l.slice(0, 100) : l.slice(0, LIM), ds = Object.entries(doc.dias).filter(([, x]) => x.f > 0).sort(), nome = (t) => doc.nomes[t] || ['', 0, 0];
+    const c = ds.reduce((s, [, x]) => s + x.cu, 0), v = ds.reduce((s, [, x]) => s + x.vu, 0), nc = ds.reduce((s, [, x]) => s + x.cn, 0), nv = ds.reduce((s, [, x]) => s + x.vn, 0);
+    const item = (x) => { const [emp, , px] = nome(x.tk), g = S.ins === 'grupo', dif = px > 0 && x.p > 0 ? (px / x.p - 1) * 100 : null;
+      const quem = g ? `${N(x.n)} pessoas da diretoria e do conselho` : `${PAPEL[x.r] || ''}: ${E(x.nome)}${x.n > 1 ? ` e mais ${x.n - 1}` : ''}`;
+      const det = [g ? 'última em ' + dia(x.d) : dia(x.d), 'a US$ ' + N(x.p, 2), dif == null ? '' : `ação hoje ${P(dif)} sobre esse preço`, x.mais >= 1 ? (x.mais > 999 ? 'posição multiplicada por mais de 10' : `aumentou a posição em ${N(x.mais)}%`) : '', x.plano ? 'operação programada antes' : ''].filter(Boolean).join(' · ');
+      return `<li class="ed-i"><div>${ativo(x.tk)}<span class="ed-emp">${E(emp)}</span><small>${quem}</small><small>${det}</small></div><b class="${S.ins === 'venda' ? 'ed-dn' : 'ed-up'}">${S.ins === 'venda' ? 'Vendeu' : 'Comprou'}<em>${usd(x.usd)}</em></b></li>`; };
+    const vazio = S.ins === 'grupo' ? 'Nenhuma empresa com 3 ou mais pessoas comprando no período.' : 'Nada no período.';
+    return `${abas('ins', [['compra', 'Maiores compras'], ['grupo', 'Vários comprando'], ['venda', 'Maiores vendas']], S.ins)}
+<p class="ed-res">De ${dia(ds[0]?.[0])} a ${dia(ds.at(-1)?.[0])}, diretores e conselheiros fizeram <b>${N(nc)} compras (${usd(c)})</b> e <b>${N(nv)} vendas (${usd(v)})</b>.</p>
+<label class="ed-ck"><input type="checkbox" data-ed-fundos ${S.fundos ? 'checked' : ''}> Incluir fundos e donos de mais de 10%</label>
+${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="ed-n">${vazio}</p>`}${l.length > vis.length ? `<button type="button" class="ed-mais" data-ed-mais>Mostrar mais ${N(Math.min(100, l.length) - vis.length)}</button>` : ''}
+<p class="ed-n">Compra diz mais que venda: vender costuma ser para pagar imposto ou dividir o dinheiro. Entram compras a partir de US$ 25 mil e vendas a partir de US$ 1 milhão, declaradas à SEC em até 2 dias úteis. Preço muito longe da cotação fica de fora. Não é indicação de compra.</p>`;
+  }
+  const campo = (id, r, v, lista) => `<label class="ed-f" for="${id}">${r}<select id="${id}">${lista.map((t) => `<option${t === v ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></label>`;
+  function telaEtf(doc) {
+    const T = Object.keys(doc.etfs).sort(); let h = abas('etf', [['acao', 'Quem tem a ação'], ['comp', 'Comparar dois'], ['lista', 'Lista e fluxo']], S.etf);
+    if (S.etf === 'acao') {
+      const l = etfsDe(doc, S.tk);
+      h += `<form class="ed-bus" data-ed-form><label class="ed-f" for="ed-tk">Ação dos EUA<input id="ed-tk" value="${E(S.tk)}" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="NVDA"></label><button type="submit">Buscar</button></form>`;
+      h += l.length ? `<p class="ed-res"><b>${E(S.tk)}</b> está em ${N(l.length)} dos ${N(T.length)} ETFs acompanhados.</p><div class="ed-tb"><table><thead><tr><th>ETF</th><th>Peso</th><th>Taxa ao ano</th><th>1 ano</th></tr></thead><tbody>${l.slice(0, 25).map((e) => `<tr><td><b>${e.t}</b><small>${E(e.nome)}</small></td><td>${N(e.peso, 2)}%</td><td>${N(e.taxa, 2)}%</td><td${cor(e.a1)}>${P(e.a1)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="ed-n" role="status">${E(S.tk)} não aparece nos ${N(T.length)} ETFs acompanhados. Confira o código.</p>`;
+    } else if (S.etf === 'comp') {
+      const a = doc.etfs[S.a], b = doc.etfs[S.b], g = iguais(a, b), ln = (r, f, c) => `<tr><td>${r}</td>${[a, b].map((e) => { const v = f(e); return `<td${c ? cor(v) : ''}>${c ? P(v) : v}</td>`; }).join('')}</tr>`, dez = (e) => e.h.slice(0, 10).reduce((s, x) => s + x[1], 0);
+      h += `<div class="ed-bus">${campo('ed-a', 'Primeiro', S.a, T)}${campo('ed-b', 'Segundo', S.b, T)}</div><p class="ed-res">${S.a === S.b ? 'Escolha dois ETFs diferentes.' : `<b>${N(g.pct)}%</b> da carteira é igual, em ${N(g.n)} ações.${g.pct >= 50 ? ' Ter os dois diversifica pouco.' : ''}`}</p>
+<div class="ed-tb"><table><thead><tr><th></th><th>${S.a}</th><th>${S.b}</th></tr></thead><tbody>${ln('Taxa ao ano', (e) => N(e.taxa, 2) + '%')}${ln('Tamanho', (e) => usd(e.pl))}${ln('Entrou ou saiu em 1 mês', (e) => usd(e.fluxo))}${ln('No ano', (e) => e.ano, 1)}${ln('1 ano', (e) => e.a1, 1)}${ln('3 anos', (e) => e.a3, 1)}${ln('5 anos', (e) => e.a5, 1)}${ln('Dividendos em 1 ano', (e) => N(e.dy, 2) + '%')}${ln('Posições na carteira', (e) => N(e.n))}${ln('Peso das 10 maiores', (e) => N(dez(e)) + '%')}${ln('Carteira de', (e) => diaAno(e.data))}</tbody></table></div>
+<div class="ed-2">${[[S.a, a], [S.b, b]].map(([t, e]) => `<div><h4>Maiores de ${t}</h4><ul class="ed-set">${e.h.slice(0, 8).map(([k, p]) => `<li><span>${k[0] === '~' ? E(k.slice(1)) : `${E(k)} <small>${E(doc.nomes[k] || '')}</small>`}</span><i><u style="width:${((p / e.h[0][1]) * 100).toFixed(0)}%"></u></i><b>${N(p, 1)}%</b></li>`).join('')}</ul></div>`).join('')}</div>`;
+    } else {
+      const l = (doc.grupos[S.grupo] || []).filter((t) => doc.etfs[t]).map((t) => [t, doc.etfs[t]]).sort((x, y) => (y[1].fluxo || 0) - (x[1].fluxo || 0));
+      h += `${campo('ed-g', 'Grupo', S.grupo, Object.keys(doc.grupos))}<div class="ed-tb"><table><thead><tr><th>ETF</th><th>Entrou ou saiu em 1 mês</th><th>No ano</th><th>1 ano</th></tr></thead><tbody>${l.map(([t, e]) => `<tr><td><b>${t}</b><small>${E(e.nome)}</small></td><td${cor(e.fluxo)}>${Number.isFinite(e.fluxo) ? (e.fluxo > 0 ? '+' : '') + usd(e.fluxo) : '—'}</td><td${cor(e.ano)}>${P(e.ano)}</td><td${cor(e.a1)}>${P(e.a1)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    const ds = Object.values(doc.etfs).map((e) => e.data).sort();
+    return h + `<p class="ed-n">A carteira é a que cada fundo entregou à SEC, com data de ${diaAno(ds[0])} a ${diaAno(ds.at(-1))}: a lei libera com cerca de 60 dias de atraso, então o peso de hoje muda um pouco. Retorno pelo preço, sem somar dividendos. Taxa, tamanho e fluxo: TradingView.</p>`;
+  }
+  const aviso = (k) => `<div class="ed-esp" role="status">${w.DIARIO_DEMO ? 'Desligado na demonstração.' : ERRO[k] ? E(ERRO[k]) + ` <button type="button" class="ed-mais" data-ed-denovo="${k}">Tentar de novo</button>` : 'Carregando…'}</div>`;
+  const TELA = { forca: telaForca, ins: telaIns, etf: telaEtf };
+  function html(k) {
+    const ab = S.ab[k], d = D[k], quando = { forca: () => 'fechamento de ' + dia(d.fechamento), ins: () => 'até ' + dia(Object.entries(d.dias).filter(([, x]) => x.f > 0).map(([x]) => x).sort().at(-1)), etf: () => N(Object.keys(d.etfs).length) + ' fundos' }[k];
+    return `<button type="button" class="ed-h" data-ed-abre="${k}" aria-expanded="${ab}"><span>${E(TIT[k])}</span><em>${ab && d ? quando() : ''}<i aria-hidden="true">${ab ? '−' : '+'}</i></em></button>${ab ? `<div class="ed-c">${d ? TELA[k](d) : aviso(k)}</div>` : ''}`;
+  }
+  function pinta(el) { const h = html(el.dataset.ed24); if (el.__h !== h) { el.__h = h; el.innerHTML = h; } }
+  const repinta = (k) => w.document?.querySelectorAll(`[data-ed24="${k}"]`).forEach(pinta);
+  const bom = { forca: (j) => Array.isArray(j?.dias) && j.dias.length > 20 && Array.isArray(j.setores), ins: (j) => Array.isArray(j?.linhas) && j.dias && j.nomes, etf: (j) => j?.etfs && j.grupos };
+  function carregar(k) {
+    if (w.DIARIO_DEMO || !w.document) return Promise.resolve(null); if (IDA[k]) return IDA[k]; if (EM[k] && Date.now() - EM[k] < (D[k] ? 36e5 : 6e4)) return Promise.resolve(D[k] || null); EM[k] = Date.now();
+    return (IDA[k] = (async () => {
+      for (const u of [BASE + ARQ[k], './dados-publicos/' + ARQ[k]]) try { const r = await w.fetch(u, { credentials: 'omit' }); if (!r.ok) continue; const j = await r.json(); if (bom[k](j)) { D[k] = j; ERRO[k] = ''; return j; } } catch { /* tenta o próximo endereço */ }
+      if (!D[k]) ERRO[k] = 'Não deu para buscar agora.'; return D[k] || null;
+    })().finally(() => { IDA[k] = null; repinta(k); }));
+  }
+  /** Resumo da ação na ficha (só EUA): ETFs com mais peso e as compras e vendas de quem é de dentro. */
+  function doAtivo(tk) {
+    const partes = [], l = D.etf ? etfsDe(D.etf, tk) : [], i = (D.ins?.linhas || []).filter((x) => x.tk === tk), so = (c) => i.filter((x) => x.c === c && DIRETORIA.has(x.r));
+    if (l.length) partes.push(`<div class="fa-grid">${l.slice(0, 6).map((e) => `<div class="fa-kv"><span>${e.t} · ${E(e.nome)}</span><b>${N(e.peso, 2)}%</b></div>`).join('')}</div><p class="fa-mut">Está em ${l.length} dos ${Object.keys(D.etf.etfs).length} ETFs acompanhados. Peso na carteira entregue à SEC.</p>`);
+    if (D.ins) { const c = so('P'), v = so('S'), t = (x) => x.reduce((s, y) => s + y.usd, 0); partes.push(`<div class="fa-grid"><div class="fa-kv"><span>Diretoria comprou em 30 dias</span><b>${c.length ? usd(t(c)) : 'nada acima de US$ 25 mil'}</b></div><div class="fa-kv"><span>Diretoria vendeu em 30 dias</span><b>${v.length ? usd(t(v)) : 'nada acima de US$ 1 milhão'}</b></div></div>`); }
+    return partes.join('');
+  }
+  async function pintarFicha(tk, caixa, sinal) {
+    const poe = () => { if (sinal?.aborted || !caixa.isConnected) return; const h = doAtivo(tk); if (h) caixa.innerHTML = h; else if (w.DIARIO_DEMO) caixa.innerHTML = '<p class="fa-mut">Desligado na demonstração.</p>'; else (caixa.closest('.fa-sec') || caixa).remove(); };
+    await Promise.allSettled([carregar('etf'), carregar('ins')]); poe();
+  }
+  /** Coloca cada bloco no fim da sua aba. Aba errada: tira o bloco. */
+  function montar() {
+    const d = w.document; let t = ''; try { if (tab === 'mercado' && !w.__dtDesenhoAdiado) t = MKT.tab; } catch { /* fora do app */ }
+    const casa = t === 'lab' || t === 'fl' ? d.querySelector('#app .dt393-native') || d.getElementById('app') : null, quer = t === 'lab' ? ['forca'] : t === 'fl' ? ['ins', 'etf'] : [];
+    d.querySelectorAll('[data-ed24]').forEach((e) => { if (!quer.includes(e.dataset.ed24) || !casa) e.remove(); }); if (!casa) return; css();
+    const antes = t === 'lab' ? casa.querySelector(':scope>#ib1301') : [...casa.querySelectorAll(':scope>h2')].find((x) => /EWZ/.test(x.textContent));
+    for (const k of quer) { let el = casa.querySelector(`[data-ed24="${k}"]`); if (!el) { el = d.createElement('section'); el.className = 'ed24'; el.dataset.ed24 = k; el.setAttribute('aria-label', TIT[k]); antes ? antes.before(el) : casa.append(el); } if (S.ab[k]) carregar(k); pinta(el); }
+  }
+  const X = 'html:root:root:root body #app#app .ed24';
+  const ESTILO = `${X}{min-width:0;margin:12px 0;padding:0 16px;border:1px solid var(--gf-bd);border-radius:16px;background:var(--gf-l1);color:var(--gf-tx);font-variant-numeric:tabular-nums}
+${X} button,${X} input:not([type=checkbox]),${X} select{min-height:40px!important;border:1px solid var(--gf-bd)!important;border-radius:10px!important;background:var(--gf-l2)!important;color:var(--gf-tx)!important;font-size:14px!important;padding:0 14px!important;box-shadow:none!important;margin:0!important;width:auto!important}
+${X} input:not([type=checkbox]),${X} select{font-size:16px!important;display:block;margin-top:4px!important;width:100%!important;max-width:220px}${X} :focus-visible{outline:2px solid var(--gf-tx)!important;outline-offset:2px}
+${X} .ed-h{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:12px;width:100%!important;border:0!important;background:none!important;padding:0!important;min-height:52px!important;font-size:16px!important;font-weight:650!important;text-align:left}${X} .ed-h em{display:flex;align-items:center;gap:12px;font-style:normal;font-weight:400;font-size:13px;color:var(--gf-tx2);white-space:nowrap}${X} .ed-h i{font-style:normal;font-size:20px}
+${X} .ed-c{padding-bottom:12px}${X}[data-ed24=forca] .ed-esp{min-height:420px}${X} .ed-esp{min-height:120px;font-size:14px;color:var(--gf-tx2)}
+${X} .ed-abas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}${X} .ed-abas .ed-sel{background:var(--gf-ac)!important;border-color:var(--gf-ac)!important;color:var(--gf-ac-ink)!important}
+${X} .ed-res{font-size:15px;line-height:1.5;margin:0 0 12px}${X} .ed-n{font-size:13px;line-height:1.5;color:var(--gf-tx2);margin:12px 0 0}${X} h4{font-size:14px!important;margin:16px 0 8px!important;color:var(--gf-tx)!important}
+${X} .ed-up{color:var(--gf-up,#4ade80)!important}${X} .ed-dn{color:var(--gf-dn,#f87171)!important}html:root:root:root[data-v427-tema=claro] body #app#app .ed24 .ed-up{color:#0f6b3a!important}html:root:root:root[data-v427-tema=claro] body #app#app .ed24 .ed-dn{color:#b3261e!important}
+${X} .ed-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}${X} .ed-k{padding:12px;border-radius:12px;background:var(--gf-l2);min-width:0}${X} .ed-k small,${X} .ed-k span{display:block;font-size:13px;color:var(--gf-tx2)}${X} .ed-k b{display:block;font:600 20px/1.5 var(--gf-mono,monospace)}
+${X} .ed-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--gf-tx2);margin:16px 0 8px}${X} .ed-leg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}${X} .ed-l50{background:var(--gf-tx)}${X} .ed-l200{background:#6b8fd6}
+${X} .ed-g{display:grid;grid-template-columns:40px minmax(0,1fr);height:200px}${X} .ed-y{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:var(--gf-tx2)}${X} .ed-g svg{width:100%;height:200px;display:block;overflow:visible}${X} .ed-g path{fill:none;vector-effect:non-scaling-stroke}${X} .ed-gr{stroke:var(--gf-bd);stroke-width:1}${X} .ed-c50{stroke:var(--gf-tx);stroke-width:2}${X} .ed-c200{stroke:#6b8fd6;stroke-width:2}${X} .ed-x{display:flex;justify-content:space-between;margin-left:40px;font-size:12px;color:var(--gf-tx2);padding-top:4px}
+${X} .ed-2,${X} .ed-3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}${X} ul{list-style:none;margin:0;padding:0}
+${X} .ed-set li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 52px;gap:10px;align-items:center;min-height:30px;font-size:14px}${X} .ed-set span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}${X} .ed-set small{color:var(--gf-tx2)}${X} .ed-set i{height:8px;border-radius:4px;background:var(--gf-l3);overflow:hidden}${X} .ed-set u{display:block;height:100%;border-radius:4px;background:var(--gf-tx2)}${X} .ed-set b{text-align:right}
+${X} .ed-tk{min-height:40px!important;border:0!important;background:none!important;padding:0!important;font-weight:700!important}
+${X} .ed-mv li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}${X} .ed-mv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gf-tx2)}
+${X} .ed-ck{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}${X} .ed-ck input{width:20px!important;height:20px!important;min-height:0!important;margin:0!important;flex:none}
+${X} .ed-i{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--gf-bd)}${X} .ed-i>div{min-width:0}${X} .ed-emp{margin-left:8px;font-size:14px}${X} .ed-i small{display:block;font-size:13px;line-height:1.45;color:var(--gf-tx2)}${X} .ed-i>b{text-align:right;white-space:nowrap;font-size:13px}${X} .ed-i em{display:block;font-style:normal;font-size:16px}
+${X} .ed-mais{margin-top:12px!important}${X} .ed-bus{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px}${X} .ed-f{display:block;font-size:13px;color:var(--gf-tx2);min-width:130px;margin:0 0 4px}${X} .ed-bus .ed-f{margin:0}
+${X} .ed-tb{overflow-x:auto}${X} table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 0}${X} th,${X} td{padding:8px 6px!important;border-top:1px solid var(--gf-bd);text-align:right!important;background:none!important}${X} thead th{border-top:0;font-size:13px;font-weight:600;color:var(--gf-tx2)}${X} th:first-child,${X} td:first-child{text-align:left!important;padding-left:0!important}${X} td small{display:block;font-size:12px;color:var(--gf-tx2)}
+@media(max-width:760px){${X} .ed-2{grid-template-columns:minmax(0,1fr)}${X} .ed-3{grid-template-columns:minmax(0,1fr)}${X} .ed-ks{grid-template-columns:repeat(2,minmax(0,1fr))}${X}{padding:0 12px}}`;
+  function css() { const d = w.document; if (d.getElementById('ed1724')) return; const s = d.createElement('style'); s.id = 'ed1724'; s.textContent = ESTILO; d.head.appendChild(s); }
+  if (w.document?.addEventListener) {
+    const d = w.document, foca = (k, q) => { repinta(k); if (q) d.querySelector(`[data-ed24="${k}"] ${q}`)?.focus({ preventScroll: true }); };
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest?.('[data-ed24] :is([data-ed-abre],[data-ed-ins],[data-ed-etf],[data-ed-mais],[data-ed-denovo])'); if (!b) return; const k = b.closest('[data-ed24]').dataset.ed24, x = b.dataset;
+      if (x.edAbre) { S.ab[k] = !S.ab[k]; guarda(); if (S.ab[k]) carregar(k); foca(k, '.ed-h'); }
+      else if (x.edIns) { S.ins = x.edIns; S.mais = false; foca(k, `[data-ed-ins="${S.ins}"]`); }
+      else if (x.edEtf) { S.etf = x.edEtf; foca(k, `[data-ed-etf="${S.etf}"]`); }
+      else if (x.edDenovo) { EM[k] = 0; ERRO[k] = ''; carregar(k); foca(k, '.ed-h'); }
+      else { S.mais = true; foca(k, '.ed-ck input'); }
+    });
+    d.addEventListener('change', (e) => { const t = e.target; if (!t.closest?.('[data-ed24]')) return; if (t.matches('[data-ed-fundos]')) { S.fundos = t.checked; foca('ins', '[data-ed-fundos]'); } else if (t.id === 'ed-a' || t.id === 'ed-b' || t.id === 'ed-g') { S[{ 'ed-a': 'a', 'ed-b': 'b', 'ed-g': 'grupo' }[t.id]] = t.value; foca('etf', '#' + t.id); } });
+    d.addEventListener('submit', (e) => { if (!e.target.matches?.('[data-ed-form]')) return; e.preventDefault(); const v = e.target.querySelector('input').value.toUpperCase().trim().replace(/-/g, '.'); if (!v) return; S.tk = v; guarda(); foca('etf', '#ed-tk'); });
+    if (w.TraderUI?.onRender) w.TraderUI.onRender('eua-por-dentro-v1724', montar);
+    d.addEventListener('diario:render', montar); w.addEventListener?.('diario:render', montar);
+  }
+  return Object.freeze({ resumoForca, listaInsiders, etfsDe, iguais, doAtivo, pintarFicha, carregar, montar, _estado: S, _dados: D });
+});
