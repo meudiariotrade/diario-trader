@@ -170,5 +170,5 @@
     w.document.addEventListener('visibilitychange', tique);
     try { w.TraderUI?.onRender?.('exness-v1721', () => { if (w.document.getElementById(ID) && !E.lido) tique(); }); } catch {}
   }
-  return { cartao, converter, jaLancada, situacao, ritmo, iniciar, ler, _mostrar(c, pend) { E.contas = c; E.pend = pend || {}; pintar(); } };
+  return { cartao, contas: () => (E.contas || []), converter, jaLancada, situacao, ritmo, iniciar, ler, _mostrar(c, pend) { E.contas = c; E.pend = pend || {}; pintar(); } };
 });

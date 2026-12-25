@@ -5,14 +5,14 @@
   const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.DiarioEuaPorDentro = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/', ARQ = { forca: 'sp500-largura.json', ins: 'insiders-eua.json', etf: 'etf-eua.json' };
-  const TIT = { forca: 'Força do S&P 500 por dentro', ins: 'EUA: quem é de dentro comprando ou vendendo', etf: 'ETFs dos EUA por dentro' };
+  const BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/', ARQ = { forca: 'sp500-largura.json', ins: 'insiders-eua.json', etf: 'etf-eua.json', prev: 'radar-eua.json', caro: 'radar-eua.json', red: 'radar-eua.json', fun: 'fundos-13f.json' };
+  const TIT = { forca: 'Força do S&P 500 por dentro', ins: 'EUA: quem é de dentro comprando ou vendendo', etf: 'ETFs dos EUA por dentro', prev: 'EUA: prévia da inflação', caro: 'Bolsa americana: cara ou barata', red: 'EUA: ações mais citadas no Reddit', fun: 'EUA: carteira dos grandes fundos' };
   const D = {}, EM = {}, IDA = {}, ERRO = {}, LIM = 15;
-  const S = { ab: { forca: true, ins: false, etf: false }, ins: 'compra', fundos: false, mais: false, etf: 'acao', tk: 'NVDA', a: 'QQQ', b: 'SMH', grupo: 'Mercado todo' };
+  const S = { ab: { forca: true, ins: false, etf: false, prev: false, caro: false, red: false, fun: false }, caro: 'pl', fun: 'fundo', fundo: 'BERKSHIRE', maisRed: false, ins: 'compra', fundos: false, mais: false, etf: 'acao', tk: 'NVDA', a: 'QQQ', b: 'SMH', grupo: 'Mercado todo' };
   try { const g = JSON.parse(w.localStorage?.getItem('diario-ed24') || 'null'); if (g?.ab) Object.assign(S.ab, g.ab); if (/^[A-Z.]{1,6}$/.test(g?.tk || '')) S.tk = g.tk; } catch { /* sem armazenamento */ }
   const guarda = () => { try { w.localStorage.setItem('diario-ed24', JSON.stringify({ ab: S.ab, tk: S.tk })); } catch { /* sem armazenamento */ } };
   const E = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const N = (v, c = 0) => (Number.isFinite(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) : '—');
+  const N = (v, c = 0) => (Number.isFinite(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }).replace('-', '−') : '—');
   const P = (v, c = 1) => (Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + N(Math.abs(v), c) + '%' : '—');
   const cor = (v) => (v > 0 ? ' class="ed-up"' : v < 0 ? ' class="ed-dn"' : '');
   const usd = (v) => { const a = Math.abs(v || 0), s = v < 0 ? '−' : ''; return s + 'US$ ' + (a >= 1e12 ? N(a / 1e12, 2) + ' tri' : a >= 1e9 ? N(a / 1e9, a >= 1e11 ? 0 : 1) + ' bi' : a >= 1e6 ? N(a / 1e6, a >= 1e8 ? 0 : 1) + ' mi' : N(a / 1e3) + ' mil'); };
@@ -90,19 +90,62 @@ ${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="e
     const ds = Object.values(doc.etfs).map((e) => e.data).sort();
     return h + `<p class="ed-n">A carteira é a que cada fundo entregou à SEC, com data de ${diaAno(ds[0])} a ${diaAno(ds.at(-1))}: a lei libera com cerca de 60 dias de atraso, então o peso de hoje muda um pouco. Retorno pelo preço, sem somar dividendos. Fluxo é o dinheiro que entrou (+) ou saiu (−) do fundo. Taxa, tamanho e fluxo: TradingView.</p>`;
   }
+  /* v1725 — prévia da inflação, bolsa cara ou barata, Reddit e carteira dos grandes fundos. */
+  const MES = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' '), mes = (m) => MES[Number(String(m).slice(5, 7)) - 1] || '—', mesAno = (m) => String(m).slice(5, 7) + '/' + String(m).slice(0, 4);
+  function telaPrev(d) {
+    const c = d.cpi, a = c.aberto[0], ini = a.cam[0], u = c.saiu.at(-1), ac = c.acerto, L = [['cpi', 'CPI'], ['nucleo', 'Núcleo do CPI'], ['pce', 'PCE'], ['pcenucleo', 'Núcleo do PCE']].filter(([k]) => d[k]?.aberto?.length), mov = a.p - ini[1];
+    return `<p class="ed-res">O CPI de ${mes(a.mes)} deve sair em <b>${N(a.p, 2)}% no mês</b> e <b>${N(a.a12, 2)}% em 12 meses</b>. Em ${mes(u[0])}, o oficial foi ${N(u[2], 2)}% e ${N(u[3], 2)}%.${Math.abs(mov) >= 0.05 ? ` No começo do mês a prévia era ${N(ini[1], 2)}%.` : ''}</p>
+<div class="ed-tb"><table><thead><tr><th>Índice</th><th>Prévia no mês</th><th>Em 12 meses</th><th>Oficial em 12 meses</th></tr></thead><tbody>${L.map(([k, n]) => { const x = d[k].aberto[0], o = d[k].saiu.at(-1); return `<tr><td><b>${n}</b><small>${mes(x.mes)}</small></td><td>${N(x.p, 2)}%</td><td>${N(x.a12, 2)}%</td><td>${N(o[3], 2)}%<small>${mes(o[0])}</small></td></tr>`; }).join('')}</tbody></table></div>
+<h4>Prévia do CPI contra o oficial, no mês</h4><div class="ed-tb"><table><thead><tr><th>Mês</th><th>Prévia</th><th>Oficial</th><th>Erro</th></tr></thead><tbody>${c.saiu.slice(-6).reverse().map(([m, p, o]) => { const f = Math.round((o - p) * 100) / 100; return `<tr><td>${mesAno(m)}</td><td>${N(p, 2)}%</td><td>${N(o, 2)}%</td><td>${f > 0 ? '+' : f < 0 ? '−' : ''}${N(Math.abs(f), 2)}</td></tr>`; }).join('')}</tbody></table></div>
+<p class="ed-n">Nos últimos ${ac.n} meses, a prévia errou em média ${N(ac.erro, 2)} ponto e ficou a até 0,1 ponto do oficial em ${ac.perto} de ${ac.n}. É um modelo do Fed de Cleveland, atualizado todo dia útil: não é o consenso do mercado. Erro positivo quer dizer que a inflação veio acima da prévia.</p>`;
+  }
+  function linhaLonga(s, media, rot) {
+    const t = (d) => { const [a, m] = d.split('-').map(Number); return a + (m - 1) / 12; }, x0 = t(s[0][0]), x1 = t(s.at(-1)[0]), max = Math.max(...s.map((x) => x[1])) * 1.05, X = (d) => ((t(d) - x0) / (x1 - x0)) * 1000, Y = (v) => 200 - (v / max) * 200, anos = [0, 1, 2, 3, 4].map((k) => Math.floor(x0 + ((x1 - x0) * k) / 4));
+    return `<div class="ed-leg"><span><i class="ed-l50"></i>${rot}</span><span><i class="ed-l200"></i>Média de toda a série</span></div><div class="ed-g"><div class="ed-y" aria-hidden="true"><span>${N(max)}</span><span>${N(max / 2)}</span><span>0</span></div><svg data-gp-off viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="${rot}, de ${anos[0]} a ${anos[4]}"><path class="ed-gr" d="M0 0H1000M0 100H1000M0 200H1000"/><path class="ed-c200" d="M0 ${Y(media).toFixed(1)}H1000"/><path class="ed-c50" d="${s.map(([d, v], i) => (i ? 'L' : 'M') + X(d).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}"/></svg></div><div class="ed-x" aria-hidden="true">${anos.map((a) => `<span>${a}</span>`).join('')}</div>`;
+  }
+  function telaCaro(d) {
+    const c = d.cape, b = d.buffett, p = d.depois, bf = S.caro === 'pib', x = bf ? b : c, cara = c.pct >= 80 ? 'cara' : c.pct <= 20 ? 'barata' : 'perto do normal', suf = bf ? '% do PIB' : '';
+    return `<p class="ed-res">Pela própria história, a bolsa americana está <b>${cara}</b>. O preço sobre o lucro de 10 anos está em <b>${N(c.v, 1)}</b>, acima de ${N(c.pct)}% dos meses desde ${c.de.slice(0, 4)}.</p>
+<div class="ed-ks">${kpi('Preço sobre lucro de 10 anos', N(c.v, 1), `média ${N(c.media, 1)} · ${mesAno(c.d)}`)}${kpi('Valor das empresas sobre o PIB', N(b.v) + '%', `média ${N(b.media)}% · ${mesAno(b.d)}`)}${kpi('1 ano depois de tão cara', P(p.caro1.med), `nos outros meses, ${P(p.resto1.med)}`)}${p.caro10 ? kpi('10 anos depois, ao ano', P(p.caro10.med), `nos outros meses, ${P(p.resto10.med)}`) : ''}</div>
+<div class="ed-sep"></div>${abas('caro', [['pl', 'Preço sobre lucro'], ['pib', 'Valor sobre o PIB']], S.caro)}${linhaLonga(x.s, x.media, bf ? 'Valor das empresas, em % do PIB' : 'Preço sobre o lucro médio de 10 anos')}
+<p class="ed-n">Não serve para marcar topo: com esse índice em ${N(p.corte)} ou mais, um ano depois a bolsa estava mais alta em ${N(p.caro1.sobe)}% das vezes, contra ${N(p.resto1.sobe)}% nos outros meses.${p.caro10 ? ` Em 10 anos o retorno foi pior, mas são ${N(p.caro10.n)} meses de um período só${p.caro10.de ? `, de ${mesAno(p.caro10.de)} a ${mesAno(p.caro10.ate)}` : ''}.` : ''} Resultado do meio (mediana) do S&amp;P 500 desde ${p.de.slice(0, 4)}, já sem a inflação e sem somar dividendos.${bf ? ' O valor das empresas inclui o lucro que elas têm fora dos EUA, o que puxa o índice para cima.' : ''}</p>`;
+  }
+  function telaRed(d) {
+    const l = d.l, vis = S.maisRed ? l : l.slice(0, LIM), top = l.filter((x) => !x.fundo), sobe = top.filter((x) => x.a && x.m >= 15 && x.m > x.a * 1.3).sort((a, b) => b.m / b.a - a.m / a.a)[0];
+    return `<p class="ed-res">Ação mais citada: <b>${E(top[0].t)}</b>, com ${N(top[0].m)} citações em 24 horas.${sobe ? ` A que mais ganhou assunto foi <b>${E(sobe.t)}</b>, de ${N(sobe.a)} para ${N(sobe.m)}.` : ''}</p>
+<div class="ed-tb"><table><thead><tr><th>Ação</th><th>Vezes em 24 h</th><th>Um dia antes</th><th>Preço em 5 dias</th></tr></thead><tbody>${vis.map((x) => `<tr><td>${ativo(x.t)}<small>${E(x.nome)}</small></td><td>${N(x.m)}</td><td>${x.a ? N(x.a) : '—'}</td><td${cor(x.w)}>${P(x.w)}</td></tr>`).join('')}</tbody></table></div>${l.length > vis.length ? `<button type="button" class="ed-mais" data-ed-maisred>Mostrar mais ${N(l.length - vis.length)}</button>` : ''}
+<p class="ed-n">Mostra do que os fóruns de ações do Reddit estão falando, não o que vai subir: a contagem não separa elogio de crítica. ${d.fora?.length ? `Códigos que também são palavras ou gírias (${d.fora.slice(0, 4).map(E).join(', ')}) ficam de fora.` : ''} Contagem do ApeWisdom.</p>`;
+  }
+  const papelF = (t) => (t[0] === '~' ? `<b class="ed-nm">${E(t.slice(1))}</b>` : ativo(t));
+  function telaFun(doc) {
+    const F = Object.entries(doc.fundos).sort((a, b) => (a[1].robo || 0) - (b[1].robo || 0)), f = doc.fundos[S.fundo] || F[0][1], hum = F.filter(([, x]) => !x.robo).length, quando = (d) => dia(d) + '/' + d.slice(2, 4);
+    let h = abas('fun', [['fundo', 'Por fundo'], ['compra', 'O que mais compraram'], ['venda', 'O que mais venderam']], S.fun);
+    if (S.fun === 'fundo') {
+      const muda = (x) => (x.d === 'novo' ? 'nova na carteira' : x.d === 'saiu' ? 'vendeu tudo' : x.d > 999 ? 'mais de 10 vezes maior' : x.d ? `${P(x.d, 0)} em ações` : 'sem mudança'), nome = (x) => E(doc.nomes[x.t]?.[0] || '');
+      const lista = (t, l, val) => `<div><h4>${t}</h4>${l?.length ? `<ul class="ed-li">${l.map((x) => `<li class="ed-i ed-f13"><div>${papelF(x.t)}<small>${[nome(x), muda(x)].filter(Boolean).join(' · ')}</small></div><b${val === 'p' ? '' : cor(x.m)}>${val === 'p' ? N(x.p, 1) + '%' : (x.m > 0 ? '+' : '') + usd(x.m)}</b></li>`).join('')}</ul>` : '<p class="ed-n">Nada de relevante no trimestre.</p>'}</div>`;
+      const dif = f.antes > 0 ? (f.total / f.antes - 1) * 100 : null;
+      h += `<div class="ed-bus"><label class="ed-f" for="ed-fundo">Fundo<select id="ed-fundo">${F.map(([k, x]) => `<option value="${k}"${doc.fundos[k] === f ? ' selected' : ''}>${E(x.nome)}</option>`).join('')}</select></label></div><p class="ed-res"><b>${E(f.nome)}</b> (${E(f.quem)}) tinha <b>${usd(f.total)}</b> em ${N(f.n)} ações em ${quando(f.tri)}.${dif == null ? '' : ` Três meses antes eram ${usd(f.antes)}.`}${f.robo ? ' Compra e vende por modelo, com muitas posições pequenas.' : ''}</p>
+<div class="ed-f3">${lista('Maiores posições', f.h.slice(0, 10), 'p')}${lista('Mais comprou', f.compras?.slice(0, 8), 'm')}${lista('Mais vendeu', f.vendas?.slice(0, 8), 'm')}</div>`;
+    } else {
+      const c = S.fun === 'compra', l = doc.juntos.map((x) => ({ ...x, a: c ? x.comprou : x.vendeu, o: c ? x.vendeu : x.comprou })).filter((x) => x.a.length >= 2).sort((x, y) => y.a.length - x.a.length || (c ? y.mov - x.mov : x.mov - y.mov)).slice(0, 25), n = (k) => E(doc.fundos[k]?.nome.replace(/ \(.*/, '') || k);
+      h += `<p class="ed-res">Entre ${N(hum)} fundos, ${l.length ? `<b>${E(l[0].t)}</b> foi a mais ${c ? 'comprada' : 'vendida'}: ${N(l[0].a.length)} ${c ? 'aumentaram ou abriram posição' : 'reduziram ou saíram'}.` : 'nada em comum no trimestre.'}</p><ul class="ed-li">${l.map((x) => { const px = doc.nomes[x.t]; return `<li class="ed-i"><div>${ativo(x.t)}<span class="ed-emp">${E(px?.[0] || '')}</span><small>${x.a.map(n).join(', ')}</small>${x.o.length ? `<small>${N(x.o.length)} ${x.o.length > 1 ? 'fizeram' : 'fez'} o contrário</small>` : ''}</div><b class="${c ? 'ed-up' : 'ed-dn'}">${N(x.a.length)} fundos<em>${x.mov > 0 ? '+' : ''}${usd(x.mov)}</em></b></li>`; }).join('')}</ul>`;
+    }
+    return h + `<p class="ed-n">Serve para estudar, não para copiar a entrada: a foto é de ${quando(doc.tri)} e só chega até 45 dias depois, então o fundo já pode ter mudado. Só aparecem ações compradas nos EUA; posição vendida, caixa e outros países ficam de fora. Valor das compras e vendas pelo preço do fim do trimestre. Fonte: SEC, Formulário 13F.</p>`;
+  }
   const aviso = (k) => `<div class="ed-esp" role="status">${w.DIARIO_DEMO ? 'Desligado na demonstração.' : ERRO[k] ? E(ERRO[k]) + ` <button type="button" class="ed-mais" data-ed-denovo="${k}">Tentar de novo</button>` : 'Carregando…'}</div>`;
-  const TELA = { forca: telaForca, ins: telaIns, etf: telaEtf };
+  const TELA = { forca: telaForca, ins: telaIns, etf: telaEtf, prev: telaPrev, caro: telaCaro, red: telaRed, fun: telaFun };
   function html(k) {
-    const ab = S.ab[k], d = D[k], quando = { forca: () => 'fechamento de ' + dia(d.fechamento), ins: () => 'até ' + dia(Object.entries(d.dias).filter(([, x]) => x.f > 0).map(([x]) => x).sort().at(-1)), etf: () => N(Object.keys(d.etfs).length) + ' fundos' }[k];
+    const ab = S.ab[k], d = D[k], quando = { forca: () => 'fechamento de ' + dia(d.fechamento), ins: () => 'até ' + dia(Object.entries(d.dias).filter(([, x]) => x.f > 0).map(([x]) => x).sort().at(-1)), etf: () => N(Object.keys(d.etfs).length) + ' fundos', prev: () => 'CPI de ' + mes(d.cpi.aberto[0].mes), caro: () => mesAno(d.cape.d), red: () => dia(d.em), fun: () => 'posição de ' + dia(d.tri) }[k];
     return `<button type="button" class="ed-h" data-ed-abre="${k}" aria-expanded="${ab}"><span>${E(TIT[k])}</span><em>${ab && d ? quando() : ''}<i aria-hidden="true">${ab ? '−' : '+'}</i></em></button>${ab ? `<div class="ed-c">${d ? TELA[k](d) : aviso(k)}</div>` : ''}`;
   }
   function pinta(el) { const h = html(el.dataset.ed24); if (el.__h !== h) { el.__h = h; el.innerHTML = h; } }
   const repinta = (k) => w.document?.querySelectorAll(`[data-ed24="${k}"]`).forEach(pinta);
-  const bom = { forca: (j) => Array.isArray(j?.dias) && j.dias.length > 20 && Array.isArray(j.setores), ins: (j) => Array.isArray(j?.linhas) && j.dias && j.nomes, etf: (j) => j?.etfs && j.grupos };
+  const bom = { forca: (j) => Array.isArray(j?.dias) && j.dias.length > 20 && Array.isArray(j.setores), ins: (j) => Array.isArray(j?.linhas) && j.dias && j.nomes, etf: (j) => j?.etfs && j.grupos, prev: (j) => j?.cpi?.aberto?.length && j.cpi.saiu?.length && j.cpi.acerto, caro: (j) => j?.cape?.s?.length && j.buffett?.s?.length && j.depois?.caro1, red: (j) => j?.l?.length, fun: (j) => j?.fundos && j.juntos && j.nomes };
+  const parte = (k, j) => (ARQ[k] === 'radar-eua.json' ? j?.[k] : j);
   function carregar(k) {
     if (w.DIARIO_DEMO || !w.document) return Promise.resolve(null); if (IDA[k]) return IDA[k]; if (EM[k] && Date.now() - EM[k] < (D[k] ? 36e5 : 6e4)) return Promise.resolve(D[k] || null); EM[k] = Date.now();
     return (IDA[k] = (async () => {
-      for (const u of [BASE + ARQ[k], './dados-publicos/' + ARQ[k]]) try { const r = await w.fetch(u, { credentials: 'omit' }); if (!r.ok) continue; const j = await r.json(); if (bom[k](j)) { D[k] = j; ERRO[k] = ''; return j; } } catch { /* tenta o próximo endereço */ }
+      for (const u of [BASE + ARQ[k], './dados-publicos/' + ARQ[k]]) try { const r = await w.fetch(u, { credentials: 'omit' }); if (!r.ok) continue; const j = parte(k, await r.json()); if (bom[k](j)) { D[k] = j; ERRO[k] = ''; return j; } } catch { /* tenta o próximo endereço */ }
       if (!D[k]) ERRO[k] = 'Não deu para buscar agora.'; return D[k] || null;
     })().finally(() => { IDA[k] = null; repinta(k); }));
   }
@@ -111,16 +154,17 @@ ${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="e
     const partes = [], l = D.etf ? etfsDe(D.etf, tk) : [], i = (D.ins?.linhas || []).filter((x) => x.tk === tk), so = (c) => i.filter((x) => x.c === c && DIRETORIA.has(x.r));
     if (l.length) partes.push(`<div class="fa-grid">${l.slice(0, 6).map((e) => `<div class="fa-kv"><span>${e.t} · ${E(e.nome)}</span><b>${N(e.peso, 2)}%</b></div>`).join('')}</div><p class="fa-mut">Está em ${l.length} dos ${Object.keys(D.etf.etfs).length} ETFs acompanhados. Peso na carteira entregue à SEC.</p>`);
     if (D.ins) { const c = so('P'), v = so('S'), t = (x) => x.reduce((s, y) => s + y.usd, 0); partes.push(`<div class="fa-grid"><div class="fa-kv"><span>Diretoria comprou em 30 dias</span><b>${c.length ? usd(t(c)) : 'nada acima de US$ 25 mil'}</b></div><div class="fa-kv"><span>Diretoria vendeu em 30 dias</span><b>${v.length ? usd(t(v)) : 'nada acima de US$ 1 milhão'}</b></div></div>`); }
+    const g = D.fun?.juntos.find((x) => x.t === tk); if (g) partes.push(`<div class="fa-grid"><div class="fa-kv"><span>Grandes fundos que têm a ação</span><b>${N(g.tem.length)} de ${N(Object.values(D.fun.fundos).filter((x) => !x.robo).length)}</b></div><div class="fa-kv"><span>No trimestre até ${dia(D.fun.tri)}</span><b>${N(g.comprou.length)} compraram, ${N(g.vendeu.length)} venderam</b></div></div>`);
     return partes.join('');
   }
   async function pintarFicha(tk, caixa, sinal) {
     const poe = () => { if (sinal?.aborted || !caixa.isConnected) return; const h = doAtivo(tk); if (h) caixa.innerHTML = h; else if (w.DIARIO_DEMO) caixa.innerHTML = '<p class="fa-mut">Desligado na demonstração.</p>'; else (caixa.closest('.fa-sec') || caixa).remove(); };
-    await Promise.allSettled([carregar('etf'), carregar('ins')]); poe();
+    await Promise.allSettled([carregar('etf'), carregar('ins'), carregar('fun')]); poe();
   }
   /** Coloca cada bloco no fim da sua aba. Aba errada: tira o bloco. */
   function montar() {
     const d = w.document; let t = ''; try { if (tab === 'mercado' && !w.__dtDesenhoAdiado) t = MKT.tab; } catch { /* fora do app */ }
-    const casa = t === 'lab' || t === 'fl' ? d.querySelector('#app .dt393-native') || d.getElementById('app') : null, quer = t === 'lab' ? ['forca'] : t === 'fl' ? ['ins', 'etf'] : [];
+    const casa = t === 'lab' || t === 'fl' ? d.querySelector('#app .dt393-native') || d.getElementById('app') : null, quer = t === 'lab' ? ['forca', 'prev', 'caro'] : t === 'fl' ? ['ins', 'fun', 'etf', 'red'] : [];
     d.querySelectorAll('[data-ed24]').forEach((e) => { if (!quer.includes(e.dataset.ed24) || !casa) e.remove(); }); if (!casa) return; css();
     const antes = t === 'lab' ? casa.querySelector(':scope>#ib1301') : [...casa.querySelectorAll(':scope>h2')].find((x) => /EWZ/.test(x.textContent));
     for (const k of quer) { let el = casa.querySelector(`[data-ed24="${k}"]`); if (!el) { el = d.createElement('section'); el.className = 'ed24'; el.dataset.ed24 = k; el.setAttribute('aria-label', TIT[k]); antes ? antes.before(el) : casa.append(el); } if (S.ab[k]) carregar(k); pinta(el); }
@@ -145,19 +189,23 @@ ${X} .ed-ck{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14
 ${X} .ed-i{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--gf-bd)}${X} .ed-i>div{min-width:0}${X} .ed-emp{margin-left:8px;font-size:14px}${X} .ed-i small{display:block;font-size:13px;line-height:1.45;color:var(--gf-tx2)}${X} .ed-i>b{text-align:right;white-space:nowrap;font-size:13px}${X} .ed-i em{display:block;font-style:normal;font-size:16px}
 ${X} .ed-mais{margin-top:12px!important}${X} .ed-bus{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px}${X} .ed-f{display:block;font-size:13px;color:var(--gf-tx2);min-width:130px;margin:0 0 4px}${X} .ed-bus .ed-f{margin:0}
 ${X} .ed-tb{overflow-x:auto}${X} table{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-size:14px;margin:8px 0 0}${X} th,${X} td{padding:8px 6px!important;border-top:1px solid var(--gf-bd);text-align:right!important;background:none!important;min-width:0!important}${X} thead th{border-top:0;font-size:13px;font-weight:600;color:var(--gf-tx2)}${X} th:first-child,${X} td:first-child{text-align:left!important;padding-left:0!important;white-space:normal!important}${X} thead th{white-space:normal!important}${X} th:first-child{width:38%}${X} td small{display:block;white-space:normal!important;overflow-wrap:anywhere;font-size:12px;color:var(--gf-tx2)}
-@media(max-width:760px){${X} .ed-2{grid-template-columns:minmax(0,1fr)}${X} .ed-3{grid-template-columns:minmax(0,1fr)}${X} .ed-ks{grid-template-columns:repeat(2,minmax(0,1fr))}${X}{padding:0 12px}}`;
+${X} .ed-f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}${X} .ed-f13 .ed-tk{display:block}${X} .ed-f13 small{overflow-wrap:anywhere}${X} .ed-nm{display:block;min-height:32px;line-height:32px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}${X} .ed-sep{height:16px}${X}[data-ed24=fun] select{max-width:300px}
+@media(max-width:760px){${X} .ed-f3{grid-template-columns:minmax(0,1fr)}${X} .ed-2{grid-template-columns:minmax(0,1fr)}${X} .ed-3{grid-template-columns:minmax(0,1fr)}${X} .ed-ks{grid-template-columns:repeat(2,minmax(0,1fr))}${X}{padding:0 12px}}`;
   function css() { const d = w.document; if (d.getElementById('ed1724')) return; const s = d.createElement('style'); s.id = 'ed1724'; s.textContent = ESTILO; d.head.appendChild(s); }
   if (w.document?.addEventListener) {
     const d = w.document, foca = (k, q) => { repinta(k); if (q) d.querySelector(`[data-ed24="${k}"] ${q}`)?.focus({ preventScroll: true }); };
     d.addEventListener('click', (e) => {
-      const b = e.target.closest?.('[data-ed24] :is([data-ed-abre],[data-ed-ins],[data-ed-etf],[data-ed-mais],[data-ed-denovo])'); if (!b) return; const k = b.closest('[data-ed24]').dataset.ed24, x = b.dataset;
+      const b = e.target.closest?.('[data-ed24] :is([data-ed-abre],[data-ed-ins],[data-ed-etf],[data-ed-mais],[data-ed-denovo],[data-ed-caro],[data-ed-fun],[data-ed-maisred])'); if (!b) return; const k = b.closest('[data-ed24]').dataset.ed24, x = b.dataset;
       if (x.edAbre) { S.ab[k] = !S.ab[k]; guarda(); if (S.ab[k]) carregar(k); foca(k, '.ed-h'); }
       else if (x.edIns) { S.ins = x.edIns; S.mais = false; foca(k, `[data-ed-ins="${S.ins}"]`); }
       else if (x.edEtf) { S.etf = x.edEtf; foca(k, `[data-ed-etf="${S.etf}"]`); }
+      else if (x.edCaro) { S.caro = x.edCaro; foca(k, `[data-ed-caro="${S.caro}"]`); }
+      else if (x.edFun) { S.fun = x.edFun; foca(k, `[data-ed-fun="${S.fun}"]`); }
+      else if (x.edMaisred != null) { S.maisRed = true; foca(k, '.ed-h'); }
       else if (x.edDenovo) { EM[k] = 0; ERRO[k] = ''; carregar(k); foca(k, '.ed-h'); }
       else { S.mais = true; foca(k, '.ed-ck input'); }
     });
-    d.addEventListener('change', (e) => { const t = e.target; if (!t.closest?.('[data-ed24]')) return; if (t.matches('[data-ed-fundos]')) { S.fundos = t.checked; foca('ins', '[data-ed-fundos]'); } else if (t.id === 'ed-a' || t.id === 'ed-b' || t.id === 'ed-g') { S[{ 'ed-a': 'a', 'ed-b': 'b', 'ed-g': 'grupo' }[t.id]] = t.value; foca('etf', '#' + t.id); } });
+    d.addEventListener('change', (e) => { const t = e.target; if (!t.closest?.('[data-ed24]')) return; if (t.matches('[data-ed-fundos]')) { S.fundos = t.checked; foca('ins', '[data-ed-fundos]'); } else if (t.id === 'ed-fundo') { S.fundo = t.value; foca('fun', '#ed-fundo'); } else if (t.id === 'ed-a' || t.id === 'ed-b' || t.id === 'ed-g') { S[{ 'ed-a': 'a', 'ed-b': 'b', 'ed-g': 'grupo' }[t.id]] = t.value; foca('etf', '#' + t.id); } });
     d.addEventListener('submit', (e) => { if (!e.target.matches?.('[data-ed-form]')) return; e.preventDefault(); const v = e.target.querySelector('input').value.toUpperCase().trim().replace(/-/g, '.'); if (!v) return; S.tk = v; guarda(); foca('etf', '#ed-tk'); });
     if (w.TraderUI?.onRender) w.TraderUI.onRender('eua-por-dentro-v1724', montar);
     d.addEventListener('diario:render', montar); w.addEventListener?.('diario:render', montar);

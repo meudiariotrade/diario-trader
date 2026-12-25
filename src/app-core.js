@@ -23686,13 +23686,13 @@ function vAtivos0() {
     a = AS.filter((s) => AF === "all" || s[2] === AF),
     o = (s, n, r) =>
       `<label>${n}<input type="number" step="any" inputmode="decimal" data-axg="${s}" value="${axg(s, r)}"></label>`;
-  return (
-    `<p class="mut sm">Margem, risco e valor por <b>1 lote</b>. Cálculo com o tamanho de contrato padrão de corretoras MT5; margem, alavancagem e tamanho do contrato variam por corretora, então confira na sua e ajuste em “Ajustar”. Os preços são só de referência: atualize os que usar.</p>
+  const lista = (
+    `<p class="mut sm">Margem, risco e valor por <b>1 lote</b>. Cálculo com o tamanho de contrato padrão de corretoras MT5; margem, alavancagem e tamanho do contrato variam por corretora, então confira na sua e ajuste em “Ajustar”. O preço é o de agora; sem ele, vale o último que você ajustou.</p>
 <div class="card"><div class="g3">${o("risco", "Risco por trade (US$)", 100)}${o("brl", "Dólar (R$)", 5.4)}${o("hkd", "USD/HKD", 7.8)}</div><div class="g2" style="margin-top:8px">${o("cap", "Capital na corretora (US$)", 0)}<div class="mut sm" style="align-self:end">${axg("cap", 0) > 0 ? brl(axg("cap", 0)) + " · risco de " + usd(t) + " = " + f2((t / axg("cap", 0)) * 100) + "% do capital" : "Informe o capital para ver % de risco e lotes máximos."}</div></div></div>
 <div class="seg" style="overflow-x:auto">${e.map((s) => `<button class="${AF === s ? "on" : ""}" data-a="af" data-id="${s}">${s === "all" ? "Todos" : s}</button>`).join("")}</div>` +
     a
       .map((s) => {
-        const n = ac(s),
+        const n = window.DiarioForex?.aoVivo(s, ac(s)) || ac(s),
           r = s[0],
           i = AXO[r],
           l = (d, c, p) =>
@@ -23703,8 +23703,9 @@ function vAtivos0() {
 ${i ? `<div class="g2" style="margin-top:6px">${l("px", "Preço atual", n.px)}${l("lev", "Alavancagem (1:x)", n.lev)}${l("stop", "Stop (" + s[11] + ")", n.stop)}${l("cs", "Contrato (unid./lote)", n.cs)}</div>` : ""}</div>`;
       })
       .join("") +
-    '<p class="mut sm">Margem = (contrato × preço, em US$) ÷ alavancagem. Risco por lote = stop × valor do pip/ponto. Conversões para US$ usam os preços de EURUSD, GBPUSD, USDJPY, USDCAD etc. desta lista, então mantenha-os atualizados. NAS100 e USTEC são o mesmo índice (o nome muda por corretora). CADUSD não existe em todas as corretoras (é o inverso do USDCAD).</p>'
+    '<p class="mut sm">Margem = (contrato × preço, em US$) ÷ alavancagem. Risco por lote = stop × valor do pip/ponto. Conversões para US$ usam o câmbio de agora. NAS100 e USTEC são o mesmo índice (o nome muda por corretora). CADUSD não existe em todas as corretoras (é o inverso do USDCAD).</p>'
   );
+  return window.DiarioForex ? window.DiarioForex.cartao() + window.DiarioForex.todos(lista) : lista;
 }
 const WL0 =
   "PETR4 PETR3 VALE3 ITUB4 BBDC4 BBAS3 ABEV3 WEGE3 B3SA3 RENT3 SUZB3 GGBR4 CSNA3 USIM5 AXIA3 AXIA6 EQTL3 SBSP3 CMIG4 CPLE3 TAEE11 VIVT3 RADL3 LREN3 MGLU3 BBSE3 BPAC11 SANB11 ITSA4 HAPV3 RDOR3 RAIL3 MOTV3 EMBR3 PRIO3 CSAN3 MBRF3 BEEF3 KLBN11 UGPA3 VBBR3 CYRE3 MRVE3 COGN3 NATU3 ASAI3 TOTS3 MULT3 BOVA11 IVVB11 SMAL11".split(
