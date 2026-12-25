@@ -1,0 +1,36 @@
+name: Dados do Terminal (v1730)
+on:
+  push:
+    paths:
+      - scripts/terminal-dados.cjs
+      - .github/workflows/terminal-dados.yml
+  schedule:
+    # A CFTC publica na sexta, 15h30 de Nova York; a curva sai no fim do dia útil.
+    - cron: '20 1 * * 2-6'
+    - cron: '50 21 * * 5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: terminal-dados-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coletar dados públicos, sem Supabase
+        run: node scripts/terminal-dados.cjs
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/cot-cftc.json dados-publicos/curva-eua.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: Dados do Terminal (v1730)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1
