@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "gerado_em": "2026-12-25T02:32:18.583Z",
+  "gerado_em": "2026-12-26T02:19:17.936Z",
   "fonte": "Fundamentus FIIs (B3) + CVM (Informe Mensal e Trimestral) e B3 (rendimentos) · referência NTN-B 7,3% a.a.",
   "ntnb_ref": 7.31,
   "total": 220,
@@ -35,7 +35,7 @@
     },
     {
       "ticker": "CPOF11",
-      "segmento": "Outros",
+      "segmento": "Multicategoria",
       "tipo": "Tijolo",
       "cotacao": 122,
       "ffo_yield": 0.4,
@@ -2362,7 +2362,7 @@
       "tipo": "Papel",
       "cotacao": 101.2,
       "ffo_yield": 13.68,
-      "dy": 0,
+      "dy": 13.14,
       "p_vp": 1.009,
       "valor_mercado": 50600000,
       "liquidez": 1119080,
@@ -2371,9 +2371,11 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 64,
-      "spread_ntnb": -7.31,
-      "selos": [],
+      "score": 92,
+      "spread_ntnb": 5.83,
+      "selos": [
+        "Qualidade"
+      ],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 100.2985,
