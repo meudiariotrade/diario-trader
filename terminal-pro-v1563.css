@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 f5eabd51eee4eb3716caf636289d5e2c098cf525cfa58936e8f2089f3c5b29c4 */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 e694e2a440c7a8d6ffe8babf13a84b60b6a539b9bb15958314d47f0095d5c6c9 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -481,32 +481,31 @@ tr.dt-row-sel td{background:rgba(255,176,0,0.14)}
 }
 
 /* v1589 — Flash Bloomberg de mudança de cotação (verde alta / vermelho baixa) */
+/* v1735: a célula acende cheia, com texto branco, e apaga rápido */
 @keyframes bbgTickUp{
-  0%{background:rgba(0,230,118,.48);color:#eafff3;text-shadow:0 0 8px rgba(0,230,118,.75)}
-  35%{background:rgba(0,230,118,.28);color:#00e676;text-shadow:0 0 5px rgba(0,230,118,.45)}
-  100%{background:transparent;text-shadow:none}
+  0%,40%{background:#0b7a43;color:#fff}
+  100%{background:transparent}
 }
 @keyframes bbgTickDn{
-  0%{background:rgba(255,59,48,.48);color:#ffeceb;text-shadow:0 0 8px rgba(255,59,48,.75)}
-  35%{background:rgba(255,59,48,.28);color:#ff3b30;text-shadow:0 0 5px rgba(255,59,48,.45)}
-  100%{background:transparent;text-shadow:none}
+  0%,40%{background:#c22a22;color:#fff}
+  100%{background:transparent}
 }
 @keyframes bbgRowUp{
-  0%{background:rgba(0,230,118,.20)}
+  0%{background:rgba(0,230,118,.12)}
   100%{background:transparent}
 }
 @keyframes bbgRowDn{
-  0%{background:rgba(255,59,48,.20)}
+  0%{background:rgba(255,59,48,.14)}
   100%{background:transparent}
 }
 @keyframes bbgLivePulse{
   0%,100%{opacity:1}
   50%{opacity:.45}
 }
-.bbg-tick-up{animation:bbgTickUp 1.35s ease-out 1;border-radius:3px}
-.bbg-tick-dn{animation:bbgTickDn 1.35s ease-out 1;border-radius:3px}
-tr.bbg-row-up > td{animation:bbgRowUp 1.25s ease-out 1}
-tr.bbg-row-dn > td{animation:bbgRowDn 1.25s ease-out 1}
+.bbg-tick-up{animation:bbgTickUp .6s ease-out 1;border-radius:3px}
+.bbg-tick-dn{animation:bbgTickDn .6s ease-out 1;border-radius:3px}
+tr.bbg-row-up > td{animation:bbgRowUp .6s ease-out 1}
+tr.bbg-row-dn > td{animation:bbgRowDn .6s ease-out 1}
 .bbg-status-pill.ok::before{content:"";display:none}
 .bbg-status-pill.ok{animation:bbgLivePulse 2.4s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: http://127.0.0.1:8766 https://workers.dev https://*.workers.dev https://raw.githubusercontent.com/meudiariotrade/diario-trader/ https://data-api.binance.vision https://fapi.binance.com wss://stream.binance.com:9443 https://eonet.gsfc.nasa.gov https://earthquake.usgs.gov https://api.open-meteo.com https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/ https://unpkg.com/world-atlas@2.0.2/; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: http://127.0.0.1:8766 https://workers.dev https://*.workers.dev https://raw.githubusercontent.com/meudiariotrade/diario-trader/ https://data-api.binance.vision https://fapi.binance.com wss://stream.binance.com:9443 https://api.hyperliquid.xyz wss://api.hyperliquid.xyz https://eonet.gsfc.nasa.gov https://earthquake.usgs.gov https://api.open-meteo.com https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/ https://unpkg.com/world-atlas@2.0.2/; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script src="src/shared/nuvem-economia-v1681.js?v=__APP_VERSION__"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,6 +19,8 @@
         <button type="button" class="bk k-amber" data-fn="MENU" title="Todas as funções e as suas favoritas">MENU</button>
         <button type="button" class="bk k-amber" data-fn="MONTAR" title="Montar telas com vários painéis">MONTAR</button>
         <button type="button" class="bk k-amber" data-fn="W" title="Suas listas de ativos">LISTAS</button>
+        <button type="button" class="bk k-red" data-fn="VIVO" title="Ao segundo: preços, livro e negócios 24 horas">VIVO</button>
+        <button type="button" class="bk k-red" data-fn="TEIA" title="Teia: quem anda junto com o ativo">TEIA</button>
         <button type="button" class="bk k-red" data-fn="TENSAO" title="Tensão no mundo: aviões, apostas, espaço aéreo e navios">TENSÃO</button>
         <button type="button" class="bk k-red" data-fn="TV" title="TV ao vivo em português e inglês">TV</button>
         <button type="button" class="bk k-red" data-fn="AVIOES" title="Aviões militares ao vivo, busca e alarmes">AVIÕES</button>
@@ -140,6 +142,8 @@
   <script defer src="src/navigation/terminal-avioes-v1732.js?v=__APP_VERSION__"></script>
   <script defer src="src/navigation/terminal-tensao-v1733.js?v=__APP_VERSION__"></script>
   <script defer src="src/navigation/terminal-tv-v1734.js?v=__APP_VERSION__"></script>
+  <script defer src="src/navigation/terminal-teia-v1735.js?v=__APP_VERSION__"></script>
+  <script defer src="src/navigation/terminal-vivo-v1735.js?v=__APP_VERSION__"></script>
   <script defer src="src/shared/tabelas-alinhadas-v1711.js?v=__APP_VERSION__"></script>
   <script defer src="terminal-pro-v1563.js?v=__APP_VERSION__"></script>
 </body>
