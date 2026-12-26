@@ -32,7 +32,7 @@
     const c = (v) => +((+v || 0) * k).toFixed(2);
     return { id: r.id, s: r.ativo, side: r.lado, entry: String(r.entrada), stop: r.stop ? String(r.stop) : '', target: r.alvo ? String(r.alvo) : '',
       lots: +r.lotes, rk: c(r.risco), nota: '', st: 'closed', dt: brLocal(r.abertura), dtx: brLocal(r.fechamento), x: String(r.saida),
-      res: c(r.resultado), cost: c(r.custos), orig: 'mt5', conta: r.conta, u: agora };
+      res: c(r.resultado), cost: c(r.custos), orig: 'mt5', conta: r.conta, u: agora, ...(r.fiscal && typeof r.fiscal === 'object' ? { sv: { origem: 'exness', inteira: !!r.fiscal.inteira, tarde: r.fiscal.tarde ?? null, mov: Array.isArray(r.fiscal.mov) ? r.fiscal.mov.slice(0, 20) : [], tocou: typeof r.fiscal.tocou === 'boolean' ? r.fiscal.tocou : null } } : {}) };
   }
   /** A mesma operação já lançada à mão (mesmo ativo, lado, lotes e entrada, com até 10 minutos de diferença). */
   function jaLancada(op, ops) {
@@ -58,6 +58,7 @@
     return `<div class="card"><div class="top"><b>${h(nome)} · final ${h(c.final)}${c.real ? '' : ' · DEMO'}</b><span class="chip ${st.viva ? 'g' : ''}">${st.texto}</span></div>
 <div class="kv" style="margin-top:10px">${kv('Saldo', din(c.saldo, c.moeda))}${kv('Patrimônio', din(c.patrimonio, c.moeda))}${kv('Em aberto', sinal(c.aberto, c.moeda), cor(c.aberto))}${kv('Margem livre', din(c.livre, c.moeda))}</div>${linhas(c)}${
       n ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)"><b>${n} operação(ões) antiga(s) na corretora</b><div class="sm mut" style="margin:4px 0 8px">Você já tem lançamentos no Forex. Se parte delas já foi lançada em "Lucros", trazer tudo soma duas vezes.</div><div class="g2"><button class="btn" data-exn="todas" data-conta="${h(c.conta)}">Trazer as ${n}</button><button class="btn s" data-exn="novas" data-conta="${h(c.conta)}">Só as próximas</button></div></div>` : ''}${
+      +c.versao >= 1741 ? '' : '<div class="warn sm" style="margin-top:10px">Para ligar o fiscal do stop, feche a janela da ponte da Exness no PC e abra de novo. Ela se atualiza sozinha.</div>'}${
       c.real ? '' : '<div class="sm mut" style="margin-top:10px">Conta demo: as operações não entram no diário.</div>'}${
       ['USD', 'BRL'].includes(c.moeda) ? '' : `<div class="warn" style="margin-top:10px">Conta em ${h(c.moeda)}: o diário aceita dólar e real, então as operações não são importadas.</div>`}</div>`;
   }

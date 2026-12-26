@@ -2229,7 +2229,7 @@ function vStats() {
     let og1054 = "";
     try {
       if (window.DiarioOndeGanho && typeof dshRegistro === "function")
-        og1054 = window.DiarioOndeGanho.html(n.rows.map(dshRegistro).filter(Boolean)) + (window.DiarioRaioX?.htmlTrades(n.rows.map(dshRegistro).filter(Boolean)) || ""); // v1737
+        og1054 = window.DiarioOndeGanho.html(n.rows.map(dshRegistro).filter(Boolean)) + (window.DiarioRaioX?.htmlTrades(n.rows.map(dshRegistro).filter(Boolean)) || "") + fiscalStopHtml(n.rows); // v1737
     } catch {}
     const x = n.dias.slice(-20);
     let v = -1 / 0;

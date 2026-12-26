@@ -2535,6 +2535,8 @@ function fxComoTrade(e) {
     err: e.err || "",
     tags: e.tags || [],
     forex: 1,
+    sv: e.sv || null,
+    fxCost: +e.cost || 0,
     c: { pl: t, risk: a, r: a ? t / a : null, rr: null },
   };
 }
@@ -2604,6 +2606,23 @@ const fxDia = (e) => fxPer(e, e);
 function regrasPct(e) {
   const t = e.filter((a) => a.rules === "s" || a.rules === "n");
   return t.length ? t.filter((a) => a.rules === "s").length / t.length : null;
+}
+/** v1741: o que o fiscal do stop precisa de um trade encerrado. Stop estimado na importação não é stop seu. */
+function fiscalRegistro(t, emReais = 1) {
+  const c = calc(t);
+  if (c.pl == null) return null;
+  if (t.tipo === "O" && !(numN(t.stop) > 0)) return null; // opção sem stop de prêmio: o risco é o próprio prêmio
+  const est = /^Stop estimado/.test(t.nota || ""), k = (v) => (emReais ? emBRL(v, moedaT(t)) : v);
+  return { d: String(t.dtx || t.dt || "").slice(0, 10), at: raizAtivo(t.ativo) || t.ativo || "?", pl: k(c.pl), risco: !est && c.risk > 0 ? k(c.risk) : null,
+    custos: k(t.forex ? t.fxCost || 0 : numN(t.cost) || 0), temStop: !est && numN(t.stop) > 0, sv: t.sv || null };
+}
+function fiscalStopHtml(trades, usd) {
+  try {
+    const F = window.DiarioFiscalStop;
+    return F ? F.html(trades.map((t) => fiscalRegistro(t, !usd)).filter(Boolean), (v) => (usd ? mnyC(v, "USD") : money(v)), { nota: usd ? "em dólar" : "em reais" }) : "";
+  } catch (e) {
+    return (console.error(e), "");
+  }
 }
 /** v1723: todos os trades para leitura (lista do diário + Forex encerrado). As telas que mostram trades leem daqui;
  *  gravar continua em S.trades e S.ops. */
@@ -2688,7 +2707,7 @@ ${e ? `<div style="font-size:28px;font-weight:700;margin-top:4px" class="${e.at 
   vAtivos = function () {
     const a = e(),
       o = a.indexOf("</div>", a.indexOf('<div class="seg">'));
-    return o < 0 ? a : a.slice(0, o + 6) + (window.DiarioExness?.cartao() || "") + fxCapCard() + a.slice(o + 6);
+    return o < 0 ? a : a.slice(0, o + 6) + (window.DiarioExness?.cartao() || "") + fiscalStopHtml(fxPer("0000-00-00", "9999-12-31").filter((t) => !t.lanc), 1) + fxCapCard() + a.slice(o + 6);
   };
   const t = capTotal;
   capTotal = function () {

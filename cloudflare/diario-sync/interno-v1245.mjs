@@ -27,6 +27,20 @@ export async function fluxoAcoesV1728(db,uids,dia){
   out.push({user_id:row.owner,ativo:String(v.ativo),dia,est_compra:n('est_compra'),est_venda:n('est_venda'),ag_compra:n('ag_compra'),ag_venda:n('ag_venda')});}
  return out;
 }
+/** v1741 — Avisos do fiscal do stop que a ponte da Exness gravou na conta (só os recentes; nada de saldo ou posição sai daqui). */
+export async function alertasStopV1741(db,uids,desdeIso){
+ const donos=[...new Set((Array.isArray(uids)?uids:[]).map(String).filter(u=>UUID.test(u)))].slice(0,20);
+ const desde=Number.isFinite(Date.parse(desdeIso))?new Date(desdeIso).toISOString():new Date(Date.now()-15*60000).toISOString();
+ if(!db||!donos.length)return [];
+ const r=await db.prepare('SELECT owner,payload FROM private_documents WHERE collection=? AND owner IN ('+donos.map(()=>'?').join(',')+') AND updated_at>=? LIMIT 50')
+  .bind('conta_mt5',...donos,desde).all();
+ const out=[];
+ for(const row of r.results||[]){let v;try{v=JSON.parse(row.payload)}catch{continue}
+  for(const a of Array.isArray(v?.alertas)?v.alertas.slice(-5):[]){
+   if(!/^[0-9a-f]{14}$/.test(String(a?.id))||!(Date.parse(a.em)>=Date.parse(desde))||!a.titulo)continue;
+   out.push({user_id:row.owner,id:a.id,em:a.em,titulo:String(a.titulo).slice(0,100),corpo:String(a.corpo||'').slice(0,220)});}}
+ return out;
+}
 /** Saúde da ponte: só horários das últimas gravações e o tamanho do banco (sem dono, sem conteúdo).
  * v1256 — inclui fluxo e candles e o tamanho do D1, para separar "ponte parada" de "banco recusando escrita". */
 export async function saudePonteV1245(db){

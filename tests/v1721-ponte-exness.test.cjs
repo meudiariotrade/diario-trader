@@ -8,7 +8,7 @@ test('a ponte só lê: nenhuma função de ordem do MetaTrader', () => {
   const p = ler('bridge-mt5/ponte_mt5.py');
   assert.doesNotMatch(p, /order_send|order_check|TRADE_ACTION|mt5\.login|symbol_select/);
   const usadas = [...new Set([...p.matchAll(/\bmt5\.([a-z_]+)\(/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(usadas, ['account_info', 'history_deals_get', 'history_deals_total', 'history_orders_get', 'initialize', 'last_error', 'positions_get', 'shutdown', 'symbol_info_tick']);
+  assert.deepEqual(usadas, ['account_info', 'copy_rates_range', 'history_deals_get', 'history_deals_total', 'history_orders_get', 'initialize', 'last_error', 'positions_get', 'shutdown', 'symbol_info', 'symbol_info_tick']);
 });
 test('contas da ponte (Python)', () => {
   const r = spawnSync('python3', [require('node:path').join(__dirname, 'v1721_ponte_mt5.py')], { encoding: 'utf8' });

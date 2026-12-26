@@ -21112,12 +21112,12 @@ ${
           ["P", "Put"],
         ],
         e.ot || "C",
-      )}</select></label></div><div class="g2">${a("strike", "Strike")}<label>Vencimento<input type="date" name="venc" value="${esc(e.venc)}"></label></div><div class="g2">${a("spot", "Subjacente na entrada")}<label>Estrutura<select name="estr">${opt(ESTR, e.estr)}</select></label></div><div class="mut sm">Em travas e estruturas, use o prêmio líquido: débito = Comprado, crédito = Lançado.</div>`
+      )}</select></label></div><div class="g2">${a("strike", "Strike")}<label>Vencimento<input type="date" name="venc" value="${esc(e.venc)}"></label></div><div class="g2">${a("spot", "Preço do ativo na entrada")}<label>Estrutura<select name="estr">${opt(ESTR, e.estr)}</select></label></div><div class="mut sm">Em travas e estruturas, use o prêmio líquido: débito = Comprado, crédito = Lançado.</div>`
     : ""
 }
 <div class="g3">${a("entry", e.tipo === "O" ? "Prêmio de entrada" : "Entrada")}${a("stop", e.tipo === "O" ? "Prêmio do stop" : "Stop inicial")}${a("target", e.tipo === "O" ? "Prêmio alvo 1" : e.tipo === "S" ? "Alvo 1" : "Alvo")}</div>
 ${e.tipo === "S" || e.tipo === "O" ? `<div class="g2">${a("target2", "Alvo 2")}${a("target3", "Alvo 3")}</div>` : ""}<div class="g3">${a("exit", e.tipo === "O" ? "Prêmio de saída" : "Saída")}${a("qty", e.tipo === "O" ? "Qtd. de opções (lote 100)" : "Qtd.")}${a("pv", e.tipo === "O" ? "Multiplicador (1)" : "R$/ponto")}</div>
-<div class="g2">${a("mep", "Melhor preço no trade (MEP)")}${a("men", "Pior preço no trade (MEN)")}</div><div class="mut sm" style="margin:-4px 0 8px">Opcional. Maior preço atingido (compra) ou menor (venda) em MEP; o contrário em MEN. Alimenta a aba Análise.</div>${a("cost", "Custos totais (R$)")}<label>Data e hora da saída<input type="datetime-local" name="dtx" value="${esc(e.dtx)}"></label>
+<div class="g2">${a("mep", "Melhor preço no trade (MEP)")}${a("men", "Pior preço no trade (MEN)")}</div><div class="mut sm" style="margin:-4px 0 8px">Opcional. Maior preço atingido (compra) ou menor (venda) em MEP; o contrário em MEN. Alimenta a aba Análise.</div>${e.tipo === "O" ? a("spotx", "Preço do ativo na saída") : ""}${a("cost", "Custos totais (R$)")}<label>Data e hora da saída<input type="datetime-local" name="dtx" value="${esc(e.dtx)}"></label>
 <div class="prev" id="prev"></div>
 <h3>Fotos</h3><div class="g2">${e.tipo === "S" || e.tipo === "O" ? t("pplan", "Planejamento (entrada, stop, alvos)") : ""}${t("pin", "Entrada")}${t("pout", "Saída")}</div>
 <h3>Disciplina</h3>
@@ -21871,7 +21871,7 @@ function qsheet() {
           ["V", "Venda", "r"],
         ],
   )}<div class="g3">${t("entry", e.tipo === "O" ? "Prêmio de entrada" : "Entrada")}${t("stop", e.tipo === "O" ? "Prêmio do stop" : "Stop inicial")}${t("qty", "Qtd.")}</div>${e.tipo === "O" ? "" : t("pv", "R$/ponto")}
-<div class="g2">${t("mep", "Melhor preço (MEP)")}${t("men", "Pior preço (MEN)")}</div><label>${e.tipo === "O" ? "Prêmio de saída" : "Preço de saída"}<input name="exit" type="number" step="any" inputmode="decimal" value="${esc(e.exit)}"></label>
+<div class="g2">${t("mep", "Melhor preço (MEP)")}${t("men", "Pior preço (MEN)")}</div><label>${e.tipo === "O" ? "Prêmio de saída" : "Preço de saída"}<input name="exit" type="number" step="any" inputmode="decimal" value="${esc(e.exit)}"></label>${e.tipo === "O" ? t("spotx", "Preço de " + (esc(e.sub) || "do ativo") + " na saída") : ""}
 <div class="g2"><label>Custos totais (R$)<input name="cost" type="number" step="any" inputmode="decimal" value="${esc(e.cost)}"></label><label>Data e hora da saída<input type="datetime-local" name="dtx" value="${esc(e.dtx)}"></label></div><div class="prev" id="prev"></div>
 <h3>Foto da saída</h3><div class="ph"><div class="pv">${e.pout ? `<img data-img="${e.pout}">` : ""}</div><label class="btn s" style="color:var(--tx)">${e.pout ? "Trocar" : "Adicionar"} foto<input type="file" accept="image/*" hidden data-k="pout"></label></div>
 <label>Segui minhas regras?</label>${segs("rules", e.rules, [
@@ -24164,6 +24164,11 @@ function impBuild() {
         (c ? "Stop estimado na importação. " : "") +
         "Custos não vêm no relatório.",
     };
+    {
+      // v1741: a sequência das ordens de stop do arquivo mostra se o stop foi afastado
+      const fim = t.open ? new Date() : t.t1 || t.t0, sv = window.DiarioFiscalStop?.doProfit(o, t.side, (IM.orders || []).filter((x) => x.a === t.a && /^Stop/.test(x.tipo || "") && x.lado === (t.side === "C" ? "V" : "C") && x.stop != null && x.cr && x.cr.getTime() >= t.t0.getTime() - 12e4 && x.cr.getTime() <= fim.getTime() + 5e3).map((x) => ({ em: isoL(x.cr), stop: x.stop })));
+      sv && !c && (p.sv = sv);
+    }
     if (r === "O") {
       const u = optInfo(t.a, t.t0);
       Object.assign(p, u, {
@@ -27519,6 +27524,8 @@ function render() {
         ...S.trades.find((d) => d.id === r.dataset.id),
         dtx: loc().slice(0, 16),
       }),
+      // v1741: preço do ativo agora, para o raio-X das opções separar direção, tempo e volatilidade
+      T.tipo === "O" && !numN(T.spotx) && ((d) => { d && d.f === "agora" && (T.spotx = String(d.v)); })(opSpot(T)),
       (orig = { pin: T.pin, pout: T.pout, pplan: T.pplan }),
       showSheet());
   else if (i === "xv") ((XV[r.dataset.tp] = l), render(), scrollTo(0, 0));
@@ -34274,7 +34281,7 @@ function vStats() {
     let og1054 = "";
     try {
       if (window.DiarioOndeGanho && typeof dshRegistro === "function")
-        og1054 = window.DiarioOndeGanho.html(n.rows.map(dshRegistro).filter(Boolean)) + (window.DiarioRaioX?.htmlTrades(n.rows.map(dshRegistro).filter(Boolean)) || ""); // v1737
+        og1054 = window.DiarioOndeGanho.html(n.rows.map(dshRegistro).filter(Boolean)) + (window.DiarioRaioX?.htmlTrades(n.rows.map(dshRegistro).filter(Boolean)) || "") + fiscalStopHtml(n.rows); // v1737
     } catch {}
     const x = n.dias.slice(-20);
     let v = -1 / 0;
@@ -37668,6 +37675,8 @@ function fxComoTrade(e) {
     err: e.err || "",
     tags: e.tags || [],
     forex: 1,
+    sv: e.sv || null,
+    fxCost: +e.cost || 0,
     c: { pl: t, risk: a, r: a ? t / a : null, rr: null },
   };
 }
@@ -37737,6 +37746,23 @@ const fxDia = (e) => fxPer(e, e);
 function regrasPct(e) {
   const t = e.filter((a) => a.rules === "s" || a.rules === "n");
   return t.length ? t.filter((a) => a.rules === "s").length / t.length : null;
+}
+/** v1741: o que o fiscal do stop precisa de um trade encerrado. Stop estimado na importação não é stop seu. */
+function fiscalRegistro(t, emReais = 1) {
+  const c = calc(t);
+  if (c.pl == null) return null;
+  if (t.tipo === "O" && !(numN(t.stop) > 0)) return null; // opção sem stop de prêmio: o risco é o próprio prêmio
+  const est = /^Stop estimado/.test(t.nota || ""), k = (v) => (emReais ? emBRL(v, moedaT(t)) : v);
+  return { d: String(t.dtx || t.dt || "").slice(0, 10), at: raizAtivo(t.ativo) || t.ativo || "?", pl: k(c.pl), risco: !est && c.risk > 0 ? k(c.risk) : null,
+    custos: k(t.forex ? t.fxCost || 0 : numN(t.cost) || 0), temStop: !est && numN(t.stop) > 0, sv: t.sv || null };
+}
+function fiscalStopHtml(trades, usd) {
+  try {
+    const F = window.DiarioFiscalStop;
+    return F ? F.html(trades.map((t) => fiscalRegistro(t, !usd)).filter(Boolean), (v) => (usd ? mnyC(v, "USD") : money(v)), { nota: usd ? "em dólar" : "em reais" }) : "";
+  } catch (e) {
+    return (console.error(e), "");
+  }
 }
 /** v1723: todos os trades para leitura (lista do diário + Forex encerrado). As telas que mostram trades leem daqui;
  *  gravar continua em S.trades e S.ops. */
@@ -37821,7 +37847,7 @@ ${e ? `<div style="font-size:28px;font-weight:700;margin-top:4px" class="${e.at 
   vAtivos = function () {
     const a = e(),
       o = a.indexOf("</div>", a.indexOf('<div class="seg">'));
-    return o < 0 ? a : a.slice(0, o + 6) + (window.DiarioExness?.cartao() || "") + fxCapCard() + a.slice(o + 6);
+    return o < 0 ? a : a.slice(0, o + 6) + (window.DiarioExness?.cartao() || "") + fiscalStopHtml(fxPer("0000-00-00", "9999-12-31").filter((t) => !t.lanc), 1) + fxCapCard() + a.slice(o + 6);
   };
   const t = capTotal;
   capTotal = function () {
@@ -41215,6 +41241,7 @@ function alAbHtml(e) {
   <div class="sm mut" style="margin-bottom:8px">Horário de Brasília. Nova York abre às 9h30 de lá e o app acompanha o horário de verão americano sozinho${t ? `: a partir de ${t.d.slice(8, 10)}/${t.d.slice(5, 7)} passa para <b>${t.b}</b>` : ""}. Sem aviso em fim de semana e feriado da bolsa. Em dia de turno, o aviso lembra que é para não operar.</div>
   ${e("trv", "🔒 Lembrete de 15 em 15 min quando o dia travar")}<div class="sm mut" style="margin-bottom:8px">Do momento em que bater a regra do dia até as 22h. Se entrar trade depois da trava, chega um alerta em até 5 minutos.</div>
   ${e("tr", "🎯 Stop e alvo dos trades abertos")}<div class="sm mut" style="margin-bottom:8px">Confere a cada 5 minutos no pregão, com o preço do Profit ou, sem ele, a cotação pública (WIN e WDO só com o Profit ligado). Avisa uma vez por nível. Não substitui a ordem de stop na corretora.</div>
+  ${e("stp", "🛑 Fiscal do stop (Exness)")}<div class="sm mut" style="margin-bottom:8px">Avisa em até 5 minutos se você afastar ou tirar o stop, ou se a posição ficar 2 minutos sem stop. Precisa da ponte da Exness ligada no PC, onde a mesma mensagem aparece na hora.</div>
   ${e("avi", "✈️ Aviões militares e tensão no mundo")}<div class="sm mut" style="margin-bottom:8px">Avisa quando aparece avião militar novo em volta de Cuba, quando um de ataque, vigilância ou reabastecimento sai da Flórida para o sul e quando outra região passa do normal. Também avisa salto nas apostas de ataque, aviso novo de espaço aéreo e dois ou mais sinais juntos na mesma região. Das 23h às 7h, só o que for forte.</div>
   ${e("pt", "🔌 Ponte do Profit parada no pregão")}<div class="sm mut" style="margin-bottom:8px">Avisa se a ponte estava enviando e ficou 10 minutos sem mandar cotação. Em dia de turno, não avisa.</div>`;
 }
@@ -49830,6 +49857,7 @@ const DG = {
     opc: "Opções",
     alpx: "Preço",
     ponte: "Ponte parada",
+    stp: "Fiscal do stop",
     avi: "Aviões e tensão",
   };
 async function dgTesta() {
@@ -49900,7 +49928,7 @@ function dgCorpo() {
   <div style="display:grid;grid-template-columns:22px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd,#f4f3f1)"><span>${t.erro ? "❌" : a ? "✅" : "⚠️"}</span><span><b>IA do Google (Gemini)</b><div class="sm mut">${t.erro ? esc(t.erro) : `Teste: ${esc(t.teste || "—")} (${((t.ms || 0) / 1e3).toFixed(1).replace(".", ",")}s) · principal ${esc(t.principal || "—")} · Giro e resumos ${esc(t.giro || "—")} · reservas ${esc((t.reservas || []).join(", ") || "—")}`}</div></span></div>
   ${DG.uso ? `<div class="sm" style="margin-top:8px">🤖 Uso da IA hoje: <b>${DG.uso.ilimitado ? "Sem limite diário do aplicativo" : DG.uso.hoje + " de " + DG.uso.limite}</b> análises${DG.uso.dono ? "" : " (limite definido pelo dono do app)"}.</div>` : ""}
   <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s). Mostra os últimos 3 dias; sem data, nenhum motivo para avisar.</div>`}
-  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "avi", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "stp", "avi", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
   <div class="sm mut" style="margin-top:6px">Testado às ${new Date(DG.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Se alguma fonte ficar com ❌ por mais de um dia, me mande um print.</div>`;
 }
 {
@@ -50220,6 +50248,7 @@ try {
   if (typeof NP < "u" && NP.on) {
     let e = 0;
     (NP.on.coach === void 0 && ((NP.on.coach = !0), (e = 1)),
+    NP.on.stp === void 0 && ((NP.on.stp = !0), (e = 1)),
     NP.on.avi === void 0 && ((NP.on.avi = !0), (e = 1)),
       NP.on.rel === void 0 && ((NP.on.rel = !0), (e = 1)),
       e && ls.set("diario-np", NP));
@@ -52365,16 +52394,16 @@ function op18RowsB3() {
   const idx = op18Indice();
   if (!idx) return { rows: [], idx: null };
   const abertas = S.trades.filter((t) => (t.tipo || "D") === "O" && isOpen(t)).map((t) => op18Ativo(opSub(t) || t.sub));
-  const lista = [...new Set([...abertas, ...OP18_PADRAO])].filter((a) => a && idx.ativos[a]);
+  const ponte = new Map((OPG.rows || []).filter((r) => r && r.origem !== "b3" && !r._vazio).map((r) => [r.ativo, r]));
+  const lista = [...new Set([...abertas, ...OP18_PADRAO, ...ponte.keys(), ...(OPG.brutas || []).map((r) => r.ativo)])].filter((a) => a && (idx.ativos[a] || ponte.has(a)));
   const sel = lista.includes(OPG.a) ? OPG.a : lista[0];
-  sel && op18Grade(sel);
-  const rows = lista.map((a) => (OP18.b3[a] && OP18.b3[a].g) || { ativo: a, spot: idx.ativos[a].spot, series: [], _vazio: 1 });
+  sel && !ponte.has(sel) && op18Grade(sel);
+  const rows = lista.map((a) => ponte.get(a) || (OP18.b3[a] && opgPorVenc(OP18.b3[a].g)) || { ativo: a, spot: idx.ativos[a].spot, series: [], _vazio: 1 });
   return { rows, idx, sel };
 }
 {
   const e = opgHtml;
   opgHtml = function () {
-    if ((OPG.rows || []).length) return e.apply(this, arguments);
     let b;
     try { b = op18RowsB3(); } catch { b = { rows: [] }; }
     if (!b.rows.length) return e.apply(this, arguments);
@@ -52382,22 +52411,25 @@ function op18RowsB3() {
     if (sel && sel._vazio) {
       return `<div class="card" id="opgbox"><b>Opções de ${esc(sel.ativo)}</b><p class="sm mut" style="margin-top:6px">Carregando o fechamento da B3 de ${esc(fmtD(b.idx.data))}…</p></div>`;
     }
-    const antes = OPG.rows;
-    OPG.rows = b.rows.filter((r) => !r._vazio || r.ativo !== b.sel).map((r) => (r._vazio ? { ...r, series: [] } : r));
+    const antes = OPG.rows, a = OPG.a;
+    OPG.rows = b.rows.map((r) => (r._vazio ? { ...r, series: [] } : r));
+    OPG.a = b.sel;
     let h;
-    try { h = e.apply(this, arguments); } finally { OPG.rows = antes; }
-    const aviso = `<div class="sm" role="status" style="margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><b>FECHADO</b> · Ponte do Profit sem grade agora. Mostrando o fechamento da B3 (COTAHIST) de ${esc(fmtD(b.idx.data))}: prêmios e ofertas do fim do pregão, sem book ao vivo. ${OPG.err ? '<span class="mut">' + esc(OPG.err) + "</span>" : ""}</div>`;
+    try { h = e.apply(this, arguments); } finally { OPG.rows = antes; OPG.a = a; }
+    if (sel && sel.origem !== "b3") return h;
+    const aviso = `<div class="sm" role="status" style="margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><b>FECHADO</b> · A ponte do Profit não está mandando ${esc(b.sel)} agora. Mostrando o fechamento da B3 (COTAHIST) de ${esc(fmtD(b.idx.data))}: prêmios e ofertas do fim do pregão, sem book ao vivo. ${OPG.err ? '<span class="mut">' + esc(OPG.err) + "</span>" : ""}</div>`;
     return h.replace('<div class="hub2"', aviso + '<div class="hub2"');
   };
 }
 /* Clique numa série da grade B3 ("montar") usa as linhas B3 só durante o clique. */
 document.addEventListener("click", (ev) => {
-  if ((OPG.rows || []).length || !(ev.target && ev.target.closest && ev.target.closest("[data-opnovo]"))) return;
+  if (!(ev.target && ev.target.closest && ev.target.closest("[data-opnovo]"))) return;
   const b = op18RowsB3();
   if (!b.rows.length) return;
   const antes = OPG.rows;
-  OPG.rows = b.rows.filter((r) => !r._vazio);
-  setTimeout(() => { if (OPG.rows !== antes && !(OPG.rows || []).some((r) => r.origem !== "b3")) OPG.rows = antes; }, 0);
+  const juntas = b.rows.filter((r) => !r._vazio);
+  OPG.rows = juntas;
+  setTimeout(() => { if (OPG.rows === juntas) OPG.rows = antes; }, 0);
 }, true);
 function opPush() {
   return S.trades
@@ -52510,6 +52542,62 @@ function opEntrada(e) {
   }
   return { dte: r, dl: i };
 }
+/* v1741 — Raio-X das opções. Sem o preço do ativo anotado, usa o fechamento do dia (só se a operação passou de um dia para o outro) e avisa. */
+const RX38 = {};
+function rx38Fech(sub) {
+  const a = op18Ativo(sub);
+  if (!a) return null;
+  const m = RX38[a];
+  if (m) return m.v || null;
+  RX38[a] = { busy: 1 };
+  fetch("https://diario-trader.lucianosilva43567.workers.dev/v1/diario?t=" + encodeURIComponent(a + ".SA") + "&range=2y", { credentials: "omit" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(Error("HTTP " + r.status))))
+    .then((j) => {
+      const r = j && j.chart && j.chart.result && j.chart.result[0], c = (r && r.indicators && r.indicators.quote && r.indicators.quote[0].close) || [], v = {};
+      ((r && r.timestamp) || []).forEach((t, i) => { c[i] > 0 && (v[new Date(t * 1e3 - 3 * 36e5).toISOString().slice(0, 10)] = c[i]); });
+      RX38[a] = { v };
+      op18Repinta();
+    })
+    .catch(() => { RX38[a] = { v: {} }; });
+  return null;
+}
+function rx38(t) {
+  const X = window.DiarioRaioXOpcoes;
+  if (!X || (t.tipo || "D") !== "O" || isOpen(t)) return null;
+  const sub = opSub(t) || ((p) => (p ? oaSubPalpite(p.raiz) : ""))(oaParse(t.ativo)), d0 = String(t.dt).slice(0, 10), d1 = String(t.dtx || t.dt).slice(0, 10);
+  let S0 = numN(t.spot), S1 = numN(t.spotx), aprox = 0;
+  if (!(S0 > 0 && S1 > 0) && d0 !== d1 && sub) {
+    const f = rx38Fech(sub);
+    if (!f) return { erro: "buscando o preço do ativo" };
+    (S0 > 0 || (f[d0] && ((S0 = f[d0]), (aprox = 1))), S1 > 0 || (f[d1] && ((S1 = f[d1]), (aprox = 1))));
+  }
+  const x = X.decompor({ pernas: opPernas(t), lado: t.side, entrada: numN(t.entry), saida: numN(t.exit), qtd: numN(t.qty), mult: numN(t.pv) || 1, S0, S1, dt: t.dt, dtx: t.dtx || t.dt, r: opR(), custos: numN(t.cost) || 0 });
+  return x && { ...x, aprox };
+}
+const RX38_APROX = "Usa o fechamento do dia do ativo, porque o preço da hora não foi anotado: a divisão é aproximada.";
+function rx38Html(l) {
+  const X = window.DiarioRaioXOpcoes;
+  if (!X || !l.length) return "";
+  window.DiarioRaioX?.estilo?.();
+  const r = l.map((t) => ({ t, x: rx38(t) })).filter((i) => i.x), ok = r.filter((i) => !i.x.erro), falta = r.filter((i) => i.x.erro), ap = ok.filter((i) => i.x.aprox).length, s = X.somar(ok.map((i) => i.x));
+  const lin = ok.sort((a, b) => String(b.t.dtx).localeCompare(String(a.t.dtx))).slice(0, 10).map(({ t, x }) => `<div style="padding:10px 0;border-top:1px solid var(--bd);margin-top:0"><div style="display:flex;justify-content:space-between;gap:12px"><b>${esc(t.ativo || "")}${x.aprox ? ' <span class="mut sm">aprox.</span>' : ""}</b><b class="mono ${cls(x.total)}">${money(x.total)}</b></div><div class="sm mut" style="margin-top:2px">${X.frase(x, money)}</div></div>`).join("");
+  return `<section class="v4-card rx37" aria-label="Raio-X das opções"><h2>Raio-X das opções</h2><small>${ok.length} de ${r.length} operações encerradas com dados para a conta</small>${ok.length ? X.grade(s, money) + `<p class="f" style="margin-bottom:12px">${X.frase(s, money)}</p>${lin}` : ""}${ap ? `<p>Em ${ap} ${ap === 1 ? "operação" : "operações"}, usei o fechamento do dia do ativo, porque o preço da hora não foi anotado: a divisão é aproximada.</p>` : ""}${falta.length ? `<p>Sem conta: ${falta.slice(0, 5).map((i) => esc(i.t.ativo || "?") + " (" + i.x.erro + ")").join(", ")}${falta.length > 5 ? " e mais " + (falta.length - 5) : ""}. Abra a operação e complete o que falta.</p>` : ""}</section>`;
+}
+{
+  const e = fxHtml;
+  fxHtml = function () {
+    const t = e.apply(this, arguments);
+    try {
+      const a = S.trades.find((i) => FX && i.id === FX.id), x = a && rx38(a);
+      if (!x) return t;
+      window.DiarioRaioX?.estilo?.();
+      const h = `<h2>Raio-X da opção</h2><div class="card rx37">${x.erro ? `<p class="sm mut" style="margin:0">Ainda sem conta: ${x.erro}.</p>` : window.DiarioRaioXOpcoes.grade(x, money, 1) + `<p class="f">${window.DiarioRaioXOpcoes.frase(x, money)}</p>${x.aprox ? `<p>${RX38_APROX}</p>` : ""}`}</div>`;
+      return t.replace("<h2>Plano × execução</h2>", h + "<h2>Plano × execução</h2>");
+    } catch (a) {
+      return (console.error(a), t);
+    }
+  };
+}
 function opStatsHtml() {
   const e = S.trades
     .filter((i) => (i.tipo || "D") === "O" && !isOpen(i))
@@ -52553,7 +52641,7 @@ function opStatsHtml() {
           0,
         ) / n.length
       : null;
-  return `<h2>Opções: por estrutura</h2>${stTbl("Estrutura", agrupa(e, a), t)}<h2>Por dias até o vencimento na entrada</h2>${stTbl("DTE", agrupa(e, o, ["0 a 7 dias", "8 a 21 dias", "22 a 45 dias", "46+ dias", "—"]), t)}<h2>Por delta na entrada</h2>${stTbl("Delta", agrupa(e, s), t)}${r != null ? `<div class="kv" style="margin-top:8px">${KV("Prêmio capturado (vendas)", Math.round(r * 100) + "%", r >= 0.5 ? "g" : "", "média do prêmio recebido que ficou com você · " + n.length + " operação(ões)")}</div>` : ""}<div class="sm mut" style="margin:6px 2px">O delta usa o preço do ativo na entrada (campo "Subjacente na entrada") e a volatilidade tirada do próprio prêmio.</div>`;
+  return `${rx38Html(e)}<h2>Opções: por estrutura</h2>${stTbl("Estrutura", agrupa(e, a), t)}<h2>Por dias até o vencimento na entrada</h2>${stTbl("DTE", agrupa(e, o, ["0 a 7 dias", "8 a 21 dias", "22 a 45 dias", "46+ dias", "—"]), t)}<h2>Por delta na entrada</h2>${stTbl("Delta", agrupa(e, s), t)}${r != null ? `<div class="kv" style="margin-top:8px">${KV("Prêmio capturado (vendas)", Math.round(r * 100) + "%", r >= 0.5 ? "g" : "", "média do prêmio recebido que ficou com você · " + n.length + " operação(ões)")}</div>` : ""}<div class="sm mut" style="margin:6px 2px">O delta usa o preço do ativo na entrada e a volatilidade tirada do próprio prêmio.</div>`;
 }
 {
   const e = vTrades;
@@ -52617,9 +52705,34 @@ try {
   const t = MGRP.find((a) => a[0] === "Ações");
   t && !t[1].includes("mercado:opc") && t[1].push("mercado:opc");
 } catch {}
+/** v1741: grade que parou de ser enviada não passa por atual. Vale a do último pregão da B3 em diante; as outras saem
+ *  de OPG.rows (telas, Research, histórico de volatilidade) e o app usa o fechamento da B3 no lugar. */
+/** Opção semanal e mensal do mesmo mês não se misturam: cada vencimento é um grupo (antes, a chave era só o mês). */
+function opgPorVenc(r) {
+  return r && (r.series || []).some((s) => s.v && s.m !== s.v) ? { ...r, series: r.series.map((s) => (s.v ? { ...s, m: s.v } : s)) } : r;
+}
+const opgDia = (r) => { const t = Date.parse(r && r.updated_at); return Number.isFinite(t) ? new Date(t - 3 * 36e5).toISOString().slice(0, 10) : ""; };
+function opgFrescas(rows, pregao, hoje = op18Hoje()) {
+  const corte = pregao || diasMais(hoje, -4);
+  return (rows || []).filter((r) => r && opgDia(r) >= corte).map(opgPorVenc);
+}
+/** Data do último fechamento da B3 já publicado no app (uma leitura por dia, a mesma da grade de reserva). */
+async function op18UltimoPregao() {
+  op18Indice();
+  for (let i = 0; i < 20 && OP18.idx && OP18.idx.busy; i++) await new Promise((ok) => setTimeout(ok, 150));
+  return (OP18.idx && OP18.idx.j && OP18.idx.j.data) || "";
+}
+/** Opções abertas na tela: a grade da ponte é lida sozinha (o próprio opgCarrega segura em 55 s). */
+setInterval(() => {
+  try {
+    if (document.hidden || typeof SESS > "u" || !SESS || !["opc", "home"].includes(tab)) return;
+    if (tab === "home" && Date.now() - OPG.ts < 5 * 6e4) return;
+    S.trades.some((t) => (t.tipo || "D") === "O" && isOpen(t)) && opgCarrega(!1);
+  } catch {}
+}, 6e4);
 async function opgCarrega(e) {
   const owner=typeof SESS!=='undefined'&&SESS?String(SESS.uid):null;
-  if(OPG.owner!==owner){OPG.rows=null;OPG.ts=0;OPG.owner=owner;}
+  if(OPG.owner!==owner){OPG.rows=null;OPG.brutas=null;OPG.ts=0;OPG.owner=owner;}
   if (!(OPG.busy || (!e && Date.now() - OPG.ts < 55e3))) {
     if (!cfg() || typeof SESS > "u" || !SESS) {
       ((OPG.err =
@@ -52630,7 +52743,7 @@ async function opgCarrega(e) {
     OPG.busy = 1;
     try {
       // v1040: depois da 1ª carga, pede só as grades alteradas (updated_at > a mais nova vista); recarga completa a cada 30 min.
-      const completa=!Array.isArray(OPG.rows)||!OPG.marca||Date.now()-(OPG.cheia||0)>30*6e4;
+      const completa=!Array.isArray(OPG.brutas)||!OPG.marca||Date.now()-(OPG.cheia||0)>30*6e4;
       const t = await rq(
         "/rest/v1/opcoes_grade?select=ativo,spot,series,updated_at&user_id=eq." +
           SESS.uid+(completa?"":"&updated_at=gt."+encodeURIComponent(OPG.marca)),
@@ -52638,10 +52751,12 @@ async function opgCarrega(e) {
       const rows=await t.json();
       if(typeof SESS!=='undefined'&&SESS&&String(SESS.uid)===owner&&OPG.owner===owner){
         const novas=Array.isArray(rows)?rows:[];
-        if(completa){OPG.rows=novas;OPG.cheia=Date.now();}
-        else{const m=new Map((OPG.rows||[]).map(r=>[r.ativo,r]));novas.forEach(r=>m.set(r.ativo,r));OPG.rows=[...m.values()];}
-        OPG.marca=(OPG.rows||[]).reduce((x,r)=>r&&r.updated_at&&String(r.updated_at)>x?String(r.updated_at):x,"");
-        OPG.err="";opgHist();}
+        if(completa){OPG.brutas=novas;OPG.cheia=Date.now();}
+        else{const m=new Map((OPG.brutas||[]).map(r=>[r.ativo,r]));novas.forEach(r=>m.set(r.ativo,r));OPG.brutas=[...m.values()];}
+        OPG.rows=opgFrescas(OPG.brutas,await op18UltimoPregao());
+        OPG.marca=(OPG.brutas||[]).reduce((x,r)=>r&&r.updated_at&&String(r.updated_at)>x?String(r.updated_at):x,"");
+        OPG.err="";opgHist();
+        if(novas.length&&typeof tab!=="undefined"&&tab==="opc")op18Repinta();}
     } catch (t) {
       OPG.err =
         t.status === 404
@@ -52732,8 +52847,14 @@ function opgHist() {
   try {
     const e = loc().slice(0, 10);
     let t = 0;
+    // v1741: enquanto a grade ficou parada, a volatilidade do dia foi gravada com preço velho. Esses dias saem.
+    (OPG.brutas || []).forEach((r) => {
+      const h = !(OPG.rows || []).some((x) => x.ativo === r.ativo) && S.ivh && S.ivh[r.ativo], u = opgDia(r);
+      h && u && Object.keys(h).forEach((d) => { d > u && (delete h[d], (t = 1)); });
+    });
     ((OPG.rows || []).forEach((a) => {
       var o, s;
+      if (opgDia(a) !== e) return;
       const n = [...new Set((a.series || []).map((d) => d.m))].sort(),
         r = n.find((d) => opDias(e, opgVenc(a, d)) >= 7) || n[0];
       if (!r) return;
@@ -52840,7 +52961,7 @@ function opgHtml() {
     v = n.some((b) => b.ivf === "Profit") ? "do Profit" : "calculada pelo app",
     g = a.updated_at ? new Date(a.updated_at) : null,
     h = g && Date.now() - g > 10 * 6e4;
-  return `<div class="card" id="opgbox"><div class="top"><b>Opções de ${esc(t)}</b><span class="sm ${h ? "am" : "mut"}">${g ? "atualizado " + g.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+  return `<div class="card" id="opgbox"><div class="top"><b>Opções de ${esc(t)}</b><span class="sm ${h ? "am" : "mut"}">${g ? (opgDia(a) === loc().slice(0, 10) ? "atualizado " + g.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "FECHADO · " + g.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) : ""}</span></div>
 <div class="hub2" style="margin:8px 0 6px">${e.map((b) => `<button class="${b.ativo === t ? "on" : ""}" data-opga="${esc(b.ativo)}">${esc(b.ativo)}</button>`).join("")}</div>
 <div class="hub2" style="margin:0 0 8px">${o.map((b) => `<button class="${b === s ? "on" : ""}" data-opgm="${b}">vence ${esc(fmtD(opgVenc(a, b)).slice(0, 5))}</button>`).join("")}</div>
 <div class="kv">${KV("Ativo", opN(r))}${KV("Vol. implícita (ATM)", p ? Math.round(p * 100) + "%" : "–")}${KV("IV Rank", u.rank != null ? Math.round(u.rank * 100) + "%" : "coletando", u.rank != null ? (u.rank > 0.7 ? "r" : u.rank < 0.3 ? "g" : "") : "", u.rank != null ? (u.rank > 0.7 ? "vol cara: favorece vender" : u.rank < 0.3 ? "vol barata: favorece comprar" : "vol na média") + " · " + u.n + " dias" : u.n + " de 20 dias de histórico")}${KV("Vence em", s ? opDias(loc().slice(0, 10), opgVenc(a, s)) + " dias" : "–")}</div>
@@ -63012,7 +63133,7 @@ function vDash() {
     p = typeof mmDash == "function" ? mmDash() : "";
   return `<div id="dshw"><div class="top" style="align-items:center;gap:8px"><h1 style="margin:0">Dashboard</h1><div class="dshx"><button class="btn s" data-dshx="img">Imagem</button><button class="btn s" data-dshx="pdf">PDF</button></div></div>
 <div class="sm mut" style="margin:4px 0 10px">${a.nome}${DSH.m !== "all" ? " · " + (DSH.m === "us" ? "EUA" : "Brasil") : ""}${DSH.s ? " · setup " + esc(DSH.s) : ""}${DSH.a ? " · " + esc(DSH.a) : ""} · em R$ (US$ convertido)${a.cmp && n && n.n ? " · as setas comparam com " + a.cmp : ""}</div>
-${window.DiarioOndeGanho ? window.DiarioOndeGanho.html(o) : ""}${window.DiarioRaioX ? window.DiarioRaioX.htmlTrades(o) : ""}
+${window.DiarioOndeGanho ? window.DiarioOndeGanho.html(o) : ""}${window.DiarioRaioX ? window.DiarioRaioX.htmlTrades(o) : ""}${fiscalStopHtml(tradesTodos())}
 <div class="dshf">${l("p", [
     ["30", "30 dias"],
     ["90", "90 dias"],

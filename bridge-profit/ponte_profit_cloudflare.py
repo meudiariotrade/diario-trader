@@ -34,7 +34,7 @@ except ImportError:
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
 # v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
-PONTE_VERSAO = 1681
+PONTE_VERSAO = 1741
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -76,11 +76,12 @@ OPCOES_CACHE_TTL_S = 12 * 3600
 # até 10 séries; as demais entram só se tiverem negócios, com até 4 séries cada, e a
 # grade delas sobe a cada 10 min (limite diário de escritas do D1).
 MAX_ATIVOS_OPCOES = 180
-SERIES_POR_ATIVO_BASE = 10
+SERIES_POR_ATIVO_BASE = 16
 SERIES_POR_ATIVO_EXT = 4
 INTERVALO_OPCOES_EXT_S = 600.0
-PAUSA_DESCOBERTA_OPCOES_S = 0.35
-OPCOES_CACHE_VER = 1295
+OPCOES_CACHE_VER = 1741
+# v1741: séries negociadas no último pregão, do arquivo oficial da B3 (scripts/atualizar-opcoes-b3.mjs, todo dia útil)
+OPCOES_B3_URL = "https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/opcoes-b3"
 
 # Mês de vencimento B3 por letra (Call A-L, Put M-X)
 MES_CALL = {c: i + 1 for i, c in enumerate("ABCDEFGHIJKL")}
@@ -298,7 +299,7 @@ def carregar_opcoes() -> list[dict[str, Any]]:
         k = to_float(k_str)
         if not ativo or not cod or k is None or k <= 0:
             continue
-        m_cod = re.match(r"^[A-Z]{4}([A-X])\d+", cod)
+        m_cod = re.match(r"^[A-Z0-9]{4}([A-X])\d+", cod)
         letra = m_cod.group(1) if m_cod else "A"
         tipo = "P" if letra in MES_PUT else "C"
         mes = MES_PUT.get(letra) or MES_CALL.get(letra) or datetime.now(TZ_BRT).month
@@ -339,108 +340,74 @@ def universo_opcoes_research() -> list[str]:
     return out
 
 
+def series_da_b3(ativo: str, linhas: list[Any], hoje_iso: str, limite: int) -> list[dict[str, Any]]:
+    """v1741: séries mais negociadas no último pregão (arquivo oficial COTAHIST), em até 4 vencimentos."""
+    ok = [x for x in linhas if isinstance(x, dict) and re.match(r"^[A-Z0-9]{4}[A-X]\d+(W\d)?$", str(x.get("c") or ""))
+          and x.get("t") in ("C", "P") and (to_float(x.get("k")) or 0) > 0 and str(x.get("v") or "") >= hoje_iso]
+    vencs = set(sorted({x["v"] for x in ok})[:4])
+    ok = sorted((x for x in ok if x["v"] in vencs), key=lambda x: -(to_float(x.get("n")) or 0))[:limite]
+    return [{"ativo": ativo, "c": x["c"], "t": x["t"], "k": float(x["k"]), "m": int(x["v"][5:7]), "v": x["v"]} for x in ok]
+
+
 def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Descobre automaticamente as séries mais líquidas de opções B3 (2 próximos vencimentos) + mescla com manuais."""
+    """Escolhe as séries mais negociadas de cada ativo + mescla com as manuais.
+
+    v1741: a lista vem do arquivo da B3 que o app publica todo dia. O site usado antes bloqueava a partir do 4º pedido
+    seguido (HTTP 429) e a falha era engolida: só PETR4, VALE3 e BOVA11 atualizavam. Ativo que falhar fica à vista no log.
+    """
     auto_list: list[dict[str, Any]] = []
-
-    # Tenta cache local (válido por 12h) para inicialização instantânea
+    hoje_iso = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+    guardadas: list[dict[str, Any]] = []
     usar_cache = False
-    cache_fallback: list[dict[str, Any]] = []
-    if OPCOES_AUTO_CACHE.exists():
-        try:
-            cache = json.loads(OPCOES_AUTO_CACHE.read_text(encoding="utf-8"))
-            rows_c = cache.get("opcoes") if isinstance(cache, dict) else None
-            if isinstance(rows_c, list) and rows_c:
-                cache_fallback = rows_c
-                if (
-                    int(cache.get("ver") or 0) >= OPCOES_CACHE_VER
-                    and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S
-                ):
-                    auto_list = rows_c
-                    usar_cache = True
-        except Exception:
-            pass
+    try:
+        cache = json.loads(OPCOES_AUTO_CACHE.read_text(encoding="utf-8"))
+        guardadas = [x for x in cache.get("opcoes") or [] if str(x.get("v") or "") >= hoje_iso]
+        usar_cache = (int(cache.get("ver") or 0) >= OPCOES_CACHE_VER and bool(guardadas)
+                      and time.time() - float(cache.get("ts") or 0) < OPCOES_CACHE_TTL_S)
+    except Exception:
+        pass
 
-    if not usar_cache:
-        hoje_iso = datetime.now(TZ_BRT).strftime("%Y-%m-%d")
+    if usar_cache:
+        auto_list = guardadas
+    else:
         sess = requests.Session()
-        sess.headers.update({
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            "Accept": "application/json, text/javascript, */*; q=0.01",
-            "Referer": "https://opcoes.net.br/opcoes/bovespa",
-            "X-Requested-With": "XMLHttpRequest",
-        })
-        base_set = set(OPCOES_ATIVOS_BASE)
-        sem_opcoes = 0
-        for idx, ativo in enumerate(universo_opcoes_research()):
-            if idx and ativo not in base_set:
-                time.sleep(PAUSA_DESCOBERTA_OPCOES_S)  # ritmo educado com o site externo
-            try:
-                url = f"https://opcoes.net.br/listaopcoes/completa?idAcao={ativo}&listarVencimentos=true&cotacoes=true"
-                r = sess.get(url, timeout=10)
-                if not r.ok:
-                    continue
-                payload = r.json()
-                data = payload.get("data") if isinstance(payload, dict) else None
-                rows = data.get("cotacoesOpcoes") if isinstance(data, dict) else None
-                if not isinstance(rows, list):
-                    continue
-                candidatas: list[tuple[float, dict[str, Any]]] = []
-                vencs_validos: set[str] = set()
-                for row in rows:
-                    if not isinstance(row, list) or len(row) < 6:
-                        continue
-                    raw_id = str(row[0] or "").strip().upper()
-                    if "_" in raw_id:
-                        cod, venc = raw_id.split("_", 1)
-                    else:
-                        cod, venc = raw_id, ""
-                    if not re.match(r"^[A-Z]{4}[A-X]\d+$", cod):
-                        continue
-                    if venc and venc < hoje_iso:
-                        continue
-                    if venc:
-                        vencs_validos.add(venc)
-                    k = to_float(row[5]) or to_float(row[4])
-                    if k is None or k <= 0:
-                        continue
-                    letra = cod[4]
-                    tipo = "P" if letra in MES_PUT else "C"
-                    mes = MES_PUT.get(letra) or MES_CALL.get(letra) or datetime.now(TZ_BRT).month
-                    neg = to_float(row[9]) if len(row) > 9 else 0.0
-                    vol = to_float(row[10]) if len(row) > 10 else 0.0
-                    score_liq = (neg or 0.0) * 1000.0 + (vol or 0.0)
-                    candidatas.append((score_liq, {"ativo": ativo, "c": cod, "t": tipo, "k": k, "m": mes, "v": venc}))
-                # Limita aos 2 próximos vencimentos + top 10 séries mais líquidas por ativo
-                prox_vencs = set(sorted(vencs_validos)[:2])
-                filtradas = [c for c in candidatas if not prox_vencs or not c[1]["v"] or c[1]["v"] in prox_vencs]
-                filtradas.sort(key=lambda x: x[0], reverse=True)
-                if ativo in base_set:
-                    escolhidas = filtradas[:SERIES_POR_ATIVO_BASE]
-                else:
-                    # Fora da base, só entra quem negociou: sem liquidez não há trava executável.
-                    escolhidas = [c for c in filtradas if c[0] > 0][:SERIES_POR_ATIVO_EXT]
-                    if not escolhidas:
-                        sem_opcoes += 1
-                for _, item in escolhidas:
-                    if ativo not in base_set:
-                        item["ext"] = 1
-                    auto_list.append(item)
-            except Exception:
-                continue
-        if sem_opcoes:
-            log(f"Opções: {sem_opcoes} empresas do Research sem séries negociadas (ficam fora da grade).")
+        falhas: list[str] = []
+        try:
+            r = sess.get(f"{OPCOES_B3_URL}/indice.json", timeout=15)
+            r.raise_for_status()
+            com_opcoes = set((r.json().get("ativos") or {}).keys())
+        except Exception as err:
+            com_opcoes = set()
+            log(f"Opções: lista da B3 fora do ar ({err}).")
+        for ativo in [a for a in universo_opcoes_research() if a in com_opcoes]:
+            base = ativo in OPCOES_ATIVOS_BASE
+            linhas: list[Any] | None = None
+            for tentativa in range(2):
+                try:
+                    r = sess.get(f"{OPCOES_B3_URL}/{ativo}.json", timeout=15)
+                    r.raise_for_status()
+                    linhas = r.json().get("series") or []
+                    break
+                except Exception:
+                    time.sleep(1 + tentativa)
+            if linhas is None:
+                falhas.append(ativo)
+                achou = [x for x in guardadas if x.get("ativo") == ativo]
+            else:
+                achou = series_da_b3(ativo, linhas, hoje_iso, SERIES_POR_ATIVO_BASE if base else SERIES_POR_ATIVO_EXT)
+            auto_list += achou if base else [{**x, "ext": 1} for x in achou]
+        if falhas:
+            log(f"Opções: sem a lista de {', '.join(falhas[:12])}{'…' if len(falhas) > 12 else ''}.")
         if auto_list:
             try:
-                OPCOES_AUTO_CACHE.write_text(
-                    json.dumps({"ver": OPCOES_CACHE_VER, "ts": time.time(), "opcoes": auto_list}, ensure_ascii=False),
-                    encoding="utf-8",
-                )
+                # lista com falha vale só 30 min: a próxima abertura tenta de novo
+                ts = time.time() - (OPCOES_CACHE_TTL_S - 1800 if falhas else 0)
+                OPCOES_AUTO_CACHE.write_text(json.dumps({"ver": OPCOES_CACHE_VER, "ts": ts, "opcoes": auto_list}, ensure_ascii=False), encoding="utf-8")
             except Exception:
                 pass
-        elif cache_fallback:
-            auto_list = [x for x in cache_fallback if not x.get("v") or str(x.get("v")) >= hoje_iso] or cache_fallback
-            log(f"Opções: usando cache local de fallback ({len(auto_list)} séries).")
+        elif guardadas:
+            auto_list = guardadas
+            log(f"Opções: usando a última lista guardada ({len(auto_list)} séries).")
 
     # Mescla manuais (prioridade) + automáticas sem duplicar código
     finais: list[dict[str, Any]] = []
@@ -895,7 +862,7 @@ class ProfitRTDReader:
             ativos_ok = sorted({op["ativo"] for op in encontradas})
             try:
                 OPCOES_AUTO_CACHE.write_text(
-                    json.dumps({"ver": 1218, "ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
+                    json.dumps({"ver": OPCOES_CACHE_VER, "ts": time.time(), "opcoes": self.opcoes}, ensure_ascii=False),
                     encoding="utf-8",
                 )
             except Exception:
@@ -911,7 +878,7 @@ class ProfitRTDReader:
         if self.rtd is None or self._chamar_connect is None:
             return False
         cod = _norm_ticker(cod_raw)
-        if not cod or not re.match(r"^[A-Z]{4}[A-X]\d+$", cod):
+        if not cod or not re.match(r"^[A-Z0-9]{4}[A-X]\d+(W\d)?$", cod):
             return False
         if any(op["c"] == cod for op in self.opcoes):
             return False
@@ -1368,33 +1335,60 @@ class ProfitPrintWatcher:
         return enviados_agora
 
 
+_DIARIO_VISTO: dict[str, Any] = {"rev": None, "pedidos": [], "erro": ""}
+
+
+def pedidos_do_diario(data: Any) -> list[dict[str, Any]]:
+    """Opções que a ponte precisa acompanhar: as pedidas em 'Analisar uma opção' e as que você tem abertas (v1741)."""
+    if not isinstance(data, dict):
+        return []
+    out: list[dict[str, Any]] = []
+    ax = data.get("ax") if isinstance(data.get("ax"), dict) else {}
+    for p in ax.get("ponteOpc") or []:
+        if isinstance(p, dict) and p.get("tk"):
+            out.append({"tk": p["tk"], "sub": p.get("sub") or "", "em": int(p.get("em") or 0)})
+    for t in data.get("trades") or []:
+        if isinstance(t, dict) and t.get("tipo") == "O" and str(t.get("exit") or "").strip() == "":
+            out.append({"tk": str(t.get("ativo") or ""), "sub": t.get("sub") or "", "em": 0, "k": to_float(t.get("strike")), "v": str(t.get("venc") or "")[:10]})
+    return out
+
+
+def abrir_diario(payload: Any) -> Any:
+    """O diário grande viaja comprimido (gz1:) e é aberto aqui, sem gastar o tempo do servidor."""
+    if isinstance(payload, dict) and isinstance(payload.get("gz"), str) and payload["gz"].startswith("gz1:"):
+        import base64
+        import gzip
+        return json.loads(gzip.decompress(base64.b64decode(payload["gz"][4:])).decode("utf-8"))
+    return payload.get("data") if isinstance(payload, dict) else None
+
+
 def verificar_pedidos_opcoes(auth: AuthSession, leitor: ProfitRTDReader) -> int:
-    """Lê pedidos do campo 'Analisar uma opção' (S.ax.ponteOpc) na Cloudflare D1 e assina no Profit RTD."""
+    """Assina no Profit as opções pedidas no app e as abertas no diário. Só baixa o diário quando ele mudou."""
     novos = 0
     try:
-        tok = auth.token()
-        r = requests.get(CF_DIARIO_URL, headers={"Authorization": f"Bearer {tok}"}, timeout=10)
-        if not r.ok:
-            return 0
-        payload = r.json()
-        data = payload.get("data") if isinstance(payload, dict) else None
-        ax = data.get("ax") if isinstance(data, dict) else None
-        pedidos = ax.get("ponteOpc") if isinstance(ax, dict) else None
-        if not isinstance(pedidos, list):
-            return 0
+        h = {"Authorization": f"Bearer {auth.token()}"}
+        r = requests.get(CF_DIARIO_URL, params={"meta": "1"}, headers=h, timeout=10)
+        r.raise_for_status()
+        rev = r.json().get("revision")
+        if rev != _DIARIO_VISTO["rev"]:
+            r = requests.get(CF_DIARIO_URL, params={"gz": "1"}, headers=h, timeout=20)
+            r.raise_for_status()
+            _DIARIO_VISTO["pedidos"] = pedidos_do_diario(abrir_diario(r.json()))
+            _DIARIO_VISTO["rev"] = rev
+        _DIARIO_VISTO["erro"] = ""
         agora_ms = int(time.time() * 1000)
-        for p in pedidos:
-            if not isinstance(p, dict):
+        for p in _DIARIO_VISTO["pedidos"]:
+            if p["em"] and agora_ms - p["em"] > 3 * 3600 * 1000:
                 continue
-            em = int(p.get("em") or 0)
-            if em and agora_ms - em > 3 * 3600 * 1000:
-                continue
-            tk = str(p.get("tk") or "").strip().upper()
-            sub = str(p.get("sub") or "").strip().upper()
-            if tk and leitor.assinar_opcao_avulsa(tk, sub):
+            tk = str(p["tk"]).strip().upper()
+            if tk and leitor.assinar_opcao_avulsa(tk, str(p["sub"]).strip().upper()):
                 novos += 1
-    except Exception:
-        pass
+                if p.get("k") and p.get("v"):  # strike e vencimento do seu trade valem mais que a estimativa pelo código
+                    leitor.opcoes[-1].update({"k": p["k"], "v": p["v"], "m": int(p["v"][5:7])})
+    except Exception as err:
+        if str(err) != _DIARIO_VISTO["erro"]:
+            _DIARIO_VISTO["erro"] = str(err)
+            log(f"Opções pedidas no app: não consegui ler agora ({err}).")
     return novos
 
 

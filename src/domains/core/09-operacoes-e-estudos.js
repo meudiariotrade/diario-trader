@@ -1950,16 +1950,16 @@ function op18RowsB3() {
   const idx = op18Indice();
   if (!idx) return { rows: [], idx: null };
   const abertas = S.trades.filter((t) => (t.tipo || "D") === "O" && isOpen(t)).map((t) => op18Ativo(opSub(t) || t.sub));
-  const lista = [...new Set([...abertas, ...OP18_PADRAO])].filter((a) => a && idx.ativos[a]);
+  const ponte = new Map((OPG.rows || []).filter((r) => r && r.origem !== "b3" && !r._vazio).map((r) => [r.ativo, r]));
+  const lista = [...new Set([...abertas, ...OP18_PADRAO, ...ponte.keys(), ...(OPG.brutas || []).map((r) => r.ativo)])].filter((a) => a && (idx.ativos[a] || ponte.has(a)));
   const sel = lista.includes(OPG.a) ? OPG.a : lista[0];
-  sel && op18Grade(sel);
-  const rows = lista.map((a) => (OP18.b3[a] && OP18.b3[a].g) || { ativo: a, spot: idx.ativos[a].spot, series: [], _vazio: 1 });
+  sel && !ponte.has(sel) && op18Grade(sel);
+  const rows = lista.map((a) => ponte.get(a) || (OP18.b3[a] && opgPorVenc(OP18.b3[a].g)) || { ativo: a, spot: idx.ativos[a].spot, series: [], _vazio: 1 });
   return { rows, idx, sel };
 }
 {
   const e = opgHtml;
   opgHtml = function () {
-    if ((OPG.rows || []).length) return e.apply(this, arguments);
     let b;
     try { b = op18RowsB3(); } catch { b = { rows: [] }; }
     if (!b.rows.length) return e.apply(this, arguments);
@@ -1967,22 +1967,25 @@ function op18RowsB3() {
     if (sel && sel._vazio) {
       return `<div class="card" id="opgbox"><b>Opções de ${esc(sel.ativo)}</b><p class="sm mut" style="margin-top:6px">Carregando o fechamento da B3 de ${esc(fmtD(b.idx.data))}…</p></div>`;
     }
-    const antes = OPG.rows;
-    OPG.rows = b.rows.filter((r) => !r._vazio || r.ativo !== b.sel).map((r) => (r._vazio ? { ...r, series: [] } : r));
+    const antes = OPG.rows, a = OPG.a;
+    OPG.rows = b.rows.map((r) => (r._vazio ? { ...r, series: [] } : r));
+    OPG.a = b.sel;
     let h;
-    try { h = e.apply(this, arguments); } finally { OPG.rows = antes; }
-    const aviso = `<div class="sm" role="status" style="margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><b>FECHADO</b> · Ponte do Profit sem grade agora. Mostrando o fechamento da B3 (COTAHIST) de ${esc(fmtD(b.idx.data))}: prêmios e ofertas do fim do pregão, sem book ao vivo. ${OPG.err ? '<span class="mut">' + esc(OPG.err) + "</span>" : ""}</div>`;
+    try { h = e.apply(this, arguments); } finally { OPG.rows = antes; OPG.a = a; }
+    if (sel && sel.origem !== "b3") return h;
+    const aviso = `<div class="sm" role="status" style="margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><b>FECHADO</b> · A ponte do Profit não está mandando ${esc(b.sel)} agora. Mostrando o fechamento da B3 (COTAHIST) de ${esc(fmtD(b.idx.data))}: prêmios e ofertas do fim do pregão, sem book ao vivo. ${OPG.err ? '<span class="mut">' + esc(OPG.err) + "</span>" : ""}</div>`;
     return h.replace('<div class="hub2"', aviso + '<div class="hub2"');
   };
 }
 /* Clique numa série da grade B3 ("montar") usa as linhas B3 só durante o clique. */
 document.addEventListener("click", (ev) => {
-  if ((OPG.rows || []).length || !(ev.target && ev.target.closest && ev.target.closest("[data-opnovo]"))) return;
+  if (!(ev.target && ev.target.closest && ev.target.closest("[data-opnovo]"))) return;
   const b = op18RowsB3();
   if (!b.rows.length) return;
   const antes = OPG.rows;
-  OPG.rows = b.rows.filter((r) => !r._vazio);
-  setTimeout(() => { if (OPG.rows !== antes && !(OPG.rows || []).some((r) => r.origem !== "b3")) OPG.rows = antes; }, 0);
+  const juntas = b.rows.filter((r) => !r._vazio);
+  OPG.rows = juntas;
+  setTimeout(() => { if (OPG.rows === juntas) OPG.rows = antes; }, 0);
 }, true);
 function opPush() {
   return S.trades
@@ -2095,6 +2098,62 @@ function opEntrada(e) {
   }
   return { dte: r, dl: i };
 }
+/* v1741 — Raio-X das opções. Sem o preço do ativo anotado, usa o fechamento do dia (só se a operação passou de um dia para o outro) e avisa. */
+const RX38 = {};
+function rx38Fech(sub) {
+  const a = op18Ativo(sub);
+  if (!a) return null;
+  const m = RX38[a];
+  if (m) return m.v || null;
+  RX38[a] = { busy: 1 };
+  fetch("https://diario-trader.lucianosilva43567.workers.dev/v1/diario?t=" + encodeURIComponent(a + ".SA") + "&range=2y", { credentials: "omit" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(Error("HTTP " + r.status))))
+    .then((j) => {
+      const r = j && j.chart && j.chart.result && j.chart.result[0], c = (r && r.indicators && r.indicators.quote && r.indicators.quote[0].close) || [], v = {};
+      ((r && r.timestamp) || []).forEach((t, i) => { c[i] > 0 && (v[new Date(t * 1e3 - 3 * 36e5).toISOString().slice(0, 10)] = c[i]); });
+      RX38[a] = { v };
+      op18Repinta();
+    })
+    .catch(() => { RX38[a] = { v: {} }; });
+  return null;
+}
+function rx38(t) {
+  const X = window.DiarioRaioXOpcoes;
+  if (!X || (t.tipo || "D") !== "O" || isOpen(t)) return null;
+  const sub = opSub(t) || ((p) => (p ? oaSubPalpite(p.raiz) : ""))(oaParse(t.ativo)), d0 = String(t.dt).slice(0, 10), d1 = String(t.dtx || t.dt).slice(0, 10);
+  let S0 = numN(t.spot), S1 = numN(t.spotx), aprox = 0;
+  if (!(S0 > 0 && S1 > 0) && d0 !== d1 && sub) {
+    const f = rx38Fech(sub);
+    if (!f) return { erro: "buscando o preço do ativo" };
+    (S0 > 0 || (f[d0] && ((S0 = f[d0]), (aprox = 1))), S1 > 0 || (f[d1] && ((S1 = f[d1]), (aprox = 1))));
+  }
+  const x = X.decompor({ pernas: opPernas(t), lado: t.side, entrada: numN(t.entry), saida: numN(t.exit), qtd: numN(t.qty), mult: numN(t.pv) || 1, S0, S1, dt: t.dt, dtx: t.dtx || t.dt, r: opR(), custos: numN(t.cost) || 0 });
+  return x && { ...x, aprox };
+}
+const RX38_APROX = "Usa o fechamento do dia do ativo, porque o preço da hora não foi anotado: a divisão é aproximada.";
+function rx38Html(l) {
+  const X = window.DiarioRaioXOpcoes;
+  if (!X || !l.length) return "";
+  window.DiarioRaioX?.estilo?.();
+  const r = l.map((t) => ({ t, x: rx38(t) })).filter((i) => i.x), ok = r.filter((i) => !i.x.erro), falta = r.filter((i) => i.x.erro), ap = ok.filter((i) => i.x.aprox).length, s = X.somar(ok.map((i) => i.x));
+  const lin = ok.sort((a, b) => String(b.t.dtx).localeCompare(String(a.t.dtx))).slice(0, 10).map(({ t, x }) => `<div style="padding:10px 0;border-top:1px solid var(--bd);margin-top:0"><div style="display:flex;justify-content:space-between;gap:12px"><b>${esc(t.ativo || "")}${x.aprox ? ' <span class="mut sm">aprox.</span>' : ""}</b><b class="mono ${cls(x.total)}">${money(x.total)}</b></div><div class="sm mut" style="margin-top:2px">${X.frase(x, money)}</div></div>`).join("");
+  return `<section class="v4-card rx37" aria-label="Raio-X das opções"><h2>Raio-X das opções</h2><small>${ok.length} de ${r.length} operações encerradas com dados para a conta</small>${ok.length ? X.grade(s, money) + `<p class="f" style="margin-bottom:12px">${X.frase(s, money)}</p>${lin}` : ""}${ap ? `<p>Em ${ap} ${ap === 1 ? "operação" : "operações"}, usei o fechamento do dia do ativo, porque o preço da hora não foi anotado: a divisão é aproximada.</p>` : ""}${falta.length ? `<p>Sem conta: ${falta.slice(0, 5).map((i) => esc(i.t.ativo || "?") + " (" + i.x.erro + ")").join(", ")}${falta.length > 5 ? " e mais " + (falta.length - 5) : ""}. Abra a operação e complete o que falta.</p>` : ""}</section>`;
+}
+{
+  const e = fxHtml;
+  fxHtml = function () {
+    const t = e.apply(this, arguments);
+    try {
+      const a = S.trades.find((i) => FX && i.id === FX.id), x = a && rx38(a);
+      if (!x) return t;
+      window.DiarioRaioX?.estilo?.();
+      const h = `<h2>Raio-X da opção</h2><div class="card rx37">${x.erro ? `<p class="sm mut" style="margin:0">Ainda sem conta: ${x.erro}.</p>` : window.DiarioRaioXOpcoes.grade(x, money, 1) + `<p class="f">${window.DiarioRaioXOpcoes.frase(x, money)}</p>${x.aprox ? `<p>${RX38_APROX}</p>` : ""}`}</div>`;
+      return t.replace("<h2>Plano × execução</h2>", h + "<h2>Plano × execução</h2>");
+    } catch (a) {
+      return (console.error(a), t);
+    }
+  };
+}
 function opStatsHtml() {
   const e = S.trades
     .filter((i) => (i.tipo || "D") === "O" && !isOpen(i))
@@ -2138,7 +2197,7 @@ function opStatsHtml() {
           0,
         ) / n.length
       : null;
-  return `<h2>Opções: por estrutura</h2>${stTbl("Estrutura", agrupa(e, a), t)}<h2>Por dias até o vencimento na entrada</h2>${stTbl("DTE", agrupa(e, o, ["0 a 7 dias", "8 a 21 dias", "22 a 45 dias", "46+ dias", "—"]), t)}<h2>Por delta na entrada</h2>${stTbl("Delta", agrupa(e, s), t)}${r != null ? `<div class="kv" style="margin-top:8px">${KV("Prêmio capturado (vendas)", Math.round(r * 100) + "%", r >= 0.5 ? "g" : "", "média do prêmio recebido que ficou com você · " + n.length + " operação(ões)")}</div>` : ""}<div class="sm mut" style="margin:6px 2px">O delta usa o preço do ativo na entrada (campo "Subjacente na entrada") e a volatilidade tirada do próprio prêmio.</div>`;
+  return `${rx38Html(e)}<h2>Opções: por estrutura</h2>${stTbl("Estrutura", agrupa(e, a), t)}<h2>Por dias até o vencimento na entrada</h2>${stTbl("DTE", agrupa(e, o, ["0 a 7 dias", "8 a 21 dias", "22 a 45 dias", "46+ dias", "—"]), t)}<h2>Por delta na entrada</h2>${stTbl("Delta", agrupa(e, s), t)}${r != null ? `<div class="kv" style="margin-top:8px">${KV("Prêmio capturado (vendas)", Math.round(r * 100) + "%", r >= 0.5 ? "g" : "", "média do prêmio recebido que ficou com você · " + n.length + " operação(ões)")}</div>` : ""}<div class="sm mut" style="margin:6px 2px">O delta usa o preço do ativo na entrada e a volatilidade tirada do próprio prêmio.</div>`;
 }
 {
   const e = vTrades;
@@ -2202,9 +2261,34 @@ try {
   const t = MGRP.find((a) => a[0] === "Ações");
   t && !t[1].includes("mercado:opc") && t[1].push("mercado:opc");
 } catch {}
+/** v1741: grade que parou de ser enviada não passa por atual. Vale a do último pregão da B3 em diante; as outras saem
+ *  de OPG.rows (telas, Research, histórico de volatilidade) e o app usa o fechamento da B3 no lugar. */
+/** Opção semanal e mensal do mesmo mês não se misturam: cada vencimento é um grupo (antes, a chave era só o mês). */
+function opgPorVenc(r) {
+  return r && (r.series || []).some((s) => s.v && s.m !== s.v) ? { ...r, series: r.series.map((s) => (s.v ? { ...s, m: s.v } : s)) } : r;
+}
+const opgDia = (r) => { const t = Date.parse(r && r.updated_at); return Number.isFinite(t) ? new Date(t - 3 * 36e5).toISOString().slice(0, 10) : ""; };
+function opgFrescas(rows, pregao, hoje = op18Hoje()) {
+  const corte = pregao || diasMais(hoje, -4);
+  return (rows || []).filter((r) => r && opgDia(r) >= corte).map(opgPorVenc);
+}
+/** Data do último fechamento da B3 já publicado no app (uma leitura por dia, a mesma da grade de reserva). */
+async function op18UltimoPregao() {
+  op18Indice();
+  for (let i = 0; i < 20 && OP18.idx && OP18.idx.busy; i++) await new Promise((ok) => setTimeout(ok, 150));
+  return (OP18.idx && OP18.idx.j && OP18.idx.j.data) || "";
+}
+/** Opções abertas na tela: a grade da ponte é lida sozinha (o próprio opgCarrega segura em 55 s). */
+setInterval(() => {
+  try {
+    if (document.hidden || typeof SESS > "u" || !SESS || !["opc", "home"].includes(tab)) return;
+    if (tab === "home" && Date.now() - OPG.ts < 5 * 6e4) return;
+    S.trades.some((t) => (t.tipo || "D") === "O" && isOpen(t)) && opgCarrega(!1);
+  } catch {}
+}, 6e4);
 async function opgCarrega(e) {
   const owner=typeof SESS!=='undefined'&&SESS?String(SESS.uid):null;
-  if(OPG.owner!==owner){OPG.rows=null;OPG.ts=0;OPG.owner=owner;}
+  if(OPG.owner!==owner){OPG.rows=null;OPG.brutas=null;OPG.ts=0;OPG.owner=owner;}
   if (!(OPG.busy || (!e && Date.now() - OPG.ts < 55e3))) {
     if (!cfg() || typeof SESS > "u" || !SESS) {
       ((OPG.err =
@@ -2215,7 +2299,7 @@ async function opgCarrega(e) {
     OPG.busy = 1;
     try {
       // v1040: depois da 1ª carga, pede só as grades alteradas (updated_at > a mais nova vista); recarga completa a cada 30 min.
-      const completa=!Array.isArray(OPG.rows)||!OPG.marca||Date.now()-(OPG.cheia||0)>30*6e4;
+      const completa=!Array.isArray(OPG.brutas)||!OPG.marca||Date.now()-(OPG.cheia||0)>30*6e4;
       const t = await rq(
         "/rest/v1/opcoes_grade?select=ativo,spot,series,updated_at&user_id=eq." +
           SESS.uid+(completa?"":"&updated_at=gt."+encodeURIComponent(OPG.marca)),
@@ -2223,10 +2307,12 @@ async function opgCarrega(e) {
       const rows=await t.json();
       if(typeof SESS!=='undefined'&&SESS&&String(SESS.uid)===owner&&OPG.owner===owner){
         const novas=Array.isArray(rows)?rows:[];
-        if(completa){OPG.rows=novas;OPG.cheia=Date.now();}
-        else{const m=new Map((OPG.rows||[]).map(r=>[r.ativo,r]));novas.forEach(r=>m.set(r.ativo,r));OPG.rows=[...m.values()];}
-        OPG.marca=(OPG.rows||[]).reduce((x,r)=>r&&r.updated_at&&String(r.updated_at)>x?String(r.updated_at):x,"");
-        OPG.err="";opgHist();}
+        if(completa){OPG.brutas=novas;OPG.cheia=Date.now();}
+        else{const m=new Map((OPG.brutas||[]).map(r=>[r.ativo,r]));novas.forEach(r=>m.set(r.ativo,r));OPG.brutas=[...m.values()];}
+        OPG.rows=opgFrescas(OPG.brutas,await op18UltimoPregao());
+        OPG.marca=(OPG.brutas||[]).reduce((x,r)=>r&&r.updated_at&&String(r.updated_at)>x?String(r.updated_at):x,"");
+        OPG.err="";opgHist();
+        if(novas.length&&typeof tab!=="undefined"&&tab==="opc")op18Repinta();}
     } catch (t) {
       OPG.err =
         t.status === 404
@@ -2317,8 +2403,14 @@ function opgHist() {
   try {
     const e = loc().slice(0, 10);
     let t = 0;
+    // v1741: enquanto a grade ficou parada, a volatilidade do dia foi gravada com preço velho. Esses dias saem.
+    (OPG.brutas || []).forEach((r) => {
+      const h = !(OPG.rows || []).some((x) => x.ativo === r.ativo) && S.ivh && S.ivh[r.ativo], u = opgDia(r);
+      h && u && Object.keys(h).forEach((d) => { d > u && (delete h[d], (t = 1)); });
+    });
     ((OPG.rows || []).forEach((a) => {
       var o, s;
+      if (opgDia(a) !== e) return;
       const n = [...new Set((a.series || []).map((d) => d.m))].sort(),
         r = n.find((d) => opDias(e, opgVenc(a, d)) >= 7) || n[0];
       if (!r) return;
@@ -2425,7 +2517,7 @@ function opgHtml() {
     v = n.some((b) => b.ivf === "Profit") ? "do Profit" : "calculada pelo app",
     g = a.updated_at ? new Date(a.updated_at) : null,
     h = g && Date.now() - g > 10 * 6e4;
-  return `<div class="card" id="opgbox"><div class="top"><b>Opções de ${esc(t)}</b><span class="sm ${h ? "am" : "mut"}">${g ? "atualizado " + g.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+  return `<div class="card" id="opgbox"><div class="top"><b>Opções de ${esc(t)}</b><span class="sm ${h ? "am" : "mut"}">${g ? (opgDia(a) === loc().slice(0, 10) ? "atualizado " + g.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "FECHADO · " + g.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) : ""}</span></div>
 <div class="hub2" style="margin:8px 0 6px">${e.map((b) => `<button class="${b.ativo === t ? "on" : ""}" data-opga="${esc(b.ativo)}">${esc(b.ativo)}</button>`).join("")}</div>
 <div class="hub2" style="margin:0 0 8px">${o.map((b) => `<button class="${b === s ? "on" : ""}" data-opgm="${b}">vence ${esc(fmtD(opgVenc(a, b)).slice(0, 5))}</button>`).join("")}</div>
 <div class="kv">${KV("Ativo", opN(r))}${KV("Vol. implícita (ATM)", p ? Math.round(p * 100) + "%" : "–")}${KV("IV Rank", u.rank != null ? Math.round(u.rank * 100) + "%" : "coletando", u.rank != null ? (u.rank > 0.7 ? "r" : u.rank < 0.3 ? "g" : "") : "", u.rank != null ? (u.rank > 0.7 ? "vol cara: favorece vender" : u.rank < 0.3 ? "vol barata: favorece comprar" : "vol na média") + " · " + u.n + " dias" : u.n + " de 20 dias de histórico")}${KV("Vence em", s ? opDias(loc().slice(0, 10), opgVenc(a, s)) + " dias" : "–")}</div>
