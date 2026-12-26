@@ -3670,7 +3670,7 @@ const DG = {
     opc: "Opções",
     alpx: "Preço",
     ponte: "Ponte parada",
-    avi: "Aviões militares",
+    avi: "Aviões e tensão",
   };
 async function dgTesta() {
   if (DG.busy) return;

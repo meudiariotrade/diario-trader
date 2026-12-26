@@ -206,8 +206,8 @@
       return;
     }
     if (!app) return;
-    /* v1732: aviso de avião abre direto na tela AVIOES */
-    try { if (typeof GO !== 'undefined' && GO.r === 'avioes') { GO.r = null; if (isMobileOrPwa()) pendingEmbedOpts = { fn: 'AVIOES' }; else { root.location.assign(buildUrl({ fn: 'AVIOES' })); return; } } } catch {}
+    /* v1732/v1733: aviso de avião abre na tela AVIOES; o de tensão, na TENSAO */
+    try { if (typeof GO !== 'undefined' && (GO.r === 'avioes' || GO.r === 'tensao')) { const fn = GO.r.toUpperCase(); GO.r = null; if (isMobileOrPwa()) pendingEmbedOpts = { fn }; else { root.location.assign(buildUrl({ fn })); return; } } } catch {}
     if (existing) {
       if (pendingEmbedOpts && isMobileOrPwa()) {
         syncEmbedFrame(pendingEmbedOpts, false);
