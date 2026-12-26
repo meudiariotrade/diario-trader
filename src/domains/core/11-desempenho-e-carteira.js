@@ -3018,7 +3018,7 @@ function vDash() {
     p = typeof mmDash == "function" ? mmDash() : "";
   return `<div id="dshw"><div class="top" style="align-items:center;gap:8px"><h1 style="margin:0">Dashboard</h1><div class="dshx"><button class="btn s" data-dshx="img">Imagem</button><button class="btn s" data-dshx="pdf">PDF</button></div></div>
 <div class="sm mut" style="margin:4px 0 10px">${a.nome}${DSH.m !== "all" ? " · " + (DSH.m === "us" ? "EUA" : "Brasil") : ""}${DSH.s ? " · setup " + esc(DSH.s) : ""}${DSH.a ? " · " + esc(DSH.a) : ""} · em R$ (US$ convertido)${a.cmp && n && n.n ? " · as setas comparam com " + a.cmp : ""}</div>
-${window.DiarioOndeGanho ? window.DiarioOndeGanho.html(o) : ""}
+${window.DiarioOndeGanho ? window.DiarioOndeGanho.html(o) : ""}${window.DiarioRaioX ? window.DiarioRaioX.htmlTrades(o) : ""}
 <div class="dshf">${l("p", [
     ["30", "30 dias"],
     ["90", "90 dias"],

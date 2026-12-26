@@ -19298,6 +19298,9 @@ Validação do app: atenção a ` +
           "",
           "pfs2",
         )}${Se("Queda a partir do topo (drawdown)", Ge([{ nome: "Drawdown", v: ne, cor: "#e7614c" }], Y, { zero: 1, fmt: (te) => y(te) + "%", ano: 1, w: 420, h: 300 }))}</div>`));
+      // v1737: raio-X com o histórico de verdade da carteira
+      const rx1737 = window.DiarioRaioX?.daCota(ae, le);
+      O += Se("Raio-X contra o Ibovespa", rx1737 ? window.DiarioRaioX.htmlCarteira(rx1737) : '<p class="pfmut">Aparece quando a carteira tiver 60 pregões de histórico.</p>');
       const Ae = pfPerMeses(ae),
         ge = [...new Set(Ae.map((te) => te.m.slice(0, 4)))].sort().reverse(),
         je = [

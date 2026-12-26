@@ -13,6 +13,8 @@
   'use strict';
 
   const r2 = (x) => (Number.isFinite(Number(x)) ? Math.round(Number(x) * 100) / 100 : 0);
+  const ouNada = (x) => (x == null || !Number.isFinite(x) ? null : r2(x));
+  const RX = () => w.DiarioRaioX || require('./raio-x-v1737.js');
   const r4 = (x) => (Number.isFinite(Number(x)) ? Math.round(Number(x) * 10000) / 10000 : 0);
   const fmtBrl = (v) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const fmtPct = (v, s = true) => `${s && v > 0 ? '+' : ''}${Number(v || 0).toFixed(2).replace('.', ',')}%`;
@@ -47,13 +49,12 @@
 
     const n = rets.length;
     const media = rets.reduce((a, b) => a + b, 0) / n;
-    const std = Math.sqrt(rets.reduce((a, x) => a + (x - media) ** 2, 0) / Math.max(1, n - 1));
-    const negRets = rets.filter((x) => x < 0);
-    const downStd = Math.sqrt(negRets.reduce((a, x) => a + x * x, 0) / Math.max(1, negRets.length));
     const retTotalPct = ((eq / cap0) - 1) * 100;
-    const sharpe = std > 0 ? (media / std) * Math.sqrt(Math.min(252, Math.max(12, n))) : 0;
-    const sortino = downStd > 0 ? (media / downStd) * Math.sqrt(Math.min(252, Math.max(12, n))) : 0;
-    const calmar = maxDdPct < 0 ? retTotalPct / Math.abs(maxDdPct) : retTotalPct > 0 ? 9.9 : 0;
+    /* v1737: por dia, com o dia parado valendo zero. Antes a conta era por trade e a anualização dependia de quantos trades havia. */
+    const { sharpe, sortino } = RX().sharpeConta(lista.map((t, i) => [t.d, rets[i]]));
+    /* Calmar é retorno por ano ÷ maior queda: só existe com um ano de histórico. */
+    const anos = (Date.parse(lista[n - 1].d) - Date.parse(lista[0].d)) / 31557600000;
+    const calmar = anos >= 1 && maxDdPct < 0 && eq > 0 ? ((Math.pow(eq / cap0, 1 / anos) - 1) * 100) / Math.abs(maxDdPct) : null;
     const profitFactor = perdas > 0 ? ganhos / perdas : ganhos > 0 ? 9.99 : 0;
     const winRate = (wins / n) * 100;
     const mediaGain = wins > 0 ? ganhos / wins : 0;
@@ -64,7 +65,7 @@
     return {
       n, capitalInicial: cap0, capitalFinal: r2(eq), pnlTotal: r2(eq - cap0),
       retTotalPct: r2(retTotalPct), maxDdPct: r2(maxDdPct),
-      sharpe: r2(sharpe), sortino: r2(sortino), calmar: r2(calmar),
+      sharpe: ouNada(sharpe), sortino: ouNada(sortino), calmar: ouNada(calmar),
       profitFactor: r2(profitFactor), winRate: r2(winRate), payoff: r2(payoff), expectancia: r2(expectancia),
       curva, mensal: [...mensal.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([ym, pnl]) => ({ ym, pnl: r2(pnl) })),
     };
@@ -361,7 +362,7 @@
       const bodyHtml = aba === 'tearsheet'
         ? (ts
           ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">
-              ${[['Retorno', fmtPct(ts.retTotalPct)], ['Sharpe', ts.sharpe], ['Sortino', ts.sortino], ['Calmar', ts.calmar], ['Max DD', fmtPct(ts.maxDdPct)], ['Profit Factor', ts.profitFactor], ['Acerto', fmtPct(ts.winRate, false)], ['Expectância', fmtBrl(ts.expectancia)]].map(([k, v]) => `<div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="font-size:11px;color:#94A3B8">${k}</div><b style="font-size:16px">${v}</b></div>`).join('')}
+              ${[['Retorno', fmtPct(ts.retTotalPct)], ['Sharpe', ts.sharpe ?? 'faltam dias'], ['Sortino', ts.sortino ?? 'faltam dias'], ['Calmar', ts.calmar ?? 'falta 1 ano'], ['Max DD', fmtPct(ts.maxDdPct)], ['Profit Factor', ts.profitFactor], ['Acerto', fmtPct(ts.winRate, false)], ['Expectância', fmtBrl(ts.expectancia)]].map(([k, v]) => `<div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><div style="font-size:11px;color:#94A3B8">${k}</div><b style="font-size:16px">${v}</b></div>`).join('')}
             </div>
             <h4 style="margin:10px 0 6px;font-size:13px;color:var(--gf-amb-tx,#FDE68A)">📊 Placar de Alfa por Estratégia</h4>
             <div style="overflow:auto"><table style="width:100%;font-size:12.5px"><thead><tr><th style="text-align:left">Estratégia</th><th style="text-align:right">Trades</th><th style="text-align:right">Acerto</th><th style="text-align:right">PF</th><th style="text-align:right">Expectância</th><th style="text-align:left">Veredito</th></tr></thead><tbody>${alfa.map((a) => `<tr><td>${a.nome}</td><td style="text-align:right">${a.n}</td><td style="text-align:right">${a.winRate}%</td><td style="text-align:right">${a.pf}</td><td style="text-align:right">${fmtBrl(a.expectancia)}</td><td>${a.veredito}</td></tr>`).join('')}</tbody></table></div>`

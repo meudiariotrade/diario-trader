@@ -125,7 +125,7 @@
 
   /* ---------------- métricas com séries ---------------- */
   /* entrada: { pos, series: {TK: candles}, fx: candles USDBRL, fatores: {IRFM11: candles, ...} } */
-  function metricas({ pos, series = {}, fx = null, fatores = {} } = {}) {
+  function metricas({ pos, series = {}, fx = null, fatores = {}, ibov = null } = {}) {
     const L = normalizar(pos);
     const totalCarteira = soma(L.map((p) => p.v));
     const fxM = fx ? porDia(fx) : null;
@@ -197,6 +197,9 @@
       const beta = e.varB > 0 ? e.cov / e.varB : NaN, rq = fin(e.corr) ? e.corr ** 2 : NaN;
       sens.push({ id: f.id, nome: f.nome, leitura: f.leitura, beta: r2(beta), r2: r2(rq), n: pares2.length, fraca: !(rq >= LIMITES.r2Min) });
     }
+    /* v1737: raio-X contra o Ibovespa, só nos dias em que os dois têm preço */
+    let raioX = null; const ibM = ibov ? porDia(ibov) : null;
+    if (ibM?.size) { const idxs = dias.map((d, i) => i).filter((i) => ibM.has(dias[i])), pr = [], ir = []; for (let k = 1; k < idxs.length; k++) { let v = 1; for (let t = idxs[k - 1]; t < idxs[k]; t++) v *= 1 + port[t]; pr.push(v - 1); ir.push(ibM.get(dias[idxs[k]]).c / ibM.get(dias[idxs[k - 1]]).c - 1); } raioX = (w.DiarioRaioX || (typeof require === 'function' ? require('../shared/raio-x-v1737.js') : null))?.carteira(pr, ir, idxs.map((i) => dias[i])) || null; }
     /* liquidez: 20% do volume financeiro médio dos últimos 60 pregões */
     const fxUlt = fxM && fxM.size ? [...fxM.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).at(-1)[1].c : null;
     const liquidez = cand.map((x) => {
@@ -225,7 +228,7 @@
       diversificacaoPct: somaWsd > 0 ? r2((1 - sdP / somaWsd) * 100) : null,
       correlacaoMedia: pesoC > 0 ? r2(somaC / pesoC) : null,
       ativos, pares, sens, liquidez, alertas,
-      retornos: port.map(r4),
+      retornos: port.map(r4), raioX,
       usdPct: r2(usdPct),
       base: 'Retornos diários em reais (ativos em dólar convertidos pelo USDBRL do dia); pesos atuais da carteira; fechamentos do Yahoo Finance via Cloudflare, sem ajuste por proventos.',
     };
@@ -330,12 +333,12 @@
     const usd = soma(L.filter((p) => p.info.moeda === 'USD').map((p) => p.peso));
     const fat = FATORES.filter((f) => f.tk !== 'USDBRL' && !(f.soComUsd && usd < f.soComUsd));
     const q = '&intervalo=1d';
-    const res = await emLotes([...alvo.map((p) => () => buscar(p.tk, q, signal)), () => buscar('USDBRL', q, signal), ...fat.map((f) => () => buscar(f.tk, q, signal))]);
+    const res = await emLotes([...alvo.map((p) => () => buscar(p.tk, q, signal)), () => buscar('USDBRL', q, signal), ...fat.map((f) => () => buscar(f.tk, q, signal)), () => buscar('IBOV', q, signal)]);
     const series = {};
     alvo.forEach((p, i) => { if (res[i]) series[p.tk] = res[i]; });
     const fx = res[alvo.length], fatores = {};
     fat.forEach((f, i) => { if (res[alvo.length + 1 + i]) fatores[f.tk] = res[alvo.length + 1 + i]; });
-    const m = metricas({ pos, series, fx, fatores });
+    const m = metricas({ pos, series, fx, fatores, ibov: res[alvo.length + 1 + fat.length] });
     const exp = exposicao(pos);
     if (!m.erro) {
       const atual = resumo(m, exp);
