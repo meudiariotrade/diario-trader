@@ -1,23 +1,89 @@
-avioes?modo=mil 200 2026-12-26T11:49:11.434Z 2026-12-26T11:40:56.000Z {"lido":1798285256000,"falhou":1798285736000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} parcial ["cuba","florida","norte"] 2178
-tensao 200 2026-12-26T11:49:11.558Z 1798285616000 undefined parcial undefined 9775
-versao window.DIARIO_RELEASE=Object.freeze({"version":1734,"label":"v1734","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});
-
-AXE 1440 vivo []
-1440 placar 13 atualizações por segundo1.710 recebidas larg [ 1440, 1440, 55, 78 ]
-up:49<53
-Ativo Preço 24 h Compra Venda Bolsa Diferença Giro 24 h NVDA Nvidia 140,74 -0,06% 140,74 140,75 141,83 -0,77% 13,5 mi AAPL Apple 344,05 -0,39% 344,05 344,06 345,67 -0,47% 2,6 mi MSFT Microsoft 463,47 -0,39% — — 466,63 -0,68% 581 mil GOOGL Alphabet 290,34 -0,07% 290,33 290,34 292,91 -0,88% 6,1 mi AMZN Amazon 272,74 -0,36% 272,74 272,75 274,21 -0,54% 1,7 mi META Meta 730,78 -0,38% 730,79 730,80 736,89 -0,83% 1,9 mi TSLA Tesla 392,15 -0,06% 392,15 392,16 393,52 -0,35% 1,3 mi AMD AMD 477,63 -0,45% 477,64 477,69 481,10 -0,72% 477 mil MU Micron 755,66 -0,72% 755,78 755,84 760,19 -0,60% 4,3 mi INTC Intel 56,50 -0,50% — — 57,07 -0,99% 1,0 mi TSM TSMC 346,46 -0,34% 346,39 346,51 348,11 -0,47% 374 mil PLTR Palantir 206,73 -0,30% — — 208,16 -0,69% 467 mil COIN Coinbase 98,30 -4,99% 98,28 98,30 101,72 -3,36% 31,2 mi HOOD Robinhood 76,18 -1,49% 76,23 76,24 76,64 -0,61% 1,5 mi NFLX Netflix 65,14 -0,26
-1440 {"acendeu":34,"longo":0}
-AXE 1440 PETR4 []
-PETR4 SMTO3 +1,64% PRIO3 -0,39% RECV3 -0,80% BRAV3 -1,74% VBBR3 0,00% UGPA3 -1,73% PETR4 +0,59% PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 +0,59% As ligadas -1,16% Diferença +1,75 PETR4 está 1,75 ponto acima da média das ligadas. Vale procurar o motivo na notícia da própria empresa. Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio -0,39% 0,68 RECV3 Petroreconcavo -0,80% 0,47 BRAV3 Brava Energia -1,74% 0,37 UGPA3 Ultrapar Participacoes -1,73% 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0
-AXE 1440 NVDA []
-NVDA ADI -0,91% ON -0,48% TER -2,67% MPWR -0,99% MU -1,41% GLW -1,82% KEYS -1,67% KLAC -1,40% SNDK +0,17% FIX -1,37% LRCX -1,23% AMAT -1,52% PWR +0,45% GEV -0,13% EME -0,27% VRT -0,76% Q -1,45% NVDA +0,72% NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA +0,72% As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. Só acompanham o mesmo mercado (tracejadas) Ativo Dia Força MPWR Monolithic Power Systems -0,99% 0,60 KLAC KLA Corporation -1,40% 0,59 LRCX Lam Research -1,23% 0,58 AMAT Applied Materials -1,52% 0,57 VRT Vertiv -0,76% 0,55 Q Qnity Electronics -1,45% 0,55 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma s
-soquetes hl 2
-AXE 390 vivo []
-390 placar 14 atualizações por segundo1.821 recebidas larg [ 390, 390, 55, 30 ]
-
-Ativo Preço 24 h Diferença NVDA 140,85 +0,04% -0,69% AAPL 344,05 -0,37% -0,47% MSFT 463,53 -0,40% -0,66% GOOGL 290,29 -0,13% -0,89% AMZN 272,74 -0,37% -0,54% META 730,80 -0,41% -0,83% TSLA 392,15 -0,06% -0,35% AMD 477,67 -0,44% -0,71% MU 755,76 -0,74% -0,58% INTC 56,51 -0,50% -0,98% TSM 346,51 -0,33% -0,46% PLTR 206,73 -0,30% -0,69% COIN 98,28 -5,15% -3,39% HOOD 76,18 -1,49% -0,61% NFLX 65,14 -0,23% -0,69% AVGO 396,87 -0,08% -0,38% ORCL 118,65 -0,35% -1,16% SNDK 87,52 -0,48% +0,07% MSTR 65,48 -2,55% -0,64% LLY 1.348,7 +0,28% -0,08% SPCX 155,26 +0,47% — OPENAI 1.616,6 +0,30% — ANT 157,59 -0,40% —
-390 {"acendeu":38,"longo":0}
-AXE 390 PETR4 []
-PETR4 PRIO3 -0,39% RECV3 -0,80% BRAV3 -1,74% UGPA3 -1,73% PETR4 +0,59% PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 +0,59% As ligadas -1,16% Diferença +1,75 PETR4 está 1,75 ponto acima da média das ligadas. Vale procurar o motivo na notícia da própria empresa. Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio -0,39% 0,68 RECV3 Petroreconcavo -0,80% 0,47 BRAV3 Brava Energia -1,74% 0,37 UGPA3 Ultrapar Participacoes -1,73% 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0 a 1: quanto mais perto d
-AXE 390 NVDA []
-NVDA MPWR -0,99% KLAC -1,40% LRCX -1,23% AMAT -1,52% VRT -0,76% Q -1,45% NVDA +0,72% NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA +0,72% As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. Só acompanham o mesmo mercado (tracejadas) Ativo Dia Força MPWR Monolithic Power Systems -0,99% 0,60 KLAC KLA Corporation -1,40% 0,59 LRCX Lam Research -1,23% 0,58 AMAT Applied Materials -1,52% 0,57 VRT Vertiv -0,76% 0,55 Q Qnity Electronics -1,45% 0,55 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,26) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/202
+WEI {"fonte":{"\"JetBrains Mono\"":173,"Inter":29},"raio":[],"larg":1440,"fora":[]}
+LAUNCHPAD {"fonte":{"\"JetBrains Mono\"":231,"Inter":62},"raio":[],"larg":1440,"fora":[]}
+GIP {"fonte":{"\"JetBrains Mono\"":113,"Inter":25},"raio":[],"larg":1440,"fora":[]}
+CMDS {"fonte":{"\"JetBrains Mono\"":105,"Inter":36},"raio":[],"larg":1440,"fora":[]}
+WCRS {"fonte":{"\"JetBrains Mono\"":152,"Inter":36},"raio":[],"larg":1440,"fora":[]}
+WB {"fonte":{"\"JetBrains Mono\"":47,"Inter":7},"raio":[],"larg":1440,"fora":[]}
+CRIPTO {"fonte":{"\"JetBrains Mono\"":177,"Inter":28},"raio":[],"larg":1440,"fora":[]}
+MAPA {"fonte":{"\"JetBrains Mono\"":38,"Inter":13},"raio":[],"larg":1440,"fora":[]}
+COPOM {"fonte":{"\"JetBrains Mono\"":85,"Inter":11},"raio":[],"larg":1440,"fora":[]}
+TOP {"fonte":{"\"JetBrains Mono\"":264,"Inter":75},"raio":[["INPUT",4],["SELECT",4]],"larg":1440,"fora":[]}
+ECO {"fonte":{"\"JetBrains Mono\"":285,"Inter":54},"raio":[],"larg":1440,"fora":[]}
+PULSO {"fonte":{"\"JetBrains Mono\"":229,"Inter":76},"raio":[["gauge-bar",4],["DIV",4]],"larg":1440,"fora":[]}
+FLUXO {"fonte":{"\"JetBrains Mono\"":158,"Inter":9},"raio":[],"larg":1440,"fora":[]}
+GEX {"fonte":{"\"JetBrains Mono\"":2,"Inter":58},"raio":[["gex18-bar",8],["gex18-btn on",6],["gex18-btn",6],["gex18-btn purp",6],["gex18-btn purp on",6],["gex18-btn amb",6],["gex18-banner",7],["gex18-opinion",9]],"larg":1440,"fora":[]}
+FICHA {"fonte":{"\"JetBrains Mono\"":103,"Inter":14},"raio":[],"larg":1440,"fora":[]}
+BIBLIOTECA {"fonte":{"\"JetBrains Mono\"":17,"Inter":45},"raio":[],"larg":1440,"fora":[]}
+REL {"fonte":{"\"JetBrains Mono\"":266,"Inter":24},"raio":[],"larg":1440,"fora":[]}
+HIST {"fonte":{"\"JetBrains Mono\"":113,"Inter":104},"raio":[],"larg":1440,"fora":[]}
+CEN {"fonte":{"\"JetBrains Mono\"":57,"Inter":28},"raio":[],"larg":1440,"fora":[]}
+PESQ {"fonte":{"\"JetBrains Mono\"":110,"Inter":17},"raio":[],"larg":1440,"fora":[]}
+MOST {"fonte":{"\"JetBrains Mono\"":266,"Inter":51},"raio":[],"larg":1440,"fora":[]}
+IMAP {"fonte":{"\"JetBrains Mono\"":244,"Inter":13},"raio":[],"larg":1440,"fora":[]}
+ECST {"fonte":{"\"JetBrains Mono\"":156,"Inter":34},"raio":[],"larg":1440,"fora":[]}
+EUA {"fonte":{"Inter":60,"\"JetBrains Mono\"":125},"raio":[],"larg":1440,"fora":[]}
+HOJE {"fonte":{"Inter":20},"raio":[["BUTTON",10],["ed24",16],["ed-mais",10]],"larg":1440,"fora":[]}
+ESTUDAR {"fonte":{"Inter":114},"raio":[["BUTTON",4],["ed24",16],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
+FORCA {"fonte":{"Inter":94,"\"JetBrains Mono\"":4},"raio":[["BUTTON",4],["ed24",16],["ed-k",12],["I",4],["ed-tk",10]],"larg":1440,"fora":[]}
+DIR {"fonte":{"Inter":110},"raio":[["BUTTON",10],["ed24",16],["ed-sel",10],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
+13F {"fonte":{"Inter":82},"raio":[["BUTTON",10],["ed24",16],["ed-sel",10],["SELECT",10],["ed-tk",10]],"larg":1440,"fora":[]}
+ETF {"fonte":{"Inter":123},"raio":[["BUTTON",10],["ed24",16],["ed-sel",10],["INPUT",10]],"larg":1440,"fora":[]}
+REDDIT {"fonte":{"Inter":95},"raio":[["BUTTON",4],["ed24",16],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
+PREVIA {"fonte":{"Inter":72},"raio":[["BUTTON",4],["ed24",16]],"larg":1440,"fora":[]}
+CARO {"fonte":{"Inter":35,"\"JetBrains Mono\"":4},"raio":[["BUTTON",10],["ed24",16],["ed-k",12],["ed-sel",10]],"larg":1440,"fora":[]}
+RELOGIO {"fonte":{"Inter":40,"\"JetBrains Mono\"":33},"raio":[["rc-seg",999],["BUTTON",999],["SECTION",6],["rc-play",999],["DIV",12],["SPAN",12],["rc-aviso",12],["I",4]],"larg":1440,"fora":[]}
+FXC {"fonte":{"Inter":24,"\"JetBrains Mono\"":97},"raio":[["nv30-p",6],["BUTTON",4],["SELECT",4],["INPUT",4]],"larg":1440,"fora":[]}
+ADR {"fonte":{"\"JetBrains Mono\"":206,"Inter":3},"raio":[],"larg":1440,"fora":[]}
+OMON {"fonte":{"\"JetBrains Mono\"":349,"Inter":18},"raio":[],"larg":1440,"fora":[]}
+EQS {"fonte":{"\"JetBrains Mono\"":448,"Inter":82},"raio":[],"larg":1440,"fora":[]}
+FII {"fonte":{"\"JetBrains Mono\"":315,"Inter":82},"raio":[],"larg":1440,"fora":[]}
+EVTS {"fonte":{"\"JetBrains Mono\"":213,"Inter":46},"raio":[],"larg":1440,"fora":[]}
+HP {"fonte":{"\"JetBrains Mono\"":2059,"Inter":8},"raio":[],"larg":1440,"fora":[]}
+VAP {"fonte":{"\"JetBrains Mono\"":115,"Inter":7},"raio":[],"larg":1440,"fora":[]}
+QR {"fonte":{"\"JetBrains Mono\"":20,"Inter":1},"raio":[],"larg":1440,"fora":[]}
+HVT {"fonte":{"\"JetBrains Mono\"":31,"Inter":8},"raio":[],"larg":1440,"fora":[]}
+BETA {"fonte":{"\"JetBrains Mono\"":64,"Inter":13},"raio":[],"larg":1440,"fora":[]}
+MEMB {"fonte":{"\"JetBrains Mono\"":438,"Inter":152},"raio":[],"larg":1440,"fora":[]}
+WPE {"fonte":{"\"JetBrains Mono\"":159,"Inter":30},"raio":[],"larg":1440,"fora":[]}
+CDR {"fonte":{"\"JetBrains Mono\"":48,"Inter":53},"raio":[],"larg":1440,"fora":[]}
+ECDR {"fonte":{"\"JetBrains Mono\"":117,"Inter":134},"raio":[],"larg":1440,"fora":[]}
+MA {"fonte":{"\"JetBrains Mono\"":274,"Inter":241},"raio":[],"larg":1440,"fora":[]}
+HS {"fonte":{"\"JetBrains Mono\"":431,"Inter":100},"raio":[],"larg":1440,"fora":[]}
+MENU {"fonte":{"Inter":189,"\"JetBrains Mono\"":89},"raio":[["INPUT",4],["DIV",4]],"larg":1440,"fora":[]}
+W {"fonte":{"Inter":9,"\"JetBrains Mono\"":54},"raio":[["nv30-p",6],["SELECT",4],["INPUT",4],["BUTTON",4]],"larg":1440,"fora":[]}
+TENSAO {"fonte":{"Inter":211,"\"JetBrains Mono\"":123,"\"Lucida Console\"":2,"\"Helvetica Neue\"":3},"raio":[["ts-r n1",6],["ts-r ",6],["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom",6],["SPAN",4],["leaflet-control-zoom leaflet-bar leaflet-control",4],["ts-c",6]],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:974<1198"]}
+AVIOES {"fonte":{"Inter":113,"\"JetBrains Mono\"":23,"\"Lucida Console\"":2,"\"Helvetica Neue\"":3},"raio":[["INPUT",4],["BUTTON",4],["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom",6],["leaflet-control-zoom leaflet-bar leaflet-control",4],["av-c",6]],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:1024<3670"]}
+TV {"fonte":{"Inter":38,"\"JetBrains Mono\"":14},"raio":[["tv-q",6],["BUTTON",5],["A",5],["tv-d",6]],"larg":1440,"fora":[]}
+TEIA {"fonte":{"Inter":36,"\"JetBrains Mono\"":6},"raio":[["te-m",6],["te-d",6],["DIV",4]],"larg":1440,"fora":[]}
+VIVO {"fonte":{"Inter":41,"\"JetBrains Mono\"":320},"raio":[["BUTTON",4],["vv-p",6],["vv-a",6]],"larg":1440,"fora":[]}
+SEAG {"fonte":{"Inter":31,"\"JetBrains Mono\"":250},"raio":[["BUTTON",4],["DIV",4],["t30-s",6]],"larg":1440,"fora":[]}
+BTST {"fonte":{"Inter":10,"\"JetBrains Mono\"":128},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+OVME {"fonte":{"Inter":28,"\"JetBrains Mono\"":13},"raio":[["BUTTON",4],["SELECT",4],["t30-s",6],["INPUT",4],["DIV",4]],"larg":1440,"fora":[]}
+WIRP {"fonte":{"Inter":58},"raio":[["bc93 card",16],["bc-c bc-sel",12],["I",4],["bc-c",12]],"larg":1440,"fora":[]}
+PRING {"fonte":{"Inter":66},"raio":[["cp93",16],["cp-sel",10],["BUTTON",12],["LI",10],["cp-com",12]],"larg":1440,"fora":[]}
+ESCOLHAS {"fonte":{"Inter":342,"\"JetBrains Mono\"":102},"raio":[["cm-c",16],["DETAILS",16],["cm-f",99]],"larg":1440,"fora":[]}
+RRG {"fonte":{"Inter":16,"\"JetBrains Mono\"":48},"raio":[["BUTTON",4],["t30-s",6]],"larg":1440,"fora":[]}
+COT {"fonte":{"Inter":12,"\"JetBrains Mono\"":35},"raio":[["BUTTON",4],["t30-s",6]],"larg":1440,"fora":[]}
+GC {"fonte":{"Inter":14,"\"JetBrains Mono\"":76},"raio":[["BUTTON",4],["DIV",4],["t30-s",6]],"larg":1440,"fora":[]}
+FA {"fonte":{"Inter":11,"\"JetBrains Mono\"":192},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+WACC {"fonte":{"Inter":13,"\"JetBrains Mono\"":40},"raio":[["INPUT",4],["t30-s",6],["DIV",4]],"larg":1440,"fora":[]}
+ANR {"fonte":{"Inter":15,"\"JetBrains Mono\"":7},"raio":[["DIV",4],["t30-s",6]],"larg":1440,"fora":[]}
+RV {"fonte":{"Inter":3,"\"JetBrains Mono\"":54},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+CN {"fonte":{"Inter":13,"\"JetBrains Mono\"":40},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+DVD {"fonte":{"Inter":7,"\"JetBrains Mono\"":726},"raio":[["BUTTON",4],["INPUT",4],["t30-s",6]],"larg":1440,"fora":[]}
+BQ {"fonte":{"Inter":30,"\"JetBrains Mono\"":29},"raio":[["DIV",4],["t30-s",6],["BUTTON",4]],"larg":1440,"fora":[]}
+GMM {"fonte":{"Inter":78,"\"JetBrains Mono\"":72},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+ECFC {"fonte":{"Inter":7},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+BTMM {"fonte":{"Inter":6,"\"JetBrains Mono\"":81},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
+PORT {"fonte":{"Inter":3},"raio":[["t30-s",6],["bt",4]],"larg":1440,"fora":[]}
+ALRT {"fonte":{"Inter":3},"raio":[["t30-s",6],["bt",4]],"larg":1440,"fora":[]}
+APP {"fonte":{"Inter":20},"raio":[["BUTTON",4]],"larg":1440,"fora":[]}
+CACS {"fonte":{"\"JetBrains Mono\"":79,"Inter":81},"raio":[],"larg":1440,"fora":[]}
+HDS {"fonte":{"\"JetBrains Mono\"":86,"Inter":24},"raio":[],"larg":1440,"fora":[]}
+MGMT {"fonte":{"\"JetBrains Mono\"":53,"Inter":8},"raio":[],"larg":1440,"fora":[]}
+CRPR {"fonte":{"\"JetBrains Mono\"":274,"Inter":241},"raio":[],"larg":1440,"fora":[]}
+ESG {"fonte":{"\"JetBrains Mono\"":156,"Inter":48},"raio":[],"larg":1440,"fora":[]}
+SI {"fonte":{"\"JetBrains Mono\"":58,"Inter":6},"raio":[],"larg":1440,"fora":[]}
+TRA {"fonte":{"\"JetBrains Mono\"":75,"Inter":2},"raio":[],"larg":1440,"fora":[]}
+GF {"fonte":{"\"JetBrains Mono\"":19,"Inter":1},"raio":[],"larg":1440,"fora":[]}
+CVM {"fonte":{"\"JetBrains Mono\"":213,"Inter":46},"raio":[],"larg":1440,"fora":[]}
