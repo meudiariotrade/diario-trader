@@ -32,11 +32,11 @@
   const PRONTAS = [
     ['Ação da B3', '4', [P('fn=GIP&tk=PETR4', 1), P('fn=FICHA&tk=PETR4', 1), P('fn=W', 1), P('fn=CN&tk=PETR4', 1)]],
     ['Dia de pregão', '6', [P('fn=GIP&tk=WIN', 1), P('fn=GIP&tk=WDO', 2), P('fn=MOST', 1), P('fn=ECO'), P('fn=NEWS'), P('fn=FLUXO')]],
-    ['TV e mercado', '4', [P('fn=TV'), P('fn=GIP&tk=WIN', 1), P('fn=NEWS'), P('fn=MOST', 1)]],
     ['Juros e economia', '4', [P('fn=GC'), P('fn=WIRP'), P('fn=ECO'), P('fn=BTMM')]],
     ['Forex', '4', [P('fn=GIP&tk=EURUSD', 1), P('fn=FXC'), P('fn=COT'), P('fn=ECO')]],
     ['Tensão no mundo', '4', [P('fn=TENSAO'), P('fn=AVIOES'), P('fn=GIP&tk=BRENT', 1), P('fn=GIP&tk=OURO')]],
-    ['Estados Unidos', '4', [P('fn=HOJE', 1), P('fn=GIP&tk=SPX', 1), P('fn=FORCA', 1), P('fn=NEWS')]]
+    ['Estados Unidos', '4', [P('fn=HOJE', 1), P('fn=GIP&tk=SPX', 1), P('fn=FORCA', 1), P('fn=NEWS')]],
+    ['TV e mercado', '4', [P('fn=TV'), P('fn=GIP&tk=WIN', 1), P('fn=NEWS'), P('fn=MOST', 1)]]
   ];
   const nova = (nome, m, p) => ({ id: id(), nome, m, p: p.map((x) => ({ ...x })), ...iguais(m) });
   function iguais(m) { const c = MODELOS[m]; return { c: c.map(() => 1 / c.length), r: c.map((n) => Array(n).fill(1 / n)) }; }

@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: http://127.0.0.1:8766 https://workers.dev https://*.workers.dev https://raw.githubusercontent.com/meudiariotrade/diario-trader/ https://data-api.binance.vision https://fapi.binance.com wss://stream.binance.com:9443 https://eonet.gsfc.nasa.gov https://earthquake.usgs.gov https://api.open-meteo.com https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/ https://unpkg.com/world-atlas@2.0.2/; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
-<script src="src/shared/nuvem-economia-v1681.js?v=1733"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: http://127.0.0.1:8766 https://workers.dev https://*.workers.dev https://raw.githubusercontent.com/meudiariotrade/diario-trader/ https://data-api.binance.vision https://fapi.binance.com wss://stream.binance.com:9443 https://eonet.gsfc.nasa.gov https://earthquake.usgs.gov https://api.open-meteo.com https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/ https://unpkg.com/world-atlas@2.0.2/; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<script src="src/shared/nuvem-economia-v1681.js?v=1734"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <link rel="icon" type="image/png" href="icon-192.png?v=1733">
+  <link rel="icon" type="image/png" href="icon-192.png?v=1734">
   <title>Terminal Bloomberg · Diário de Trader</title>
-  <link rel="stylesheet" href="terminal-pro-v1563.css?v=1733">
+  <link rel="stylesheet" href="terminal-pro-v1563.css?v=1734">
 </head>
 <body>
   <div id="bbg-root" role="application" aria-label="Terminal Bloomberg do Diário de Trader">
@@ -20,6 +20,7 @@
         <button type="button" class="bk k-amber" data-fn="MONTAR" title="Montar telas com vários painéis">MONTAR</button>
         <button type="button" class="bk k-amber" data-fn="W" title="Suas listas de ativos">LISTAS</button>
         <button type="button" class="bk k-red" data-fn="TENSAO" title="Tensão no mundo: aviões, apostas, espaço aéreo e navios">TENSÃO</button>
+        <button type="button" class="bk k-red" data-fn="TV" title="TV ao vivo em português e inglês">TV</button>
         <button type="button" class="bk k-red" data-fn="AVIOES" title="Aviões militares ao vivo, busca e alarmes">AVIÕES</button>
         <button type="button" class="bk k-blue" data-fn="GIP" title="Gráfico em destaque + Mapa + Monitor">GIP</button>
         <button type="button" class="bk k-blue" data-fn="HS" title="Análise de Spread + Notícias + Agenda">HS</button>
@@ -101,44 +102,45 @@
     <main id="bbg-workspace"></main>
   </div>
 
-  <script defer src="version.js?v=1733"></script>
-  <script defer src="estrategias-canonicas-v1585.js?v=1733"></script>
-  <script defer src="estrategias-biblioteca.js?v=1733"></script>
-  <script defer src="src/analysis/biblioteca-fundamentos-v1637.js?v=1733"></script>
-  <script defer src="src/shared/macro-global-v1315.js?v=1733"></script>
-  <script defer src="src/shared/terminal-snapshot-v1571.js?v=1733"></script>
-  <script defer src="src/shared/taxas-registro-v1699.js?v=1733"></script>
-  <script defer src="src/shared/dados-certificados-v1699.js?v=1733"></script>
-  <script defer src="src/shared/dados-unicos-v1652.js?v=1733"></script>
-  <script defer src="src/shared/preco-unico.js?v=1733"></script>
-  <script defer src="rotas-clima-v1602.js?v=1733"></script>
-  <script defer src="gex-vanna-charm-v1618.js?v=1733"></script>
-  <script defer src="itick-vivo-v1605.js?v=1733"></script>
-  <script defer src="cripto-ficha-v1607.js?v=1733"></script>
-  <script defer src="commodities-ficha-v1555.js?v=1733"></script>
-  <script defer src="osciladores-pro-v1611.js?v=1733"></script>
-  <script defer src="src/shared/sessoes-mercado.js?v=1733"></script>
-  <script defer src="src/shared/estado-mercado.js?v=1733"></script>
-  <script defer src="terminal-funcoes-v1644.js?v=1733"></script>
-  <script defer src="src/shared/painel-eua-v1707.js?v=1733"></script>
-  <script defer src="src/market/eua-por-dentro-v1724.js?v=1733"></script>
-  <script defer src="src/market/relogio-ciclo-v1707.js?v=1733"></script>
-  <script defer src="src/operations/forex-lote-v1725.js?v=1733"></script>
-  <script defer src="src/market/sazonalidade-motor.js?v=1733"></script>
-  <script defer src="src/market/sazonalidade-dados.js?v=1733"></script>
-  <script defer src="src/shared/quant-lab-v1363.js?v=1733"></script>
-  <script defer src="src/market/bancos-centrais-v1693.js?v=1733"></script>
-  <script defer src="src/analysis/ciclo-pring-v1693.js?v=1733"></script>
-  <script defer src="src/market/ciclo-pring-ui-v1693.js?v=1733"></script>
-  <script defer src="src/shared/carteiras-modelo-v1703.js?v=1733"></script>
-  <script defer src="src/analysis/carteiras-modelo-ui-v1703.js?v=1733"></script>
-  <script defer src="src/portfolio/risco-carteira.js?v=1733"></script>
-  <script defer src="src/navigation/terminal-novidades-v1730.js?v=1733"></script>
-  <script defer src="src/navigation/terminal-montar-v1730.js?v=1733"></script>
-  <script defer src="src/navigation/terminal-telas-v1730.js?v=1733"></script>
-  <script defer src="src/navigation/terminal-avioes-v1732.js?v=1733"></script>
-  <script defer src="src/navigation/terminal-tensao-v1733.js?v=1733"></script>
-  <script defer src="src/shared/tabelas-alinhadas-v1711.js?v=1733"></script>
-  <script defer src="terminal-pro-v1563.js?v=1733"></script>
+  <script defer src="version.js?v=1734"></script>
+  <script defer src="estrategias-canonicas-v1585.js?v=1734"></script>
+  <script defer src="estrategias-biblioteca.js?v=1734"></script>
+  <script defer src="src/analysis/biblioteca-fundamentos-v1637.js?v=1734"></script>
+  <script defer src="src/shared/macro-global-v1315.js?v=1734"></script>
+  <script defer src="src/shared/terminal-snapshot-v1571.js?v=1734"></script>
+  <script defer src="src/shared/taxas-registro-v1699.js?v=1734"></script>
+  <script defer src="src/shared/dados-certificados-v1699.js?v=1734"></script>
+  <script defer src="src/shared/dados-unicos-v1652.js?v=1734"></script>
+  <script defer src="src/shared/preco-unico.js?v=1734"></script>
+  <script defer src="rotas-clima-v1602.js?v=1734"></script>
+  <script defer src="gex-vanna-charm-v1618.js?v=1734"></script>
+  <script defer src="itick-vivo-v1605.js?v=1734"></script>
+  <script defer src="cripto-ficha-v1607.js?v=1734"></script>
+  <script defer src="commodities-ficha-v1555.js?v=1734"></script>
+  <script defer src="osciladores-pro-v1611.js?v=1734"></script>
+  <script defer src="src/shared/sessoes-mercado.js?v=1734"></script>
+  <script defer src="src/shared/estado-mercado.js?v=1734"></script>
+  <script defer src="terminal-funcoes-v1644.js?v=1734"></script>
+  <script defer src="src/shared/painel-eua-v1707.js?v=1734"></script>
+  <script defer src="src/market/eua-por-dentro-v1724.js?v=1734"></script>
+  <script defer src="src/market/relogio-ciclo-v1707.js?v=1734"></script>
+  <script defer src="src/operations/forex-lote-v1725.js?v=1734"></script>
+  <script defer src="src/market/sazonalidade-motor.js?v=1734"></script>
+  <script defer src="src/market/sazonalidade-dados.js?v=1734"></script>
+  <script defer src="src/shared/quant-lab-v1363.js?v=1734"></script>
+  <script defer src="src/market/bancos-centrais-v1693.js?v=1734"></script>
+  <script defer src="src/analysis/ciclo-pring-v1693.js?v=1734"></script>
+  <script defer src="src/market/ciclo-pring-ui-v1693.js?v=1734"></script>
+  <script defer src="src/shared/carteiras-modelo-v1703.js?v=1734"></script>
+  <script defer src="src/analysis/carteiras-modelo-ui-v1703.js?v=1734"></script>
+  <script defer src="src/portfolio/risco-carteira.js?v=1734"></script>
+  <script defer src="src/navigation/terminal-novidades-v1730.js?v=1734"></script>
+  <script defer src="src/navigation/terminal-montar-v1730.js?v=1734"></script>
+  <script defer src="src/navigation/terminal-telas-v1730.js?v=1734"></script>
+  <script defer src="src/navigation/terminal-avioes-v1732.js?v=1734"></script>
+  <script defer src="src/navigation/terminal-tensao-v1733.js?v=1734"></script>
+  <script defer src="src/navigation/terminal-tv-v1734.js?v=1734"></script>
+  <script defer src="src/shared/tabelas-alinhadas-v1711.js?v=1734"></script>
+  <script defer src="terminal-pro-v1563.js?v=1734"></script>
 </body>
 </html>

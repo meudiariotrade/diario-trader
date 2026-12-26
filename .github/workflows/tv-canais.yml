@@ -5,8 +5,8 @@ on:
       - scripts/tv-canais.cjs
       - .github/workflows/tv-canais.yml
   schedule:
-    # De 2 em 2 horas: canal de notícia fica no ar o dia todo; a tela também tenta sozinha se o vídeo mudou.
-    - cron: '25 */2 * * *'
+    # De hora em hora: os canais do Brasil trocam de transmissão a cada programa.
+    - cron: '25 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
