@@ -200,7 +200,7 @@
       const altas = ok.filter((r) => r.var > 0).length, baixas = ok.filter((r) => r.var < 0).length;
       const melhor = ok.reduce((a, r) => (!a || r.var > a.var ? r : a), null), pior = ok.reduce((a, r) => (!a || r.var < a.var ? r : a), null);
       const nomeAgr = { D: 'dias', S: 'semanas', M: 'meses' }[agr];
-      const graf = base.length >= 2 ? api.svgLinhas([{ rot: sym.disp, cor: '#ffb000', pts: base.map((r) => [(r.t - base[0].t) / Math.max(1, base[base.length - 1].t - base[0].t), r.c]) }], { altura: 160, rotY: (v) => fmtN(v, dec), rotX: [[0, dCurta(api, dKey(api, base[0].t))], [1, dCurta(api, dKey(api, base[base.length - 1].t))]] }) : '';
+      const graf = base.length >= 2 ? api.svgLinhas([{ rot: sym.disp, cor: '#ffa028', pts: base.map((r) => [(r.t - base[0].t) / Math.max(1, base[base.length - 1].t - base[0].t), r.c]) }], { altura: 160, rotY: (v) => fmtN(v, dec), rotX: [[0, dCurta(api, dKey(api, base[0].t))], [1, dCurta(api, dKey(api, base[base.length - 1].t))]] }) : '';
       const lateral = painel(api, 'Resumo do período', kpis(api, [
         ['Variação', totalVar == null ? '—' : fmtPct(totalVar, 2), `${linhas.length} ${nomeAgr}`, clsChg(totalVar)],
         ['Máxima', max ? fmtN(max.h, dec) : '—', max ? 'em ' + E(dCurta(api, max.d)) : ''],
@@ -270,7 +270,7 @@
         for (let i = p.vol.length - 1; i >= 0; i--) {
           const w = mx > 0 ? p.vol[i] / mx * 100 : 0;
           const dentro = i >= p.iA && i <= p.iB;
-          const cor = i === p.poc ? '#ffb000' : dentro ? 'rgba(255,176,0,.45)' : 'rgba(148,163,184,.35)';
+          const cor = i === p.poc ? '#ffa028' : dentro ? 'rgba(255,160,40,.45)' : 'rgba(148,163,184,.35)';
           linhas.push(`<div class="x1644-vap-l${i === iUlt ? ' x1644-vap-ult' : ''}"><span class="num">${fmtN(p.meio(i), dec)}</span><span class="x1644-vap-t"><i style="width:${w.toFixed(1)}%;background:${cor}"></i></span><b class="num flat">${fmtVol(api, p.vol[i])}</b><em>${i === p.poc ? 'POC' : i === iUlt ? 'último' : ''}</em></div>`);
         }
         corpo = `<div class="x1644-vap" role="img" aria-label="Volume por faixa de preço de ${E(sym.disp)}">${linhas.join('')}</div>`;
@@ -448,7 +448,7 @@
       const hv20 = movel.length ? movel[movel.length - 1].v : null;
       const pct = percentil(movel.map((x) => x.v), hv20);
       const ano = movel.filter((x) => x.t >= (rows[rows.length - 1]?.t || 0) - 370 * DIA);
-      const graf = ano.length > 20 ? api.svgLinhas([{ rot: 'HV20', cor: '#ffb000', pts: ano.map((x) => [(x.t - ano[0].t) / Math.max(1, ano[ano.length - 1].t - ano[0].t), x.v]) }], { altura: 170, rotY: (v) => fmtN(v, 1) + '%', rotX: [[0, dCurta(api, dKey(api, ano[0].t))], [1, dCurta(api, dKey(api, ano[ano.length - 1].t))]] }) : '';
+      const graf = ano.length > 20 ? api.svgLinhas([{ rot: 'HV20', cor: '#ffa028', pts: ano.map((x) => [(x.t - ano[0].t) / Math.max(1, ano[ano.length - 1].t - ano[0].t), x.v]) }], { altura: 170, rotY: (v) => fmtN(v, 1) + '%', rotX: [[0, dCurta(api, dKey(api, ano[0].t))], [1, dCurta(api, dKey(api, ano[ano.length - 1].t))]] }) : '';
       const opc = ehBR(api, tk) ? state.cache.opcB3?.[tk] : null;
       const sup = superficie(api, opc);
       const v1 = sup?.porV.find((x) => x.T >= 7 / 365 && x.ivAtm != null) || sup?.porV[0];
@@ -515,7 +515,7 @@
       const a = velas(tk);
       const refs = refsBeta(api, tk).map(([r, nome]) => ({ r, nome, x: regressao(api, a, velas(r)) }));
       const p = refs[0]?.x;
-      const graf = p?.movel?.length > 10 ? api.svgLinhas([{ rot: 'beta 60d', cor: '#ffb000', pts: p.movel.map((m) => [(m.t - p.movel[0].t) / Math.max(1, p.movel[p.movel.length - 1].t - p.movel[0].t), m.v]) }], { altura: 170, base: 1, rotY: (v) => fmtN(v, 2), rotX: [[0, dCurta(api, dKey(api, p.movel[0].t))], [1, dCurta(api, dKey(api, p.movel[p.movel.length - 1].t))]] }) : '';
+      const graf = p?.movel?.length > 10 ? api.svgLinhas([{ rot: 'beta 60d', cor: '#ffa028', pts: p.movel.map((m) => [(m.t - p.movel[0].t) / Math.max(1, p.movel[p.movel.length - 1].t - p.movel[0].t), m.v]) }], { altura: 170, base: 1, rotY: (v) => fmtN(v, 2), rotX: [[0, dCurta(api, dKey(api, p.movel[0].t))], [1, dCurta(api, dKey(api, p.movel[p.movel.length - 1].t))]] }) : '';
       const tr = refs.map(({ r, nome, x }) => `<tr><td class="tk">${E(r)}</td><td class="nm">${E(nome)}</td><td class="num amb">${x?.beta == null ? '—' : fmtN(x.beta, 2)}</td><td class="num">${x?.corr == null ? '—' : fmtN(x.corr, 2)}</td><td class="num">${x?.r2 == null ? '—' : fmtN(x.r2 * 100, 0) + '%'}</td><td class="num ${api.clsChg(x?.alfa)}">${x?.alfa == null ? '—' : fmtPct(x.alfa, 1)}</td><td class="num flat">${x?.n ?? '—'}</td></tr>`).join('');
       const corpo = (p ? kpis(api, [
         [`Beta contra ${refs[0].nome}`, fmtN(p.beta, 2), p.beta > 1 ? `sobe e cai ${fmtN(p.beta, 2)} vez o índice, em média` : `move ${fmtN(p.beta * 100, 0)}% do índice, em média`],
@@ -564,7 +564,7 @@
       const vols = (cd?.all || []).slice(-20).map((r) => r.v).filter((v) => v > 0);
       const adv = vols.length ? media(vols) : null;
       const hist = Array.isArray(x?.hist) ? x.hist : [];
-      const graf = hist.length >= 3 ? api.svgLinhas([{ rot: 'alugadas', cor: '#ffb000', pts: hist.map((h, i) => [i / Math.max(1, hist.length - 1), api.num(h[1])]) }], { altura: 150, rotY: (v) => fmtVol(api, v), rotX: [[0, dCurta(api, hist[0][0])], [1, dCurta(api, hist[hist.length - 1][0])]] }) : '';
+      const graf = hist.length >= 3 ? api.svgLinhas([{ rot: 'alugadas', cor: '#ffa028', pts: hist.map((h, i) => [i / Math.max(1, hist.length - 1), api.num(h[1])]) }], { altura: 150, rotY: (v) => fmtVol(api, v), rotX: [[0, dCurta(api, hist[0][0])], [1, dCurta(api, hist[hist.length - 1][0])]] }) : '';
       let corpo;
       if (!al) corpo = vazio(api, 'O aluguel da B3 ainda não foi coletado. A coleta roda todo dia útil de manhã, com a posição do pregão anterior.');
       else if (!x) corpo = vazio(api, `${tk} não aparece com posição de aluguel em aberto na B3 em ${dCurta(api, al.data)}.`);
@@ -726,7 +726,7 @@
       });
       const tr = [...linhas].reverse().map((x) => `<tr><td class="num">${E(modo === 'T' ? dCurta(api, x.p) : x.p)}</td><td class="num">${fmtR(api, x.rec)}</td><td class="num">${fmtR(api, x.ebit)}</td><td class="num ${api.clsChg(x.luc)}">${fmtR(api, x.luc)}</td><td class="num">${x.me == null ? '—' : fmtN(x.me, 1) + '%'}</td><td class="num">${x.ml == null ? '—' : fmtN(x.ml, 1) + '%'}</td><td class="num">${x.roe == null ? '—' : fmtN(x.roe, 1) + '%'}</td><td class="num">${fmtR(api, x.dl)}</td>${modo === 'A' ? `<td class="num amb">${x.pl == null ? '—' : fmtN(x.pl, 1)}</td>` : ''}</tr>`).join('');
       const graf = linhas.length >= 3 ? api.svgLinhas([
-        { rot: 'margem líq.', cor: '#ffb000', pts: linhas.map((x, i) => [i / (linhas.length - 1), x.ml]) },
+        { rot: 'margem líq.', cor: '#ffa028', pts: linhas.map((x, i) => [i / (linhas.length - 1), x.ml]) },
         { rot: 'ROE', cor: '#38bdf8', pts: linhas.map((x, i) => [i / (linhas.length - 1), x.roe]) }
       ], { altura: 170, base: 0, rotY: (v) => fmtN(v, 0) + '%', rotX: [[0, String(linhas[0].p).slice(0, 7)], [1, String(linhas[linhas.length - 1].p).slice(0, 7)]] }) : '';
       const lucros = linhas.slice(-10).map((x) => ({ rot: modo === 'T' ? dCurta(api, x.p) : x.p, v: x.luc }));
@@ -815,7 +815,7 @@
       const um = tr.filter((x) => x.t >= (fim?.t || 0) - 365 * DIA);
       const umCobre = !!provs && !!provDesde && um.length && um[0].d >= provDesde; // v1648: linha "total" só com proventos cobertos
       const graf = um.length > 20 ? api.svgLinhas([
-        ...(umCobre ? [{ rot: 'total', cor: '#ffb000', pts: um.map((x, i) => [i / (um.length - 1), x.idx / um[0].idx * 100]) }] : []),
+        ...(umCobre ? [{ rot: 'total', cor: '#ffa028', pts: um.map((x, i) => [i / (um.length - 1), x.idx / um[0].idx * 100]) }] : []),
         { rot: 'preço', cor: '#94a3b8', pts: um.map((x, i) => [i / (um.length - 1), x.c / um[0].c * 100]) },
         { rot: br ? 'IBOV' : 'SPX', cor: '#38bdf8', pts: um.map((x, i) => { const r = refM.get(x.d), r0 = refM.get(um[0].d); return [i / (um.length - 1), r && r0 ? r.c / r0.c * 100 : NaN]; }) }
       ], { altura: 180, base: 100, rotY: (v) => fmtN(v, 0), rotX: [[0, dCurta(api, um[0].d)], [1, dCurta(api, um[um.length - 1].d)]] }) : '';
