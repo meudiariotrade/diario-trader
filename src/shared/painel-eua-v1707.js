@@ -246,7 +246,7 @@
     return `<div class="eua-grade" style="margin-bottom:10px">${cartao(ABAS.find((a) => a.id === 'juros').g[0], 'juros:0', D)}${cartao(ABAS.find((a) => a.id === 'juros').g[5], 'juros:5', D)}${cartao(ABAS.find((a) => a.id === 'inflacao').g[0], 'inflacao:0', D)}</div><table><thead><tr><th scope="col">Data</th><th scope="col" style="text-align:left">Documento oficial (em inglês)</th></tr></thead><tbody>${l.map((x) => `<tr><td style="font-family:var(--mono);white-space:nowrap">${dt(x.d)}</td><td style="text-align:left;font-family:var(--sans)"><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></td></tr>`).join('')}</tbody></table>`;
   }
   /** v1742: aula de cada aba. O botão só aparece quando a voz da aula está completa. */
-  const AULA = { visao: 'tela-eua-1', recessao: 'tela-eua-1', atividade: 'tela-eua-1', trabalho: 'tela-eua-1', inflacao: 'tela-eua-2', juros: 'tela-eua-2' };
+  const AULA = { visao: 'tela-eua-1', recessao: 'tela-eua-1', atividade: 'tela-eua-1', trabalho: 'tela-eua-1', inflacao: 'tela-eua-2', juros: 'tela-eua-2', familias: 'tela-eua-3', moradia: 'tela-eua-3', fiscal: 'tela-eua-3', comercio: 'tela-eua-3' };
   function render() {
     const D = ST.dados, aba = ABAS.find((a) => a.id === ST.aba) || ABAS[0];
     const corpo = ST.erro && !D ? '<p class="empty-msg">Não consegui abrir os dados dos EUA. Confira a internet e toque em Atualizar.</p>' : !D ? '<p class="empty-msg">Carregando os dados dos EUA desde 1990…</p>' : aba.id === 'visao' ? visao(D) : aba.id === 'fed' ? fed(D) : `<div class="eua-grade">${aba.g.map((d, i) => cartao(d, aba.id + ':' + i, D)).join('')}</div>`;

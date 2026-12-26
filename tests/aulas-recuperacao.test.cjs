@@ -31,7 +31,7 @@ test('aulas: limite de transferência 402 mostra aviso legível e impede novas t
  const p=await browser.newPage({viewport:{width:390,height:1000}});
  await p.goto(base+'/?demo=1');await p.locator('#splash').waitFor({state:'hidden'});
  await p.evaluate(()=>{
-  window.DIARIO_DEMO=false;SESS={uid:'conta-com-cota',at:'token-teste',exp:Date.now()+3600000};
+  window.DIARIO_DEMO=false;SESS={uid:'conta-com-cota',at:'token-teste',exp:Date.now()+3600000,projectUrl:cfg()?.url||''}; // v1744: sem projectUrl o app descarta a sessão e o teste oscilava
   tok=async()=>{};window.quotaCalls=0;
   rq=async(url)=>{
    if(url.includes('/rest/v1/aulas?')){
