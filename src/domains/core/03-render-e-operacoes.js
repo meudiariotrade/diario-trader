@@ -286,6 +286,8 @@ function render() {
         ...S.trades.find((d) => d.id === r.dataset.id),
         dtx: loc().slice(0, 16),
       }),
+      // v1738: preço do ativo agora, para o raio-X das opções separar direção, tempo e volatilidade
+      T.tipo === "O" && !numN(T.spotx) && ((d) => { d && d.f === "agora" && (T.spotx = String(d.v)); })(opSpot(T)),
       (orig = { pin: T.pin, pout: T.pout, pplan: T.pplan }),
       showSheet());
   else if (i === "xv") ((XV[r.dataset.tp] = l), render(), scrollTo(0, 0));

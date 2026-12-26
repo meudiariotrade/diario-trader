@@ -1156,12 +1156,12 @@ ${
           ["P", "Put"],
         ],
         e.ot || "C",
-      )}</select></label></div><div class="g2">${a("strike", "Strike")}<label>Vencimento<input type="date" name="venc" value="${esc(e.venc)}"></label></div><div class="g2">${a("spot", "Subjacente na entrada")}<label>Estrutura<select name="estr">${opt(ESTR, e.estr)}</select></label></div><div class="mut sm">Em travas e estruturas, use o prêmio líquido: débito = Comprado, crédito = Lançado.</div>`
+      )}</select></label></div><div class="g2">${a("strike", "Strike")}<label>Vencimento<input type="date" name="venc" value="${esc(e.venc)}"></label></div><div class="g2">${a("spot", "Preço do ativo na entrada")}<label>Estrutura<select name="estr">${opt(ESTR, e.estr)}</select></label></div><div class="mut sm">Em travas e estruturas, use o prêmio líquido: débito = Comprado, crédito = Lançado.</div>`
     : ""
 }
 <div class="g3">${a("entry", e.tipo === "O" ? "Prêmio de entrada" : "Entrada")}${a("stop", e.tipo === "O" ? "Prêmio do stop" : "Stop inicial")}${a("target", e.tipo === "O" ? "Prêmio alvo 1" : e.tipo === "S" ? "Alvo 1" : "Alvo")}</div>
 ${e.tipo === "S" || e.tipo === "O" ? `<div class="g2">${a("target2", "Alvo 2")}${a("target3", "Alvo 3")}</div>` : ""}<div class="g3">${a("exit", e.tipo === "O" ? "Prêmio de saída" : "Saída")}${a("qty", e.tipo === "O" ? "Qtd. de opções (lote 100)" : "Qtd.")}${a("pv", e.tipo === "O" ? "Multiplicador (1)" : "R$/ponto")}</div>
-<div class="g2">${a("mep", "Melhor preço no trade (MEP)")}${a("men", "Pior preço no trade (MEN)")}</div><div class="mut sm" style="margin:-4px 0 8px">Opcional. Maior preço atingido (compra) ou menor (venda) em MEP; o contrário em MEN. Alimenta a aba Análise.</div>${a("cost", "Custos totais (R$)")}<label>Data e hora da saída<input type="datetime-local" name="dtx" value="${esc(e.dtx)}"></label>
+<div class="g2">${a("mep", "Melhor preço no trade (MEP)")}${a("men", "Pior preço no trade (MEN)")}</div><div class="mut sm" style="margin:-4px 0 8px">Opcional. Maior preço atingido (compra) ou menor (venda) em MEP; o contrário em MEN. Alimenta a aba Análise.</div>${e.tipo === "O" ? a("spotx", "Preço do ativo na saída") : ""}${a("cost", "Custos totais (R$)")}<label>Data e hora da saída<input type="datetime-local" name="dtx" value="${esc(e.dtx)}"></label>
 <div class="prev" id="prev"></div>
 <h3>Fotos</h3><div class="g2">${e.tipo === "S" || e.tipo === "O" ? t("pplan", "Planejamento (entrada, stop, alvos)") : ""}${t("pin", "Entrada")}${t("pout", "Saída")}</div>
 <h3>Disciplina</h3>
@@ -1915,7 +1915,7 @@ function qsheet() {
           ["V", "Venda", "r"],
         ],
   )}<div class="g3">${t("entry", e.tipo === "O" ? "Prêmio de entrada" : "Entrada")}${t("stop", e.tipo === "O" ? "Prêmio do stop" : "Stop inicial")}${t("qty", "Qtd.")}</div>${e.tipo === "O" ? "" : t("pv", "R$/ponto")}
-<div class="g2">${t("mep", "Melhor preço (MEP)")}${t("men", "Pior preço (MEN)")}</div><label>${e.tipo === "O" ? "Prêmio de saída" : "Preço de saída"}<input name="exit" type="number" step="any" inputmode="decimal" value="${esc(e.exit)}"></label>
+<div class="g2">${t("mep", "Melhor preço (MEP)")}${t("men", "Pior preço (MEN)")}</div><label>${e.tipo === "O" ? "Prêmio de saída" : "Preço de saída"}<input name="exit" type="number" step="any" inputmode="decimal" value="${esc(e.exit)}"></label>${e.tipo === "O" ? t("spotx", "Preço de " + (esc(e.sub) || "do ativo") + " na saída") : ""}
 <div class="g2"><label>Custos totais (R$)<input name="cost" type="number" step="any" inputmode="decimal" value="${esc(e.cost)}"></label><label>Data e hora da saída<input type="datetime-local" name="dtx" value="${esc(e.dtx)}"></label></div><div class="prev" id="prev"></div>
 <h3>Foto da saída</h3><div class="ph"><div class="pv">${e.pout ? `<img data-img="${e.pout}">` : ""}</div><label class="btn s" style="color:var(--tx)">${e.pout ? "Trocar" : "Adicionar"} foto<input type="file" accept="image/*" hidden data-k="pout"></label></div>
 <label>Segui minhas regras?</label>${segs("rules", e.rules, [
@@ -4208,6 +4208,11 @@ function impBuild() {
         (c ? "Stop estimado na importação. " : "") +
         "Custos não vêm no relatório.",
     };
+    {
+      // v1738: a sequência das ordens de stop do arquivo mostra se o stop foi afastado
+      const fim = t.open ? new Date() : t.t1 || t.t0, sv = window.DiarioFiscalStop?.doProfit(o, t.side, (IM.orders || []).filter((x) => x.a === t.a && /^Stop/.test(x.tipo || "") && x.lado === (t.side === "C" ? "V" : "C") && x.stop != null && x.cr && x.cr.getTime() >= t.t0.getTime() - 12e4 && x.cr.getTime() <= fim.getTime() + 5e3).map((x) => ({ em: isoL(x.cr), stop: x.stop })));
+      sv && !c && (p.sv = sv);
+    }
     if (r === "O") {
       const u = optInfo(t.a, t.t0);
       Object.assign(p, u, {

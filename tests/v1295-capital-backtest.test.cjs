@@ -99,8 +99,8 @@ test('ponte: opções do universo do Research, com ritmo e limite de escritas no
  assert.match(p,/^SERIES_POR_ATIVO_EXT = 4\b/m);
  assert.match(p,/^INTERVALO_OPCOES_EXT_S = 600\.0/m);
  assert.match(p,/def universo_opcoes_research\(\)/);
- assert.match(p,/for idx, ativo in enumerate\(universo_opcoes_research\(\)\)/);
- assert.match(p,/escolhidas = \[c for c in filtradas if c\[0\] > 0\]\[:SERIES_POR_ATIVO_EXT\]/);
+ assert.match(p,/for ativo in \[a for a in universo_opcoes_research\(\) if a in com_opcoes\]/);
+ assert.match(p,/SERIES_POR_ATIVO_BASE if base else SERIES_POR_ATIVO_EXT/);
  assert.match(p,/agora - grade_ext_ts\.get\(g\["ativo"\], 0\.0\) >= INTERVALO_OPCOES_EXT_S/);
  assert.match(p,/int\(cache\.get\("ver"\) or 0\) >= OPCOES_CACHE_VER/);
 });

@@ -4,6 +4,7 @@
 Lê do MetaTrader 5 aberto neste PC e manda para a sua conta do Diário, na Cloudflare:
   1) Conta e posições abertas -> /v1/records/conta_mt5
   2) Operações encerradas     -> /v1/records/operacoes_mt5
+  3) Fiscal do stop: guarda o primeiro stop e avisa se ele for afastado ou retirado (v1738)
 
 Este programa não tem nenhuma função de enviar, alterar ou fechar ordem (tests/v1721-ponte-exness.test.cjs trava isso).
 A senha do MetaTrader nunca é pedida nem lida: a ponte usa a conta que já estiver aberta no terminal.
@@ -21,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-PONTE_VERSAO = 1721
+PONTE_VERSAO = 1738
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte_mt5.json"
 ESTADO_FILE = BASE_DIR / "estado_ponte_mt5.json"
@@ -34,6 +35,7 @@ CORRETORAS = [c.strip().lower() for c in os.environ.get("MT5_CORRETORAS", "exnes
 
 LEITURA_S = 5.0            # leitura do MT5, dentro do PC: não gasta nuvem
 ENVIO_COM_POSICAO_S = 20.0  # com posição aberta: até 4.320 envios em 24 h
+SEM_STOP_S = 120.0         # aberta há 2 min sem stop: avisa uma vez
 ENVIO_PARADO_S = 600.0      # sem posição: um sinal de vida a cada 10 min (e na hora, se algo mudar)
 LOTE = 40
 
@@ -81,8 +83,76 @@ def fator_moeda(moeda: str) -> tuple[str, float]:
     return ("USD", 0.01) if m in ("USC", "USX") else (m, 1.0)
 
 
+def vigiar(v: dict | None, p: Any, agora: float, desvio_s: int = 0) -> tuple[dict, str | None]:
+    """Fiscal do stop: compara o stop de agora com o primeiro stop da posição. Só lê; não mexe em ordem.
+
+    ini = primeiro stop do lado da perda; mov = [[hora UTC, stop ou 0]] quando passa do original ou some.
+    Apertar o stop ou levar para o lucro não conta. Devolve o aviso: 'retirou', 'afastou', 'sem' ou None.
+    """
+    lado = 1 if int(g(p, "type")) == 0 else -1
+    ent, sl, px = float(g(p, "price_open")), float(g(p, "sl")), float(g(p, "price_current"))
+    novo = v is None
+    v = dict(v or {"ini": 0, "pior": px, "mov": [], "aviso": "", "tarde": None, "desde": agora})
+    aberta_s = max(0.0, agora - (float(g(p, "time")) - desvio_s))
+    v["ate"] = agora
+    if novo:
+        v["inteira"] = aberta_s <= 60  # a ponte viu a posição desde o começo
+    if px > 0:
+        v["pior"] = min(v["pior"], px) if lado == 1 else max(v["pior"], px)
+    if not v["ini"]:
+        if sl and (ent - sl) * lado > 0:
+            v["ini"], v["tarde"], v["ultimo"], v["aviso"] = sl, round(aberta_s), sl, ""
+        elif not sl and aberta_s >= SEM_STOP_S and v["aviso"] != "sem":
+            v["aviso"] = "sem"
+            return v, "sem"
+        return v, None
+    if sl == v.get("ultimo", v["ini"]):
+        return v, None
+    v["ultimo"] = sl
+    folga = abs(ent - v["ini"]) * 0.01  # 1% do risco: arredondamento não é stop mexido
+    ruim = lambda x: not x or (v["ini"] - x) * lado > folga
+    pior_que_antes = ruim(sl)
+    if not pior_que_antes and not v["mov"]:
+        return v, None  # stop apertado ou no lucro: nada a registrar
+    if not pior_que_antes and not ruim(v["mov"][-1][1]):
+        return v, None  # já estava de volta no lugar: apertar mais não é notícia
+    v["mov"] = (v["mov"][:1] + v["mov"][1:][-18:] + [[iso(agora), round(sl, 6)]])
+    if not pior_que_antes:
+        return v, None  # voltou para o lugar
+    return v, "afastou" if sl else "retirou"
+
+
+def tocou_original(v: dict, lado_compra: bool, saida: float, barras: list[Any], ponto: float) -> bool:
+    """O preço passou pelo stop original depois que ele foi mexido? barras = 1 min do trecho; a venda fecha no preço de compra (com spread)."""
+    ini = v["ini"]
+    if lado_compra:
+        return min([v["pior"], saida] + [float(b["low"]) for b in barras]) <= ini
+    return max([v["pior"], saida] + [float(b["high"]) + float(b["spread"]) * ponto for b in barras]) >= ini
+
+
+def texto_aviso(tipo: str, p: Any, v: dict) -> tuple[str, str]:
+    nome = f"{simbolo(g(p, 'symbol', ''))} ({'compra' if int(g(p, 'type')) == 0 else 'venda'})"
+    fmt = lambda x: f"{float(x):.6f}".rstrip("0").rstrip(".").replace(".", ",")
+    if tipo == "retirou":
+        return f"🛑 Você tirou o stop de {nome}", f"O stop original era {fmt(v['ini'])}. Coloque de volta agora, antes de olhar o preço."
+    if tipo == "afastou":
+        return f"🛑 Você afastou o stop de {nome}", f"Era {fmt(v['ini'])} e agora está em {fmt(g(p, 'sl'))}. O combinado na entrada era o primeiro."
+    return f"⚠️ {nome} está sem stop", "A posição está aberta há mais de 2 minutos sem stop. Coloque um agora."
+
+
+def avisar_no_pc(titulo: str, corpo: str) -> None:
+    """Janela por cima de tudo no PC, na hora. O celular recebe o mesmo aviso em até 5 minutos."""
+    log(f"{titulo}. {corpo}")
+    if os.name != "nt":
+        return
+    import ctypes
+    import threading
+    threading.Thread(target=lambda: ctypes.windll.user32.MessageBoxW(0, corpo, titulo, 0x30 | 0x1000 | 0x10000), daemon=True).start()
+
+
 def montar_operacoes(deals: list[Any], ordens: list[Any], conta: str, moeda_conta: str,
-                     stops: dict[str, float] | None = None, desvio_s: int = 0) -> tuple[list[dict], int]:
+                     stops: dict[str, float] | None = None, desvio_s: int = 0,
+                     vigias: dict[str, dict] | None = None) -> tuple[list[dict], int]:
     """Junta os negócios de cada posição JÁ ENCERRADA em uma operação.
 
     Resultado = lucro + swap + comissão + taxa de todos os negócios da posição, como o MetaTrader soma.
@@ -136,6 +206,11 @@ def montar_operacoes(deals: list[Any], ordens: list[Any], conta: str, moeda_cont
         }
         if stop:
             op["stop"] = round(stop, 6)
+        v = (vigias or {}).get(str(pid))
+        if v:
+            fim = float(g(sai[-1], "time")) - desvio_s
+            op["fiscal"] = {"inteira": bool(v.get("inteira")) and abs(fim - v.get("ate", 0)) <= 60, "tarde": v.get("tarde"),
+                            "mov": v.get("mov", []), "tocou": v.get("tocou")}
         if alvo:
             op["alvo"] = round(alvo, 6)
         if risco:
@@ -145,10 +220,11 @@ def montar_operacoes(deals: list[Any], ordens: list[Any], conta: str, moeda_cont
     return saida, puladas
 
 
-def montar_conta(info: Any, posicoes: list[Any], conta: str, desvio_s: int = 0) -> dict:
+def montar_conta(info: Any, posicoes: list[Any], conta: str, desvio_s: int = 0, alertas: list[dict] | None = None) -> dict:
     moeda, fat = fator_moeda(g(info, "currency", ""))
     v = lambda c: round(float(g(info, c)) * fat, 2)
     return {
+        "alertas": (alertas or [])[-5:],
         "conta": conta, "corretora": str(g(info, "company", "") or "MetaTrader")[:60],
         "final": str(g(info, "login", ""))[-3:],  # só os 3 últimos números saem do PC
         "real": int(g(info, "trade_mode", 0)) == 2, "moeda": moeda, "alavancagem": int(g(info, "leverage")),
@@ -168,7 +244,7 @@ def deve_enviar(novo: dict, ultimo: dict | None, passou_s: float) -> bool:
     if ultimo is None:
         return True
     # Abriu, fechou, mudou stop/alvo, saldo ou chegou operação: vai na hora.
-    forma = lambda c: (c["saldo"], c.get("fila"), [(p["ativo"], p["lado"], p["lotes"], p["entrada"], p["stop"], p["alvo"]) for p in c["posicoes"]])
+    forma = lambda c: (c["saldo"], c.get("fila"), [a["id"] for a in c.get("alertas", [])], [(p["ativo"], p["lado"], p["lotes"], p["entrada"], p["stop"], p["alvo"]) for p in c["posicoes"]])
     if forma(novo) != forma(ultimo):
         return True
     return passou_s >= (ENVIO_COM_POSICAO_S if novo["posicoes"] else ENVIO_PARADO_S)
@@ -263,6 +339,30 @@ def conectar(mt5: Any) -> Any:
     return info
 
 
+def conferir_toque(mt5: Any, deals: Any, vig: dict[str, dict], desvio_s: int) -> None:
+    """Só para posição encerrada com stop mexido: vê nas velas de 1 minuto se o stop original teria sido acionado."""
+    for pid, v in vig.items():
+        if not v.get("mov") or v.get("tocou") is not None:
+            continue
+        ds = [d for d in deals if str(g(d, "position_id")) == pid]
+        sai = [d for d in ds if int(g(d, "entry", -1)) in (1, 3)]
+        ent = [d for d in ds if int(g(d, "entry", -1)) == 0]
+        if not sai or not ent:
+            continue
+        fim, compra = float(g(sai[-1], "time")), int(g(ent[0], "type")) == 0
+        de = datetime.strptime(v["mov"][0][0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() + desvio_s
+        inicio = int(de // 60) * 60  # antes de mexer, o stop ainda protegia: o minuto inteiro pode entrar
+        barras = mt5.copy_rates_range(g(ent[0], "symbol", ""), mt5.TIMEFRAME_M1, datetime.fromtimestamp(inicio, timezone.utc), datetime.fromtimestamp(fim, timezone.utc))
+        ficha = mt5.symbol_info(g(ent[0], "symbol", ""))
+        if barras is None or ficha is None:
+            # sem velas, só dá para afirmar que tocou; o contrário fica em aberto
+            v["tocou"] = True if tocou_original(v, compra, float(g(sai[-1], "price")), [], 0) else None
+            continue
+        # a vela do minuto da saída pode seguir depois dela: fica de fora (o preço da saída já entra)
+        uteis = [b for b in barras if float(b["time"]) + 60 <= fim]
+        v["tocou"] = tocou_original(v, compra, float(g(sai[-1], "price")), uteis, float(ficha.point))
+
+
 def main() -> None:
     print("=" * 60 + f"\n  PONTE EXNESS (MetaTrader 5) v{PONTE_VERSAO} · SOMENTE LEITURA\n" + "=" * 60)
     try:
@@ -296,13 +396,26 @@ def main() -> None:
                     if p.sl and str(p.identifier) not in est["stops"]:
                         est["stops"][str(p.identifier)] = p.sl
                         mudou = True
+                vig = est.setdefault("vig", {})
+                for p in pos:
+                    pid, antes = str(p.identifier), vig.get(str(p.identifier))
+                    vig[pid], tipo = vigiar(antes, p, time.time(), desvio)
+                    chave = lambda x: x and (x["ini"], x["aviso"], len(x["mov"]))
+                    if chave(antes) != chave(vig[pid]):
+                        mudou = True
+                    if tipo:
+                        titulo, corpo = texto_aviso(tipo, p, vig[pid])
+                        marca = hashlib.sha256(f"{conta}|{pid}|{tipo}|{len(vig[pid]['mov'])}".encode()).hexdigest()[:14]
+                        est["alertas"] = (est.get("alertas", []) + [{"id": marca, "em": iso(time.time()), "titulo": titulo, "corpo": corpo}])[-5:]
+                        avisar_no_pc(titulo, corpo)
                 de, ate = datetime(2010, 1, 1, tzinfo=timezone.utc), datetime.now(timezone.utc) + timedelta(days=2)
                 total = mt5.history_deals_total(de, ate)
                 if total is not None and total != total_antes.get(conta) and info.trade_mode == 2:
                     deals, ordens = mt5.history_deals_get(de, ate), mt5.history_orders_get(de, ate)
                     if deals is None or ordens is None:
                         raise RuntimeError(f"histórico indisponível {mt5.last_error()}")
-                    ops, puladas = montar_operacoes(list(deals), list(ordens), conta, info.currency, est["stops"], desvio)
+                    conferir_toque(mt5, deals, vig, desvio)
+                    ops, puladas = montar_operacoes(list(deals), list(ordens), conta, info.currency, est["stops"], desvio, vig)
                     ja = set(est["enviadas"])
                     novas = [o for o in ops if o["id"] not in ja]
                     for i in range(0, len(novas), LOTE):
@@ -314,10 +427,13 @@ def main() -> None:
                         log(f"{len(novas)} operação(ões) encerrada(s) enviada(s) ao diário.")
                     if puladas:
                         log(f"{puladas} posição(ões) com histórico incompleto ficaram de fora.")
+                    abertas = {str(p.identifier) for p in pos}
+                    est["vig"] = {k: x for k, x in vig.items() if k in abertas}
+                    mudou = True
                     total_antes[conta] = total
                 if mudou:
                     gravar_json(ESTADO_FILE, estado)
-                atual = montar_conta(info, pos, conta, desvio)
+                atual = montar_conta(info, pos, conta, desvio, est.get("alertas"))
                 atual["fila"] = len(est["enviadas"])  # o app só busca operações quando este número muda
                 agora = time.time()
                 if deve_enviar(atual, ultimo.get(conta), agora - quando.get(conta, 0)):

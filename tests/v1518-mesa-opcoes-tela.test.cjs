@@ -79,7 +79,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
       OPG.rows = []; OPG.err = ''; OP18.idx = { dia: h, j: { data: '2026-12-11', ativos: { PETR4: { spot: 36, series: 3 } } } }; OP18.b3.PETR4 = { dia: h, g: gr };
       return opgHtml();
     }, GRADE);
-    assert.match(g, /FECHADO<\/b> · Ponte do Profit sem grade agora/); assert.match(g, /Opções de PETR4/);
+    assert.match(g, /FECHADO<\/b> · A ponte do Profit não está mandando PETR4 agora/); assert.match(g, /Opções de PETR4/);
     assert.equal(await page.evaluate(() => OPG.rows.length), 0, 'a grade B3 não entra em OPG.rows');
     assert.deepEqual(erros, []);
     await page.close();

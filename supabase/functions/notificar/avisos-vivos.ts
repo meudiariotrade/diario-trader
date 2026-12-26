@@ -32,6 +32,7 @@ type Deps = {
   balancos: () => Promise<any>;
   agenda: () => Promise<any>;
   avioes?: () => Promise<any>;
+  stops?: (uids: string[]) => Promise<any[]>;
   f: Record<string, any>; // funções puras do index.ts
 };
 
@@ -67,6 +68,12 @@ export async function avisosVivos(d: Deps) {
     if (!velas.has(k)) { if (velas.size >= teto) return Promise.resolve([] as number[][]); velas.set(k, d.diario(s, range).then(velasDiarias).catch(() => [])); }
     return velas.get(k)!;
   };
+
+  // ---------- fiscal do stop (Exness): stop afastado, retirado ou posição sem stop. A qualquer hora: o Forex roda 24 h. ----------
+  if (d.stops && L.some((x) => x.p.on.stp)) {
+    const novos = (await d.stops(uids).catch(() => [])).filter((a: any) => a?.id && agoraMs - Date.parse(a.em) >= -6e4 && agoraMs - Date.parse(a.em) < 15 * 6e4);
+    for (const a of novos) for (const { s, p } of L) if (p.on.stp && String(s.user_id) === String(a.user_id)) await manda(s, `stp|${a.id}`, String(a.titulo), String(a.corpo), 'trades', 'fx');
+  }
 
   // ---------- aviões militares: alarme novo (até 15 min). De madrugada, só o forte. ----------
   if (d.avioes && L.some((x) => x.p.on.avi)) {
