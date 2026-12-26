@@ -198,7 +198,7 @@
         winRate: oosTrades.length ? r2((oosWins / oosTrades.length) * 100) : 0,
         retornoLiquidoPct: oosRetPct,
       },
-      trades: trades.slice(-40), curva,
+      trades: trades.slice(-40), rets: trades.map((t) => t.retPct), curva, // v1730: todos os trades, para a prova do BTST
     };
   }
 

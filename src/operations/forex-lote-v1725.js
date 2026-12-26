@@ -33,7 +33,8 @@
   }
 
   /* ---------- dados do app ---------- */
-  const lista = (k) => { try { return (typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.[k]?.itens || []; } catch { return []; } }; // eslint-disable-line no-undef
+  let FONTE = null; // v1730: no Terminal as listas vêm dele
+  const lista = (k) => { if (FONTE) return FONTE(k) || []; try { return (typeof CQ !== 'undefined' ? CQ : w.CQ)?.d?.[k]?.itens || []; } catch { return []; } }; // eslint-disable-line no-undef
   const item = (sym) => { const [k, s] = FORA[sym] || ['fx', 'FX:' + sym]; return lista(k).find((x) => x.s === s && x.px > 0) || null; };
   /** Preço de agora. Par que a lista não tem sai da conta entre os dois pares com o dólar. */
   function preco(sym) {
@@ -100,5 +101,5 @@ ${X} .fxl-up{color:var(--gf-up,#4ade80)!important}${X} .fxl-dn{color:var(--gf-dn
     d.addEventListener('toggle', (e) => { if (e.target.matches?.('.fxl-todos')) E.todos = e.target.open; }, true);
     w.TraderUI?.onRender?.('forex-lote-v1725', ler); d.addEventListener('visibilitychange', ler); w.setInterval(ler, 15000);
   }
-  return Object.freeze({ cartao, todos, aoVivo, forca, lote, emDolar, preco, num, _estado: E });
+  return Object.freeze({ usarFonte: (f) => { FONTE = f; }, MOEDAS, casas, item, cartao, todos, aoVivo, forca, lote, emDolar, preco, num, _estado: E });
 });

@@ -3,19 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: http://127.0.0.1:8766 https://workers.dev https://*.workers.dev https://raw.githubusercontent.com/meudiariotrade/diario-trader/ https://data-api.binance.vision https://fapi.binance.com wss://stream.binance.com:9443 https://eonet.gsfc.nasa.gov https://earthquake.usgs.gov https://api.open-meteo.com https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/ https://unpkg.com/world-atlas@2.0.2/; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
-<script src="src/shared/nuvem-economia-v1681.js?v=1729"></script>
+<script src="src/shared/nuvem-economia-v1681.js?v=1730"></script>
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <link rel="icon" type="image/png" href="icon-192.png?v=1729">
+  <link rel="icon" type="image/png" href="icon-192.png?v=1730">
   <title>Terminal Bloomberg · Diário de Trader</title>
-  <link rel="stylesheet" href="terminal-pro-v1563.css?v=1729">
+  <link rel="stylesheet" href="terminal-pro-v1563.css?v=1730">
 </head>
 <body>
   <div id="bbg-root" role="application" aria-label="Terminal Bloomberg do Diário de Trader">
     <header class="bbg-top">
       <div class="bbg-keys-row" id="bbg-fn-bar">
         <span class="bbg-brand"><span class="bbg-dot" id="bbg-net-dot"></span>TERMINAL PRO</span>
+        <button type="button" class="bk k-amber" data-fn="MENU" title="Todas as funções e as suas favoritas">MENU</button>
+        <button type="button" class="bk k-amber" data-fn="MONTAR" title="Montar telas com vários painéis">MONTAR</button>
+        <button type="button" class="bk k-amber" data-fn="W" title="Suas listas de ativos">LISTAS</button>
         <button type="button" class="bk k-blue" data-fn="GIP" title="Gráfico em destaque + Mapa + Monitor">GIP</button>
         <button type="button" class="bk k-blue" data-fn="HS" title="Análise de Spread + Notícias + Agenda">HS</button>
         <button type="button" class="bk k-amber" data-fn="LAUNCHPAD" title="4 Quadrantes redimensionáveis (WEI, CMDS, WCRS, WB)">LAUNCHPAD</button>
@@ -46,6 +49,9 @@
         <button type="button" class="bk k-green" data-fn="IMAP" title="Mapa de calor do Ibovespa por setor">IMAP</button>
         <button type="button" class="bk k-blue" data-fn="ECST" title="Indicadores econômicos dos EUA e do Brasil">ECST</button>
         <button type="button" class="bk k-blue" data-fn="EUA" title="Painel econômico dos EUA desde 1990">EUA</button>
+        <button type="button" class="bk k-blue" data-fn="HOJE" title="EUA hoje: o que mudou, com força da bolsa, diretores, fundos, ETFs e Reddit">HOJE</button>
+        <button type="button" class="bk k-blue" data-fn="RELOGIO" title="Relógio do ciclo: EUA e Brasil">RELÓGIO</button>
+        <button type="button" class="bk k-amber" data-fn="FXC" title="Força das moedas, tabela cruzada e lote pelo risco">FXC</button>
         <button type="button" class="bk k-amber" data-fn="ADR" title="ADRs brasileiras em Nova York × B3">ADR</button>
         <button type="button" class="bk k-purple" data-fn="OMON" title="Grade de opções da B3 (calls, puts e strikes)">OMON</button>
         <button type="button" class="bk k-green" data-fn="EQS" title="Filtro de ações da B3 por fundamentos">EQS</button>
@@ -65,6 +71,7 @@
         <div class="bbg-keys-right">
           <span class="bbg-clock" id="bbg-clock">--:--:-- BRT</span>
           <button type="button" class="bbg-util-btn" id="bbg-refresh" title="Atualizar dados agora">↻ Atualizar</button>
+          <button type="button" class="bbg-util-btn" id="bbg-export" title="Salvar o gráfico, a tabela ou a página">⤓ Exportar</button>
           <button type="button" class="bbg-util-btn" id="bbg-reset-split" title="Restaurar tamanho padrão das janelas">↺ Janelas</button>
           <button type="button" class="bbg-util-btn" id="bbg-back-diario" title="Voltar para a aba do Diário">← Diário</button>
         </div>
@@ -72,7 +79,7 @@
       <div class="bbg-cmd-row">
         <div class="bbg-cmd-wrap">
           <span class="bbg-cmd-prompt">&gt;</span>
-          <input id="bbg-cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Digite ticker ou comando (ex: PETR4, PETR4 HP, VALE3 VAP, MEMB, WPE, US10Y - US02Y HS)">
+          <input id="bbg-cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Digite ticker ou comando (ex: PETR4, PETR4 FA, VALE3 SEAG, MENU, MONTAR, COT, US10Y - US02Y HS)">
           <button type="button" class="bbg-go-btn" id="bbg-cmd-go">GO ↵</button>
           <div class="bbg-cmd-suggest" id="bbg-cmd-suggest"></div>
         </div>
@@ -92,27 +99,42 @@
     <main id="bbg-workspace"></main>
   </div>
 
-  <script defer src="version.js?v=1729"></script>
-  <script defer src="estrategias-canonicas-v1585.js?v=1729"></script>
-  <script defer src="estrategias-biblioteca.js?v=1729"></script>
-  <script defer src="src/analysis/biblioteca-fundamentos-v1637.js?v=1729"></script>
-  <script defer src="src/shared/macro-global-v1315.js?v=1729"></script>
-  <script defer src="src/shared/terminal-snapshot-v1571.js?v=1729"></script>
-  <script defer src="src/shared/taxas-registro-v1699.js?v=1729"></script>
-  <script defer src="src/shared/dados-certificados-v1699.js?v=1729"></script>
-  <script defer src="src/shared/dados-unicos-v1652.js?v=1729"></script>
-  <script defer src="src/shared/preco-unico.js?v=1729"></script>
-  <script defer src="rotas-clima-v1602.js?v=1729"></script>
-  <script defer src="gex-vanna-charm-v1618.js?v=1729"></script>
-  <script defer src="itick-vivo-v1605.js?v=1729"></script>
-  <script defer src="cripto-ficha-v1607.js?v=1729"></script>
-  <script defer src="commodities-ficha-v1555.js?v=1729"></script>
-  <script defer src="osciladores-pro-v1611.js?v=1729"></script>
-  <script defer src="src/shared/sessoes-mercado.js?v=1729"></script>
-  <script defer src="src/shared/estado-mercado.js?v=1729"></script>
-  <script defer src="terminal-funcoes-v1644.js?v=1729"></script>
-  <script defer src="src/shared/painel-eua-v1707.js?v=1729"></script>
-  <script defer src="src/shared/tabelas-alinhadas-v1711.js?v=1729"></script>
-  <script defer src="terminal-pro-v1563.js?v=1729"></script>
+  <script defer src="version.js?v=1730"></script>
+  <script defer src="estrategias-canonicas-v1585.js?v=1730"></script>
+  <script defer src="estrategias-biblioteca.js?v=1730"></script>
+  <script defer src="src/analysis/biblioteca-fundamentos-v1637.js?v=1730"></script>
+  <script defer src="src/shared/macro-global-v1315.js?v=1730"></script>
+  <script defer src="src/shared/terminal-snapshot-v1571.js?v=1730"></script>
+  <script defer src="src/shared/taxas-registro-v1699.js?v=1730"></script>
+  <script defer src="src/shared/dados-certificados-v1699.js?v=1730"></script>
+  <script defer src="src/shared/dados-unicos-v1652.js?v=1730"></script>
+  <script defer src="src/shared/preco-unico.js?v=1730"></script>
+  <script defer src="rotas-clima-v1602.js?v=1730"></script>
+  <script defer src="gex-vanna-charm-v1618.js?v=1730"></script>
+  <script defer src="itick-vivo-v1605.js?v=1730"></script>
+  <script defer src="cripto-ficha-v1607.js?v=1730"></script>
+  <script defer src="commodities-ficha-v1555.js?v=1730"></script>
+  <script defer src="osciladores-pro-v1611.js?v=1730"></script>
+  <script defer src="src/shared/sessoes-mercado.js?v=1730"></script>
+  <script defer src="src/shared/estado-mercado.js?v=1730"></script>
+  <script defer src="terminal-funcoes-v1644.js?v=1730"></script>
+  <script defer src="src/shared/painel-eua-v1707.js?v=1730"></script>
+  <script defer src="src/market/eua-por-dentro-v1724.js?v=1730"></script>
+  <script defer src="src/market/relogio-ciclo-v1707.js?v=1730"></script>
+  <script defer src="src/operations/forex-lote-v1725.js?v=1730"></script>
+  <script defer src="src/market/sazonalidade-motor.js?v=1730"></script>
+  <script defer src="src/market/sazonalidade-dados.js?v=1730"></script>
+  <script defer src="src/shared/quant-lab-v1363.js?v=1730"></script>
+  <script defer src="src/market/bancos-centrais-v1693.js?v=1730"></script>
+  <script defer src="src/analysis/ciclo-pring-v1693.js?v=1730"></script>
+  <script defer src="src/market/ciclo-pring-ui-v1693.js?v=1730"></script>
+  <script defer src="src/shared/carteiras-modelo-v1703.js?v=1730"></script>
+  <script defer src="src/analysis/carteiras-modelo-ui-v1703.js?v=1730"></script>
+  <script defer src="src/portfolio/risco-carteira.js?v=1730"></script>
+  <script defer src="src/navigation/terminal-novidades-v1730.js?v=1730"></script>
+  <script defer src="src/navigation/terminal-montar-v1730.js?v=1730"></script>
+  <script defer src="src/navigation/terminal-telas-v1730.js?v=1730"></script>
+  <script defer src="src/shared/tabelas-alinhadas-v1711.js?v=1730"></script>
+  <script defer src="terminal-pro-v1563.js?v=1730"></script>
 </body>
 </html>

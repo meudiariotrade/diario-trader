@@ -148,7 +148,10 @@ ${t.diretor ? `<h4>O teste, de ${mesAno(j.teste.de)} a ${mesAno(j.teste.ate)}</h
     const ab = S.ab[k], d = D[k], quando = { forca: () => 'fechamento de ' + dia(d.fechamento), ins: () => 'até ' + dia(Object.entries(d.dias).filter(([, x]) => x.f > 0).map(([x]) => x).sort().at(-1)), etf: () => N(Object.keys(d.etfs).length) + ' fundos', prev: () => 'CPI de ' + mes(d.cpi.aberto[0].mes), caro: () => mesAno(d.cape.d), red: () => dia(d.em), fun: () => 'posição de ' + dia(d.tri), hoje: () => dia(d.dia), sin: () => dia(d.dia) }[k];
     return `<button type="button" class="ed-h" data-ed-abre="${k}" aria-expanded="${ab}"><span>${E(TIT[k])}</span><em>${ab && d ? quando() : ''}<i aria-hidden="true">${ab ? '−' : '+'}</i></em></button>${ab ? `<div class="ed-c">${d ? TELA[k](d) : aviso(k)}</div>` : ''}`;
   }
-  function pinta(el) { const h = html(el.dataset.ed24); if (el.__h !== h) { el.__h = h; el.innerHTML = h; } }
+  function corpo(k) { return `<div class="ed-c">${D[k] ? TELA[k](D[k]) : aviso(k)}</div>`; }
+  /** Janela do Terminal: o bloco inteiro, aberto. */
+  function janela(k) { css(); return `<section class="ed24" data-ed24="${k}" data-ed-solto aria-label="${E(TIT[k])}">${corpo(k)}</section>`; }
+  function pinta(el) { const k = el.dataset.ed24, h = el.dataset.edSolto != null ? corpo(k) : html(k); if (el.__h !== h) { el.__h = h; el.innerHTML = h; } }
   const repinta = (k) => w.document?.querySelectorAll(`[data-ed24="${k}"]`).forEach(pinta);
   const bom = { forca: (j) => Array.isArray(j?.dias) && j.dias.length > 20 && Array.isArray(j.setores), ins: (j) => Array.isArray(j?.linhas) && j.dias && j.nomes, etf: (j) => j?.etfs && j.grupos, prev: (j) => j?.cpi?.aberto?.length && j.cpi.saiu?.length && j.cpi.acerto, caro: (j) => j?.cape?.s?.length && j.buffett?.s?.length && j.depois?.caro1, red: (j) => j?.l?.length, fun: (j) => j?.fundos && j.juntos && j.nomes, hoje: (j) => j?.linhas?.length && Date.now() - Date.parse(j.gerado_em) < 5 * 864e5, sin: (j) => j?.sinais?.length };
   const parte = (k, j) => (ARQ[k] === 'radar-eua.json' ? j?.[k] : j);
@@ -179,7 +182,8 @@ ${t.diretor ? `<h4>O teste, de ${mesAno(j.teste.de)} a ${mesAno(j.teste.ate)}</h
     const antes = t === 'rotina' ? casa.children[1] : t === 'lab' ? casa.querySelector(':scope>#ib1301') : [...casa.querySelectorAll(':scope>h2')].find((x) => /EWZ/.test(x.textContent));
     for (const k of quer) { let el = casa.querySelector(`[data-ed24="${k}"]`); if (!el) { el = d.createElement('section'); el.className = 'ed24'; el.dataset.ed24 = k; el.setAttribute('aria-label', TIT[k]); antes ? antes.before(el) : casa.append(el); } if (S.ab[k]) carregar(k); pinta(el); }
   }
-  const X = 'html:root:root:root body #app#app .ed24';
+  /* v1730: no Terminal não existe #app; o mesmo desenho vale para a janela de lá, sem o cabeçalho de abrir e fechar. */
+  const NO_TERM = !!w.document?.getElementById?.('bbg-root'), X = NO_TERM ? 'html:root:root:root body .nv30 .ed24' : 'html:root:root:root body #app#app .ed24', TEMA = NO_TERM ? 'html:root:root:root[data-v427-tema=nunca] body' : 'html:root:root:root[data-v427-tema=claro] body #app#app';
   const ESTILO = `${X}{min-width:0;margin:12px 0;padding:0 16px;border:1px solid var(--gf-bd);border-radius:16px;background:var(--gf-l1);color:var(--gf-tx);font-variant-numeric:tabular-nums}
 ${X} button,${X} input:not([type=checkbox]),${X} select{min-height:40px!important;border:1px solid var(--gf-bd)!important;border-radius:10px!important;background:var(--gf-l2)!important;color:var(--gf-tx)!important;font-size:14px!important;padding:0 14px!important;box-shadow:none!important;margin:0!important;width:auto!important}
 ${X} input:not([type=checkbox]),${X} select{font-size:16px!important;display:block;margin-top:4px!important;width:100%!important;max-width:220px}${X} :focus-visible{outline:2px solid var(--gf-tx)!important;outline-offset:2px}
@@ -187,7 +191,7 @@ ${X} .ed-h{display:flex!important;justify-content:space-between!important;align-
 ${X} .ed-c{padding-bottom:12px}${X}[data-ed24=forca] .ed-esp{min-height:420px}${X} .ed-esp{min-height:120px;font-size:14px;color:var(--gf-tx2)}
 ${X} .ed-abas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}${X} .ed-abas .ed-sel{background:var(--gf-ac)!important;border-color:var(--gf-ac)!important;color:var(--gf-ac-ink)!important}
 ${X} .ed-res{font-size:15px;line-height:1.5;margin:0 0 12px}${X} .ed-n{font-size:13px;line-height:1.5;color:var(--gf-tx2);margin:12px 0 0}${X} h4{font-size:14px!important;margin:16px 0 8px!important;color:var(--gf-tx)!important}
-${X} .ed-up{color:var(--gf-up,#4ade80)!important}${X} .ed-dn{color:var(--gf-dn,#f87171)!important}html:root:root:root[data-v427-tema=claro] body #app#app .ed24 .ed-up{color:#0f6b3a!important}html:root:root:root[data-v427-tema=claro] body #app#app .ed24 .ed-dn{color:#b3261e!important}
+${X} .ed-up{color:var(--gf-up,#4ade80)!important}${X} .ed-dn{color:var(--gf-dn,#f87171)!important}${TEMA} .ed24 .ed-up{color:#0f6b3a!important}${TEMA} .ed24 .ed-dn{color:#b3261e!important}
 ${X} .ed-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}${X} .ed-k{padding:12px;border-radius:12px;background:var(--gf-l2);min-width:0}${X} .ed-k small,${X} .ed-k span{display:block;font-size:13px;color:var(--gf-tx2)}${X} .ed-k b{display:block;font:600 20px/1.5 var(--gf-mono,monospace)}
 ${X} .ed-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--gf-tx2);margin:16px 0 8px}${X} .ed-leg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}${X} .ed-l50.ed-l50{background:var(--gf-tx)!important}${X} .ed-l200.ed-l200{background:#6b8fd6!important}
 ${X} .ed-g{display:grid;grid-template-columns:40px minmax(0,1fr);height:200px}${X} .ed-y{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:var(--gf-tx2)}${X} .ed-g svg{width:100%;height:200px;display:block;overflow:visible}${X} .ed-g path{fill:none;vector-effect:non-scaling-stroke}${X} .ed-gr{stroke:var(--gf-bd);stroke-width:1}${X} .ed-c50{stroke:var(--gf-tx);stroke-width:2}${X} .ed-c200{stroke:#6b8fd6;stroke-width:2}${X} .ed-x{display:flex;justify-content:space-between;margin-left:40px;font-size:12px;color:var(--gf-tx2);padding-top:4px}
@@ -207,6 +211,7 @@ ${X} .ed-f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24p
     const d = w.document, foca = (k, q) => { repinta(k); if (q) d.querySelector(`[data-ed24="${k}"] ${q}`)?.focus({ preventScroll: true }); };
     /** Da Rotina para o detalhe: abre a aba certa do Mercado, com o bloco aberto e à vista. */
     const vai = (aba, bloco) => {
+      if (NO_TERM) return; // o Terminal abre o comando certo (terminal-novidades-v1730.js)
       if (aba === 'fx') { w.DiarioRotas?.navigate?.('ops'); const toca = (q) => d.querySelector('#app ' + q)?.click(); w.setTimeout(() => { toca('[data-modgo=ex]'); w.setTimeout(() => toca('[data-modsub=fx]'), 150); }, 150); return; }
       S.ab[bloco] = true; guarda(); w.DiarioRotas?.navigate?.('mercado'); try { MKT.tab = aba; render(); } catch { return; } // eslint-disable-line no-undef
       w.setTimeout(() => { const el = d.querySelector(`[data-ed24="${bloco}"]`); el?.scrollIntoView({ block: 'start' }); w.scrollBy(0, -160); el?.querySelector('.ed-h')?.focus({ preventScroll: true }); }, 350);
@@ -229,5 +234,5 @@ ${X} .ed-f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24p
     if (w.TraderUI?.onRender) w.TraderUI.onRender('eua-por-dentro-v1724', montar);
     d.addEventListener('diario:render', montar); w.addEventListener?.('diario:render', montar);
   }
-  return Object.freeze({ resumoForca, listaInsiders, etfsDe, iguais, doAtivo, pintarFicha, carregar, montar, _estado: S, _dados: D });
+  return Object.freeze({ resumoForca, listaInsiders, etfsDe, iguais, doAtivo, pintarFicha, carregar, montar, janela, TIT, _estado: S, _dados: D });
 });
