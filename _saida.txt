@@ -1,8 +1,12 @@
-PETR4 | 200 | 867ms |  | 266 linhas ["PETRA599_2027","","CALL","E","ITM",3.74,-0.9089,0.8528,35,5,140910,"2026-12-15","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=
-VALE3 | 200 | 199ms |  | 250 linhas ["VALEA302_2027","","CALL","A","ITM",30.2,-0.4519,0.4501,24.8,2,24750,"2026-12-22","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src
-BOVA11 | 200 | 194ms |  | 252 linhas ["BOVAA600_2027","","CALL","A","ITM",60,-0.6357,0.6278,103.4,1,310.2,"2026-12-23","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=
-ITUB4 | 429 | 175ms | 1 | nao json Resource not allowed to your IP address or too many requests. Sorry about that. :/
-BBAS3 | 200 | 545ms |  | 204 linhas ["BBASA520_2027","","CALL","E","ITM",5.2,-0.6399,0.644,9.3,1,7440,"2026-12-23","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=\"/images/volblur.png\">","<img src=\"/
-BBDC4 | 429 | 177ms | 9 | nao json Resource not allowed to your IP address or too many requests. Sorry about that. :/
-PRIO3 | 429 | 175ms | 9 | nao json Resource not allowed to your IP address or too many requests. Sorry about that. :/
-WEGE3 | 429 | 174ms | 8 | nao json Resource not allowed to your IP address or too many requests. Sorry about that. :/
+pm_alex: 68s de audio em 35s, 17.7 letras/s
+pm_santa: 68s de audio em 33s, 17.7 letras/s
+pf_dora: 68s de audio em 33s, 17.7 letras/s
+piper faber em 3s
+piper cadu em 4s
+piper jeff em 3s
+pm_santa.wav 400 KB
+pf_dora.wav 399 KB
+pm_alex.wav 399 KB
+piper_jeff.wav 455 KB
+piper_faber.wav 427 KB
+piper_cadu.wav 462 KB
