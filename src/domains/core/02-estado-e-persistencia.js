@@ -4209,7 +4209,7 @@ function impBuild() {
         "Custos não vêm no relatório.",
     };
     {
-      // v1738: a sequência das ordens de stop do arquivo mostra se o stop foi afastado
+      // v1741: a sequência das ordens de stop do arquivo mostra se o stop foi afastado
       const fim = t.open ? new Date() : t.t1 || t.t0, sv = window.DiarioFiscalStop?.doProfit(o, t.side, (IM.orders || []).filter((x) => x.a === t.a && /^Stop/.test(x.tipo || "") && x.lado === (t.side === "C" ? "V" : "C") && x.stop != null && x.cr && x.cr.getTime() >= t.t0.getTime() - 12e4 && x.cr.getTime() <= fim.getTime() + 5e3).map((x) => ({ em: isoL(x.cr), stop: x.stop })));
       sv && !c && (p.sv = sv);
     }

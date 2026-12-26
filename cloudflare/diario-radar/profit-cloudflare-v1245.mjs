@@ -37,7 +37,7 @@ export async function atenderProfitV1245(input, init, { screeners, sync } = {}) 
     const dia = (/^eq\.(.+)$/.exec(u.searchParams.get('dia') || '') || [])[1] || '';
     return resposta((await sync.fluxoAcoes(f.uids, dia)).map(r => projeta(r, f.campos)));
   }
-  if (tabela === 'conta_mt5') { // v1738: avisos do fiscal do stop; a tabela não existe no Supabase, então sem a ligação responde vazio
+  if (tabela === 'conta_mt5') { // v1741: avisos do fiscal do stop; a tabela não existe no Supabase, então sem a ligação responde vazio
     const desde = f.desde ? new Date(f.desde).toISOString() : '';
     return resposta(sync && typeof sync.alertasStop === 'function' ? await sync.alertasStop(f.uids, desde).catch(() => []) : []);
   }

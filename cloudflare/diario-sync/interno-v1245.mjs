@@ -27,8 +27,8 @@ export async function fluxoAcoesV1728(db,uids,dia){
   out.push({user_id:row.owner,ativo:String(v.ativo),dia,est_compra:n('est_compra'),est_venda:n('est_venda'),ag_compra:n('ag_compra'),ag_venda:n('ag_venda')});}
  return out;
 }
-/** v1738 — Avisos do fiscal do stop que a ponte da Exness gravou na conta (só os recentes; nada de saldo ou posição sai daqui). */
-export async function alertasStopV1738(db,uids,desdeIso){
+/** v1741 — Avisos do fiscal do stop que a ponte da Exness gravou na conta (só os recentes; nada de saldo ou posição sai daqui). */
+export async function alertasStopV1741(db,uids,desdeIso){
  const donos=[...new Set((Array.isArray(uids)?uids:[]).map(String).filter(u=>UUID.test(u)))].slice(0,20);
  const desde=Number.isFinite(Date.parse(desdeIso))?new Date(desdeIso).toISOString():new Date(Date.now()-15*60000).toISOString();
  if(!db||!donos.length)return [];

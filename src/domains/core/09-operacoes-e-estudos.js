@@ -2098,7 +2098,7 @@ function opEntrada(e) {
   }
   return { dte: r, dl: i };
 }
-/* v1738 — Raio-X das opções. Sem o preço do ativo anotado, usa o fechamento do dia (só se a operação passou de um dia para o outro) e avisa. */
+/* v1741 — Raio-X das opções. Sem o preço do ativo anotado, usa o fechamento do dia (só se a operação passou de um dia para o outro) e avisa. */
 const RX38 = {};
 function rx38Fech(sub) {
   const a = op18Ativo(sub);
@@ -2261,7 +2261,7 @@ try {
   const t = MGRP.find((a) => a[0] === "Ações");
   t && !t[1].includes("mercado:opc") && t[1].push("mercado:opc");
 } catch {}
-/** v1738: grade que parou de ser enviada não passa por atual. Vale a do último pregão da B3 em diante; as outras saem
+/** v1741: grade que parou de ser enviada não passa por atual. Vale a do último pregão da B3 em diante; as outras saem
  *  de OPG.rows (telas, Research, histórico de volatilidade) e o app usa o fechamento da B3 no lugar. */
 /** Opção semanal e mensal do mesmo mês não se misturam: cada vencimento é um grupo (antes, a chave era só o mês). */
 function opgPorVenc(r) {
@@ -2403,7 +2403,7 @@ function opgHist() {
   try {
     const e = loc().slice(0, 10);
     let t = 0;
-    // v1738: enquanto a grade ficou parada, a volatilidade do dia foi gravada com preço velho. Esses dias saem.
+    // v1741: enquanto a grade ficou parada, a volatilidade do dia foi gravada com preço velho. Esses dias saem.
     (OPG.brutas || []).forEach((r) => {
       const h = !(OPG.rows || []).some((x) => x.ativo === r.ativo) && S.ivh && S.ivh[r.ativo], u = opgDia(r);
       h && u && Object.keys(h).forEach((d) => { d > u && (delete h[d], (t = 1)); });

@@ -34,7 +34,7 @@ except ImportError:
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
 # v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
-PONTE_VERSAO = 1738
+PONTE_VERSAO = 1741
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -79,8 +79,8 @@ MAX_ATIVOS_OPCOES = 180
 SERIES_POR_ATIVO_BASE = 16
 SERIES_POR_ATIVO_EXT = 4
 INTERVALO_OPCOES_EXT_S = 600.0
-OPCOES_CACHE_VER = 1738
-# v1738: séries negociadas no último pregão, do arquivo oficial da B3 (scripts/atualizar-opcoes-b3.mjs, todo dia útil)
+OPCOES_CACHE_VER = 1741
+# v1741: séries negociadas no último pregão, do arquivo oficial da B3 (scripts/atualizar-opcoes-b3.mjs, todo dia útil)
 OPCOES_B3_URL = "https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/opcoes-b3"
 
 # Mês de vencimento B3 por letra (Call A-L, Put M-X)
@@ -341,7 +341,7 @@ def universo_opcoes_research() -> list[str]:
 
 
 def series_da_b3(ativo: str, linhas: list[Any], hoje_iso: str, limite: int) -> list[dict[str, Any]]:
-    """v1738: séries mais negociadas no último pregão (arquivo oficial COTAHIST), em até 4 vencimentos."""
+    """v1741: séries mais negociadas no último pregão (arquivo oficial COTAHIST), em até 4 vencimentos."""
     ok = [x for x in linhas if isinstance(x, dict) and re.match(r"^[A-Z0-9]{4}[A-X]\d+(W\d)?$", str(x.get("c") or ""))
           and x.get("t") in ("C", "P") and (to_float(x.get("k")) or 0) > 0 and str(x.get("v") or "") >= hoje_iso]
     vencs = set(sorted({x["v"] for x in ok})[:4])
@@ -352,7 +352,7 @@ def series_da_b3(ativo: str, linhas: list[Any], hoje_iso: str, limite: int) -> l
 def descobrir_opcoes_automatico(manuais: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Escolhe as séries mais negociadas de cada ativo + mescla com as manuais.
 
-    v1738: a lista vem do arquivo da B3 que o app publica todo dia. O site usado antes bloqueava a partir do 4º pedido
+    v1741: a lista vem do arquivo da B3 que o app publica todo dia. O site usado antes bloqueava a partir do 4º pedido
     seguido (HTTP 429) e a falha era engolida: só PETR4, VALE3 e BOVA11 atualizavam. Ativo que falhar fica à vista no log.
     """
     auto_list: list[dict[str, Any]] = []
@@ -1339,7 +1339,7 @@ _DIARIO_VISTO: dict[str, Any] = {"rev": None, "pedidos": [], "erro": ""}
 
 
 def pedidos_do_diario(data: Any) -> list[dict[str, Any]]:
-    """Opções que a ponte precisa acompanhar: as pedidas em 'Analisar uma opção' e as que você tem abertas (v1738)."""
+    """Opções que a ponte precisa acompanhar: as pedidas em 'Analisar uma opção' e as que você tem abertas (v1741)."""
     if not isinstance(data, dict):
         return []
     out: list[dict[str, Any]] = []

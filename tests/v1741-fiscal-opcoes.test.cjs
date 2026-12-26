@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), { spawnSync } = require('node:child_process');
-const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), F = require('../src/operations/fiscal-stop-v1738.js'), X = require('../src/operations/raio-x-opcoes-v1738.js'), M = require('../src/operations/opcoes-mesa-v1518.js');
+const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), F = require('../src/operations/fiscal-stop-v1741.js'), X = require('../src/operations/raio-x-opcoes-v1741.js'), M = require('../src/operations/opcoes-mesa-v1518.js');
 const perto = (a, b, f = 0.01) => assert.ok(Math.abs(a - b) <= f, `${a} ≠ ${b}`);
-test('pontes: fiscal do stop e lista de opções (Python)', () => { const r = spawnSync('python3', [path.join(__dirname, 'v1738_pontes.py')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); });
+test('pontes: fiscal do stop e lista de opções (Python)', () => { const r = spawnSync('python3', [path.join(__dirname, 'v1741_pontes.py')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); });
 test('fiscal: quanto custou, quando a sorte ajudou e quando não dá para saber', () => {
   const b = { d: '2026-12-01', at: 'OURO', risco: 100, custos: 2, temStop: true }, mov = [['2026-12-01T10:00:00Z', 0]];
   let x = F.ler({ ...b, pl: -300, sv: { mov, tocou: true } }); assert.deepEqual([x.tipo, x.se, x.dif], ['retirou', -102, -198]);
@@ -35,14 +35,14 @@ test('grade parada não passa por atual e vencimentos não se misturam', () => {
   assert.deepEqual([...c.f([g('PETR4', '2026-12-26T17:14:22Z', [{ m: '2027-01', v: '2027-01-08' }, { m: '2027-01', v: '2027-01-15' }])], '')[0].series].map((x) => x.m), ['2027-01-08', '2027-01-15']);
 });
 test('aviso do stop: servidor entrega só alerta recente e só ao dono', async () => {
-  const { alertasStopV1738: f } = await import('../cloudflare/diario-sync/interno-v1245.mjs'), u = '11111111-1111-4111-8111-111111111111', em = new Date().toISOString();
+  const { alertasStopV1741: f } = await import('../cloudflare/diario-sync/interno-v1245.mjs'), u = '11111111-1111-4111-8111-111111111111', em = new Date().toISOString();
   const db = { prepare: (q) => ({ bind: (...a) => ({ all: async () => { assert.match(q, /owner IN \(\?\)/); assert.deepEqual(a.slice(0, 2), ['conta_mt5', u]); return { results: [{ owner: u, payload: JSON.stringify({ saldo: 999, alertas: [{ id: 'a'.repeat(14), em, titulo: 'T', corpo: 'C' }, { id: 'b'.repeat(14), em: '2026-01-01T00:00:00Z', titulo: 'velho' }] }) }] }; } }) }) };
   assert.deepEqual(await f(db, [u, 'x'], ''), [{ user_id: u, id: 'a'.repeat(14), em, titulo: 'T', corpo: 'C' }]); assert.deepEqual(await f(db, [], ''), []);
   assert.match(ler('cloudflare/diario-sync/worker-v1245.mjs'), /async alertasStop/); assert.match(ler('supabase/functions/notificar/index.ts'), /stops: async/); assert.match(ler('src/domains/core/07-conta-e-integracoes.js'), /e\("stp"/);
   const { atenderProfitV1245: at } = await import('../cloudflare/diario-radar/profit-cloudflare-v1245.mjs'), url = `https://vdzwydizostutukppcsj.supabase.co/rest/v1/conta_mt5?select=*&user_id=in.(${u})&updated_at=gte.${em}`;
   assert.deepEqual(await (await at(url, {}, { sync: { alertasStop: async (l) => [{ user_id: l[0] }] } })).json(), [{ user_id: u }]); assert.deepEqual(await (await at(url, {}, {})).json(), []);
 });
-test('scripts novos na página e no offline', () => { for (const f of ['fiscal-stop-v1738', 'raio-x-opcoes-v1738']) for (const p of ['src/index.html', 'src/service-worker.js']) assert.ok(ler(p).includes(`src/operations/${f}.js`), p); });
+test('scripts novos na página e no offline', () => { for (const f of ['fiscal-stop-v1741', 'raio-x-opcoes-v1741']) for (const p of ['src/index.html', 'src/service-worker.js']) assert.ok(ler(p).includes(`src/operations/${f}.js`), p); });
 test('celular: aviso do stop sai só para o dono, uma vez, em qualquer dia, e respeita o botão', async () => {
   const { stripTypeScriptTypes } = require('node:module'), url = (js) => 'data:text/javascript;base64,' + Buffer.from(js).toString('base64'), N = 'supabase/functions/notificar/', v = await import(url(stripTypeScriptTypes(ler(N + 'avisos-vivos.ts')).replace("'./alertas-preco.ts'", JSON.stringify(url(stripTypeScriptTypes(ler(N + 'alertas-preco.ts')))))));
   const agoraMs = Date.parse('2026-12-27T03:10:00Z'), al = (id, user_id, ha) => ({ id, user_id, em: new Date(agoraMs - ha * 6e4).toISOString(), titulo: 'T', corpo: 'c' });

@@ -1,4 +1,4 @@
-/* v1738 — Fiscal do stop: o que aconteceu com o primeiro stop de cada operação e quanto custou não respeitar.
+/* v1741 — Fiscal do stop: o que aconteceu com o primeiro stop de cada operação e quanto custou não respeitar.
  * Só lê os trades já gravados. Exness: a ponte acompanha o stop enquanto a posição está aberta (campo fiscal → sv).
  * Profit: as ordens de stop do arquivo importado. Sem um dos dois, só dá para dizer se a perda passou do stop anotado.
  * Quando não se sabe se o preço passou pelo stop original, a conta fica em aberto: nada é estimado. */

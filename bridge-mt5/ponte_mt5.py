@@ -4,7 +4,7 @@
 Lê do MetaTrader 5 aberto neste PC e manda para a sua conta do Diário, na Cloudflare:
   1) Conta e posições abertas -> /v1/records/conta_mt5
   2) Operações encerradas     -> /v1/records/operacoes_mt5
-  3) Fiscal do stop: guarda o primeiro stop e avisa se ele for afastado ou retirado (v1738)
+  3) Fiscal do stop: guarda o primeiro stop e avisa se ele for afastado ou retirado (v1741)
 
 Este programa não tem nenhuma função de enviar, alterar ou fechar ordem (tests/v1721-ponte-exness.test.cjs trava isso).
 A senha do MetaTrader nunca é pedida nem lida: a ponte usa a conta que já estiver aberta no terminal.
@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-PONTE_VERSAO = 1738
+PONTE_VERSAO = 1741
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte_mt5.json"
 ESTADO_FILE = BASE_DIR / "estado_ponte_mt5.json"

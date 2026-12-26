@@ -2607,7 +2607,7 @@ function regrasPct(e) {
   const t = e.filter((a) => a.rules === "s" || a.rules === "n");
   return t.length ? t.filter((a) => a.rules === "s").length / t.length : null;
 }
-/** v1738: o que o fiscal do stop precisa de um trade encerrado. Stop estimado na importação não é stop seu. */
+/** v1741: o que o fiscal do stop precisa de um trade encerrado. Stop estimado na importação não é stop seu. */
 function fiscalRegistro(t, emReais = 1) {
   const c = calc(t);
   if (c.pl == null) return null;

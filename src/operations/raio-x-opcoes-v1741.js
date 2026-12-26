@@ -1,4 +1,4 @@
-/* v1738 — Raio-X das opções: quanto do resultado veio da direção do ativo, da passagem do tempo e da volatilidade.
+/* v1741 — Raio-X das opções: quanto do resultado veio da direção do ativo, da passagem do tempo e da volatilidade.
  * Conta: preço pelo modelo Black-Scholes (o mesmo da Mesa de opções) na entrada e na saída. Os três efeitos agem juntos, então cada um
  * recebe a média do que muda em todas as ordens possíveis (valor de Shapley): a soma fecha exata com o resultado, sem sobra escondida.
  * Estrutura com mais de uma perna: a volatilidade das pernas muda na mesma proporção, que é o que o prêmio líquido permite medir. */
