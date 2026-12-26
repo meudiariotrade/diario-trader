@@ -35,7 +35,8 @@
     ['Juros e economia', '4', [P('fn=GC'), P('fn=WIRP'), P('fn=ECO'), P('fn=BTMM')]],
     ['Forex', '4', [P('fn=GIP&tk=EURUSD', 1), P('fn=FXC'), P('fn=COT'), P('fn=ECO')]],
     ['Tensão no mundo', '4', [P('fn=TENSAO'), P('fn=AVIOES'), P('fn=GIP&tk=BRENT', 1), P('fn=GIP&tk=OURO')]],
-    ['Estados Unidos', '4', [P('fn=HOJE', 1), P('fn=GIP&tk=SPX', 1), P('fn=FORCA', 1), P('fn=NEWS')]]
+    ['Estados Unidos', '4', [P('fn=HOJE', 1), P('fn=GIP&tk=SPX', 1), P('fn=FORCA', 1), P('fn=NEWS')]],
+    ['TV e mercado', '4', [P('fn=TV'), P('fn=GIP&tk=WIN', 1), P('fn=NEWS'), P('fn=MOST', 1)]]
   ];
   const nova = (nome, m, p) => ({ id: id(), nome, m, p: p.map((x) => ({ ...x })), ...iguais(m) });
   function iguais(m) { const c = MODELOS[m]; return { c: c.map(() => 1 / c.length), r: c.map((n) => Array(n).fill(1 / n)) }; }
@@ -53,7 +54,7 @@
   function painel(l) {
     const p = at().p[l.k], s = d.createElement('section'); s.className = 'mt-p'; s.dataset.mtP = l.k; s.setAttribute('aria-label', 'Painel ' + (l.k + 1));
     s.innerHTML = `<div class="mt-h">${corBt(p.g, l.k)}<input data-mt-cmd="${l.k}" aria-label="Comando do painel ${l.k + 1}" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${E(rotulo(p.q))}"><button type="button" data-mt-abre="${l.k}" aria-label="Abrir em tela cheia" title="Tela cheia">⤢</button><button type="button" data-mt-solta="${l.k}" aria-label="Abrir em outra janela" title="Outra janela">⧉</button></div>`;
-    const f = d.createElement('iframe'); f.title = 'Painel ' + (l.k + 1); f.loading = estreita() ? 'lazy' : 'eager'; f.src = 'terminal.html?pane=1&embed=1&' + p.q;
+    const f = d.createElement('iframe'); f.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media'; f.title = 'Painel ' + (l.k + 1); f.loading = estreita() ? 'lazy' : 'eager'; f.src = 'terminal.html?pane=1&embed=1&' + p.q;
     f.__mudou = (q, fn, tk) => { if (!s.isConnected) return; const a = at().p[l.k]; if (!a) return; a.q = q; salva(); const i = s.querySelector('input'); if (d.activeElement !== i) i.value = rotulo(q); if (app(s)?.usaTk(fn)) espalha(l.k, tk); };
     f.__envia = (tk) => a1(l.k, tk); s.appendChild(f); return s;
   }
@@ -148,7 +149,7 @@
   };
 
   /* ---------- MENU ---------- */
-  const GRUPOS = [['Mercado agora', 'GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO AVIOES ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
+  const GRUPOS = [['Mercado agora', 'GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO AVIOES TV ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
   const CF = 'dt-favoritas-v1730'; let fav = le(CF, []); if (!Array.isArray(fav)) fav = []; let filtro = '';
   function comandos(api) { const m = new Map(); d.querySelectorAll('#bbg-fn-bar [data-fn]').forEach((b) => m.set(b.dataset.fn, b.title)); for (const [k, t] of api.comandos()) if (k !== 'TOP') m.set(k, t); return m; }
   function corpoMenu(api) {

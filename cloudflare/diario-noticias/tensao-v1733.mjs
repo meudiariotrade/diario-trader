@@ -5,8 +5,9 @@
 import { prepara, noTg } from './avioes-v1732.mjs';
 
 const H = 36e5, UA = { 'User-Agent': 'DiarioTrader/1.0 (uso pessoal)', Accept: 'application/json, text/html' }, BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/tensao-servidor.json';
-/** [chave, nome, regiões dos aviões (v1732)] */
-export const REGIOES = [['cuba', 'Cuba e Flórida', ['cuba', 'florida']], ['caribe', 'Caribe e Venezuela', ['caribe']], ['ormuz', 'Golfo, Irã e Israel', ['ormuz', 'levante']], ['marverm', 'Mar Vermelho', ['marverm']], ['negro', 'Rússia e Ucrânia', ['negro', 'baltico']], ['taiwan', 'Taiwan e China', ['taiwan', 'coreia']]];
+/** [chave, nome, regiões dos aviões (v1732)]. 'russia' junta as apostas que não apontam um país só; ela olha as cinco vizinhas. */
+export const VIZINHOS = ['negro', 'moldavia', 'baltico', 'norte', 'caucaso'];
+export const REGIOES = [['cuba', 'Cuba e Flórida', ['cuba', 'florida']], ['caribe', 'Caribe e Venezuela', ['caribe']], ['ormuz', 'Golfo, Irã e Israel', ['ormuz', 'levante']], ['marverm', 'Mar Vermelho', ['marverm']], ['negro', 'Ucrânia e Mar Negro', ['negro']], ['moldavia', 'Moldávia e Romênia', ['moldavia']], ['baltico', 'Bálticos e Polônia', ['baltico']], ['norte', 'Finlândia e Ártico', ['norte']], ['caucaso', 'Geórgia e Cáucaso', ['caucaso']], ['russia', 'Rússia contra os vizinhos', []], ['taiwan', 'Taiwan e China', ['taiwan', 'coreia']]];
 const nomeReg = (k) => REGIOES.find((r) => r[0] === k)?.[1] || '';
 /** Salto: 8 pontos ou mais em 24 h para o lado da tensão, com pelo menos US$ 20 mil negociados no dia. */
 export const SALTO = 8, VOL_MIN = 2e4;
@@ -23,8 +24,8 @@ export function lerApostas(cat, mercados, hist, ms) {
 }
 
 /* ---------- espaço aéreo ---------- */
-const LUGAR = [['cuba', /havana|habana|\bcuba\b|MUFH/i], ['caribe', /san juan|curacao|curaçao|maiquetia|piarco|venezuela|haiti|santo domingo|kingston|caribbean|TJZS|TNCF|SVZM|TTZP|MDCS|MKJK/i], ['marverm', /jeddah|sana'?a|yemen|red sea|OEJD|OYSC|asmara|khartoum/i], ['ormuz', /tehran|baghdad|persian gulf|gulf of oman|kuwait|doha|bahrain|emirates|muscat|tel aviv|beirut|damascus|amman|israel|\biran\b|\biraq\b|OIIX|ORBB|OKAC|OTDF|OBBB|OMAE|OOMM|LLLL/i], ['negro', /ukraine|moscow|rostov|kyiv|minsk|belarus|russia|UKBV|UUWV|UMMV/i], ['taiwan', /taipei|taiwan|RCAA|shanghai|ZSHA|incheon|pyongyang/i]];
-const onde = (t) => LUGAR.find((x) => x[1].test(t))?.[0] || '', ONDE = { cuba: 'Cuba', caribe: 'Caribe', marverm: 'Mar Vermelho', ormuz: 'Golfo e Oriente Médio', negro: 'Rússia e Ucrânia', taiwan: 'Taiwan e Coreias' };
+const LUGAR = [['cuba', /havana|habana|\bcuba\b|MUFH/i], ['caribe', /san juan|curacao|curaçao|maiquetia|piarco|venezuela|haiti|santo domingo|kingston|caribbean|TJZS|TNCF|SVZM|TTZP|MDCS|MKJK/i], ['marverm', /jeddah|sana'?a|yemen|red sea|OEJD|OYSC|asmara|khartoum/i], ['ormuz', /tehran|baghdad|persian gulf|gulf of oman|kuwait|doha|bahrain|emirates|muscat|tel aviv|beirut|damascus|amman|israel|\biran\b|\biraq\b|OIIX|ORBB|OKAC|OTDF|OBBB|OMAE|OOMM|LLLL/i], ['moldavia', /chisinau|moldova|bucharest|romania|LUUU|LRBB/i], ['baltico', /minsk|belarus|kaliningrad|vilnius|riga|tallinn|warsaw|poland|UMMV|UMKK|EYVL|EVRR|EETT|EPWW/i], ['norte', /helsinki|finland|murmansk|norway|EFIN|ULMM|ENOR/i], ['caucaso', /tbilisi|georgia|yerevan|baku|azerbaijan|UGGG|UDDD|UBBA/i], ['negro', /ukraine|moscow|rostov|kyiv|simferopol|russia|UKBV|UUWV/i], ['taiwan', /taipei|taiwan|RCAA|shanghai|ZSHA|incheon|pyongyang/i]];
+const onde = (t) => LUGAR.find((x) => x[1].test(t))?.[0] || '', ONDE = { cuba: 'Cuba', caribe: 'Caribe', marverm: 'Mar Vermelho', ormuz: 'Golfo e Oriente Médio', negro: 'Rússia e Ucrânia', moldavia: 'Moldávia e Romênia', baltico: 'Belarus, Bálticos e Polônia', norte: 'Finlândia e Ártico', caucaso: 'Geórgia e Cáucaso', taiwan: 'Taiwan e Coreias' };
 /** Página da FAA → avisos por número. Proibição é mais grave que alerta. */
 export function lerFaa(html) {
   const o = new Map(); for (const m of String(html).matchAll(/href="([^"]*KICZ[^"]*\.pdf)"[^>]*>([\s\S]{0,900}?)<\/a>/gi)) { const t = (m[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ') + ' ' + decodeURIComponent(m[1].replace(/%(?![0-9a-f]{2})/gi, '')).split('/').pop()).replace(/_/g, ' '), n = /\bA(\d{4})[/ -](\d{2})\b/.exec(t); if (!n) continue; const reg = onde(t), k = `A${n[1]}/${n[2]}`; if (reg && !o.has(k)) o.set(k, { k, reg, forte: /prohibit/i.test(t), nome: (/prohibit/i.test(t) ? 'EUA proíbem voos: ' : 'EUA pedem cautela aos voos: ') + ONDE[reg], ano: 2000 + +n[2], url: new URL(m[1], 'https://www.faa.gov/air_traffic/publications/us_restrictions/').href }); } return [...o.values()];
@@ -38,7 +39,7 @@ export const marcaCeu = (l, visto, primeira, ms) => l.map((x) => ({ ...x, em: vi
 const TIPO = { avioes: 'aviões', aposta: 'apostas', ceu: 'espaço aéreo', navios: 'navios' };
 /** al: alarmes fortes de avião das últimas 24 h [{zona, titulo}]. */
 export function sinais({ apostas = [], ceu = [], navios = [], al = [] }, ms) {
-  return REGIOES.map(([k, nome, zs]) => { const o = {}, a = al.find((x) => zs.includes(x.zona)), b = apostas.filter((x) => x.reg === k && x.liga).sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0], c = ceu.find((x) => x.reg === k && x.em > ms - 24 * H), n = navios.find((x) => x.reg === k && x.liga);
+  return REGIOES.map(([k, nome, z0]) => { const o = {}, b = apostas.filter((x) => x.reg === k && x.liga).sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0], geral = k === 'russia' && b, zs = geral ? VIZINHOS : z0, a = al.find((x) => zs.includes(x.zona)), c = ceu.find((x) => (x.reg === k || (geral && VIZINHOS.includes(x.reg))) && x.em > ms - 24 * H), n = navios.find((x) => x.reg === k && x.liga);
     if (a) o.avioes = a.titulo.replace(/^[^\p{L}\d]+/u, ''); if (b) o.aposta = `${b.nome}: ${pct(b.p)} nas apostas, ${b.d > 0 ? '+' : '−'}${Math.round(Math.abs(b.d))} pontos em 24 h`; if (c) o.ceu = c.nome + ' (' + c.k + ')'; if (n) o.navios = `${n.nome}: ${Math.round(n.m7)} navios por dia, contra ${Math.round(n.m28)} nas 4 semanas antes`; return { k, nome, sinais: o, n: Object.keys(o).length }; });
 }
 /** ids: {prefixo do alarme: último envio em ms}. Dois ou mais sinais viram um aviso só, e os avulsos da mesma região não saem junto. */
