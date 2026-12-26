@@ -8,4 +8,4 @@ async function main(saida) {
   } catch (e) { erro += ` ${fonte} ${e.message}`; }
   throw new Error('sem fonte:' + erro);
 }
-main(process.argv[2] || 'avioes-mil.json').catch((e) => { console.error(e.message); process.exit(1); });
+if (require.main === module) main(process.argv[2] || 'avioes-mil.json').catch((e) => { console.error(e.message); process.exit(1); });

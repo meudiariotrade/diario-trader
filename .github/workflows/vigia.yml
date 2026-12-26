@@ -1,0 +1,81 @@
+name: Vigia dos aviões e da TV (v1736)
+# O horário marcado do GitHub falha por horas. Por isso o vigia também começa quando qualquer outra rotina do dia termina,
+# e cada começo fica lendo por quase 2 horas. Só um por vez; o próximo espera na fila.
+on:
+  push:
+    paths:
+      - scripts/vigia.cjs
+      - scripts/avioes-reserva.cjs
+      - scripts/tv-canais.cjs
+      - .github/workflows/vigia.yml
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_run:
+    types: [completed]
+    branches: [main]
+    workflows:
+      - 'Atualizar aluguel de ações da B3'
+      - 'Análises+ dados (lucro CVM e retornos setoriais)'
+      - 'Placar dos Bancos Centrais (v1693)'
+      - 'Backtest anual do preço justo (Bazin, Graham, novo Bazin)'
+      - 'Rankings BDR e REIT'
+      - 'Boletim Automático (Bom Dia e Semanal)'
+      - 'Escolhas do app (carteiras-modelo v1703)'
+      - 'Commodities do Terminal (técnico, curva, EIA, sazonalidade)'
+      - 'Consenso Forward & Aluguel BTC B3'
+      - 'CVM Fatos Relevantes e Comunicados (v1308)'
+      - 'Histórico CVM 10 anos'
+      - 'Preparar DRE CVM oficial'
+      - 'CVM Releases & Tom da Gestão (IPE)'
+      - 'ETFs dos EUA por dentro (v1724)'
+      - 'EUA hoje (v1727)'
+      - 'Fichas completas (CVM, B3, SEC e FINRA)'
+      - 'Fichas extras B3 (CVM ITR/FRE/IPE e Bacen IF.data)'
+      - 'Atualizar FIIs públicos (B3)'
+      - 'Fiscal dos Dados (12 meses da CVM e da SEC, taxas e provas)'
+      - 'Complemento de fundamentos BR (Research v1423)'
+      - 'Carteira dos grandes fundos dos EUA (v1725)'
+      - 'Atualizar Fundos CVM (CDA)'
+      - 'Guia por setor (CVM, Bacen, SUSEP e SEC)'
+      - 'Históricos Evolutivos e Marcos B3'
+      - 'Compras e vendas de diretores nos EUA (v1724)'
+      - 'IPOs, desdobramentos e bonificações (v1697)'
+      - 'Painel dos EUA e relógio do ciclo (FRED, BEA, Fed, CVM · v1707)'
+      - 'Atualizar Termômetro Fiscal e Dívida Pública (BCB / Global)'
+      - 'Trend Template no S&P 500'
+      - 'Monitor de escritas do KV (v1489)'
+      - 'Atualizar grade de opções da B3 (COTAHIST)'
+      - 'Proventos da B3 e teste da carteira (v1695)'
+      - 'Cards Editoriais no Telegram (Pulso, Calendário Jornal, EUA×BR e Focus)'
+      - 'Track Record Diário — Carteira Mensal Quant'
+      - 'Radar dos EUA (v1725)'
+      - 'Screeners públicos sem Supabase (v897)'
+      - 'Fundamentos SEC (EUA)'
+      - 'Teste dos sinais dos EUA (v1727)'
+      - 'Teia dos ativos (v1735)'
+      - 'Dados da Tensão (v1733)'
+      - 'Dados do Terminal (v1730)'
+      - 'Atualizar taxas da NTN-B (Tesouro Transparente / Tesouro Direto)'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: vigia-${{ github.ref == 'refs/heads/main' && 'main' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  vigiar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 125
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ler os aviões a cada 8 minutos e a TV a cada 40
+        env:
+          TOKEN: ${{ github.token }}
+          MINUTOS: ${{ github.ref == 'refs/heads/main' && '110' || '9' }}
+          RAMO: ${{ github.event_name == 'workflow_run' && 'main' || github.ref_name }}
+        run: node scripts/vigia.cjs
