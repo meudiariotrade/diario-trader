@@ -68,8 +68,8 @@ export function foraDoNormal(agora, b) { return !!b && b.n >= MIN_HORAS && agora
 const conta = (l) => { const o = {}; for (const x of l) o[x.p] = (o[x.p] || 0) + 1; return Object.entries(o).sort((a, b) => FORTES.includes(b[0]) - FORTES.includes(a[0]) || b[1] - a[1]); };
 export const resumo = (l) => conta(l).map(([k, v]) => (v === 1 ? '1 ' + NOME_PAPEL[k] : v + ' ' + PLURAL[k])).join(', ');
 const quem = (x) => [x.f || x.r || x.h.toUpperCase(), x.d || x.t].filter(Boolean).join(', ') + (x.a > 0 ? ` a ${Math.round((x.a * 0.3048) / 100) / 10} km de altura`.replace('.', ',') : '') + (x.c && x.c !== 'EUA' ? ` (${x.c})` : '');
-/** Da Flórida para o sul, no ar, na direção de Cuba. */
-export const rumoCuba = (x) => x.z === 'florida' && !x.g && x.la < 26.8 && x.k >= 135 && x.k <= 225 && x.v >= 120 && FORTES.includes(x.p);
+/** Da Flórida para o sul, na direção de Cuba. Abaixo de 5 mil pés é pouso ou decolagem nas bases de lá. */
+export const rumoCuba = (x) => x.z === 'florida' && !x.g && x.la < 26.8 && x.a >= 5000 && x.k >= 135 && x.k <= 225 && x.v >= 120 && FORTES.includes(x.p);
 /** l: lista de agora; vistos: Set("hex|zona") das últimas 6 h; bases: {zona: {m, dp, n}}; zonasAvisadas: Set de regiões com pico avisado nas últimas 6 h. */
 export function alarmes(l, vistos, bases, zonasAvisadas, ms) {
   const ar = l.filter((x) => x.z && !x.g), o = [], novo = (x, z) => !vistos.has(x.h + '|' + z);
