@@ -9,7 +9,7 @@ test('limpeza, papel, país, região e rumo', async () => {
   const m = await M(), L = (x) => m.limpa(x, true); assert.equal(L(av('ae1234', 'TWR', 1, 1)), null); assert.equal(L(av('ae1234', 'C17', 1, 1, { c: 'C2' })), null); assert.equal(L({ hex: 'xx' }), null);
   for (const [t, p] of [['K35R', 'reab'], ['B762', 'reab'], ['R135', 'espia'], ['P8', 'espia'], ['Q4', 'espia'], ['Q9', 'drone'], ['E3TF', 'radar'], ['B52', 'bomb'], ['F35', 'caca'], ['C17', 'carga'], ['H60', 'heli'], ['BE20', 'outro']]) assert.equal(m.papel(t, 'ae0001'), p, t); assert.equal(m.papel('B762', '400001'), 'outro', '767 comum não é reabastecedor');
   assert.equal(m.pais('ae0001'), 'EUA'); assert.equal(m.pais('0b0001'), 'Cuba'); assert.equal(m.pais('e49123'), 'Brasil'); assert.equal(m.zona(23.1, -82.4), 'cuba'); assert.equal(m.zona(27.8, -82.5), 'florida'); assert.equal(m.zona(26.5, 56.2), 'ormuz'); assert.equal(m.zona(-23, -46), '');
-  const x = L(av('ae0001', 'K35R', 25.5, -81, { k: 180 })); assert.equal(m.rumoCuba(x), true); assert.equal(m.rumoCuba({ ...x, k: 20 }), false); assert.equal(m.rumoCuba({ ...x, p: 'carga' }), false); assert.equal(L(av('ae0002', 'C17', 23, -80, { a: 'ground' })).g, 1);
+  const x = L(av('ae0001', 'K35R', 25.5, -81, { k: 180 })); assert.equal(m.rumoCuba(x), true); assert.equal(m.rumoCuba({ ...x, k: 20 }), false); assert.equal(m.rumoCuba({ ...x, a: 1700 }), false, 'pousando não é alarme'); assert.equal(m.rumoCuba({ ...x, p: 'carga' }), false); assert.equal(L(av('ae0002', 'C17', 23, -80, { a: 'ground' })).g, 1);
   assert.equal(m.limpa({ hex: 'ae00aa', t: 'C17' }, true).la, null, 'sem posição continua na lista'); assert.equal(m.limpa(av('e49123', 'A320', 1, 1, { m: 0 })).p, 'civil');
 });
 test('busca: voo, prefixo, código e modelo', async () => {
