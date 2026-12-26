@@ -1,8 +1,18 @@
-window.DIARIO_RELEASE=Object.freeze({"version":1735,"label":"v1735","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});
-
-identidade true
-terminal-vivo-v1735.js 200
-terminal-teia-v1735.js 200
-2026-12-26T13:11:36.868Z 2026-12-26T12:59:38.527Z adsb.fi copia true parcial undefined n 33 {"lido":1798290296000,"falhou":1798290536000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} antigo true
-2026-12-26T13:13:37.814Z 2026-12-26T12:59:38.527Z adsb.fi copia true parcial undefined n 33 {"lido":1798290296000,"falhou":1798290776000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} antigo true
-2026-12-26T13:15:38.897Z 2026-12-26T12:59:38.527Z adsb.fi copia true parcial undefined n 33 {"lido":1798290296000,"falhou":1798290776000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} antigo true
+502 fontes_fora 881 {"erro":"fontes_fora","detalhe":"adsb.lol 429"}
+502 fontes_fora 790 {"erro":"fontes_fora","detalhe":"adsb.lol 429"}
+502 fontes_fora 708 {"erro":"fontes_fora","detalhe":"adsb.lol 429"}
+200 adsb.lol 812 {"em":"2026-12-26T13:44:08.306Z","fonte":"adsb.lol","total":60,"lista":[{"h":"3c7425","f":"TUI4D","r":"D-AMAE","t":"B38M","d":"","p":"civil","c":"Alemanha","la":40.943,"lo":-1.884,"a":37000,"v":437,"k
+{ '502 fontes_fora': 22, '200 adsb.lol': 2 }
+2026-12-26T13:45:39.972Z 2026-12-26T13:28:56.000Z adsb.lol undefined [ 'cuba', 'florida' ] 1 {"lido":1798291736000,"falhou":1798292696000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"}
+https://opendata.adsb.fi/api/v2/mil 200 null
+https://api.adsb.lol/v2/mil 200 480
+https://opendata.adsb.fi/api/v2/mil 200 null
+https://api.adsb.lol/v2/mil 200 479
+https://opendata.adsb.fi/api/v2/mil 200 null
+https://api.adsb.lol/v2/mil 200 478
+https://opendata.adsb.fi/api/v2/mil 200 null
+https://api.adsb.lol/v2/mil 200 477
+https://opendata.adsb.fi/api/v2/mil 200 null
+https://api.adsb.lol/v2/mil 200 476
+https://opendata.adsb.fi/api/v2/mil 200 null
+https://api.adsb.lol/v2/mil 200 475
