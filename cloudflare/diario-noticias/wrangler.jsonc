@@ -12,7 +12,8 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://meudiariotrade.github.io",
     "PULSO_TELEGRAM": "1",
-    "EUA_TELEGRAM": "1"
+    "EUA_TELEGRAM": "1",
+    "AVIOES_TELEGRAM": "1"
   },
   "kv_namespaces": [
     {

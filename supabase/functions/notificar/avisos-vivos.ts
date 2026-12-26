@@ -31,6 +31,7 @@ type Deps = {
   grade: (uids: string[]) => Promise<any[]>;
   balancos: () => Promise<any>;
   agenda: () => Promise<any>;
+  avioes?: () => Promise<any>;
   f: Record<string, any>; // funções puras do index.ts
 };
 
@@ -66,6 +67,12 @@ export async function avisosVivos(d: Deps) {
     if (!velas.has(k)) { if (velas.size >= teto) return Promise.resolve([] as number[][]); velas.set(k, d.diario(s, range).then(velasDiarias).catch(() => [])); }
     return velas.get(k)!;
   };
+
+  // ---------- aviões militares: alarme novo (até 15 min). De madrugada, só o forte. ----------
+  if (d.avioes && L.some((x) => x.p.on.avi)) {
+    const v = await d.avioes().catch(() => null), noite = agora >= 1380 || agora < 420, novos = (v?.alarmes || []).filter((a: any) => a?.id && agoraMs - +a.em >= 0 && agoraMs - +a.em < 15 * 6e4 && (!noite || a.nivel === 'forte')).slice(0, 4);
+    for (const a of novos) for (const { s, p } of L) if (p.on.avi) await manda(s, `avi|${a.id}`, String(a.titulo), String(a.corpo).slice(0, 220), 'term', 'avioes');
+  }
 
   for (const { s, p } of L) {
     const uid = String(s.user_id), cod = p.turno?.on ? p.turno.dias[dia] : undefined, trabalho = !!cod && (p.turno.niv[cod] || 'g') === 'r';

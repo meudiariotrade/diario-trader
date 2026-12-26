@@ -1089,7 +1089,7 @@ const MOEDAS: Record<string, string> = {
 
 type Turno = { on: boolean; dias: Record<string, string>; niv: Record<string, string> };
 type Semana = { id: string; titulo: string; corpo: string };
-type Prefs = { m: string; n: string; sem: string; lead: number; cur: string[]; imp: 'high' | 'med'; on: { m: boolean; n: boolean; ev: boolean; sem: boolean; ab: boolean; tr: boolean; trv: boolean; ol: boolean; br: boolean; bal: boolean; giro: boolean; coach: boolean; rel: boolean; opc: boolean; opciv: boolean; ir: boolean; ewz: boolean; pt: boolean; lemb: boolean; jr: boolean; pl: boolean; kw: boolean; urg: boolean; res: boolean; intel: boolean }; kw: string[]; br: string; bal: string; turno: Turno | null; copom: boolean; semana: Semana | null; semres: Semana | null; alpx: Alpx[]; en: EnLemb | null; mk: Mk[]; abertos: Aberto[]; trava: Trava | null; olho: Olho[]; opc: Opc[]; opa: OpAlvo[]; ivh: IvResumo; darf: Darf[]; scan: Scan | null; estudo: Estudo | null; lemb: Lemb | null; alc: Alc[]; dqp: boolean; ats: string[]; pano: Pano; intelAtivos: string[] };
+type Prefs = { m: string; n: string; sem: string; lead: number; cur: string[]; imp: 'high' | 'med'; on: { m: boolean; n: boolean; ev: boolean; sem: boolean; ab: boolean; tr: boolean; trv: boolean; ol: boolean; br: boolean; bal: boolean; giro: boolean; coach: boolean; rel: boolean; opc: boolean; opciv: boolean; ir: boolean; ewz: boolean; pt: boolean; lemb: boolean; jr: boolean; pl: boolean; kw: boolean; urg: boolean; res: boolean; intel: boolean; avi: boolean }; kw: string[]; br: string; bal: string; turno: Turno | null; copom: boolean; semana: Semana | null; semres: Semana | null; alpx: Alpx[]; en: EnLemb | null; mk: Mk[]; abertos: Aberto[]; trava: Trava | null; olho: Olho[]; opc: Opc[]; opa: OpAlvo[]; ivh: IvResumo; darf: Darf[]; scan: Scan | null; estudo: Estudo | null; lemb: Lemb | null; alc: Alc[]; dqp: boolean; ats: string[]; pano: Pano; intelAtivos: string[] };
 /** Resumo da semana calculado pelo app (o servidor não lê os trades): id = segunda-feira da semana. */
 export function limpaSemana(x: any): Semana | null {
   if (!x || typeof x !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.id))) return null;
@@ -1146,7 +1146,7 @@ function limpaPrefs(p: any): Prefs {
     lead: Number.isInteger(+p.lead) && +p.lead >= 1 && +p.lead <= 60 ? +p.lead : 5,
     cur: cur.length ? cur : ['USD'],
     imp: p.imp === 'med' ? 'med' : 'high',
-    on: { m: p.on?.m !== false, n: p.on?.n !== false, ev: p.on?.ev !== false, sem: p.on?.sem !== false, ab: p.on?.ab !== false, tr: p.on?.tr !== false, trv: p.on?.trv !== false, ol: p.on?.ol !== false, br: p.on?.br !== false, bal: p.on?.bal !== false, giro: p.on?.giro !== false, coach: p.on?.coach !== false, rel: p.on?.rel !== false, opc: p.on?.opc !== false, opciv: p.on?.opciv !== false, ir: p.on?.ir !== false, ewz: p.on?.ewz === true, pt: p.on?.pt !== false, lemb: p.on?.lemb !== false, jr: p.on?.jr !== false, pl: p.on?.pl !== false, kw: p.on?.kw !== false, urg: p.on?.urg !== false, res: p.on?.res !== false, intel: p.on?.intel === true },
+    on: { m: p.on?.m !== false, n: p.on?.n !== false, ev: p.on?.ev !== false, sem: p.on?.sem !== false, ab: p.on?.ab !== false, tr: p.on?.tr !== false, trv: p.on?.trv !== false, ol: p.on?.ol !== false, br: p.on?.br !== false, bal: p.on?.bal !== false, giro: p.on?.giro !== false, coach: p.on?.coach !== false, rel: p.on?.rel !== false, opc: p.on?.opc !== false, opciv: p.on?.opciv !== false, ir: p.on?.ir !== false, ewz: p.on?.ewz === true, pt: p.on?.pt !== false, lemb: p.on?.lemb !== false, jr: p.on?.jr !== false, pl: p.on?.pl !== false, kw: p.on?.kw !== false, urg: p.on?.urg !== false, res: p.on?.res !== false, intel: p.on?.intel === true, avi: p.on?.avi !== false },
     kw: (Array.isArray(p.kw) ? p.kw : []).map((x: unknown) => String(x || '').trim().slice(0, 30)).filter((x: string) => x.length >= 2).slice(0, 12),
     bal: hhmm(p.bal) ? p.bal : '07:00',
     br: hhmm(p.br) ? p.br : '09:30',
@@ -1736,6 +1736,7 @@ async function avisosVivosV1728(subs: any[], fontes: FontesV1728) {
     diario: (s, range) => publico('/v1/diario?t=' + encodeURIComponent(s) + '&range=' + range),
     balancos: () => publico('/v1/macro?modo=balancos'),
     agenda: () => publico('/v1/macro?modo=agenda&semana=0'),
+    avioes: () => publico('/v1/avioes?modo=alarmes'),
     grade: async (uids) => { const { data } = await (await db()).from('opcoes_grade').select('user_id,ativo,spot,series').in('user_id', uids).gte('updated_at', new Date(Date.now() - 30 * 60_000).toISOString()); return data || []; },
     f: { niveisTocados, olhoAcionou, opcAvisos, avisosGrade, avalia, fracPregao, avaliaRegra, horaEn, textoBalancos, segunda, primeiroUtilMes, NOME_SET, toMin },
   });
