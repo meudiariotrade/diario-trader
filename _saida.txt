@@ -1,22 +1,23 @@
-https://api.airplanes.live/v2/mil 403 141 * [["server","cloudflare"]] {"message":"Missing or invalid API key. To get an API key, contact us at contact@airplanes.live or visit https://airplanes.live/api-plans/"} 
-https://api.airplanes.live/v2/point/24.5/-81/250 403 141 * [["server","cloudflare"]] {"message":"Missing or invalid API key. To get an API key, contact us at contact@airplanes.live or visit https://airplanes.live/api-plans/"} 
-https://opendata.adsb.fi/api/v2/mil 200 19332 null [["server","cloudflare"]] 55 {"hex":"ae4a81","type":"mlat","flight":"SAM366  ","r":"09-0525","t":"GLF5","dbFlags":1,"desc":"Gulfstream Aerospace C-37B","alt_baro":36550,"gs":399,"track":258,"baro_rate":1204,"squawk":"3651","lat":38.777525,"lon":-78.835056,"nic":0,"rc":0,"seen_pos":2.206,"alert":0,"spi":0,"mlat":["callsign","gs","track","baro_rate","lat","lon","nic","rc"],"tisb":[],"messages":13301,"seen":0.1,"rssi":-13}
-https://opendata.adsb.fi/api/v3/lat/24.5/lon/-81/dist/250 200 75917 null [["server","cloudflare"]] 129 {"hex":"acfc00","type":"adsb_icao","flight":"AAL1281 ","r":"N936AN","t":"B738","desc":"BOEING 737-800","ownOp":"AMERICAN AIRLINES INC","year":"2000","alt_baro":38000,"alt_geom":39775,"gs":381.8,"track":301.07,"baro_rate":0,"squawk":"3561","emergency":"none","category":"A3","nav_qnh":1013.6,"nav_altitude_mcp":38016,"nav_heading":302.34,"lat":27.295113,"lon":-84.39935,"nic":8,"rc":186,"seen_pos":0.094,"version":2,"nic_
-https://api.adsb.one/v2/mil 403 4543 null [["server","cloudflare"]]  Attention Required! | Cloudflare Please enable cookies. Sorry, you have been blocked You are unable to access adsb.one Why have I been blocked? This website is using a security service to protect itself from online attacks. The action you just performed triggered the security solution. There are several actions that could trigger this block including submitting a certain word or phrase, a SQL command or malformed data. What can I do to resolve this? You can email the site owner to let them know you were blocked. Please include what you were doing when this page came up and the Cloudflare Ray ID found at the bottom of this page. Cloudflare Ray ID: a6ffd3595a7c5919 &bull; Your IP: Click to reveal 134.33.84.114 &bull; Performance &amp; security by Cloudflare 
-https://api.adsb.lol/v2/mil 200 19078 null [["server","istio-envoy"],["x-ratelimit-limit","500, 500;w=86400"],["x-ratelimit-remaining","497"],["x-ratelimit-reset","44216"]] 58 {"hex":"ae4a81","type":"mlat","flight":"SAM366  ","r":"09-0525","t":"GLF5","dbFlags":1,"alt_baro":36675,"gs":398,"track":258,"baro_rate":1136,"squawk":"3651","lat":38.774786,"lon":-78.850622,"nic":0,"rc":0,"seen_pos":1.3,"alert":0,"spi":0,"mlat":["callsign","gs","track","baro_rate","lat","lon","nic","rc"],"tisb":[],"messages":17776,"seen":0.5,"rssi":-19.8}
-https://airplanes.live/api-guide/ 403 5293 null [["server","cloudflare"],["server-timing","chlray;desc=\"a6ffd36f9efdf514\""]]  Just a moment... Enable JavaScript and cookies to continue 
-https://api.airplanes.live/v2/mil 403 141 * [["server","cloudflare"]] {"message":"Missing or invalid API key. To get an API key, contact us at contact@airplanes.live or visit https://airplanes.live/api-plans/"} 
-avioes 2026-12-26T11:43:09.782Z 2026-12-26T11:40:56.000Z {"lido":1798285256000,"falhou":1798285016000,"motivo":"adsb.lol 429","recusa":""} [
-  'versao', 'fonte',
-  'em',     'parcial',
-  'lista',  'falha',
-  'normal', 'alarmes',
-  'zonas',  'servidor'
-]
-avioes 2026-12-26T11:43:09.819Z 2026-12-26T11:40:56.000Z {"lido":1798285256000,"falhou":1798285016000,"motivo":"adsb.lol 429","recusa":""} [
-  'versao', 'fonte',
-  'em',     'parcial',
-  'lista',  'falha',
-  'normal', 'alarmes',
-  'zonas',  'servidor'
-]
+avioes?modo=mil 200 2026-12-26T11:49:11.434Z 2026-12-26T11:40:56.000Z {"lido":1798285256000,"falhou":1798285736000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} parcial ["cuba","florida","norte"] 2178
+tensao 200 2026-12-26T11:49:11.558Z 1798285616000 undefined parcial undefined 9775
+versao window.DIARIO_RELEASE=Object.freeze({"version":1734,"label":"v1734","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});
+
+AXE 1440 vivo []
+1440 placar 13 atualizações por segundo1.710 recebidas larg [ 1440, 1440, 55, 78 ]
+up:49<53
+Ativo Preço 24 h Compra Venda Bolsa Diferença Giro 24 h NVDA Nvidia 140,74 -0,06% 140,74 140,75 141,83 -0,77% 13,5 mi AAPL Apple 344,05 -0,39% 344,05 344,06 345,67 -0,47% 2,6 mi MSFT Microsoft 463,47 -0,39% — — 466,63 -0,68% 581 mil GOOGL Alphabet 290,34 -0,07% 290,33 290,34 292,91 -0,88% 6,1 mi AMZN Amazon 272,74 -0,36% 272,74 272,75 274,21 -0,54% 1,7 mi META Meta 730,78 -0,38% 730,79 730,80 736,89 -0,83% 1,9 mi TSLA Tesla 392,15 -0,06% 392,15 392,16 393,52 -0,35% 1,3 mi AMD AMD 477,63 -0,45% 477,64 477,69 481,10 -0,72% 477 mil MU Micron 755,66 -0,72% 755,78 755,84 760,19 -0,60% 4,3 mi INTC Intel 56,50 -0,50% — — 57,07 -0,99% 1,0 mi TSM TSMC 346,46 -0,34% 346,39 346,51 348,11 -0,47% 374 mil PLTR Palantir 206,73 -0,30% — — 208,16 -0,69% 467 mil COIN Coinbase 98,30 -4,99% 98,28 98,30 101,72 -3,36% 31,2 mi HOOD Robinhood 76,18 -1,49% 76,23 76,24 76,64 -0,61% 1,5 mi NFLX Netflix 65,14 -0,26
+1440 {"acendeu":34,"longo":0}
+AXE 1440 PETR4 []
+PETR4 SMTO3 +1,64% PRIO3 -0,39% RECV3 -0,80% BRAV3 -1,74% VBBR3 0,00% UGPA3 -1,73% PETR4 +0,59% PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 +0,59% As ligadas -1,16% Diferença +1,75 PETR4 está 1,75 ponto acima da média das ligadas. Vale procurar o motivo na notícia da própria empresa. Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio -0,39% 0,68 RECV3 Petroreconcavo -0,80% 0,47 BRAV3 Brava Energia -1,74% 0,37 UGPA3 Ultrapar Participacoes -1,73% 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0
+AXE 1440 NVDA []
+NVDA ADI -0,91% ON -0,48% TER -2,67% MPWR -0,99% MU -1,41% GLW -1,82% KEYS -1,67% KLAC -1,40% SNDK +0,17% FIX -1,37% LRCX -1,23% AMAT -1,52% PWR +0,45% GEV -0,13% EME -0,27% VRT -0,76% Q -1,45% NVDA +0,72% NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA +0,72% As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. Só acompanham o mesmo mercado (tracejadas) Ativo Dia Força MPWR Monolithic Power Systems -0,99% 0,60 KLAC KLA Corporation -1,40% 0,59 LRCX Lam Research -1,23% 0,58 AMAT Applied Materials -1,52% 0,57 VRT Vertiv -0,76% 0,55 Q Qnity Electronics -1,45% 0,55 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma s
+soquetes hl 2
+AXE 390 vivo []
+390 placar 14 atualizações por segundo1.821 recebidas larg [ 390, 390, 55, 30 ]
+
+Ativo Preço 24 h Diferença NVDA 140,85 +0,04% -0,69% AAPL 344,05 -0,37% -0,47% MSFT 463,53 -0,40% -0,66% GOOGL 290,29 -0,13% -0,89% AMZN 272,74 -0,37% -0,54% META 730,80 -0,41% -0,83% TSLA 392,15 -0,06% -0,35% AMD 477,67 -0,44% -0,71% MU 755,76 -0,74% -0,58% INTC 56,51 -0,50% -0,98% TSM 346,51 -0,33% -0,46% PLTR 206,73 -0,30% -0,69% COIN 98,28 -5,15% -3,39% HOOD 76,18 -1,49% -0,61% NFLX 65,14 -0,23% -0,69% AVGO 396,87 -0,08% -0,38% ORCL 118,65 -0,35% -1,16% SNDK 87,52 -0,48% +0,07% MSTR 65,48 -2,55% -0,64% LLY 1.348,7 +0,28% -0,08% SPCX 155,26 +0,47% — OPENAI 1.616,6 +0,30% — ANT 157,59 -0,40% —
+390 {"acendeu":38,"longo":0}
+AXE 390 PETR4 []
+PETR4 PRIO3 -0,39% RECV3 -0,80% BRAV3 -1,74% UGPA3 -1,73% PETR4 +0,59% PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 +0,59% As ligadas -1,16% Diferença +1,75 PETR4 está 1,75 ponto acima da média das ligadas. Vale procurar o motivo na notícia da própria empresa. Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio -0,39% 0,68 RECV3 Petroreconcavo -0,80% 0,47 BRAV3 Brava Energia -1,74% 0,37 UGPA3 Ultrapar Participacoes -1,73% 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0 a 1: quanto mais perto d
+AXE 390 NVDA []
+NVDA MPWR -0,99% KLAC -1,40% LRCX -1,23% AMAT -1,52% VRT -0,76% Q -1,45% NVDA +0,72% NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA +0,72% As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. Só acompanham o mesmo mercado (tracejadas) Ativo Dia Força MPWR Monolithic Power Systems -0,99% 0,60 KLAC KLA Corporation -1,40% 0,59 LRCX Lam Research -1,23% 0,58 AMAT Applied Materials -1,52% 0,57 VRT Vertiv -0,76% 0,55 Q Qnity Electronics -1,45% 0,55 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,26) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/202
