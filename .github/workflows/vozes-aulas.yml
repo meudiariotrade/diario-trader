@@ -1,0 +1,49 @@
+name: Voz das videoaulas (v1742)
+# Gera cada parte uma única vez, dentro da cota grátis do dia, e guarda para sempre no ramo aulas-voz.
+# O horário marcado do GitHub falha: por isso também começa quando outras rotinas do dia terminam.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/studies/videoaulas/**'
+      - scripts/vozes-aulas.mjs
+      - .github/workflows/vozes-aulas.yml
+  schedule:
+    - cron: '23 5,9,13,17,21 * * *'
+  workflow_run:
+    types: [completed]
+    branches: [main]
+    workflows:
+      - 'EUA hoje (v1727)'
+      - 'Radar dos EUA (v1725)'
+      - 'Dados da Tensão (v1733)'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: vozes-aulas
+  cancel-in-progress: false
+jobs:
+  vozes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Abrir o ramo das vozes
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin aulas-voz; then git worktree add ../aulas-voz FETCH_HEAD; else git worktree add --detach ../aulas-voz; cd ../aulas-voz; git checkout --orphan vozes; git rm -rfq .; fi
+      - name: Conversor de áudio
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: Gerar e guardar
+        run: |
+          node scripts/vozes-aulas.mjs ../aulas-voz
+          cd ../aulas-voz
+          git add -A
+          git diff --cached --quiet || (git commit -qm "voz: partes das videoaulas" && git push origin HEAD:refs/heads/aulas-voz)

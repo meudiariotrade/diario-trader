@@ -56,6 +56,7 @@ on:
       - 'Dados da Tensão (v1733)'
       - 'Dados do Terminal (v1730)'
       - 'Atualizar taxas da NTN-B (Tesouro Transparente / Tesouro Direto)'
+      - 'Voz das videoaulas (v1742)'
   workflow_dispatch:
 permissions:
   contents: write

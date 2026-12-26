@@ -44,7 +44,7 @@ test('v1406: Worker diario-screeners roteia /v1/aurea-radio e aceita estilo radi
   const radio = read('cloudflare/diario-screeners/aurea-radio-v1406.mjs');
   assert.match(worker, /import\s*\{radioAureaV1406\}\s*from\s*'\.\/aurea-radio-v1406\.mjs'/);
   assert.match(worker, /url\.pathname===['"]\/v1\/aurea-radio['"]/);
-  assert.match(worker, /\['t','v','s'\]\.includes\(k\)/);
+  assert.match(worker, /\['t','v','s','g'\]\.includes\(k\)/); // g (v1742): só guarda a voz de aula que já está na borda
   assert.match(worker, /estilo==='radio'/);
   assert.match(radio, /Rádio do Pregão/);
   assert.match(radio, /autenticarUsuario/);

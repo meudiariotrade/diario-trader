@@ -3,6 +3,7 @@ import {criarGlobalIntelligenceLayer} from './global-intelligence-layer-v1421.mj
 import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {sintetizarGeminiV1504,pcmDeWavV1504} from './tts-gemini-v1504.mjs';
+import {vozAulaV1742,guardarVozV1742} from './voz-aulas-v1742.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
 import {resumoAurea} from './aurea-resumao-v904.mjs';
 import {radioAureaV1406} from './aurea-radio-v1406.mjs';
@@ -152,12 +153,16 @@ const screenersWorker={
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});
   if(request.method!=='GET')return json({error:'Somente leitura'},405);
   if(url.pathname==='/health')return json({ok:true,servico:'screeners-edge',sem_dados_privados:true});
+  if(url.pathname==='/v1/voz-aula')return vozAulaV1742(url,env,request,geminiTTS,json);
   if(url.pathname==='/v1/voz'){
    const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon',estilo=url.searchParams.get('s')==='radio'?'radio':'aula';
-   if([...url.searchParams.keys()].some(k=>!['t','v','s'].includes(k))||texto.length<2||texto.length>2500||!VOZES.has(voz))
+   if([...url.searchParams.keys()].some(k=>!['t','v','s','g'].includes(k))||texto.length<2||texto.length>2500||!VOZES.has(voz))
     return json({error:'Texto ou voz inválidos'},400);
    const cache=caches.default,key=new Request(url.origin+'/v1/voz?k='+(await sha256Hex(estilo+'|'+voz+'|'+texto)).slice(0,40)+'&rev='+(estilo==='radio'?'v1710-radio':'v1710-aula'));
-   const hit=await cache.match(key);if(hit)return hit;
+   const hit=await cache.match(key);
+   // v1742: a voz que ainda está na borda vai para a fila de guarda; scripts/vozes-aulas.mjs a grava de vez no ramo aulas-voz.
+   if(hit){if(estilo==='aula'&&url.searchParams.get('g')==='1')ctx.waitUntil(guardarVozV1742(env,texto,voz,await hit.clone().arrayBuffer()).catch(()=>{}));return hit;}
+   if(url.searchParams.get('g')==='1')return json({error:'voz_fora_da_borda'},404);
    if(!env.GEMINI_API_KEY)return json({error:'Voz por IA ainda não configurada na Cloudflare (GEMINI_API_KEY)'},503);
    const sess=await sessaoComLimiteV1485(env,request,'VOZ_LIMIT');
    if(!sess)return json({error:'Entre na conta do app para gerar a voz'},401);

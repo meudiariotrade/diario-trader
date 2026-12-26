@@ -2456,7 +2456,7 @@ try {
           .fa-cv-bar{display:block;height:4px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden;margin-top:2px}
           .fa-cv-bar em{display:block;height:100%;background:linear-gradient(90deg,#d97706,#f59e0b);border-radius:999px}
         </style>
-        <div class="fa-cv-head"><h3>Cursos</h3><small>${GRUPOS.reduce((n, g) => n + g[1].length, 0)} cursos · ${A.aulas.length} capítulos</small></div>
+        ${window.DiarioVideoaula?.telasHtml() || ""}<div class="fa-cv-head"><h3>Cursos</h3><small>${GRUPOS.reduce((n, g) => n + g[1].length, 0)} cursos · ${A.aulas.length} capítulos</small></div>
         ${secs}
       </section>`;
     }
