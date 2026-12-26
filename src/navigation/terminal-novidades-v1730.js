@@ -39,7 +39,7 @@
   const fns = !EU ? [] : TELAS.map(([fn, bloco, nome, aliases, titulo]) => ({
     fn, aliases, titulo,
     load: () => EU.carregar(bloco),
-    render: () => casca(fn + ' · ' + nome, titulo, EU.janela(bloco), barra(fn)),
+    render: () => casca(fn === nome.toUpperCase() ? fn : fn + ' · ' + nome, titulo, EU.janela(bloco), barra(fn)),
     click(api, t) {
       const v = t.closest('[data-ed-vai]'); if (v) { api.abrir(v.dataset.edVai === 'fx' ? 'FXC' : DE[v.dataset.edBloco] || 'HOJE'); return true; }
       const a = t.closest('[data-fa-abrir]'); if (a) { api.abrir('FICHA', a.dataset.faAbrir); return true; }

@@ -32,7 +32,7 @@ Fundo grafite, cartões chapados um tom acima, borda de 1 px, texto branco e cin
 - **Cor nova literal é proibida** para âmbar e azul-marinho. As antigas estão como `var(--gf-amb-*, original)` e `rgb(var(--gf-nvN, R G B)/A)`, para o grafite trocar tudo num lugar só, sem custo na tela.
 - **Detalhes vivos ficam:** verde/vermelho das variações, AO VIVO, piscar do tique, barras de risco (verde ≤ 50%, âmbar 51–80%, vermelho > 80%).
 - **Geometria:** cartão 16 px, sub-cartão 12 px, controle 10 px, pílula só em chip e segmento.
-- **Terminal:** paleta própria, preto, sem grafite.
+- **Terminal:** identidade Bloomberg em TODA tela (v1735, pedido do dono): fundo preto, faixa laranja com texto preto no nome da tela, título e cabeçalho em laranja maiúsculo, dado branco, letra de máquina, canto reto, tabela densa. A regra é única, no fim de `src/terminal-pro-v1563.css` (`#bbg-workspace`), e vale até para módulo que vem do app. Tela nova usa `--amber`, `--panel`, `--line`; não crie cartão arredondado, letra comum nem azul-marinho.
 - **Proibido:** botão flutuante sobre conteúdo, neon, sombra pesada, imagem genérica de candle, texto vazio tipo "Sem preço ainda" (use o último fechamento com `FECHADO`).
 
 ## 2. Números
