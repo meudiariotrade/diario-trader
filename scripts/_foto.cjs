@@ -6,3 +6,4 @@ withApp(async (b, base) => { const m = await import('../cloudflare/diario-notici
     await p.goto(base + '/terminal.html?fn=AVIOES'); await p.waitForTimeout(7000); await p.click('[data-av=civis]'); await p.waitForTimeout(2500); console.log(w, await p.locator('.av-map .leaflet-marker-icon').count(), 'marcas', await p.locator('.av-map img.leaflet-tile-loaded').count(), 'pedaços do mapa'); const k = p.locator('.av-map .leaflet-marker-icon').first(); await p.evaluate(() => { const x = DiarioTerminalAvioes._s, y = x.d.lista.find((z) => z.z === 'cuba' || z.z === 'florida') || x.civis[0]; x.marcas.get(y.h).fire('click'); }); await p.waitForTimeout(800); await p.screenshot({ path: `foto-${w}.png` });
     await p.click('[data-av=civis]'); await p.click('[data-av-reg=mundo]'); await p.waitForTimeout(3000); await p.screenshot({ path: `foto-mundo-${w}.png` }); await p.close(); } });
 // 2
+// 3
