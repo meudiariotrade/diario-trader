@@ -48,7 +48,7 @@ export async function lerMilitares(buscar = fetch, ms = Date.now()) { const { fo
 /** v1734: a lista mundial às vezes é recusada ao nosso servidor por horas, mas a leitura por área continua. Reserva: Cuba e Flórida sempre, e uma das outras áreas por rodada.
  *  [zonas que o círculo cobre, latitude, longitude]. Só o que a área cobre entra na conta do normal. */
 export const RESERVA = [[['negro', 'moldavia'], 46, 31], [['baltico'], 56, 22], [['ormuz'], 26, 54], [['norte'], 66, 27]];
-/** v1735: as fontes recusam a Cloudflare por horas, mas respondem ao GitHub. avioes-reserva.yml grava a lista mundial no ramo dados-avioes;
+/** v1735: as fontes recusam a Cloudflare por horas, mas respondem ao GitHub. o vigia (scripts/vigia.cjs) grava a lista mundial no ramo dados-avioes;
  *  aqui ela só vale se for de verdade recente e mais nova que a última leitura. */
 export const COPIA = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/dados-avioes/avioes-mil.json';
 export async function lerCopia(ms, buscar = fetch, antes = null) { const { j } = await pede([['github', COPIA + '?t=' + Math.floor(ms / 24e4)]], buscar), em = Date.parse(j.em); if (!(em > (Date.parse(antes?.em) || 0)) || ms - em > 25 * 6e4 || em - ms > 6e4) throw new Error('github velho'); return { fonte: j.fonte === 'adsb.lol' ? 'adsb.lol' : 'adsb.fi', em: new Date(em).toISOString(), copia: true, lista: lista(j, true) }; }
