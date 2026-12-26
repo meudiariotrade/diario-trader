@@ -3740,7 +3740,8 @@ const JR_IDS: JrId[] = ['A', 'B1', 'B2', 'C'];
 const JR_TODAS = ['A', 'B1', 'B2', 'C', 'D'];
 const jrParteK = (E: { dia: string; ed: string }, id: string, token = 'legacy') => `jornal:${E.dia}:${E.ed}:p${id}:v717:${token}`;
 async function jrPrepToken(E: { dia: string; ed: Edicao }, sp: Date, token: unknown, bal: any = null) {
-  if (typeof token === 'string' && /^\d{13}$/.test(token)) { const c = await cacheGet(`jornal:prep:${E.dia}:${E.ed}:v717:${token}`); if(c?.dados?.pedido) return c.dados; throw new Error('Referência da edição não está mais disponível. Atualize o jornal.'); }
+  if (typeof token === 'string' && /^\d{13}$/.test(token)) { // v1740: jrPrep grava em :v840:<token>; a leitura procurava :v717: e nunca achava (as partes falhavam).
+    const c = (await cacheGet(`jornal:prep:${E.dia}:${E.ed}:v840:${token}`)) || (await cacheGet(`jornal:prep:${E.dia}:${E.ed}:v717:${token}`)); if(c?.dados?.pedido) return c.dados; throw new Error('Referência da edição não está mais disponível. Atualize o jornal.'); }
   return jrPrep(E, sp, false, bal);
 }
 /** O calendário de balanços que o app já tem (vem da função macro), limpo: só o necessário. */
