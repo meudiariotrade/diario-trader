@@ -1,0 +1,19 @@
+name: Teste mapa
+on:
+  push:
+    branches: [teste-mapa]
+    paths: [scripts/_foto.cjs]
+permissions:
+  contents: write
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: node scripts/_foto.cjs
+      - run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add -f foto-*.png; git commit -m fotos; git push origin HEAD:teste-mapa
