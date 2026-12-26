@@ -45,7 +45,8 @@ test('vários comprando: só a partir de 3 pessoas da diretoria', () => {
 });
 test('IPOs: a rodada seguinte só pede o que falhou', () => {
   const s = fs.readFileSync(path.join(R, 'scripts/atualizar-ipos-eventos.mjs'), 'utf8'), y = fs.readFileSync(path.join(R, '.github/workflows/ipos-eventos-dados.yml'), 'utf8');
-  assert.match(s, /usa\('us_ipos'/); assert.equal((y.match(/- cron:/g) || []).length, 3); assert.equal(J('ipos-eventos.json').us_ipos.estado, 'ok');
+  assert.match(s, /usa\('us_ipos'/); assert.equal((y.match(/- cron:/g) || []).length, 3); const u = J('ipos-eventos.json').us_ipos;
+  assert.ok(u.itens.length > 0 && Date.now() - Date.parse(u.coletado_em) < 7 * 864e5, 'fonte fora do ar guarda o último dado bom, até 7 dias'); // v1731: a Nasdaq caiu uma noite e travava a publicação
 });
 test('tela: blocos no Pulso e no Fluxo, sem rolagem lateral, no claro e no escuro', { timeout: 120000 }, () => withApp(async (browser, base) => {
   const d = { forca: J('sp500-largura.json'), ins: J('insiders-eua.json'), etf: J('etf-eua.json') };
