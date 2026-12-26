@@ -41,6 +41,8 @@ jobs:
           if git fetch --depth 1 origin aulas-voz; then git worktree add ../aulas-voz FETCH_HEAD; else git worktree add --detach ../aulas-voz; cd ../aulas-voz; git checkout --orphan vozes; git rm -rfq .; fi
       - name: Conversor de áudio
         run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: Voz reserva
+        run: pip install -q --break-system-packages edge-tts || true
       - name: Gerar e guardar
         run: |
           node scripts/vozes-aulas.mjs ../aulas-voz

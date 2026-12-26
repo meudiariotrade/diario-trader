@@ -3,7 +3,7 @@
  * então avançar, voltar e repetir dão sempre o mesmo desenho. Sem Supabase. */
 (function (w, f) { const a = f(w); if (typeof module === 'object' && module.exports) module.exports = a; else w.DiarioVideoaula = a; })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const d = w.document, AULAS = { 'tela-eua-1': 'EUA 1: recessão, atividade e emprego', 'tecnica-base': 'O que é análise técnica e o que é tendência', 'tecnica-dow': 'Teoria de Dow', 'tecnica-pivos': 'Topos, fundos e pivôs' }, LETRAS_S = 14.2, POS = 'va1718:pos', DUR = 'va1718:dur:';
+  const d = w.document, AULAS = { 'tela-eua-1': 'EUA 1: recessão, atividade e emprego', 'tela-eua-2': 'EUA 2: inflação, juros e o Fed', 'tecnica-base': 'O que é análise técnica e o que é tendência', 'tecnica-dow': 'Teoria de Dow', 'tecnica-pivos': 'Topos, fundos e pivôs' }, LETRAS_S = 14.2, POS = 'va1718:pos', DUR = 'va1718:dur:';
   const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = { le: (k, p) => { try { return JSON.parse(w.localStorage.getItem(k)) ?? p; } catch { return p; } }, poe: (k, v) => { try { w.localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
   const rel = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, suave = (p) => (p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3), lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -41,8 +41,10 @@
   let pronto = LS.le('va1718:vozes', {});
   /** Aula nova só aparece quando todas as partes já têm voz. As três primeiras têm a reserva antiga. */
   const ANTIGAS = ['tecnica-base', 'tecnica-dow', 'tecnica-pivos'], liberada = (id) => !!AULAS[id] && (ANTIGAS.includes(id) || pronto[id]?.ok === true);
+  /** v1743: `r` é a aula inteira na voz reserva (Antônio); só existe enquanto a do Gemini não está completa. */
+  const vozes_ = (a) => a?.r || a?.v || {};
   async function guardada(id, t) {
-    const m = marca(t), v = (await indice())?.[id]?.v?.[m]; if (!v) return null; const u = VOZES + id + '/' + m + '.mp3'; let c = null; try { c = await w.caches.open(CVOZ); const h = await c.match(u); if (h) return { blob: await h.blob(), dur: v[0], sil: v[1] }; } catch {}
+    const m = marca(t), a = (await indice())?.[id], v = vozes_(a)[m]; if (!v) return null; const u = VOZES + id + '/' + (a.r ? 'r-' : '') + m + '.mp3'; let c = null; try { c = await w.caches.open(CVOZ); const h = await c.match(u); if (h) return { blob: await h.blob(), dur: v[0], sil: v[1] }; } catch {}
     const r = await w.fetch(u, { credentials: 'omit' }); if (!r.ok) return null; const blob = new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }); try { await c?.put(u, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch {} return { blob, dur: v[0], sil: v[1] };
   }
   async function vozDe(id, t) { const g = await guardada(id, t).catch(() => null); if (g) return g; if (!w.AulaVozIA) throw Error('voz'); const blob = await voz(t), { pcm, taxa } = await pcmDe(blob); return { blob, dur: pcm.length / taxa, sil: pausas(pcm, taxa) }; }
@@ -120,7 +122,7 @@
     A = { id, s, foco, a, i: -1, t: 0, toca: false, mudo: false, vel: 1, notas: {}, marcos: [], dur: [], raf: 0, vez: 0 }; const X = A; s.querySelector('[data-va="x"]').focus({ preventScroll: true });
     s.addEventListener('click', clique); s.querySelector('[data-va-pos]').addEventListener('input', (e) => irPara((+e.target.value / 1e4) * total())); w.addEventListener('keydown', tecla, true); a.addEventListener('ended', () => { if (A === X && X.pronto) fimBloco(); }); X.ro = w.ResizeObserver ? new w.ResizeObserver(() => pinta()) : null; X.ro?.observe(s.querySelector('.va-palco'));
     try { X.aula = await carregar(id); } catch (e) { return A === X && msg(E(e.message), [['tenta0', 'Tentar de novo']]); } if (A !== X) return;
-    X.telas = telas(X.aula); const g = LS.le(DUR + id, {}); X.dur = X.aula.blocos.map((b, i) => g[i] || pronto[id]?.v?.[marca(texto(b))]?.[0] || texto(b).length / LETRAS_S); const p = LS.le(POS, {})[id]; bloco(p && X.aula.blocos[p.i] ? p.i : 0, p?.t || 0, true);
+    X.telas = telas(X.aula); const g = LS.le(DUR + id, {}); X.dur = X.aula.blocos.map((b, i) => g[i] || vozes_(pronto[id])[marca(texto(b))]?.[0] || texto(b).length / LETRAS_S); const p = LS.le(POS, {})[id]; bloco(p && X.aula.blocos[p.i] ? p.i : 0, p?.t || 0, true);
     try { X.trava = await w.navigator?.wakeLock?.request?.('screen'); } catch {}
   }
   const q = (x) => A?.s.querySelector(x), total = () => A.dur.reduce((x, y) => x + y, 0), antes = (i) => A.dur.slice(0, i).reduce((x, y) => x + y, 0);
