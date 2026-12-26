@@ -116,7 +116,7 @@ export async function rotaAvioes(req, env, E, deps = {}) {
   let o; try {
     if (modo === 'busca') o = await buscarAvioes(q.get('q'), buscar); else if (modo === 'perto') { const p = new URLSearchParams(ck); o = await avioesPerto(p.get('lat'), p.get('lon'), p.get('raio'), buscar); }
     else if (modo === 'alarmes') { const x = await quadro(env, ms); o = { agora: new Date(ms).toISOString(), alarmes: x.alarmes }; }
-    else { const [x, v] = await Promise.all([quadro(env, ms), lerMilitares(buscar).catch(() => null)]), f = v || x.foto; if (!f) throw new Error('fontes_fora'); o = { versao: VERSAO_AVIOES, ...f, normal: x.normal, alarmes: x.alarmes, zonas: ZONAS }; }
+    else { const x = await quadro(env, ms), novo = x.foto && ms - Date.parse(x.foto.em) < 1e5 && ms >= Date.parse(x.foto.em), v = novo ? { ...x.foto, antigo: undefined } : await lerMilitares(buscar).catch(() => null), f = v || x.foto; /* v1733: a rodada do servidor acabou de ler? Usa ela: a adsb.lol tem limite diário */ if (!f) throw new Error('fontes_fora'); o = { versao: VERSAO_AVIOES, ...f, normal: x.normal, alarmes: x.alarmes, zonas: ZONAS }; }
   } catch (e) { return E({ erro: 'fontes_fora', detalhe: String(e?.message || e).slice(0, 80) }, req, env, 502, 'no-store'); }
   if (cache) await cache.put(k, new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + ttl } })).catch(() => {}); return E(o, req, env, 200, 'public, max-age=20');
 }
