@@ -12,7 +12,7 @@ jobs:
       - run: true
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: sudo apt-get install -y -q espeak-ng ffmpeg; pip install -q torch --index-url https://download.pytorch.org/whl/cpu; pip install -q kokoro soundfile piper-tts; python3 scripts/_k.py
+      - run: sudo apt-get update -q; sudo apt-get install -y -q espeak-ng ffmpeg; pip install -q torch --index-url https://download.pytorch.org/whl/cpu; pip install -q kokoro soundfile piper-tts; python3 scripts/_k.py
       - run: |
           git config user.name Claude; git config user.email noreply@anthropic.com
           git add -f _saida.txt *.mp3; git commit -qm "saida [skip ci]"; git pull -q --rebase -X theirs; git push -q
