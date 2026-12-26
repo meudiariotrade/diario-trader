@@ -29,3 +29,8 @@ test('ao segundo: soma a ordem partida, um só canal, religa e fecha quando ning
   const c = w.DiarioTerminalVivo.contas([{ h: 12, l: 10, c: 11, v: 100 }, { h: 20, l: 18, c: 19, v: 300 }]); assert.equal(c.med, 17); assert.ok(c.topo > 18); assert.ok(Math.abs(c.faixas.reduce((a, b) => a + b, 0) - 400) < 1e-6);
 });
 test('ao segundo: o preço do contrato não entra nas cotações do app', () => { const s = ler('src/navigation/terminal-vivo-v1735.js'); assert.doesNotMatch(s, /liveProfit|liveCripto|cache\.\w+\s*=/); for (const f of ['src/terminal-pro-v1563.js', 'src/navigation/terminal-montar-v1730.js', 'src/shared/preco-unico.js']) assert.doesNotMatch(ler(f), /hyperliquid/i, f); assert.match(ler('src/terminal.html'), /wss:\/\/api\.hyperliquid\.xyz/); });
+test('aviões: fontes recusadas, usa a cópia do GitHub se for recente e mais nova; senão, lê por área', async () => {
+  const m = await import('../cloudflare/diario-noticias/avioes-v1732.mjs'), ms = Date.now(), ac = [{ hex: 'ae0001', t: 'C130', lat: 20, lon: -75, alt_baro: 9000, seen_pos: 1 }], b = (min) => async (u) => (u.startsWith(m.COPIA) ? Response.json({ em: new Date(ms - min * 6e4).toISOString(), fonte: 'adsb.fi', ac }) : new Response('', { status: 429 }));
+  const f = await m.lerCopia(ms, b(10)); assert.equal(f.copia, true); assert.equal(f.lista[0].z, 'cuba'); assert.equal(f.lista[0].m, 1); assert.equal(f.parcial, undefined); assert.equal(Date.parse(f.em), ms - 6e5, 'guarda a hora de verdade da leitura');
+  await assert.rejects(m.lerCopia(ms, b(30)), /velho/); await assert.rejects(m.lerCopia(ms, b(10), { em: new Date(ms - 9 * 6e4).toISOString() }), /velho/); await assert.rejects(m.lerCopia(ms, async () => Response.json({ ac: [] })), /velho/);
+});
