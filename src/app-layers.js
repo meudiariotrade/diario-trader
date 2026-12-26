@@ -53319,7 +53319,7 @@ const CLASS=[
  ['br','Ações Brasil'],['fii','FIIs'],['rf','Renda Fixa / Tesouro'],
  ['ext','Exterior / ETFs'],['crypto','Cripto'],['other','Outros / não classificados']
 ];
-const state={open:false,mode:'class',contribution:1000,monthly:500,realRate:5,years:20,goal:1000,buyTk:'WEGE3',buyVal:2000,target:{class:{},asset:{}},identity:'',message:''};
+const state={open:false,mode:'class',contribution:1000,monthly:500,realRate:5,years:20,goal:1000,buyTk:'WEGE3',buyVal:2000,target:{class:{},asset:{}},identity:'',message:'',partes:{}};
 const asNum=(x,fallback=null)=>x!==''&&x!==null&&x!==undefined&&Number.isFinite(+x)?+x:fallback;
 const sum=a=>a.reduce((acc,x)=>acc+x,0);
 const money=n=>Number.isFinite(n)?new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n):'—';
@@ -53710,12 +53710,15 @@ function sectionNine(p){
   benchHtml+
   '<p class="rb694-note">Projeção em poder de compra real usando seu patrimônio atual ('+money(pat)+') e juro real de '+percent(jReal)+' a.a. (BCB). Uso educacional.</p></details></section>';
 }
+// v1745: a parte aberta (06 a 09) continua aberta quando a tela é redesenhada.
+const parteDe=t=>(/^\s*(\d\d) ·/.exec(t)||[])[1]||'';
+const reabrir=h=>h.replace(/<details><summary([^>]*)>(\d\d) ·/g,(m,a,n)=>state.partes[n]?'<details open><summary'+a+'>'+n+' ·':m);
 function body(){
  restore();
  const p=portfolio(),pos=holdings(p);
  return '<div class="rb694-body"><div class="rb694-overline">'+pos.length+' posição(ões) · carteira '+money(p.v||0)+' · parâmetros guardados somente neste navegador</div>'+
  (state.message?'<p class="rb694-notice">'+esc(state.message)+'</p>':'')+
- sectionOne(p)+sectionTwo(p)+sectionThree(p)+sectionFour(p)+sectionFive(p)+sectionSix(p)+sectionSeven(p)+sectionEight()+sectionNine(p)+'</div>';
+ sectionOne(p)+sectionTwo(p)+sectionThree(p)+sectionFour(p)+sectionFive(p)+reabrir(sectionSix(p)+sectionSeven(p)+sectionEight()+sectionNine(p))+'</div>';
 }
 function content(){
  return '<details id="rebalanceamento-carteira-v694" class="rb694"'+(state.open?' open':'')+'><summary>Gestão &amp; Rebalanceamento de Carteira <small>Aporte · Proventos · Simulador · Nº Mágico · RF×FII · IF</small></summary>'+
@@ -53744,6 +53747,8 @@ function reconcile(el){
 }
 // v951: controlador único. Evita corrida com toggle nativo, microtasks e restauração genérica.
 W.addEventListener('click',event=>{
+ const parte=event.target.closest?.('#rebalanceamento-carteira-v694 .rb694-body details > summary'),n=parte&&parteDe(parte.textContent);
+ if(n)state.partes[n]=!parte.parentElement.open;
  const summary=event.target.closest?.('#rebalanceamento-carteira-v694 > summary');
  if(!summary||summary.closest('.v503-fantasma')||typeof tab==='undefined'||tab!=='carteiras')return;
  event.preventDefault();event.stopImmediatePropagation();

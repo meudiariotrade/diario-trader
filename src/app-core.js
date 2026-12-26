@@ -24338,7 +24338,25 @@ async function persistNow() {
   }
 }
 /* v949: apenas caches públicos reconstruíveis, com nomes exatos. Nunca remover sessão, diário, carteira, teses, alertas ou configurações. */
-const CHAVES_CACHE_DESCARTAVEL_949 = Object.freeze(["ap873-rotacao","dt-macro-fiscal-v914","ap874-extra","ap896-fiis"]);
+const CHAVES_CACHE_DESCARTAVEL_949 = Object.freeze(["ap873-rotacao","dt-macro-fiscal-v914","ap874-extra","ap896-fiis","diario-extremos-cache-v1456","diario-hist-fund-v847"]);
+/* v1745: sobras que nenhuma versão lê mais. O armazenamento de 5 MB encheu no PC do dono e os ajustes paravam de ser salvos sem aviso. Nome exato ou prefixo de cache de leitura; nada do usuário entra aqui. */
+const SOBRAS_1745 = Object.freeze(["diario-extremos-cache-v1349","dt-cvm-rel-cache-v1234","dt-cons-btc-cache-v1235","dt-fichas-extras-cache-v1499"]);
+const LEITURA_1745 = "diario:leitura:", LEITURA_VIVA_1745 = "diario:leitura:v1151:", LEITURA_VALE_1745 = 7 * 864e5;
+function limparSobras1745(st, agora) {
+  const nomes = []; for (let i = 0; i < st.length; i++) nomes.push(st.key(i));
+  let livres = 0;
+  for (const k of nomes) {
+    if (typeof k !== "string") continue;
+    let sai = SOBRAS_1745.includes(k);
+    if (!sai && k.startsWith(LEITURA_1745)) {
+      if (!k.startsWith(LEITURA_VIVA_1745)) sai = true;
+      else try { sai = !(agora - JSON.parse(st.getItem(k)).t < LEITURA_VALE_1745); } catch { sai = true; }
+    }
+    if (sai) { livres += (st.getItem(k) || "").length; st.removeItem(k); }
+  }
+  return livres;
+}
+try { window.localStorage && limparSobras1745(window.localStorage, Date.now()); } catch {}
 function quota949(e){return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);}
 try {
   if (typeof Storage !== "undefined" && !Storage.prototype._dt949Set) {
