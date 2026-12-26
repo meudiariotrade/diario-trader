@@ -1,7 +1,8 @@
 'use strict';
 /* v1734 — TV ao vivo: quais canais oficiais do YouTube estão no ar e deixam abrir no app. Sem chave.
  * A resposta sai do próprio player de incorporação do canal (o mesmo que a tela TV abre): diz se há transmissão, o vídeo e se pode incorporar.
- * Só canais oficiais das emissoras. Estado: 'ar' (abre no app), 'fora' (sem transmissão ou não deixa abrir em outro site). */
+ * Canal com mais de uma transmissão não responde por aí: nesse caso o vídeo sai da página /live dele e é conferido no player.
+ * Só canais oficiais das emissoras. Estado: 'ar' (abre no app), 'yt' (no ar, mas só no YouTube), 'fora'. */
 const fs = require('node:fs'), path = require('node:path'), SAIDA = path.join(__dirname, '../dados-publicos/tv-canais.json');
 /** [grupo, id do canal, nome, descrição curta, @ do canal] */
 const CANAIS = [
@@ -16,15 +17,18 @@ const CANAIS = [
 function lerPlayer(html) {
   const t = String(html).replace(/\\+"/g, '"').replace(/\\+u003d/g, '='), i = t.indexOf('previewPlayabilityStatus'); if (i < 0) return null; const b = t.slice(i, i + 1500), st = /"status":"([A-Z_]+)"/.exec(b)?.[1], vid = /"liveStreamabilityRenderer":\{"videoId":"([\w-]{11})"/.exec(b)?.[1] || ''; if (!st) return null; return { ar: st === 'OK' && /"playableInEmbed":true/.test(b) && !!vid, vid };
 }
+/** Página /live do canal → {vivo, vid}. Transmissão marcada para depois ('waiting') não conta. */
+function lerPagina(html) { const t = String(html), vid = /"currentVideoEndpoint":\{[\s\S]{0,600}?"videoId":"([\w-]{11})"/.exec(t)?.[1] || /<link rel="canonical" href="[^"]*watch\?v=([\w-]{11})"/.exec(t)?.[1] || ''; return { vid, vivo: /"isLive":true/.test(t) && /watching now|assistindo agora/i.test(t) && !!vid }; }
 const H = { 'User-Agent': 'Mozilla/5.0 (compatible; DiarioTrader/1.0; uso pessoal)', 'Accept-Language': 'pt-BR,pt;q=0.9', Referer: 'https://meudiariotrade.github.io/' }, pausa = (ms) => new Promise((f) => setTimeout(f, ms));
 async function main() {
   const agora = new Date().toISOString(), ant = (() => { try { return new Map(JSON.parse(fs.readFileSync(SAIDA, 'utf8')).canais.map((x) => [x.id, x])); } catch { return new Map(); } })(), o = []; let lidos = 0;
   for (const [g, id, nome, desc, arroba] of CANAIS) {
     let r = null; for (let i = 0; i < 2 && !r; i++) { try { const x = await fetch('https://www.youtube-nocookie.com/embed/live_stream?channel=' + id, { headers: H, signal: AbortSignal.timeout(30000) }); if (x.ok) r = lerPlayer(await x.text()); } catch { /* tenta de novo */ } if (!r) await pausa(1500); }
+    let est = r?.ar ? 'ar' : 'fora'; if (!r?.ar) try { const x = await fetch(`https://www.youtube.com/@${arroba}/live`, { headers: { ...H, 'Accept-Language': 'en-US,en;q=0.9', Cookie: 'SOCS=CAI' }, signal: AbortSignal.timeout(30000) }); if (x.ok) { const pg = lerPagina(await x.text()); r = r || { ar: false, vid: '' }; if (pg.vivo) { const y = await fetch(`https://www.youtube-nocookie.com/embed/${pg.vid}`, { headers: H, signal: AbortSignal.timeout(30000) }), k = y.ok ? lerPlayer(await y.text()) : null; est = k?.ar && k.vid === pg.vid ? 'ar' : 'yt'; r = { ar: true, vid: pg.vid }; } } } catch { /* fica o que o player disse */ }
     let tit = ''; if (r?.ar) try { const x = await fetch('https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=' + r.vid, { headers: H, signal: AbortSignal.timeout(20000) }); if (x.ok) tit = String((await x.json()).title || '').replace(/\s+/g, ' ').slice(0, 90); } catch { /* sem título */ }
-    if (r) lidos++; o.push({ g, id, nome, desc, arroba, ...(r ? { est: r.ar ? 'ar' : 'fora', vid: r.ar ? r.vid : '', tit, em: agora } : { est: ant.get(id)?.est || 'fora', vid: ant.get(id)?.vid || '', tit: ant.get(id)?.tit || '', em: ant.get(id)?.em || '' }) }); console.log(nome, o.at(-1).est, o.at(-1).vid, tit); await pausa(300);
+    if (r) lidos++; o.push({ g, id, nome, desc, arroba, ...(r ? { est, vid: r.ar ? r.vid : '', tit, em: agora } : { est: ant.get(id)?.est || 'fora', vid: ant.get(id)?.vid || '', tit: ant.get(id)?.tit || '', em: ant.get(id)?.em || '' }) }); console.log(nome, o.at(-1).est, o.at(-1).vid, tit); await pausa(300);
   }
   if (lidos < CANAIS.length / 2) throw new Error('YouTube respondeu só ' + lidos + ' de ' + CANAIS.length); fs.writeFileSync(SAIDA, JSON.stringify({ versao: 1734, gerado_em: agora, canais: o })); console.log('ok', o.filter((x) => x.est === 'ar').length, 'no ar');
 }
-module.exports = { CANAIS, lerPlayer };
+module.exports = { CANAIS, lerPlayer, lerPagina };
 if (require.main === module) main().catch((e) => { console.error('Falha:', e.message); process.exit(1); });
