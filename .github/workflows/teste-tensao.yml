@@ -10,6 +10,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts || npm i --ignore-scripts; true
 
+      - run: npm i --no-save --ignore-scripts axe-core; npx playwright install --with-deps chromium
       - run: node scripts/_foto.cjs > _saida.txt 2>&1 || true
       - run: |
           git config user.name Claude; git config user.email noreply@anthropic.com
