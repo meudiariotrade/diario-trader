@@ -1,73 +1,19 @@
 {
   "coberturaTesesUS": 558,
-  "processedAt": "2026-12-25T18:52:17.378Z",
-  "mode": "rotina",
+  "processedAt": "2026-12-26T15:18:22.724Z",
+  "mode": "catalogo",
   "records": {
     "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 146,
-    "US": 1167
+    "BR": 0,
+    "US": 0
   },
   "metrics": {
-    "universo_novos_BR": 0,
-    "scanner": {
-      "BR": {
-        "updates": 2,
-        "errors": [],
-        "blocked": false
-      },
-      "US": {
-        "updates": 294,
-        "errors": [],
-        "blocked": false
-      }
-    },
-    "momentum_yahoo": {
-      "BR": {
-        "alvo": 174,
-        "updates": 0,
-        "falhas": 5
-      },
-      "US": {
-        "alvo": 296,
-        "updates": 281,
-        "falhas": 12
-      }
-    },
-    "cvm": {
-      "updates": 0,
-      "unverified": 0,
-      "source": "CVM DRE + cadastro CNPJ",
-      "registry": 649,
-      "docs": 649
-    },
-    "cvm_recuperacao": {
-      "updates": 144,
-      "companies": 488,
-      "asOf": "2026-12-19T10:45:54.151Z"
-    },
-    "cik": {
-      "updates": 0,
-      "available": 10317,
-      "source": "SEC company_tickers"
-    },
-    "sec": {
-      "updates": 591,
-      "companies": 613,
-      "asOf": "2026-12-25T14:18:31.713Z"
-    },
-    "documentos": {
-      "updates": 0,
-      "blocked": false,
-      "checked": 12
-    },
-    "finnhub": {
-      "updates": 1,
-      "blocked": false,
-      "attempted": 12,
-      "enabled": true
+    "catalogo": {
+      "BR": 366,
+      "US": 6694
     },
     "fiscal": {
       "BR": 173,
