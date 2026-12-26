@@ -78,21 +78,14 @@ Successfully installed aenum-3.1.18 anyio-4.16.0 asteval-1.0.10 backoff-2.2.1 ca
 }
 },
 "sharpe0": {
-"PETR4": null,
-"VALE3": null,
-"ITUB4": null,
-"IBOV": null,
-"NVDA": null,
-"SPX": null
+"PETR4": NaN,
+"VALE3": NaN,
+"ITUB4": NaN,
+"IBOV": NaN,
+"NVDA": NaN,
+"SPX": NaN
 },
-"erros": [
-"sh: IndexError('single positional indexer is out-of-bounds')",
-"sh: IndexError('single positional indexer is out-of-bounds')",
-"sh: IndexError('single positional indexer is out-of-bounds')",
-"sh: IndexError('single positional indexer is out-of-bounds')",
-"sh: IndexError('single positional indexer is out-of-bounds')",
-"sh: IndexError('single positional indexer is out-of-bounds')"
-]
+"erros": []
 }
 {'PETR4': 249, 'VALE3': 249, 'ITUB4': 249, 'IBOV': 249, 'NVDA': 254, 'SPX': 254}
 def get_ratio_pure(
