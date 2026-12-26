@@ -1,6 +1,6 @@
 {
   "versao": "v1555",
-  "atualizado_em": "2026-12-25T23:12:38.099Z",
+  "atualizado_em": "2026-12-26T02:37:28.704Z",
   "regras_integridade": [
     "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
     "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
@@ -8,24 +8,24 @@
   ],
   "total_commodities": 18,
   "total_com_cotacao": 16,
-  "total_com_cftc": 10,
+  "total_com_cftc": 8,
   "painel_macro": {
     "dxy": {
       "valor": 106.12,
       "var_pct": -0.22,
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (TVC:DXY)"
     },
     "usd_brl": {
       "valor": 5.6487,
       "var_pct": 0,
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (FX_IDC:USDBRL)"
     },
     "us10y": {
       "valor": 5.028,
       "var_pct": 0.2,
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (TVC:US10Y)"
     },
     "juro_real_eua": {
@@ -46,7 +46,7 @@
       "pib": 5,
       "pib_per": "2025",
       "pib_fonte": "FMI (anual)",
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "Macro Global (BIS/FMI · dados-publicos/macro-global.json)"
     }
   },
@@ -58,7 +58,7 @@
       "valor": 7.29,
       "unidade": "US$/barril",
       "moeda": "USD",
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (ICEEUR vs NYMEX)",
       "nota": "Diferença entre petróleo marítimo global (Londres) e referência interior dos EUA (Cushing).",
       "ids": [
@@ -73,7 +73,7 @@
       "valor": 85.34,
       "unidade": "oz Prata / oz Ouro",
       "moeda": "Adimensional (ambos US$/oz)",
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (Spot Global)",
       "nota": "Quantas onças de prata compram 1 onça de ouro. Acima de 80 historicamente indica prata barata frente ao ouro.",
       "ids": [
@@ -88,7 +88,7 @@
       "valor": 2.86,
       "unidade": "razão ¢/bu ÷ ¢/bu",
       "moeda": "Adimensional (ambos CBOT USD)",
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (CBOT)",
       "nota": "Referência clássica de competição por área plantada nos EUA (acima de ~2,5 tende a favorecer soja; abaixo de ~2,2 favorece milho).",
       "ids": [
@@ -103,7 +103,7 @@
       "valor": 1.23,
       "unidade": "razão ¢/bu ÷ ¢/bu",
       "moeda": "Adimensional (ambos CBOT USD)",
-      "data": "2026-12-25",
+      "data": "2026-12-26",
       "fonte": "TradingView (CBOT)",
       "nota": "Mede a competitividade do trigo frente ao milho na ração animal (mesma bolsa CBOT e mesma unidade ¢/bu).",
       "ids": [
@@ -134,7 +134,7 @@
         "max_dia": 88.53,
         "min_dia": 87.41,
         "volume": 149328,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -197,7 +197,7 @@
         "max_dia": 81.43,
         "min_dia": 80.24,
         "volume": 82720,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -277,7 +277,7 @@
         "max_dia": 3.556,
         "min_dia": 3.385,
         "volume": 39922,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -292,24 +292,7 @@
         "var_anterior": -0.29,
         "var_anterior_pct": -9.7
       },
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-21",
-        "contrato_cftc": "NAT GAS NYME - NEW YORK MERCANTILE EXCHANGE",
-        "open_interest": 1493902,
-        "oi_var_sem": -17616,
-        "mm_long": 156456,
-        "mm_short": 368042,
-        "mm_net": -211586,
-        "mm_net_var_sem": 27099,
-        "prod_net": 28529,
-        "swap_net": 201948,
-        "mm_net_pct_52s": 15,
-        "mm_net_min_52s": -257478,
-        "mm_net_max_52s": -47,
-        "amostra_semanas": 52,
-        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
-      },
+      "cftc": null,
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [],
@@ -456,7 +439,7 @@
         "max_dia": 3662.54,
         "min_dia": 3606.75,
         "volume": 0,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -508,7 +491,7 @@
         "max_dia": 42.879,
         "min_dia": 41.678,
         "volume": 0,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -571,7 +554,7 @@
         "max_dia": 5.548,
         "min_dia": 5.473,
         "volume": 20465,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -648,7 +631,7 @@
         "max_dia": 448.75,
         "min_dia": 445.5,
         "volume": 69186,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -736,7 +719,7 @@
         "max_dia": 67.71,
         "min_dia": 67.61,
         "volume": 32,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -787,7 +770,7 @@
         "max_dia": 555.75,
         "min_dia": 549.25,
         "volume": 20360,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -867,7 +850,7 @@
         "max_dia": 1289,
         "min_dia": 1275.75,
         "volume": 55464,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -882,24 +865,7 @@
         "var_anterior": -13.66,
         "var_anterior_pct": -2.98
       },
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-21",
-        "contrato_cftc": "SOYBEANS - CHICAGO BOARD OF TRADE",
-        "open_interest": 976610,
-        "oi_var_sem": -25127,
-        "mm_long": 172387,
-        "mm_short": 34564,
-        "mm_net": 137823,
-        "mm_net_var_sem": 13441,
-        "prod_net": -223907,
-        "swap_net": 93623,
-        "mm_net_pct_52s": 40,
-        "mm_net_min_52s": 14624,
-        "mm_net_max_52s": 265159,
-        "amostra_semanas": 52,
-        "leitura": "Fundos comprados (zona neutra)"
-      },
+      "cftc": null,
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [
@@ -951,7 +917,7 @@
         "max_dia": 297.5,
         "min_dia": 291.25,
         "volume": 11939,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1019,7 +985,7 @@
         "max_dia": 364.9,
         "min_dia": 363.2,
         "volume": 8,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1064,7 +1030,7 @@
         "max_dia": 17.74,
         "min_dia": 17.47,
         "volume": 19248,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1108,7 +1074,7 @@
         "max_dia": 89.99,
         "min_dia": 88.15,
         "volume": 16140,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1174,7 +1140,7 @@
         "max_dia": 227.475,
         "min_dia": 224.55,
         "volume": 18589,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1237,7 +1203,7 @@
         "max_dia": 395,
         "min_dia": 395,
         "volume": 2,
-        "data": "2026-12-25",
+        "data": "2026-12-26",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
