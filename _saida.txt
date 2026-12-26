@@ -1,12 +1,4 @@
-pm_alex: 68s de audio em 35s, 17.7 letras/s
-pm_santa: 68s de audio em 33s, 17.7 letras/s
-pf_dora: 68s de audio em 33s, 17.7 letras/s
-piper faber em 3s
-piper cadu em 4s
-piper jeff em 3s
-pm_santa.wav 400 KB
-pf_dora.wav 399 KB
-pm_alex.wav 399 KB
-piper_jeff.wav 455 KB
-piper_faber.wav 427 KB
-piper_cadu.wav 462 KB
+vozes: pt-BR-FranciscaNeural, pt-BR-AntonioNeural
+pt-BR-AntonioNeural ok
+pt-BR-FranciscaNeural ok
+pt-BR-ThalitaMultilingualNeural ok
