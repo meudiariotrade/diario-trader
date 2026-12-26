@@ -1,0 +1,23 @@
+name: Teste avioes
+on:
+  push:
+    branches: [teste/avioes]
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://api.adsb.lol/v2/mil https://opendata.adsb.fi/api/v2/mil https://api.airplanes.live/v2/mil https://api.adsb.one/v2/mil; do
+            echo "=== $u"; curl -s -m 30 -D h.txt -o o.json -w '%{http_code} %{size_download} bytes\n' -H 'Origin: https://meudiariotrade.github.io' -H 'User-Agent: DiarioTrader/1.0 (uso pessoal)' "$u" || true
+            grep -iE 'access-control|cache-control|content-type|server|ratelimit' h.txt || true
+            python3 - <<'P' || head -c 300 o.json
+          import json,collections
+          d=json.load(open('o.json'));a=d.get('ac') or d.get('aircraft') or [];p=[x for x in a if x.get('lat') is not None]
+          print(len(a),'total',len(p),'com posicao');print(json.dumps(a[0])[:900]);print(collections.Counter(x.get('t') for x in a).most_common(45))
+          us=[x for x in a if x['hex'].lower().startswith('ae') or 'adf7c8'<=x['hex'].lower()<='afffff'];print('EUA',len(us))
+          g=[x for x in p if 12<=x['lat']<=42 and 30<=x['lon']<=66];print('Oriente Medio',len(g),[(x.get('flight','').strip(),x.get('t'),x['lat'],x['lon']) for x in g][:15])
+          P
+            sleep 3
+          done
