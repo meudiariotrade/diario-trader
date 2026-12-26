@@ -612,7 +612,7 @@ body.bbg-pane .bbg-top{display:none}
 #bbg-workspace .rc-seg{background:none;padding:0}
 #bbg-workspace .nv30 .t30-2>.t30-s{margin-top:0!important}
 #bbg-workspace .nv30 :is(.bc93,.cp93){padding:8px 10px!important;border:1px solid var(--line-hi);background:#000}
-#bbg-workspace .nv30 .ed24 button:not([class]),#bbg-workspace .nv30 :is(.ed-sel button,.ed-mais,.rc-play,.cp-sel,.av-l button,.av-al button,.vv-s button,.tv-b :is(button,a)){background:#141414!important;border:1px solid var(--amber-dim)!important;color:var(--amber)!important}
+#bbg-workspace .nv30 .ed24 button:not([class]):not(li *),#bbg-workspace .nv30 :is(.ed-sel button,.ed-mais,.rc-play,.cp-sel,.av-l button,.av-al button,.vv-s button,.tv-b :is(button,a)){background:#141414!important;border:1px solid var(--amber-dim)!important;color:var(--amber)!important}
 #bbg-workspace .nv30 :is(.ed24,.ed-sel,.cp93,.av-l,.av-f) button:is([aria-pressed=true],[aria-selected=true]),#bbg-workspace .nv30 .rc-play{background:var(--amber)!important;border-color:var(--amber)!important;color:#000!important}
 #bbg-workspace .nv30 :is(.ts-r>b,.cm summary b,.cm-c>b){color:var(--amber)}
 #bbg-workspace .nv30 .mn30 .a{font-weight:400}#bbg-workspace .nv30 .mn30 .f{font-size:17px}#bbg-workspace .nv30 .w30-x{font-size:14px}
@@ -620,3 +620,4 @@ body.bbg-pane .bbg-top{display:none}
 #bbg-workspace .nv30 .t30-2{align-items:stretch}#bbg-workspace .nv30 :is(.vv tr[aria-current=true],.tv-c[aria-pressed=true]){background:#3a2100}#bbg-workspace .gex18-kpi-s{color:var(--txt-dim)}
 #bbg-workspace .v1630-barras{padding:2px 8px}
 @media(min-width:901px){#bbg-workspace :is(.nv30-abas,.eua-abas,.t30-seg,.nv30-seg,.rc-seg,.tv-g,.vv [role=tablist],.t30,.mt-b) button{min-height:28px!important}#bbg-workspace .nv30 :is(input:not([type=range]),select),#bbg-workspace .mt-b :is(input,select){min-height:30px;font-size:13px}#bbg-workspace .nv30-abas{padding:4px 6px}}
+@media(max-width:600px){#bbg-workspace .nv30 .cp-est li,#bbg-workspace .nv30 .cp-est li *{font-size:10px!important;letter-spacing:-.5px;hyphens:auto;-webkit-hyphens:auto}}

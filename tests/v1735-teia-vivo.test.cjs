@@ -34,3 +34,7 @@ test('aviões: fontes recusadas, usa a cópia do GitHub se for recente e mais no
   const f = await m.lerCopia(ms, b(10)); assert.equal(f.copia, true); assert.equal(f.lista[0].z, 'cuba'); assert.equal(f.lista[0].m, 1); assert.equal(f.parcial, undefined); assert.equal(Date.parse(f.em), ms - 6e5, 'guarda a hora de verdade da leitura');
   await assert.rejects(m.lerCopia(ms, b(30)), /velho/); await assert.rejects(m.lerCopia(ms, b(10), { em: new Date(ms - 9 * 6e4).toISOString() }), /velho/); await assert.rejects(m.lerCopia(ms, async () => Response.json({ ac: [] })), /velho/);
 });
+test('identidade do Terminal: regra única, laranja, letra de máquina e canto reto, também nos módulos do app', () => {
+  const c = ler('src/terminal-pro-v1563.css'); assert.match(c, /--amber:#ffa028/); assert.match(c, /--sans:var\(--mono\)/); assert.match(c, /#bbg-workspace \*\{font-family:var\(--mono\)\}/); assert.match(c, /border-radius:0!important/); assert.match(c, /:is\(\.pane-hd,\.nv30-top,\.eua-top\)\{background:var\(--amber\)/);
+  for (const f of ['relogio-ciclo-v1707', 'ciclo-pring-ui-v1693', 'bancos-centrais-v1693']) assert.doesNotMatch(ler(`src/market/${f}.js`), /border-radius:\d+px/, f + ': canto fixo não obedece ao Terminal');
+});
