@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 25262b854218b9a5200f6996d0b23d4df05582802b6a11711c8ff1557c11ca2d */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 3021ef51fa268c8671c5a1c4b4944fd183a63192bd400c4903e4025dd09f1a83 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -585,8 +585,8 @@ body.bbg-pane .bbg-top{display:none}
 /* v1735 — Identidade do Terminal: preto, laranja, letra de máquina, canto reto e tabela densa em TODAS as telas.
    Regra única, com o id da área de trabalho: vence o estilo próprio de cada módulo, inclusive os que vêm do app.
    Faixa laranja com texto preto = nome da tela. Laranja em maiúsculas = título e cabeçalho. Branco = dado. */
-#bbg-workspace *{border-radius:0;font-family:var(--mono)}
-#bbg-workspace .leaflet-container *{border-radius:revert-layer}
+#bbg-workspace{--tm-a:#0b0b0b;--tm-b:#121212;--tm-c:#1d1d1d;--tm-d:#333;--tm-e:#4a4a4a}
+#bbg-workspace *{font-family:var(--mono)}#bbg-workspace :not(.leaflet-container *){border-radius:0!important}
 #bbg-workspace :is(.pane-hd,.nv30-top,.eua-top){background:var(--amber);border-bottom:0;color:#000;min-height:26px;padding:3px 9px}
 #bbg-workspace :is(.pane-title,.nv30-top>b,.eua-top b){color:#000;font-size:12px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
 #bbg-workspace :is(.nv30-top,.eua-top) small{color:#000;font-size:11.5px;font-weight:500}
@@ -611,4 +611,11 @@ body.bbg-pane .bbg-top{display:none}
 #bbg-workspace :is(.nv30-abas,.eua-abas,.t30-seg,.nv30-seg,.rc-seg,.tv-g,.vv [role=tablist]) button,#bbg-workspace .t30 .bt{background:#141414!important;border:1px solid var(--amber-dim)!important;color:var(--amber)!important;padding-inline:10px!important}
 #bbg-workspace :is(.nv30-abas,.eua-abas,.t30-seg,.nv30-seg,.rc-seg,.tv-g,.vv [role=tablist]) button:is([aria-selected=true],[aria-pressed=true]),#bbg-workspace .t30 .bt.p{background:var(--amber)!important;border-color:var(--amber)!important;color:#000!important;font-weight:800}
 #bbg-workspace .rc-seg{background:none;padding:0}
+#bbg-workspace .nv30 .t30-2>.t30-s{margin-top:0!important}
+#bbg-workspace .nv30 :is(.bc93,.cp93){padding:8px 10px!important;border:1px solid var(--line-hi);background:#000}
+#bbg-workspace .nv30 .ed24 button:not([class]),#bbg-workspace .nv30 :is(.ed-sel button,.ed-mais,.rc-play,.cp-sel,.av-l button,.av-f button,.ts-l button){background:#141414!important;border:1px solid var(--amber-dim)!important;color:var(--amber)!important}
+#bbg-workspace .nv30 :is(.ed24,.ed-sel,.cp93,.av-l,.av-f) button:is([aria-pressed=true],[aria-selected=true]),#bbg-workspace .nv30 .rc-play{background:var(--amber)!important;border-color:var(--amber)!important;color:#000!important}
+#bbg-workspace .nv30 :is(.ts-r>b,.cm summary b,.cm-c>b){color:var(--amber)}
+#bbg-workspace .nv30 .mn30 .a{font-weight:400}#bbg-workspace .nv30 .mn30 .f{font-size:17px}#bbg-workspace .nv30 .w30-x{font-size:14px}
+#bbg-workspace .v1630-barras{padding:2px 8px}
 @media(min-width:901px){#bbg-workspace :is(.nv30-abas,.eua-abas,.t30-seg,.nv30-seg,.rc-seg,.tv-g,.vv [role=tablist],.t30,.mt-b) button{min-height:28px!important}#bbg-workspace .nv30 :is(input:not([type=range]),select),#bbg-workspace .mt-b :is(input,select){min-height:30px;font-size:13px}#bbg-workspace .nv30-abas{padding:4px 6px}}

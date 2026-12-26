@@ -1356,7 +1356,7 @@
 
     // Linha pontilhada do Fechamento Anterior (assinatura Bloomberg)
     const yPrev = yAt(prevClose);
-    ctx.strokeStyle = '#ffb000';
+    ctx.strokeStyle = '#ffa028';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(padL, yPrev); ctx.lineTo(W - padR, yPrev); ctx.stroke();
@@ -1422,7 +1422,7 @@
         ctx.lineWidth = 1.15;
         ctx.stroke();
       };
-      drawMA(20, 'rgba(255,176,0,0.85)');
+      drawMA(20, 'rgba(255,160,40,0.85)');
       drawMA(50, 'rgba(0,212,255,0.75)');
     }
 
@@ -1443,13 +1443,13 @@
       const r = rows[gipHoverIdx];
       const cx = xAt(gipHoverIdx);
       const cy = yAt(r.c);
-      ctx.strokeStyle = 'rgba(255,176,0,0.65)';
+      ctx.strokeStyle = 'rgba(255,160,40,0.65)';
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, H - padB); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(W - padR, cy); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#ffb000';
+      ctx.fillStyle = '#ffa028';
       ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -1788,11 +1788,11 @@
       }
       // Linha média âmbar
       const yMean = yAt(stats.mean);
-      ctx.strokeStyle = '#ffb000'; ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = '#ffa028'; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(padL, yMean); ctx.lineTo(W - padR, yMean); ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#ffb000';
+      ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#ffa028';
       ctx.fillText(`SPREAD (${state.hsA} ${state.hsOp} ${state.hsB}): ${fmtN(stats.last, 3)}`, padL + 6, 12);
       ctx.fillStyle = '#8b9ab0';
       ctx.fillText(fmtN(maxS, 2), W - padR + 5, padT + 6);
@@ -1838,7 +1838,7 @@
         const px = padL + g * bw * 0.92;
         if (py === padT) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = '#ffb000'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = '#ffa028'; ctx.lineWidth = 1.6; ctx.stroke();
 
       // Marca do último valor
       const yLast = H - padB - ((stats.last - minS) / Math.max(1e-6, maxS - minS)) * (H - padT - padB);
@@ -4027,7 +4027,7 @@
     ]);
   }
 
-  function spark(arr, cor = '#ffb000', w = 90, h = 20) {
+  function spark(arr, cor = '#ffa028', w = 90, h = 20) {
     const v = arr.filter(Number.isFinite);
     if (v.length < 3) return '';
     const mn = Math.min(...v), mx = Math.max(...v), sp = Math.max(1e-9, mx - mn);
@@ -4285,7 +4285,7 @@
           const a = yoy(cpi).slice(-36), b = yoy(core).slice(-36), c2 = yoy(pce).slice(-36);
           if (a.length < 6) return '';
           const pos = (arr) => arr.map((p, i) => [i / Math.max(1, arr.length - 1), p[1]]);
-          return `<div class="dt-pc-only" style="padding:8px 0"><div class="hs-stats-title" style="margin-bottom:6px">Inflação nos EUA em 12 meses · últimas ${a.length} leituras</div>${svgLinhas([{ rot: 'CPI', cor: '#ffb000', pts: pos(a) }, { rot: 'Núcleo', cor: '#00d4ff', pts: pos(b) }, { rot: 'PCE núcleo', cor: '#c084fc', pts: pos(c2) }], { altura: 230, rotY: (v) => fmtN(v, 1) + '%', base: 2, rotX: [[0, dataCurta(a[0][0])], [1, dataCurta(a[a.length - 1][0])]] })}<div class="mut v1630-nota">Linha tracejada: meta de 2% do Fed (medida pelo PCE).</div></div>`;
+          return `<div class="dt-pc-only" style="padding:8px 0"><div class="hs-stats-title" style="margin-bottom:6px">Inflação nos EUA em 12 meses · últimas ${a.length} leituras</div>${svgLinhas([{ rot: 'CPI', cor: '#ffa028', pts: pos(a) }, { rot: 'Núcleo', cor: '#00d4ff', pts: pos(b) }, { rot: 'PCE núcleo', cor: '#c084fc', pts: pos(c2) }], { altura: 230, rotY: (v) => fmtN(v, 1) + '%', base: 2, rotX: [[0, dataCurta(a[0][0])], [1, dataCurta(a[a.length - 1][0])]] })}<div class="mut v1630-nota">Linha tracejada: meta de 2% do Fed (medida pelo PCE).</div></div>`;
         })()}</div></section></div>
       <div class="dt-desk-col"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">ECST · Brasil</div><div class="pane-tools"><button type="button" class="pbtn" data-fn="COPOM">Curva DI</button><button type="button" class="pbtn" data-fn="ECO">Agenda</button></div></div>
         <div class="pane-body"><table class="bbg-tbl">${cab}<tbody>${brasil || '<tr><td colspan="7" class="empty-msg">Carregando BCB / IBGE…</td></tr>'}</tbody></table>
@@ -4394,7 +4394,7 @@
   }
 
   // PESQ: desempenho de preço dos ativos comparados (base 100 no início de 1 ano).
-  const PESQ_CORES = ['#ffb000', '#00d4ff', '#00e676', '#ff6b6b', '#c084fc', '#f472b6'];
+  const PESQ_CORES = ['#ffa028', '#00d4ff', '#00e676', '#ff6b6b', '#c084fc', '#f472b6'];
   function pesqDesempenho(tks) {
     const ser = tks.map((tk, i) => ({ tk, rows: state.cache.pesqVelas?.[tk] || [], cor: PESQ_CORES[i % PESQ_CORES.length] })).filter((s) => s.rows.length > 20);
     if (!ser.length) return '<div class="empty-msg" style="padding:10px">Carregando 1 ano de preços diários…</div>';
@@ -4425,7 +4425,7 @@
       const pos = (s) => (t(s[0]) - a) / Math.max(1, b - a);
       const ffr = ff.filter((p) => t(p[0]) >= a);
       eua = svgLinhas([
-        { rot: '10A', cor: '#ffb000', pts: d10.map((p) => [pos(p), p[1]]) },
+        { rot: '10A', cor: '#ffa028', pts: d10.map((p) => [pos(p), p[1]]) },
         { rot: '2A', cor: '#00d4ff', pts: d2.filter((p) => t(p[0]) >= a).map((p) => [pos(p), p[1]]) },
         { rot: 'Fed (meio)', cor: '#94a3b8', w: 1.2, pts: ffr.map((p) => [pos(p), p[1]]) }
       ], { altura: 200, rotY: (v) => fmtN(v, 2) + '%', rotX: [[0, dataCurta(d10[0][0])], [1, dataCurta(d10[d10.length - 1][0])]] });
@@ -4474,7 +4474,7 @@
     if (rows.length < 20) return '';
     const b = rows[0].t, e = rows[rows.length - 1].t;
     const fmtD = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    return `<div class="dt-pc-only" style="padding:8px 0 0"><div class="hs-stats-title" style="margin-bottom:6px">${E(ativo)} · 6 meses (fechamento diário)</div>${svgLinhas([{ rot: ativo, cor: '#ffb000', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 170, rotY: (v) => 'US$ ' + fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
+    return `<div class="dt-pc-only" style="padding:8px 0 0"><div class="hs-stats-title" style="margin-bottom:6px">${E(ativo)} · 6 meses (fechamento diário)</div>${svgLinhas([{ rot: ativo, cor: '#ffa028', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 170, rotY: (v) => 'US$ ' + fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
   }
 
   /* ---------- v1630: mais telas do app no Terminal (OMON, EQS, FII, EVTS) ---------- */
@@ -4539,7 +4539,7 @@
     const linhas = faixa.map((k) => {
       const C = de(k, 'C'), P = de(k, 'P');
       const itm = spot != null ? (k < spot ? 'C' : 'P') : '';
-      return `<tr${k === atm ? ' style="background:rgba(255,176,0,.12)"' : ''}><td class="tk ${itm === 'C' ? 'up' : ''}">${E(C?.c || '')}</td>${cel(C)}<td class="num" style="background:#141923;font-weight:800">${fmtN(k, 2)}</td>${cel(P)}<td class="tk ${itm === 'P' ? 'dn' : ''}">${E(P?.c || '')}</td></tr>`;
+      return `<tr${k === atm ? ' style="background:rgba(255,160,40,.12)"' : ''}><td class="tk ${itm === 'C' ? 'up' : ''}">${E(C?.c || '')}</td>${cel(C)}<td class="num" style="background:#141923;font-weight:800">${fmtN(k, 2)}</td>${cel(P)}<td class="tk ${itm === 'P' ? 'dn' : ''}">${E(P?.c || '')}</td></tr>`;
     }).join('');
     const nC = doV.filter((x) => x.t === 'C').reduce((s, x) => s + (num(x.n) || 0), 0), nP = doV.filter((x) => x.t === 'P').reduce((s, x) => s + (num(x.n) || 0), 0);
     const mais = [...vivas].sort((a, b) => (b.n || 0) - (a.n || 0)).slice(0, 14);
@@ -5698,7 +5698,7 @@
                   if (rows.length < 20) return drv ? '<div class="empty-msg" style="padding:10px">Carregando 6 meses do motor do cenário…</div>' : '';
                   const b = rows[0].t, e = rows[rows.length - 1].t;
                   const fmtD = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
-                  return `<div class="dt-pc-only" style="margin-top:12px"><div class="hs-stats-title" style="margin-bottom:6px">Motor do cenário · ${E(drv)} em 6 meses</div>${svgLinhas([{ rot: drv, cor: '#ffb000', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 330, rotY: (v) => fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
+                  return `<div class="dt-pc-only" style="margin-top:12px"><div class="hs-stats-title" style="margin-bottom:6px">Motor do cenário · ${E(drv)} em 6 meses</div>${svgLinhas([{ rot: drv, cor: '#ffa028', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 330, rotY: (v) => fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
                 })()}
               </div>
             </div>

@@ -27,7 +27,7 @@
   /* ---------- MONTAR ---------- */
   /** id do modelo: linhas de cada coluna. */
   const MODELOS = { 1: [1], 2: [1, 1], '2e': [2], 3: [1, 2], '3c': [1, 1, 1], 4: [2, 2], 6: [2, 2, 2] }, NOMEM = { 1: 'Um painel', 2: 'Dois lado a lado', '2e': 'Dois empilhados', 3: 'Um grande e dois menores', '3c': 'Três colunas', 4: 'Quatro painéis', 6: 'Seis painéis' };
-  const COR = [['', 'sem grupo'], ['#ffb000', 'amarelo'], ['#5aa2ff', 'azul'], ['#00e676', 'verde'], ['#ff7ab6', 'rosa']];
+  const COR = [['', 'sem grupo'], ['#ffa028', 'laranja'], ['#5aa2ff', 'azul'], ['#00e676', 'verde'], ['#ff7ab6', 'rosa']];
   const P = (q, g = 0) => ({ q, g }), PADRAO = [P('fn=GIP&tk=IBOV', 1), P('fn=WEI', 1), P('fn=NEWS'), P('fn=ECO'), P('fn=WCRS', 1), P('fn=CMDS')];
   const PRONTAS = [
     ['Ação da B3', '4', [P('fn=GIP&tk=PETR4', 1), P('fn=FICHA&tk=PETR4', 1), P('fn=W', 1), P('fn=CN&tk=PETR4', 1)]],
