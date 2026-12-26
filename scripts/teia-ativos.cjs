@@ -2,7 +2,7 @@
 /* v1735 — Teia dos ativos: quem anda junto com quem. Preços diários do Yahoo, 1 ano, sem chave e sem Supabase.
  * Quase toda ação sobe quando a bolsa sobe. Para achar ligação de verdade, o movimento do índice (Ibovespa ou S&P 500) é descontado antes:
  * o que sobra é o que a ação fez além da bolsa, e é isso que se compara. Ligação só entra com 0,25 ou mais no ano e o mesmo sinal, com pelo menos
- * 0,15, em cada metade do ano. Não é lista de fornecedores nem de clientes: não existe fonte pública e grátis disso. */
+ * 0,15, em cada metade do ano. Quem fica com menos de 3 ligações ganha `bolsa`: as que mais se parecem sem o desconto (só acompanham o mercado). Não é lista de fornecedores nem de clientes: não existe fonte pública e grátis disso. */
 const fs = require('node:fs'), path = require('node:path');
 const PUB = path.join(__dirname, '../dados-publicos'), ler = (f) => JSON.parse(fs.readFileSync(path.join(PUB, f), 'utf8')), med = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const MIN = 0.25, MIN_METADE = 0.15, MAX = 8, DIAS = 200;
@@ -22,7 +22,8 @@ function teia(ativos, indice, forcas) {
   for (const [t, m] of Object.entries(ativos)) { const r = ret(m); if (r.filter((x) => x != null).length < Math.min(DIAS, datas.length * 0.8)) continue; cru[t] = r; res[t] = semIndice(r, mi); }
   const fo = Object.fromEntries(Object.entries(forcas).map(([k, m]) => [k, semIndice(ret(m), mi)])), tks = Object.keys(res), par = Object.fromEntries(tks.map((t) => [t, []]));
   for (let i = 0; i < tks.length; i++) for (let j = i + 1; j < tks.length; j++) { const a = tks[i], b = tks[j]; if (raiz(a) === raiz(b)) continue; const r = liga(res[a], res[b]); if (r > 0) { const c = corr(cru[a], cru[b]); par[a].push([b, +r.toFixed(2), +c.toFixed(2)]); par[b].push([a, +r.toFixed(2), +c.toFixed(2)]); } }
-  for (const t of tks) { const vis = new Set(), l = par[t].sort((x, y) => y[1] - x[1]).filter((x) => { const k = raiz(x[0]); if (vis.has(k)) return false; vis.add(k); return true; }).slice(0, MAX); o[t] = { par: l, forca: Object.entries(fo).map(([k, f]) => [k, liga(res[t], f, 0.2)]).filter((x) => x[1] != null).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map((x) => [x[0], +x[1].toFixed(2)]), ibov: +(corr(cru[t], mi) ?? 0).toFixed(2) }; }
+  for (const t of tks) { const vis = new Set(), l = par[t].sort((x, y) => y[1] - x[1]).filter((x) => { const k = raiz(x[0]); if (vis.has(k)) return false; vis.add(k); return true; }).slice(0, MAX); o[t] = { par: l, forca: Object.entries(fo).map(([k, f]) => [k, liga(res[t], f, 0.2)]).filter((x) => x[1] != null).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map((x) => [x[0], +x[1].toFixed(2)]), ibov: +(corr(cru[t], mi) ?? 0).toFixed(2) };
+    if (l.length < 3) { const ja = new Set(l.map((x) => raiz(x[0]))), v = new Set([raiz(t)]); o[t].bolsa = tks.filter((x) => !ja.has(raiz(x)) && !v.has(raiz(x))).map((x) => [x, corr(cru[t], cru[x])]).filter((x) => x[1] >= 0.4).sort((x, y) => y[1] - x[1]).filter((x) => { const k = raiz(x[0]); if (v.has(k)) return false; v.add(k); return true; }).slice(0, 6 - l.length).map((x) => [x[0], +x[1].toFixed(2)]); } }
   return { ate: datas.at(-1), pregoes: datas.length - 1, o };
 }
 const pausa = (ms) => new Promise((f) => setTimeout(f, ms));

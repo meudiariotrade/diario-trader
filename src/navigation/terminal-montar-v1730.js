@@ -36,7 +36,8 @@
     ['Forex', '4', [P('fn=GIP&tk=EURUSD', 1), P('fn=FXC'), P('fn=COT'), P('fn=ECO')]],
     ['Tensão no mundo', '4', [P('fn=TENSAO'), P('fn=AVIOES'), P('fn=GIP&tk=BRENT', 1), P('fn=GIP&tk=OURO')]],
     ['Estados Unidos', '4', [P('fn=HOJE', 1), P('fn=GIP&tk=SPX', 1), P('fn=FORCA', 1), P('fn=NEWS')]],
-    ['TV e mercado', '4', [P('fn=TV'), P('fn=GIP&tk=WIN', 1), P('fn=NEWS'), P('fn=MOST', 1)]]
+    ['TV e mercado', '4', [P('fn=TV'), P('fn=GIP&tk=WIN', 1), P('fn=NEWS'), P('fn=MOST', 1)]],
+    ['Ao segundo', '4', [P('fn=VIVO'), P('fn=GIP&tk=WIN', 1), P('fn=TEIA&tk=PETR4', 1), P('fn=NEWS')]]
   ];
   const nova = (nome, m, p) => ({ id: id(), nome, m, p: p.map((x) => ({ ...x })), ...iguais(m) });
   function iguais(m) { const c = MODELOS[m]; return { c: c.map(() => 1 / c.length), r: c.map((n) => Array(n).fill(1 / n)) }; }
@@ -131,7 +132,7 @@
   }
   const cab = () => [['tk', 'Ativo'], ['px', 'Preço'], ['d1', 'Hoje'], ['m1', '1 mês'], ['ano', 'No ano']].map(([k, n]) => `<th scope="col" aria-sort="${ordem.k === k ? (ordem.s > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-w-ord="${k}">${n}${ordem.k === k ? (ordem.s > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('') + '<th class="x"><span style="position:absolute;clip-path:inset(50%)">Tirar</span></th>';
   const barraW = () => `<div class="mt-b"><label for="w30-qual">Lista</label><select id="w30-qual">${L.listas.map((x) => `<option value="${x.id}"${x === li() ? ' selected' : ''}>${E(x.nome)}</option>`).join('')}</select><input id="w30-nome" aria-label="Nome da lista" maxlength="30" value="${E(li().nome)}"><button type="button" data-w="nova">Nova lista</button><button type="button" data-w="apagar">${apagarW ? 'Toque de novo para apagar' : 'Apagar'}</button><input id="w30-novo" aria-label="Ativos para somar" autocomplete="off" enterkeyhint="done" placeholder="PETR4, AAPL, EURUSD"><button type="button" data-w="soma">Somar</button></div>`;
-  function pintaW(tudo) { if (!API) return; const c = d.getElementById('w30'); if (!c) return; if (tudo) { ultBusca = 0; c.innerHTML = corpoW(API); void buscaW(API).then(() => pintaW()); return; } const b = c.querySelector('tbody'), h = linhasW(API); if (b && b.__h !== h && !b.contains(d.activeElement)) { b.__h = h; b.innerHTML = h; } }
+  function pintaW(tudo) { if (!API) return; const c = d.getElementById('w30'); if (!c) return; if (tudo) { ultBusca = 0; c.innerHTML = corpoW(API); void buscaW(API).then(() => pintaW()); return; } const b = c.querySelector('tbody'), h = linhasW(API); if (b && b.__h !== h && !b.contains(d.activeElement)) { const px = () => new Map([...b.rows].map((r) => [r.querySelector('[data-x-tk]')?.dataset.xTk, r.cells[1]])), nu = (e) => parseFloat(String(e?.textContent).replace(/\./g, '').replace(',', '.')), a = new Map([...px()].map(([k, e]) => [k, nu(e)])); b.__h = h; b.innerHTML = h; for (const [k, e] of px()) { const v = nu(e), o = a.get(k); if (e && Number.isFinite(v) && Number.isFinite(o) && v !== o) e.classList.add(v > o ? 'bbg-tick-up' : 'bbg-tick-dn'); } } }
   const corpoW = (api) => barraW() + `<div class="nv30-tb w30" tabindex="0" role="region" aria-label="Ativos da lista"><table data-tab-off><thead><tr>${cab()}</tr></thead><tbody>${linhasW(api)}</tbody></table></div>`;
   function somar(v) { const n = String(v || '').toUpperCase().split(/[\s,;]+/).map(chave).filter((x) => /^[A-Z0-9.]{2,10}$|^[A-Z]$/.test(x)); if (!n.length) return; const l = li(); l.tks = [...new Set([...l.tks, ...n])].slice(0, 60); poe(CW, L); pintaW(true); }
   const lista = {
@@ -149,7 +150,7 @@
   };
 
   /* ---------- MENU ---------- */
-  const GRUPOS = [['Mercado agora', 'GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO AVIOES TV ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
+  const GRUPOS = [['Mercado agora', 'VIVO GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO AVIOES TV ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'TEIA EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
   const CF = 'dt-favoritas-v1730'; let fav = le(CF, []); if (!Array.isArray(fav)) fav = []; let filtro = '';
   function comandos(api) { const m = new Map(); d.querySelectorAll('#bbg-fn-bar [data-fn]').forEach((b) => m.set(b.dataset.fn, b.title)); for (const [k, t] of api.comandos()) if (k !== 'TOP') m.set(k, t); return m; }
   function corpoMenu(api) {
@@ -186,5 +187,5 @@
   d.addEventListener('click', (e) => { const b = e.target.closest?.('#bbg-export'); if (b) void exportar(b); });
 
   for (const def of [montar, lista, menu]) if (w.DiarioTerminalProExt?.register) w.DiarioTerminalProExt.register(def); else (w.__dtProExtFila = w.__dtProExtFila || []).push(def);
-  w.DiarioTerminalMontar = Object.freeze({ MODELOS, PRONTAS, GRUPOS, lugares, iguais, csv, cota, busca, ehUS, exportar, _t: () => T, _l: () => L });
+  w.DiarioTerminalMontar = Object.freeze({ MODELOS, PRONTAS, GRUPOS, lugares, iguais, csv, cota, busca, ehUS: (api, t) => ehUS(api, chave(t)), exportar, _t: () => T, _l: () => L });
 })(window);
