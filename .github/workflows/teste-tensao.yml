@@ -14,4 +14,4 @@ jobs:
       - run: node scripts/_foto.cjs > _saida.txt 2>&1 || true
       - run: |
           git config user.name Claude; git config user.email noreply@anthropic.com
-          git add -f _saida.txt foto-*.png; git commit -qm "saida [skip ci]"; git pull -q --rebase -X theirs; git push -q
+          git add -f _saida.txt foto-*.jpg; git commit -qm "saida [skip ci]"; git pull -q --rebase -X theirs; git push -q
