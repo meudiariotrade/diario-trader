@@ -11,7 +11,7 @@ jobs:
       - run: npm ci --ignore-scripts || npm i --ignore-scripts; true
 
       - run: true
-      - run: SO="LAUNCHPAD VIVO TEIA RELOGIO PRING WIRP HOJE AVIOES MENU MAPA GEX TV" W=1440 AXE=1 node scripts/_foto.cjs > _saida.txt 2>&1 || true
+      - run: pip install gs-quant > /tmp/p.txt 2>&1; tail -2 /tmp/p.txt > _saida.txt; python3 scripts/_gs.py >> _saida.txt 2>&1 || true
       - run: |
           git config user.name Claude; git config user.email noreply@anthropic.com
-          git add -f _saida.txt; git commit -qm "saida [skip ci]"; git pull -q --rebase -X theirs; git push -q
+          git add -f _saida.txt _gs.json; git commit -qm "saida [skip ci]"; git pull -q --rebase -X theirs; git push -q
