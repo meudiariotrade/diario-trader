@@ -71,7 +71,7 @@ export async function avisosVivos(d: Deps) {
   // ---------- aviões militares: alarme novo (até 15 min). De madrugada, só o forte. ----------
   if (d.avioes && L.some((x) => x.p.on.avi)) {
     const v = await d.avioes().catch(() => null), noite = agora >= 1380 || agora < 420, novos = (v?.alarmes || []).filter((a: any) => a?.id && agoraMs - +a.em >= 0 && agoraMs - +a.em < 15 * 6e4 && (!noite || a.nivel === 'forte')).slice(0, 4);
-    for (const a of novos) for (const { s, p } of L) if (p.on.avi) await manda(s, `avi|${a.id}`, String(a.titulo), String(a.corpo).slice(0, 220), 'term', 'avioes');
+    for (const a of novos) for (const { s, p } of L) if (p.on.avi) await manda(s, `avi|${a.id}`, String(a.titulo), String(a.corpo).slice(0, 220), 'term', /^tensao-/.test(String(a.id)) ? 'tensao' : 'avioes');
   }
 
   for (const { s, p } of L) {

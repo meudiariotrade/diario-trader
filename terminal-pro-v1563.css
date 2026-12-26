@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 db67e39ea03489c5cf0d8638bb09a0853e14a49f4f000e722e1b9c82e3e21ea7 */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 f5eabd51eee4eb3716caf636289d5e2c098cf525cfa58936e8f2089f3c5b29c4 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -80,6 +80,7 @@ a:hover{text-decoration:underline}
   border:1px solid transparent;transition:filter .12s,transform .08s,box-shadow .12s;
   text-transform:uppercase;
 }
+@media(min-width:901px) and (max-width:1500px){.bk{padding:3px 6px}} /* v1733: as teclas continuam em 2 linhas no notebook */
 .bk:hover{filter:brightness(1.18)}
 .bk:active{transform:translateY(1px)}
 .bk.k-red{background:#991b1b;color:#fff;border-color:#dc2626}

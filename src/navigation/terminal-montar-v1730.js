@@ -34,7 +34,7 @@
     ['Dia de pregão', '6', [P('fn=GIP&tk=WIN', 1), P('fn=GIP&tk=WDO', 2), P('fn=MOST', 1), P('fn=ECO'), P('fn=NEWS'), P('fn=FLUXO')]],
     ['Juros e economia', '4', [P('fn=GC'), P('fn=WIRP'), P('fn=ECO'), P('fn=BTMM')]],
     ['Forex', '4', [P('fn=GIP&tk=EURUSD', 1), P('fn=FXC'), P('fn=COT'), P('fn=ECO')]],
-    ['Tensão no mundo', '4', [P('fn=AVIOES'), P('fn=NEWS'), P('fn=GIP&tk=BRENT', 1), P('fn=GIP&tk=OURO')]],
+    ['Tensão no mundo', '4', [P('fn=TENSAO'), P('fn=AVIOES'), P('fn=GIP&tk=BRENT', 1), P('fn=GIP&tk=OURO')]],
     ['Estados Unidos', '4', [P('fn=HOJE', 1), P('fn=GIP&tk=SPX', 1), P('fn=FORCA', 1), P('fn=NEWS')]]
   ];
   const nova = (nome, m, p) => ({ id: id(), nome, m, p: p.map((x) => ({ ...x })), ...iguais(m) });
@@ -148,7 +148,7 @@
   };
 
   /* ---------- MENU ---------- */
-  const GRUPOS = [['Mercado agora', 'GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'AVIOES ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
+  const GRUPOS = [['Mercado agora', 'GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO AVIOES ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
   const CF = 'dt-favoritas-v1730'; let fav = le(CF, []); if (!Array.isArray(fav)) fav = []; let filtro = '';
   function comandos(api) { const m = new Map(); d.querySelectorAll('#bbg-fn-bar [data-fn]').forEach((b) => m.set(b.dataset.fn, b.title)); for (const [k, t] of api.comandos()) if (k !== 'TOP') m.set(k, t); return m; }
   function corpoMenu(api) {

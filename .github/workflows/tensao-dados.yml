@@ -1,0 +1,52 @@
+name: Dados da Tensão (v1733)
+on:
+  push:
+    paths:
+      - scripts/tensao-dados.cjs
+      - .github/workflows/tensao-dados.yml
+  schedule:
+    # Quatro vezes por dia: aposta nova entra no catálogo; navios e termômetro mudam poucas vezes por semana.
+    - cron: '40 3,9,15,21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tensao-dados-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  coletar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Índice GPR (planilha antiga do Excel) para CSV
+        run: |
+          pip install -q xlrd==2.0.1
+          curl -sSfL --retry 4 -A "DiarioTrader/1.0 (uso pessoal)" -o /tmp/gpr.xls https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls
+          python3 - <<'PY'
+          import xlrd
+          s = xlrd.open_workbook('/tmp/gpr.xls').sheet_by_index(0); c = s.row_values(0); d, g = c.index('DAY'), c.index('GPRD')
+          with open('/tmp/gpr.csv', 'w') as f:
+              for i in range(1, s.nrows):
+                  x = str(int(s.cell_value(i, d))); f.write(f"{x[:4]}-{x[4:6]}-{x[6:]},{s.cell_value(i, g)}\n")
+          PY
+        continue-on-error: true
+      - name: Coletar dados públicos, sem Supabase
+        id: coleta
+        run: node scripts/tensao-dados.cjs
+        continue-on-error: true
+      - name: Versionar somente o dado público
+        run: |
+          git add dados-publicos/tensao.json dados-publicos/tensao-servidor.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: Dados da Tensão (v1733)"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 10)); done
+          exit 1
+      - name: Avisar se alguma fonte falhou
+        if: steps.coleta.outcome == 'failure'
+        run: exit 1

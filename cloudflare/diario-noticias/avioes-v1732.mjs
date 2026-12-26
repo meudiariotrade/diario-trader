@@ -81,17 +81,17 @@ export function alarmes(l, vistos, bases, zonasAvisadas, ms) {
 
 /* ---------- D1 ---------- */
 const TAB = ['CREATE TABLE IF NOT EXISTS avioes_visto (hex TEXT NOT NULL, zona TEXT NOT NULL, em INTEGER NOT NULL, PRIMARY KEY (hex, zona))', 'CREATE TABLE IF NOT EXISTS avioes_hora (h INTEGER NOT NULL, zona TEXT NOT NULL, n INTEGER NOT NULL, forte INTEGER NOT NULL, PRIMARY KEY (h, zona))', 'CREATE TABLE IF NOT EXISTS avioes_alerta (id TEXT PRIMARY KEY, em INTEGER NOT NULL, zona TEXT NOT NULL, nivel TEXT NOT NULL, titulo TEXT NOT NULL, corpo TEXT NOT NULL, avioes TEXT NOT NULL)', 'CREATE TABLE IF NOT EXISTS avioes_foto (k TEXT PRIMARY KEY, em INTEGER NOT NULL, json TEXT NOT NULL)'];
-let pronto = false; const prepara = async (db) => { if (pronto) return; await db.batch(TAB.map((t) => db.prepare(t))); pronto = true; }, todas = async (s) => (await s.all())?.results || [];
+let pronto = false; export const prepara = async (db) => { if (pronto) return; await db.batch(TAB.map((t) => db.prepare(t))); pronto = true; }, todas = async (s) => (await s.all())?.results || [];
 /** Normal de cada região nos últimos 30 dias. A conta é feita uma vez por hora e fica guardada (o plano grátis limita as linhas lidas). */
 export async function basesDe(db, ms) {
   const h = Math.floor(ms / H), g = await db.prepare("SELECT em, json FROM avioes_foto WHERE k = 'base'").first(); if (g && +g.em === h) return JSON.parse(g.json);
   const l = await todas(db.prepare('SELECT zona, COUNT(*) AS n, AVG(n) AS m, AVG(n * n) AS q FROM avioes_hora WHERE h >= ?1 AND h < ?2 GROUP BY zona').bind(h - 24 * 30, h)), o = Object.fromEntries(l.map((x) => [x.zona, { n: x.n, m: +x.m.toFixed(2), dp: +Math.sqrt(Math.max(0, x.q - x.m * x.m)).toFixed(2) }]));
   await db.prepare("INSERT INTO avioes_foto (k, em, json) VALUES ('base', ?1, ?2) ON CONFLICT(k) DO UPDATE SET em = ?1, json = ?2").bind(h, JSON.stringify(o)).run(); return o;
 }
-const noTg = async (a, env, ms, deps) => {
+export const noTg = async (a, env, ms, deps) => {
   if (String(env?.AVIOES_TELEGRAM || '') !== '1') return 'desligado'; const token = String(env?.TELEGRAM_BOT_TOKEN || '').trim(), chat = String(env?.TELEGRAM_CHAT_ID || '').trim(); if (!token || !chat) return 'nao_configurado';
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), chave = 'avioes:' + a.id, rs = await reservarEnvio(env, chave, ms, deps); if (!rs.ok) return 'ja_enviado'; const min = brasiliaPulso(ms).min, noite = min >= 1380 || min < 420;
-  const r = await chamarTelegram(token, 'sendMessage', { chat_id: chat, text: `<b>${esc(a.titulo)}</b>\n${esc(a.corpo)}\n\n<i>Sinal público de avião; muitos voam com ele desligado. Não é sinal de compra ou venda.</i>`, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: noite && a.nivel !== 'forte' }, { fetchFn: deps.fetchFn || fetch, dormir: deps.dormir, soRepeteSeguro: true });
+  const r = await chamarTelegram(token, 'sendMessage', { chat_id: chat, text: `<b>${esc(a.titulo)}</b>\n${esc(a.corpo)}\n\n<i>${a.rodape || 'Sinal público de avião; muitos voam com ele desligado.'} Não é sinal de compra ou venda.</i>`, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: noite && a.nivel !== 'forte' }, { fetchFn: deps.fetchFn || fetch, dormir: deps.dormir, soRepeteSeguro: true });
   await fecharReserva(env, rs, chave, r.ok ? { estado: 'enviado', msgId: r.result?.message_id || null } : r.incerto ? { estado: 'incerto' } : { liberar: true }); return r.ok ? 'enviado' : 'erro';
 };
 export const avioesDevido = (ms) => Math.floor(ms / 6e4) % 4 === 0;
@@ -116,7 +116,7 @@ export async function rotaAvioes(req, env, E, deps = {}) {
   let o; try {
     if (modo === 'busca') o = await buscarAvioes(q.get('q'), buscar); else if (modo === 'perto') { const p = new URLSearchParams(ck); o = await avioesPerto(p.get('lat'), p.get('lon'), p.get('raio'), buscar); }
     else if (modo === 'alarmes') { const x = await quadro(env, ms); o = { agora: new Date(ms).toISOString(), alarmes: x.alarmes }; }
-    else { const [x, v] = await Promise.all([quadro(env, ms), lerMilitares(buscar).catch(() => null)]), f = v || x.foto; if (!f) throw new Error('fontes_fora'); o = { versao: VERSAO_AVIOES, ...f, normal: x.normal, alarmes: x.alarmes, zonas: ZONAS }; }
+    else { const x = await quadro(env, ms), novo = x.foto && ms - Date.parse(x.foto.em) < 1e5 && ms >= Date.parse(x.foto.em), v = novo ? { ...x.foto, antigo: undefined } : await lerMilitares(buscar).catch(() => null), f = v || x.foto; /* v1733: a rodada do servidor acabou de ler? Usa ela: a adsb.lol tem limite diário */ if (!f) throw new Error('fontes_fora'); o = { versao: VERSAO_AVIOES, ...f, normal: x.normal, alarmes: x.alarmes, zonas: ZONAS }; }
   } catch (e) { return E({ erro: 'fontes_fora', detalhe: String(e?.message || e).slice(0, 80) }, req, env, 502, 'no-store'); }
   if (cache) await cache.put(k, new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + ttl } })).catch(() => {}); return E(o, req, env, 200, 'public, max-age=20');
 }
