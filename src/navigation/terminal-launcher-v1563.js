@@ -206,6 +206,8 @@
       return;
     }
     if (!app) return;
+    /* v1732: aviso de avião abre direto na tela AVIOES */
+    try { if (typeof GO !== 'undefined' && GO.r === 'avioes') { GO.r = null; if (isMobileOrPwa()) pendingEmbedOpts = { fn: 'AVIOES' }; else { root.location.assign(buildUrl({ fn: 'AVIOES' })); return; } } } catch {}
     if (existing) {
       if (pendingEmbedOpts && isMobileOrPwa()) {
         syncEmbedFrame(pendingEmbedOpts, false);

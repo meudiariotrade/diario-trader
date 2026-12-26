@@ -41216,6 +41216,7 @@ function alAbHtml(e) {
   <div class="sm mut" style="margin-bottom:8px">Horário de Brasília. Nova York abre às 9h30 de lá e o app acompanha o horário de verão americano sozinho${t ? `: a partir de ${t.d.slice(8, 10)}/${t.d.slice(5, 7)} passa para <b>${t.b}</b>` : ""}. Sem aviso em fim de semana e feriado da bolsa. Em dia de turno, o aviso lembra que é para não operar.</div>
   ${e("trv", "🔒 Lembrete de 15 em 15 min quando o dia travar")}<div class="sm mut" style="margin-bottom:8px">Do momento em que bater a regra do dia até as 22h. Se entrar trade depois da trava, chega um alerta em até 5 minutos.</div>
   ${e("tr", "🎯 Stop e alvo dos trades abertos")}<div class="sm mut" style="margin-bottom:8px">Confere a cada 5 minutos no pregão, com o preço do Profit ou, sem ele, a cotação pública (WIN e WDO só com o Profit ligado). Avisa uma vez por nível. Não substitui a ordem de stop na corretora.</div>
+  ${e("avi", "✈️ Aviões militares: Cuba, Flórida e outras regiões")}<div class="sm mut" style="margin-bottom:8px">Avisa quando aparece avião militar novo em volta de Cuba, quando um de ataque, vigilância ou reabastecimento sai da Flórida para o sul e quando outra região passa do normal. Das 23h às 7h, só o que for forte.</div>
   ${e("pt", "🔌 Ponte do Profit parada no pregão")}<div class="sm mut" style="margin-bottom:8px">Avisa se a ponte estava enviando e ficou 10 minutos sem mandar cotação. Em dia de turno, não avisa.</div>`;
 }
 document.addEventListener("click", (e) => {
@@ -49830,6 +49831,7 @@ const DG = {
     opc: "Opções",
     alpx: "Preço",
     ponte: "Ponte parada",
+    avi: "Aviões militares",
   };
 async function dgTesta() {
   if (DG.busy) return;
@@ -49899,7 +49901,7 @@ function dgCorpo() {
   <div style="display:grid;grid-template-columns:22px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd,#f4f3f1)"><span>${t.erro ? "❌" : a ? "✅" : "⚠️"}</span><span><b>IA do Google (Gemini)</b><div class="sm mut">${t.erro ? esc(t.erro) : `Teste: ${esc(t.teste || "—")} (${((t.ms || 0) / 1e3).toFixed(1).replace(".", ",")}s) · principal ${esc(t.principal || "—")} · Giro e resumos ${esc(t.giro || "—")} · reservas ${esc((t.reservas || []).join(", ") || "—")}`}</div></span></div>
   ${DG.uso ? `<div class="sm" style="margin-top:8px">🤖 Uso da IA hoje: <b>${DG.uso.ilimitado ? "Sem limite diário do aplicativo" : DG.uso.hoje + " de " + DG.uso.limite}</b> análises${DG.uso.dono ? "" : " (limite definido pelo dono do app)"}.</div>` : ""}
   <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s). Mostra os últimos 3 dias; sem data, nenhum motivo para avisar.</div>`}
-  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "avi", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
   <div class="sm mut" style="margin-top:6px">Testado às ${new Date(DG.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Se alguma fonte ficar com ❌ por mais de um dia, me mande um print.</div>`;
 }
 {
@@ -50219,6 +50221,7 @@ try {
   if (typeof NP < "u" && NP.on) {
     let e = 0;
     (NP.on.coach === void 0 && ((NP.on.coach = !0), (e = 1)),
+    NP.on.avi === void 0 && ((NP.on.avi = !0), (e = 1)),
       NP.on.rel === void 0 && ((NP.on.rel = !0), (e = 1)),
       e && ls.set("diario-np", NP));
   }
