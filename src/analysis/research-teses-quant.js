@@ -4402,6 +4402,12 @@ function calcularVolECorrelacaoReal(seriesPorTicker,janela=60){
  for(const [tkRaw,closes] of Object.entries(src)){
   const tk=String(tkRaw||'').toUpperCase();
   if(!Array.isArray(closes)||closes.length<5)continue;
+  if(Array.isArray(closes[0])){ // v1737: [[data, fechamento]] permite casar por data
+   const m=new Map(closes.filter(x=>x&&Number(x[1])>0).map(x=>[String(x[0]).slice(0,10),Number(x[1])]));
+   const c=[...m.keys()].sort().slice(-(janela+1)).map(d=>m.get(d)),r=c.slice(1).map((x,i)=>x/c[i]-1);if(r.length<4)continue;
+   const me=r.reduce((s,x)=>s+x,0)/r.length;volPorTicker[tk]=R(Math.sqrt(r.reduce((s,x)=>s+(x-me)**2,0)/(r.length-1))*Math.sqrt(252)*100,2);
+   r.preco=m;retMap.set(tk,r);continue;
+  }
   const slice=closes.slice(-(janela+1)).map(Number).filter(x=>Number.isFinite(x)&&x>0);
   if(slice.length<5)continue;
   const rets=[];
@@ -4413,8 +4419,12 @@ function calcularVolECorrelacaoReal(seriesPorTicker,janela=60){
   retMap.set(tk,rets);
  }
  const ativos=[...retMap.keys()].filter(k=>!/^(IBOV|\^BVSP|BOVA11)$/.test(k));
+ const casados=(a,b)=>{ // v1737: datas comuns primeiro, retorno entre elas depois
+  if(!a.preco||!b.preco)return [a,b];const k=[...a.preco.keys()].filter(d=>b.preco.has(d)).sort().slice(-(janela+1));
+  return [a,b].map(x=>k.slice(1).map((d,i)=>x.preco.get(d)/x.preco.get(k[i])-1));
+ };
  const pearson=(a,b)=>{
-  const n=Math.min(a.length,b.length);
+  [a,b]=casados(a,b);const n=Math.min(a.length,b.length);
   if(n<4)return null;
   const sa=a.slice(-n),sb=b.slice(-n);
   const ma=sa.reduce((s,x)=>s+x,0)/n,mb=sb.reduce((s,x)=>s+x,0)/n;
@@ -4444,10 +4454,10 @@ function calcularVolECorrelacaoReal(seriesPorTicker,janela=60){
  if(ibovKey){
   const rI=retMap.get(ibovKey);
   for(const tk of ativos){
-   const rA=retMap.get(tk);
-   const n=Math.min(rA.length,rI.length);
+   const [rA,rJ]=casados(retMap.get(tk),rI);
+   const n=Math.min(rA.length,rJ.length);
    if(n<4)continue;
-   const sa=rA.slice(-n),si=rI.slice(-n);
+   const sa=rA.slice(-n),si=rJ.slice(-n);
    const ma=sa.reduce((s,x)=>s+x,0)/n,mi=si.reduce((s,x)=>s+x,0)/n;
    let cov=0,vi=0;
    for(let i=0;i<n;i++){cov+=(sa[i]-ma)*(si[i]-mi);vi+=(si[i]-mi)*(si[i]-mi);}

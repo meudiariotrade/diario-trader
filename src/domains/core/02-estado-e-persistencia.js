@@ -603,15 +603,14 @@ function analise(e) {
     Xe = c / l,
     ot = Ye != null ? Xe - Ye : null,
     Ke = Ye > 0 ? Math.min(1, Math.max(0, Xe / Ye)) : null,
-    at = Object.values(se).map((Y) => (Y.s > 0 ? Y.p / Y.s : 0)),
-    rt = xtSd(at),
     // v1652: Selic do módulo central (jrDados1652)
     dt =
       jrDados1652().selic && isFinite(jrDados1652().selic.v)
         ? +jrDados1652().selic.v
         : null,
     vt = dt != null ? Math.pow(1 + dt / 100, 1 / 252) - 1 : 0,
-    ft = rt > 0 ? ((avg(at) - vt) / rt) * Math.sqrt(252) : null,
+    // v1737: dia sem operar conta como zero (DiarioRaioX.sharpeConta)
+    ft = window.DiarioRaioX?.sharpeConta(Object.entries(se).map(([Y, q]) => [Y, q.s > 0 ? q.p / q.s : 0]), { rfDia: vt }).sharpe ?? null,
     ht =
       ft == null
         ? ""
@@ -719,7 +718,7 @@ function analise(e) {
       : '<div class="mut sm">Informe entrada, stop e alvo nos trades para calcular o EV esperado (win rate × ganho planejado − perda × risco).</div>'
   }</div>`,
     le = `<div class="card an"><div class="an-h"><i>〰️</i>Consistência operacional <small>· ${N}</small></div><div class="an-k c4">
-  ${W("Sharpe", ft != null ? f2(ft) : "–", ft != null ? '<b class="' + qe + '">' + ht + '</b><br><span class="an-tag">' + (dt != null ? "Selic atual " + f2(dt) + "%" : "sem Selic (rf = 0)") + "</span>" : '<span class="mut">precisa de 2+ dias</span>', ft != null ? qe : "")}
+  ${W("Sharpe", ft != null ? f2(ft) : "–", ft != null ? '<b class="' + qe + '">' + ht + '</b><br><span class="an-tag">' + (dt != null ? "Selic atual " + f2(dt) + "%" : "sem Selic (rf = 0)") + "</span>" : '<span class="mut">precisa de 20 dias úteis</span>', ft != null ? qe : "")}
   ${W("CV norm.", ke != null ? f2(ke) : "–", ke != null ? '<b class="' + Ue + '">' + ze + "</b>" : '<span class="mut">precisa de 2+ trades</span>', Ue)}
   ${W("MEP médio", pe != null ? y(pe) : "–", "por entry" + (pe == null ? "<br>preencha nos trades" : ""), R)}
   ${W("MEN médio", Q != null ? y(Q) : "–", "por entry" + (Q == null ? "<br>preencha nos trades" : ""), z)}</div>
@@ -729,7 +728,7 @@ function analise(e) {
  <b>Saldo</b> = capital inicial + aportes + resultado. <b>Drawdown do topo</b> = queda do saldo desde o maior saldo já atingido; "Máx." é a maior queda do ciclo. <b>Profit factor</b> = soma dos ganhos ÷ soma das perdas. <b>Conformidade</b> = % de trades com "segui minhas regras = Sim". <b>Sorte</b> = % dos ganhos obtidos quebrando regra ou com erro marcado.<br>
  <b>Payoff</b> = ganho médio ÷ perda média. <b>Mínimo p/ empatar</b> = 1 ÷ (1 + RR planejado médio). <b>Risco W/L</b> = risco médio dos ganhos ÷ risco médio das perdas. <b>Utiliz. RO</b> = risco médio ÷ (capital × risco por trade).<br>
  <b>EV esperado</b> = win rate × ganho planejado até o alvo − (1 − win rate) × risco. <b>EV real</b> = resultado médio por trade. <b>Gap</b> = real − esperado.<br>
- <b>Sharpe</b> = (retorno diário médio − Selic diária) ÷ desvio dos retornos diários × √252 (com poucos dias é pouco confiável). <b>CV norm.</b> = desvio ÷ |média| do resultado por trade (até 1 consistente, até 2 moderado, acima errático). <b>MEP / MEN</b> = melhor / pior preço atingido dentro do trade, em % da entrada (campos opcionais no trade). <b>Tempo W vs L</b> = duração média (entrada → saída) dos ganhos contra as perdas.</div></details>`;
+ <b>Sharpe</b> = (retorno diário médio − Selic diária) ÷ desvio dos retornos diários × √252. Dia útil sem operar conta como zero, para não inflar quem opera poucos dias. <b>CV norm.</b> = desvio ÷ |média| do resultado por trade (até 1 consistente, até 2 moderado, acima errático). <b>MEP / MEN</b> = melhor / pior preço atingido dentro do trade, em % da entrada (campos opcionais no trade). <b>Tempo W vs L</b> = duração média (entrada → saída) dos ganhos contra as perdas.</div></details>`;
 }
 /* v1652: Selic, CDI e IPCA 12 m do módulo central (DiarioDados.macro) por cima de JR.data (/v1/juros), para
  * todas as telas mostrarem o mesmo número. Sem o módulo, JR.data como antes. */

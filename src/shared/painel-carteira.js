@@ -75,6 +75,7 @@ function riscoHtml(){
    '<div><span>Oscilação anual (volatilidade)</span><b>'+N(r.volCarteira,1)+'%</b><small>'+(r.diversificacaoPct!=null?'diversificação reduz '+N(r.diversificacaoPct,0)+'% do risco somado':'')+'</small></div>'+
    '<div><span>Maior queda no período</span><b class="pc-neg">'+N(r.drawdown?.pct,1)+'%</b><small>'+dataBR(r.drawdown?.pico)+' a '+dataBR(r.drawdown?.vale)+'</small></div></div>'+
   (alertas.length?'<ul class="pc-alertas">'+alertas.slice(0,6).map(x=>'<li class="pc-al-'+E(x.nivel)+'">'+E(x.texto)+'</li>').join('')+'</ul>':'<small class="pc-mut">Nenhum alerta de risco com os limites atuais.</small>')+
+  (r.raioX?'<h4 class="pc-h4">Raio-X contra o Ibovespa</h4>'+(w.DiarioRaioX?.htmlCarteira(r.raioX)||''):'')+
   '<h4 class="pc-h4">Quem mais pesa no risco</h4>'+top.map(x=>'<div class="pc-bar"><span>'+E(x.tk)+'</span><i><em style="width:'+Math.max(0,Math.min(100,x.pesoRisco||0)).toFixed(0)+'%;background:'+((x.pesoRisco??0)-(x.pesoValor??0)>=10?'#EF4444':'#F59E0B')+'"></em></i><b>'+N(x.pesoRisco,1)+'%</b></div>').join('')+
   '<small class="pc-mut">Fatia de cada ativo no risco da carteira, comparada à fatia no valor ('+top.map(x=>E(x.tk)+' '+N(x.pesoValor,1)+'% do valor').join(' · ')+').</small>'+
   (r.pares.length?'<small class="pc-mut">Andam muito juntos (correlação ≥ 0,7): '+r.pares.slice(0,4).map(p=>E(p[0])+' e '+E(p[1])+' ('+N(p[2],2)+')').join(' · ')+'</small>':'<small class="pc-mut">Nenhum par com correlação alta entre as posições calculadas.</small>')+

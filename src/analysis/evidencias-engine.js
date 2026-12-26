@@ -753,11 +753,13 @@ function orcamentoRisco({plDia=0,plSem=0,plMes=0,limDia=0,limSem=0,limMes=0,cort
 /* v1276 — Exposição combinada. Correlação de Pearson dos retornos diários (log) alinhados por data, últimos "janela" dias.
  * candles: [[t(seg),o,h,l,c],...]. Devolve {rho,n}; n < 20 → rho null (amostra pequena). */
 function correlacaoRetornos(a,b,{janela=60,minN=20}={}){
- const ret=L=>{const m=new Map();const s=(L||[]).filter(x=>x&&x[4]>0).sort((x,y)=>x[0]-y[0]);
-  for(let i=1;i<s.length;i++)m.set(new Date(s[i][0]*1000).toISOString().slice(0,10),Math.log(s[i][4]/s[i-1][4]));return m};
- const A=ret(a),B=ret(b),k=[...A.keys()].filter(d=>B.has(d)).sort().slice(-janela),n=k.length;
+ /* v1737: primeiro as datas em que os dois têm preço, depois o retorno entre elas. Antes cada um usava o próprio calendário, e num feriado
+  * de um lado só o retorno de 2 dias de um casava com o de 1 dia do outro (ITUB4 × S&P 500 dava 0,15; o certo é 0,22). */
+ const px=L=>{const m=new Map();for(const x of L||[])if(x&&x[4]>0)m.set(new Date(x[0]*1000).toISOString().slice(0,10),x[4]);return m};
+ const A=px(a),B=px(b),k=[...A.keys()].filter(d=>B.has(d)).sort().slice(-(janela+1)),n=Math.max(0,k.length-1);
  if(n<minN)return {rho:null,n};
- const x=k.map(d=>A.get(d)),y=k.map(d=>B.get(d)),mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;
+ const lr=M=>k.slice(1).map((d,i)=>Math.log(M.get(d)/M.get(k[i])));
+ const x=lr(A),y=lr(B),mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;
  let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){const dx=x[i]-mx,dy=y[i]-my;sxy+=dx*dy;sxx+=dx*dx;syy+=dy*dy}
  return {rho:sxx>0&&syy>0?sxy/Math.sqrt(sxx*syy):null,n};
 }
