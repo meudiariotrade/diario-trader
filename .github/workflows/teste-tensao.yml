@@ -12,7 +12,7 @@ jobs:
       - run: true
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: command -v ffmpeg || (sudo apt-get update -q; sudo apt-get install -y -q ffmpeg); pip install -q --break-system-packages edge-tts; git fetch -q --depth 1 origin aulas-voz; mkdir _v; git archive FETCH_HEAD | tar x -C _v; node --import ./scripts/_stub.mjs scripts/vozes-aulas.mjs _v 2>\&1 | tee _saida.txt; cp _v/indice.json _ind.json; cp _v/tela-eua-2/*.mp3 .; ls _v _v/tela-eua-2 >> _saida.txt
+      - run: command -v ffmpeg || (sudo apt-get update -q; sudo apt-get install -y -q ffmpeg); pip install -q --break-system-packages edge-tts; git fetch -q --depth 1 origin aulas-voz; mkdir _v; git archive FETCH_HEAD | tar x -C _v; node --import ./scripts/_stub.mjs scripts/vozes-aulas.mjs _v 2>&1 | tee _saida.txt; cp _v/indice.json _ind.json; cp _v/tela-eua-2/*.mp3 .; ls _v _v/tela-eua-2 >> _saida.txt
       - run: |
           git config user.name Claude; git config user.email noreply@anthropic.com
           rm -rf _v; git add -f _saida.txt _ind.json *.mp3; git commit -qm "saida [skip ci]"; git pull -q --rebase -X theirs; git push -q
