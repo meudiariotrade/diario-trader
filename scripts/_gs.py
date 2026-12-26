@@ -20,8 +20,9 @@ def f(n,g):
     try: v=float(g().iloc[-1]); return v
     except Exception as e: o['erros'].append(n+': '+repr(e)[:200]); return None
 for k,p in ps.items():
-    o['vol'][k]=f('vol',lambda:volatility(p)); o['volLog'][k]=f('vl',lambda:volatility(p,returns_type=Returns.LOGARITHMIC)); o['maxDD'][k]=f('dd',lambda:max_drawdown(p)); o['sharpe0'][k]=f('sh',lambda:get_ratio_pure(p,len(p)))
+    o['vol'][k]=f('vol',lambda:volatility(p)); o['volLog'][k]=f('vl',lambda:volatility(p,returns_type=Returns.LOGARITHMIC)); o['maxDD'][k]=f('dd',lambda:max_drawdown(p)); o['sharpe0'][k]=f('sh',lambda:get_ratio_pure(p,len(p)-1))
 for a,b in [('PETR4','IBOV'),('VALE3','IBOV'),('ITUB4','IBOV'),('NVDA','SPX'),('PETR4','VALE3'),('PETR4','NVDA'),('ITUB4','SPX')]:
     x,z=ps[a],ps[b]; o['pares'][a+'|'+b]={'corr':f('c',lambda:correlation(x,z)),'corrLog':f('cl',lambda:correlation(x,z,returns_type=Returns.LOGARITHMIC)),'corr60log':f('c60',lambda:correlation(x,z,60,returns_type=Returns.LOGARITHMIC)),'corr60':f('c6',lambda:correlation(x,z,60)),'beta':f('b',lambda:beta(x,z))}
+S0=json.load(open('_gs.json'))['series'] if 0 else None
 json.dump(o,open('_gs.json','w')); print(json.dumps({k:v for k,v in o.items() if k!='series'},indent=0)); print({k:len(v) for k,v in S.items()})
 print(inspect.getsource(get_ratio_pure)); print(inspect.getsource(beta)[-900:])
