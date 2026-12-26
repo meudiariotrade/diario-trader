@@ -1,89 +1,89 @@
-WEI {"fonte":{"\"JetBrains Mono\"":173,"Inter":29},"raio":[],"larg":1440,"fora":[]}
-LAUNCHPAD {"fonte":{"\"JetBrains Mono\"":231,"Inter":62},"raio":[],"larg":1440,"fora":[]}
-GIP {"fonte":{"\"JetBrains Mono\"":113,"Inter":25},"raio":[],"larg":1440,"fora":[]}
-CMDS {"fonte":{"\"JetBrains Mono\"":105,"Inter":36},"raio":[],"larg":1440,"fora":[]}
-WCRS {"fonte":{"\"JetBrains Mono\"":152,"Inter":36},"raio":[],"larg":1440,"fora":[]}
-WB {"fonte":{"\"JetBrains Mono\"":47,"Inter":7},"raio":[],"larg":1440,"fora":[]}
-CRIPTO {"fonte":{"\"JetBrains Mono\"":177,"Inter":28},"raio":[],"larg":1440,"fora":[]}
-MAPA {"fonte":{"\"JetBrains Mono\"":38,"Inter":13},"raio":[],"larg":1440,"fora":[]}
-COPOM {"fonte":{"\"JetBrains Mono\"":85,"Inter":11},"raio":[],"larg":1440,"fora":[]}
-TOP {"fonte":{"\"JetBrains Mono\"":264,"Inter":75},"raio":[["INPUT",4],["SELECT",4]],"larg":1440,"fora":[]}
-ECO {"fonte":{"\"JetBrains Mono\"":285,"Inter":54},"raio":[],"larg":1440,"fora":[]}
-PULSO {"fonte":{"\"JetBrains Mono\"":229,"Inter":76},"raio":[["gauge-bar",4],["DIV",4]],"larg":1440,"fora":[]}
-FLUXO {"fonte":{"\"JetBrains Mono\"":158,"Inter":9},"raio":[],"larg":1440,"fora":[]}
-GEX {"fonte":{"\"JetBrains Mono\"":2,"Inter":58},"raio":[["gex18-bar",8],["gex18-btn on",6],["gex18-btn",6],["gex18-btn purp",6],["gex18-btn purp on",6],["gex18-btn amb",6],["gex18-banner",7],["gex18-opinion",9]],"larg":1440,"fora":[]}
-FICHA {"fonte":{"\"JetBrains Mono\"":103,"Inter":14},"raio":[],"larg":1440,"fora":[]}
-BIBLIOTECA {"fonte":{"\"JetBrains Mono\"":17,"Inter":45},"raio":[],"larg":1440,"fora":[]}
-REL {"fonte":{"\"JetBrains Mono\"":266,"Inter":24},"raio":[],"larg":1440,"fora":[]}
-HIST {"fonte":{"\"JetBrains Mono\"":113,"Inter":104},"raio":[],"larg":1440,"fora":[]}
-CEN {"fonte":{"\"JetBrains Mono\"":57,"Inter":28},"raio":[],"larg":1440,"fora":[]}
-PESQ {"fonte":{"\"JetBrains Mono\"":110,"Inter":17},"raio":[],"larg":1440,"fora":[]}
-MOST {"fonte":{"\"JetBrains Mono\"":266,"Inter":51},"raio":[],"larg":1440,"fora":[]}
-IMAP {"fonte":{"\"JetBrains Mono\"":244,"Inter":13},"raio":[],"larg":1440,"fora":[]}
-ECST {"fonte":{"\"JetBrains Mono\"":156,"Inter":34},"raio":[],"larg":1440,"fora":[]}
-EUA {"fonte":{"Inter":60,"\"JetBrains Mono\"":125},"raio":[],"larg":1440,"fora":[]}
-HOJE {"fonte":{"Inter":20},"raio":[["BUTTON",10],["ed24",16],["ed-mais",10]],"larg":1440,"fora":[]}
-ESTUDAR {"fonte":{"Inter":114},"raio":[["BUTTON",4],["ed24",16],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
-FORCA {"fonte":{"Inter":94,"\"JetBrains Mono\"":4},"raio":[["BUTTON",4],["ed24",16],["ed-k",12],["I",4],["ed-tk",10]],"larg":1440,"fora":[]}
-DIR {"fonte":{"Inter":110},"raio":[["BUTTON",10],["ed24",16],["ed-sel",10],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
-13F {"fonte":{"Inter":82},"raio":[["BUTTON",10],["ed24",16],["ed-sel",10],["SELECT",10],["ed-tk",10]],"larg":1440,"fora":[]}
-ETF {"fonte":{"Inter":123},"raio":[["BUTTON",10],["ed24",16],["ed-sel",10],["INPUT",10]],"larg":1440,"fora":[]}
-REDDIT {"fonte":{"Inter":95},"raio":[["BUTTON",4],["ed24",16],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
-PREVIA {"fonte":{"Inter":72},"raio":[["BUTTON",4],["ed24",16]],"larg":1440,"fora":[]}
-CARO {"fonte":{"Inter":35,"\"JetBrains Mono\"":4},"raio":[["BUTTON",10],["ed24",16],["ed-k",12],["ed-sel",10]],"larg":1440,"fora":[]}
-RELOGIO {"fonte":{"Inter":40,"\"JetBrains Mono\"":33},"raio":[["rc-seg",999],["BUTTON",999],["SECTION",6],["rc-play",999],["DIV",12],["SPAN",12],["rc-aviso",12],["I",4]],"larg":1440,"fora":[]}
-FXC {"fonte":{"Inter":24,"\"JetBrains Mono\"":97},"raio":[["nv30-p",6],["BUTTON",4],["SELECT",4],["INPUT",4]],"larg":1440,"fora":[]}
-ADR {"fonte":{"\"JetBrains Mono\"":206,"Inter":3},"raio":[],"larg":1440,"fora":[]}
-OMON {"fonte":{"\"JetBrains Mono\"":349,"Inter":18},"raio":[],"larg":1440,"fora":[]}
-EQS {"fonte":{"\"JetBrains Mono\"":448,"Inter":82},"raio":[],"larg":1440,"fora":[]}
-FII {"fonte":{"\"JetBrains Mono\"":315,"Inter":82},"raio":[],"larg":1440,"fora":[]}
-EVTS {"fonte":{"\"JetBrains Mono\"":213,"Inter":46},"raio":[],"larg":1440,"fora":[]}
-HP {"fonte":{"\"JetBrains Mono\"":2059,"Inter":8},"raio":[],"larg":1440,"fora":[]}
-VAP {"fonte":{"\"JetBrains Mono\"":115,"Inter":7},"raio":[],"larg":1440,"fora":[]}
-QR {"fonte":{"\"JetBrains Mono\"":20,"Inter":1},"raio":[],"larg":1440,"fora":[]}
-HVT {"fonte":{"\"JetBrains Mono\"":31,"Inter":8},"raio":[],"larg":1440,"fora":[]}
-BETA {"fonte":{"\"JetBrains Mono\"":64,"Inter":13},"raio":[],"larg":1440,"fora":[]}
-MEMB {"fonte":{"\"JetBrains Mono\"":438,"Inter":152},"raio":[],"larg":1440,"fora":[]}
-WPE {"fonte":{"\"JetBrains Mono\"":159,"Inter":30},"raio":[],"larg":1440,"fora":[]}
-CDR {"fonte":{"\"JetBrains Mono\"":48,"Inter":53},"raio":[],"larg":1440,"fora":[]}
-ECDR {"fonte":{"\"JetBrains Mono\"":117,"Inter":134},"raio":[],"larg":1440,"fora":[]}
-MA {"fonte":{"\"JetBrains Mono\"":274,"Inter":241},"raio":[],"larg":1440,"fora":[]}
-HS {"fonte":{"\"JetBrains Mono\"":431,"Inter":100},"raio":[],"larg":1440,"fora":[]}
-MENU {"fonte":{"Inter":189,"\"JetBrains Mono\"":89},"raio":[["INPUT",4],["DIV",4]],"larg":1440,"fora":[]}
-W {"fonte":{"Inter":9,"\"JetBrains Mono\"":54},"raio":[["nv30-p",6],["SELECT",4],["INPUT",4],["BUTTON",4]],"larg":1440,"fora":[]}
-TENSAO {"fonte":{"Inter":211,"\"JetBrains Mono\"":123,"\"Lucida Console\"":2,"\"Helvetica Neue\"":3},"raio":[["ts-r n1",6],["ts-r ",6],["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom",6],["SPAN",4],["leaflet-control-zoom leaflet-bar leaflet-control",4],["ts-c",6]],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:974<1198"]}
-AVIOES {"fonte":{"Inter":113,"\"JetBrains Mono\"":23,"\"Lucida Console\"":2,"\"Helvetica Neue\"":3},"raio":[["INPUT",4],["BUTTON",4],["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom",6],["leaflet-control-zoom leaflet-bar leaflet-control",4],["av-c",6]],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:1024<3670"]}
-TV {"fonte":{"Inter":38,"\"JetBrains Mono\"":14},"raio":[["tv-q",6],["BUTTON",5],["A",5],["tv-d",6]],"larg":1440,"fora":[]}
-TEIA {"fonte":{"Inter":36,"\"JetBrains Mono\"":6},"raio":[["te-m",6],["te-d",6],["DIV",4]],"larg":1440,"fora":[]}
-VIVO {"fonte":{"Inter":41,"\"JetBrains Mono\"":320},"raio":[["BUTTON",4],["vv-p",6],["vv-a",6]],"larg":1440,"fora":[]}
-SEAG {"fonte":{"Inter":31,"\"JetBrains Mono\"":250},"raio":[["BUTTON",4],["DIV",4],["t30-s",6]],"larg":1440,"fora":[]}
-BTST {"fonte":{"Inter":10,"\"JetBrains Mono\"":128},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-OVME {"fonte":{"Inter":28,"\"JetBrains Mono\"":13},"raio":[["BUTTON",4],["SELECT",4],["t30-s",6],["INPUT",4],["DIV",4]],"larg":1440,"fora":[]}
-WIRP {"fonte":{"Inter":58},"raio":[["bc93 card",16],["bc-c bc-sel",12],["I",4],["bc-c",12]],"larg":1440,"fora":[]}
-PRING {"fonte":{"Inter":66},"raio":[["cp93",16],["cp-sel",10],["BUTTON",12],["LI",10],["cp-com",12]],"larg":1440,"fora":[]}
-ESCOLHAS {"fonte":{"Inter":342,"\"JetBrains Mono\"":102},"raio":[["cm-c",16],["DETAILS",16],["cm-f",99]],"larg":1440,"fora":[]}
-RRG {"fonte":{"Inter":16,"\"JetBrains Mono\"":48},"raio":[["BUTTON",4],["t30-s",6]],"larg":1440,"fora":[]}
-COT {"fonte":{"Inter":12,"\"JetBrains Mono\"":35},"raio":[["BUTTON",4],["t30-s",6]],"larg":1440,"fora":[]}
-GC {"fonte":{"Inter":14,"\"JetBrains Mono\"":76},"raio":[["BUTTON",4],["DIV",4],["t30-s",6]],"larg":1440,"fora":[]}
-FA {"fonte":{"Inter":11,"\"JetBrains Mono\"":192},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-WACC {"fonte":{"Inter":13,"\"JetBrains Mono\"":40},"raio":[["INPUT",4],["t30-s",6],["DIV",4]],"larg":1440,"fora":[]}
-ANR {"fonte":{"Inter":15,"\"JetBrains Mono\"":7},"raio":[["DIV",4],["t30-s",6]],"larg":1440,"fora":[]}
-RV {"fonte":{"Inter":3,"\"JetBrains Mono\"":54},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-CN {"fonte":{"Inter":13,"\"JetBrains Mono\"":40},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-DVD {"fonte":{"Inter":7,"\"JetBrains Mono\"":726},"raio":[["BUTTON",4],["INPUT",4],["t30-s",6]],"larg":1440,"fora":[]}
-BQ {"fonte":{"Inter":30,"\"JetBrains Mono\"":29},"raio":[["DIV",4],["t30-s",6],["BUTTON",4]],"larg":1440,"fora":[]}
-GMM {"fonte":{"Inter":78,"\"JetBrains Mono\"":72},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-ECFC {"fonte":{"Inter":7},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-BTMM {"fonte":{"Inter":6,"\"JetBrains Mono\"":81},"raio":[["t30-s",6]],"larg":1440,"fora":[]}
-PORT {"fonte":{"Inter":3},"raio":[["t30-s",6],["bt",4]],"larg":1440,"fora":[]}
-ALRT {"fonte":{"Inter":3},"raio":[["t30-s",6],["bt",4]],"larg":1440,"fora":[]}
-APP {"fonte":{"Inter":20},"raio":[["BUTTON",4]],"larg":1440,"fora":[]}
-CACS {"fonte":{"\"JetBrains Mono\"":79,"Inter":81},"raio":[],"larg":1440,"fora":[]}
-HDS {"fonte":{"\"JetBrains Mono\"":86,"Inter":24},"raio":[],"larg":1440,"fora":[]}
-MGMT {"fonte":{"\"JetBrains Mono\"":53,"Inter":8},"raio":[],"larg":1440,"fora":[]}
-CRPR {"fonte":{"\"JetBrains Mono\"":274,"Inter":241},"raio":[],"larg":1440,"fora":[]}
-ESG {"fonte":{"\"JetBrains Mono\"":156,"Inter":48},"raio":[],"larg":1440,"fora":[]}
-SI {"fonte":{"\"JetBrains Mono\"":58,"Inter":6},"raio":[],"larg":1440,"fora":[]}
-TRA {"fonte":{"\"JetBrains Mono\"":75,"Inter":2},"raio":[],"larg":1440,"fora":[]}
-GF {"fonte":{"\"JetBrains Mono\"":19,"Inter":1},"raio":[],"larg":1440,"fora":[]}
-CVM {"fonte":{"\"JetBrains Mono\"":213,"Inter":46},"raio":[],"larg":1440,"fora":[]}
+GIP {"fonte":{"\"JetBrains Mono\"":138},"raio":[],"larg":1440,"fora":[]}
+LAUNCHPAD {"fonte":{"\"JetBrains Mono\"":293},"raio":[],"larg":1440,"fora":[]}
+WEI {"fonte":{"\"JetBrains Mono\"":202},"raio":[],"larg":1440,"fora":[]}
+CMDS {"fonte":{"\"JetBrains Mono\"":141},"raio":[],"larg":1440,"fora":[]}
+WCRS {"fonte":{"\"JetBrains Mono\"":188},"raio":[],"larg":1440,"fora":[]}
+WB {"fonte":{"\"JetBrains Mono\"":54},"raio":[],"larg":1440,"fora":[]}
+MAPA {"fonte":{"\"JetBrains Mono\"":51},"raio":[],"larg":1440,"fora":[]}
+CRIPTO {"fonte":{"\"JetBrains Mono\"":205},"raio":[],"larg":1440,"fora":[]}
+COPOM {"fonte":{"\"JetBrains Mono\"":96},"raio":[],"larg":1440,"fora":[]}
+TOP {"fonte":{"\"JetBrains Mono\"":338},"raio":[["INPUT",4],["SELECT",4]],"larg":1440,"fora":[]}
+ECO {"fonte":{"\"JetBrains Mono\"":339},"raio":[],"larg":1440,"fora":[]}
+PULSO {"fonte":{"\"JetBrains Mono\"":305},"raio":[["DIV",4]],"larg":1440,"fora":[]}
+FLUXO {"fonte":{"\"JetBrains Mono\"":167},"raio":[],"larg":1440,"fora":[]}
+GEX {"fonte":{"\"JetBrains Mono\"":60},"raio":[],"larg":1440,"fora":[]}
+FICHA {"fonte":{"\"JetBrains Mono\"":117},"raio":[],"larg":1440,"fora":[]}
+BIBLIOTECA {"fonte":{"\"JetBrains Mono\"":62},"raio":[],"larg":1440,"fora":[]}
+REL {"fonte":{"\"JetBrains Mono\"":290},"raio":[],"larg":1440,"fora":[]}
+HIST {"fonte":{"\"JetBrains Mono\"":217},"raio":[],"larg":1440,"fora":[]}
+CEN {"fonte":{"\"JetBrains Mono\"":85},"raio":[],"larg":1440,"fora":[]}
+PESQ {"fonte":{"\"JetBrains Mono\"":127},"raio":[],"larg":1440,"fora":[]}
+MOST {"fonte":{"\"JetBrains Mono\"":317},"raio":[],"larg":1440,"fora":[]}
+IMAP {"fonte":{"\"JetBrains Mono\"":257},"raio":[],"larg":1440,"fora":[]}
+ECST {"fonte":{"\"JetBrains Mono\"":190},"raio":[],"larg":1440,"fora":[]}
+EUA {"fonte":{"\"JetBrains Mono\"":185},"raio":[],"larg":1440,"fora":[]}
+HOJE {"fonte":{"\"JetBrains Mono\"":20},"raio":[["BUTTON",10],["ed-mais",10]],"larg":1440,"fora":[]}
+ESTUDAR {"fonte":{"\"JetBrains Mono\"":114},"raio":[["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
+FORCA {"fonte":{"\"JetBrains Mono\"":98},"raio":[["ed-tk",10]],"larg":1440,"fora":[]}
+DIR {"fonte":{"\"JetBrains Mono\"":110},"raio":[["ed-sel",10],["BUTTON",10],["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
+13F {"fonte":{"\"JetBrains Mono\"":82},"raio":[["ed-sel",10],["BUTTON",10],["SELECT",10],["ed-tk",10]],"larg":1440,"fora":[]}
+ETF {"fonte":{"\"JetBrains Mono\"":123},"raio":[["ed-sel",10],["BUTTON",10],["INPUT",10]],"larg":1440,"fora":[]}
+REDDIT {"fonte":{"\"JetBrains Mono\"":95},"raio":[["ed-tk",10],["ed-mais",10]],"larg":1440,"fora":[]}
+PREVIA {"fonte":{"\"JetBrains Mono\"":72},"raio":[],"larg":1440,"fora":[]}
+CARO {"fonte":{"\"JetBrains Mono\"":39},"raio":[["ed-sel",10],["BUTTON",10]],"larg":1440,"fora":[]}
+RELOGIO {"fonte":{"\"JetBrains Mono\"":73},"raio":[["BUTTON",999],["rc-play",999]],"larg":1440,"fora":[]}
+FXC {"fonte":{"\"JetBrains Mono\"":121},"raio":[],"larg":1440,"fora":[]}
+ADR {"fonte":{"\"JetBrains Mono\"":209},"raio":[],"larg":1440,"fora":[]}
+OMON {"fonte":{"\"JetBrains Mono\"":367},"raio":[],"larg":1440,"fora":[]}
+EQS {"fonte":{"\"JetBrains Mono\"":530},"raio":[],"larg":1440,"fora":[]}
+FII {"fonte":{"\"JetBrains Mono\"":397},"raio":[],"larg":1440,"fora":[]}
+EVTS {"fonte":{"\"JetBrains Mono\"":259},"raio":[],"larg":1440,"fora":[]}
+HP {"fonte":{"\"JetBrains Mono\"":2067},"raio":[],"larg":1440,"fora":[]}
+VAP {"fonte":{"\"JetBrains Mono\"":122},"raio":[],"larg":1440,"fora":[]}
+QR {"fonte":{"\"JetBrains Mono\"":21},"raio":[],"larg":1440,"fora":[]}
+HVT {"fonte":{"\"JetBrains Mono\"":39},"raio":[],"larg":1440,"fora":[]}
+BETA {"fonte":{"\"JetBrains Mono\"":77},"raio":[],"larg":1440,"fora":[]}
+MEMB {"fonte":{"\"JetBrains Mono\"":590},"raio":[],"larg":1440,"fora":[]}
+WPE {"fonte":{"\"JetBrains Mono\"":189},"raio":[],"larg":1440,"fora":[]}
+CDR {"fonte":{"\"JetBrains Mono\"":101},"raio":[],"larg":1440,"fora":[]}
+ECDR {"fonte":{"\"JetBrains Mono\"":251},"raio":[],"larg":1440,"fora":[]}
+MA {"fonte":{"\"JetBrains Mono\"":515},"raio":[],"larg":1440,"fora":[]}
+HS {"fonte":{"\"JetBrains Mono\"":531},"raio":[],"larg":1440,"fora":[]}
+MENU {"fonte":{"\"JetBrains Mono\"":278},"raio":[],"larg":1440,"fora":[]}
+W {"fonte":{"\"JetBrains Mono\"":63},"raio":[],"larg":1440,"fora":["bbg-workspace:1440<1448"]}
+TENSAO {"fonte":{"\"JetBrains Mono\"":339},"raio":[],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:986<1204"]}
+AVIOES {"fonte":{"\"JetBrains Mono\"":141},"raio":[],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:1036<3676"]}
+TV {"fonte":{"\"JetBrains Mono\"":52},"raio":[],"larg":1440,"fora":[]}
+TEIA {"fonte":{"\"JetBrains Mono\"":42},"raio":[],"larg":1440,"fora":[]}
+VIVO {"fonte":{"\"JetBrains Mono\"":325},"raio":[],"larg":1440,"fora":[]}
+SEAG {"fonte":{"\"JetBrains Mono\"":281},"raio":[],"larg":1440,"fora":[]}
+BTST {"fonte":{"\"JetBrains Mono\"":138},"raio":[],"larg":1440,"fora":[]}
+OVME {"fonte":{"\"JetBrains Mono\"":41},"raio":[],"larg":1440,"fora":[]}
+WIRP {"fonte":{"\"JetBrains Mono\"":58},"raio":[["bc93 card",16],["bc-c bc-sel",12],["I",4],["bc-c",12]],"larg":1440,"fora":[]}
+PRING {"fonte":{"\"JetBrains Mono\"":66},"raio":[["cp93",16],["cp-sel",10],["BUTTON",12],["LI",10],["cp-com",12]],"larg":1440,"fora":[]}
+ESCOLHAS {"fonte":{"\"JetBrains Mono\"":444},"raio":[],"larg":1440,"fora":[]}
+RRG {"fonte":{"\"JetBrains Mono\"":64},"raio":[],"larg":1440,"fora":[]}
+COT {"fonte":{"\"JetBrains Mono\"":47},"raio":[],"larg":1440,"fora":[]}
+GC {"fonte":{"\"JetBrains Mono\"":90},"raio":[],"larg":1440,"fora":[]}
+FA {"fonte":{"\"JetBrains Mono\"":203},"raio":[],"larg":1440,"fora":[]}
+WACC {"fonte":{"\"JetBrains Mono\"":53},"raio":[],"larg":1440,"fora":[]}
+ANR {"fonte":{"\"JetBrains Mono\"":22},"raio":[],"larg":1440,"fora":[]}
+RV {"fonte":{"\"JetBrains Mono\"":57},"raio":[],"larg":1440,"fora":[]}
+CN {"fonte":{"\"JetBrains Mono\"":53},"raio":[],"larg":1440,"fora":[]}
+DVD {"fonte":{"\"JetBrains Mono\"":733},"raio":[],"larg":1440,"fora":[]}
+BQ {"fonte":{"\"JetBrains Mono\"":59},"raio":[],"larg":1440,"fora":[]}
+GMM {"fonte":{"\"JetBrains Mono\"":150},"raio":[],"larg":1440,"fora":[]}
+ECFC {"fonte":{"\"JetBrains Mono\"":7},"raio":[],"larg":1440,"fora":[]}
+BTMM {"fonte":{"\"JetBrains Mono\"":87},"raio":[],"larg":1440,"fora":[]}
+PORT {"fonte":{"\"JetBrains Mono\"":3},"raio":[],"larg":1440,"fora":[]}
+ALRT {"fonte":{"\"JetBrains Mono\"":3},"raio":[],"larg":1440,"fora":[]}
+APP {"fonte":{"\"JetBrains Mono\"":20},"raio":[],"larg":1440,"fora":[]}
+CACS {"fonte":{"\"JetBrains Mono\"":160},"raio":[],"larg":1440,"fora":[]}
+HDS {"fonte":{"\"JetBrains Mono\"":110},"raio":[],"larg":1440,"fora":[]}
+MGMT {"fonte":{"\"JetBrains Mono\"":61},"raio":[],"larg":1440,"fora":[]}
+CRPR {"fonte":{"\"JetBrains Mono\"":515},"raio":[],"larg":1440,"fora":[]}
+ESG {"fonte":{"\"JetBrains Mono\"":204},"raio":[],"larg":1440,"fora":[]}
+SI {"fonte":{"\"JetBrains Mono\"":64},"raio":[],"larg":1440,"fora":[]}
+TRA {"fonte":{"\"JetBrains Mono\"":77},"raio":[],"larg":1440,"fora":[]}
+GF {"fonte":{"\"JetBrains Mono\"":20},"raio":[],"larg":1440,"fora":[]}
+CVM {"fonte":{"\"JetBrains Mono\"":259},"raio":[],"larg":1440,"fora":[]}
