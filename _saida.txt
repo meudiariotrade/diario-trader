@@ -1,24 +1,8 @@
-TEIA {"fonte":{"\"JetBrains Mono\"":42},"raio":[],"larg":1440,"fora":[]}
-LAUNCHPAD {"fonte":{"\"JetBrains Mono\"":293},"raio":[],"larg":1440,"fora":[]}
-VIVO {"fonte":{"\"JetBrains Mono\"":345},"raio":[],"larg":1440,"fora":[]}
-AXE LAUNCHPAD []
-AXE TEIA []
-AXE VIVO []
-PRING {"fonte":{"\"JetBrains Mono\"":66},"raio":[],"larg":1440,"fora":[]}
-RELOGIO {"fonte":{"\"JetBrains Mono\"":73},"raio":[],"larg":1440,"fora":[]}
-WIRP {"fonte":{"\"JetBrains Mono\"":58},"raio":[],"larg":1440,"fora":[]}
-AXE PRING []
-AXE RELOGIO []
-AXE WIRP []
-HOJE {"fonte":{"\"JetBrains Mono\"":20},"raio":[],"larg":1440,"fora":[]}
-MENU {"fonte":{"\"JetBrains Mono\"":278},"raio":[],"larg":1440,"fora":[]}
-AXE HOJE []
-AXE MENU []
-AVIOES {"fonte":{"\"JetBrains Mono\"":141},"raio":[["leaflet-control-zoom leaflet-bar leaflet-control",4]],"larg":1440,"fora":["av-map leaflet-container leaflet-touch leaflet-grab leaflet-touch-drag leaflet-touch-zoom:1036<3676"]}
-AXE AVIOES []
-MAPA {"fonte":{"\"JetBrains Mono\"":51},"raio":[],"larg":1440,"fora":[]}
-AXE MAPA []
-GEX {"fonte":{"\"JetBrains Mono\"":60},"raio":[],"larg":1440,"fora":[]}
-AXE GEX []
-TV {"fonte":{"\"JetBrains Mono\"":52},"raio":[],"larg":1440,"fora":[]}
-AXE TV []
+window.DIARIO_RELEASE=Object.freeze({"version":1735,"label":"v1735","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});
+
+identidade true
+terminal-vivo-v1735.js 200
+terminal-teia-v1735.js 200
+2026-12-26T13:11:36.868Z 2026-12-26T12:59:38.527Z adsb.fi copia true parcial undefined n 33 {"lido":1798290296000,"falhou":1798290536000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} antigo true
+2026-12-26T13:13:37.814Z 2026-12-26T12:59:38.527Z adsb.fi copia true parcial undefined n 33 {"lido":1798290296000,"falhou":1798290776000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} antigo true
+2026-12-26T13:15:38.897Z 2026-12-26T12:59:38.527Z adsb.fi copia true parcial undefined n 33 {"lido":1798290296000,"falhou":1798290776000,"motivo":"adsb.lol 429","recusa":"adsb.lol 429"} antigo true
