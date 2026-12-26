@@ -1,189 +1,333 @@
-200 * xyz:XYZ | flx:Felix Exchange | vntl:Ventuals | hyna:HyENA | km:Markets by Kinetiq | abcd:ABCDEx | cash:dreamcash | para:Paragon | mkts:Markets By Kinetiq | io:EntropyIO
-{"szDecimals":4,"name":"xyz:XYZ100","maxLeverage":30,"marginTableId":30,"growthMode":"enabled","lastFeeScaleChangeTime":"2025-11-23T17:37:10.033211662","deployerFeeScale":"1.0"} {"funding":"0.00000625","openInterest":"25818.0564","prevDayPx":"27961.0","dayNtlVlm":"47517725.2396000251","premium":"0.0002986761","oraclePx":"27873.0","markPx":"27880.0","midPx":"27879.5","impactPxs":["27879.0","27883.65"],"dayBaseVlm":"1703.0537"}
-xyz:SP500,69031884.4216,7400.3,7422.9,7399.7,
-xyz:XYZ100,47517725.239600025,27880.0,27961.0,27873.0,
-xyz:COIN,30921064.856592003,98.5,103.18,98.178,
-xyz:ANT,28679981.610500008,157.68,158.5,157.47,
-xyz:NVDA,13829924.292039998,140.8,140.58,140.69,
-xyz:SILVER,13171966.243929993,42.701,42.596,42.698,
-xyz:SPCX,11359819.399500003,155.29,154.45,155.29,
-xyz:CL,10635811.000993999,80.891,80.699,80.883,
-xyz:GOLD,9822950.504670002,3642.7,3641.1,3642.7,
-xyz:SOXL,8211601.060010002,38.064,38.506,38.018,
-xyz:SMSN,8122198.67761,134.93,135.78,134.83,
-xyz:GOOGL,6063987.675649996,290.31,290.11,290.26,
-xyz:SKHX,5846910.661360002,869.83,874.99,869.25,
-xyz:CRCL,5175920.003382999,47.754,48.632,47.623,
-xyz:MU,4649034.212159998,756.01,759.99,755.78,
-xyz:BRENTOIL,4179178.766289999,88.181,87.999,88.149,
-xyz:MSTR,3995505.466104999,65.54,66.961,65.26,
-xyz:SNDK,3838648.3921940005,87.587,87.749,87.548,
-xyz:DRAM,3407542.0666,40.063,40.277,40.044,
-xyz:AAPL,2705121.9893,344.13,345.03,344.15,
-xyz:KORU,2288810.807130001,6.4478,6.5382,6.4408,
-xyz:EWY,2014693.3671099984,126.06,126.53,126.01,
-xyz:META,1937963.7198199993,730.65,732.79,730.63,
-xyz:SOXS,1889481.1478999997,37.556,37.175,37.598,
-xyz:PLATINUM,1794531.8588,1391.9,1392.2,1391.5,
-xyz:SKHY,1715699.7682000005,123.46,124.23,123.44,
-xyz:AMZN,1634571.33786,272.68,273.65,272.66,
-xyz:HOOD,1561489.3346250008,76.315,77.238,76.127,
-xyz:EUR,1482394.6195599998,1.0711,1.0704,1.0711,
-xyz:IREN,1357899.4599999995,13.659,13.679,13.633,
-xyz:TSLA,1354515.3009,392.02,392.32,391.84,
-xyz:STRIPE,1104127.0537000003,288.37,202.2,288.7,
-xyz:KALSHI,1079213.8505000002,39.546,68.25,39.423,
-xyz:INTC,1056902.6907899997,56.527,56.748,56.477,
-xyz:KIOXIA,993141.552765,53.843,54.667,53.812,
-xyz:NBIS,788106.92442,94.122,94.422,94.044,
-xyz:SNXX,769561.5946,14.912,14.972,14.906,
-xyz:JPY,698721.4741000001,161.77,161.72,161.77,
-xyz:USAR,645281.621606,6.4828,6.4974,6.4789,
-xyz:MSFT,564512.7724899998,463.62,465.02,463.52,
-xyz:PURRDAT,542902.4156999997,8.4894,8.5739,8.4792,
-xyz:COPPER,524817.587606,5.5243,5.5158,5.5237,
-xyz:AMD,507682.9109199999,477.69,479.02,477.39,
-xyz:BB,506958.0622,12.99,12.986,12.979,
-xyz:PLTR,478955.5226200002,206.77,206.98,206.66,
-xyz:LLY,474087.8682499999,1348.3,1346.6,1347.7,
-xyz:ORCL,467795.6141599998,118.68,118.85,118.6,
-xyz:UNITREE,445474.3642,104.15,103.75,104.16,
-xyz:MINIMAX,442598.95982,32.103,32.096,32.077,
-xyz:ZHIPU,436058.7345200002,58.258,58.837,58.24,
-xyz:POLY,435610.2408999999,21.676,22.407,21.087,
-xyz:NATGAS,424531.9187099999,3.0874,3.0982,3.0888,
-xyz:CRWV,387626.3142899998,56.414,56.421,56.351,
-xyz:TSM,376051.4504800001,346.48,347.51,346.38,
-xyz:CBRS,371077.0215999997,129.6,129.48,129.41,
-xyz:SMH,350000.0152599997,446.68,451.8,446.74,
-xyz:ANDURIL,325317.6469000002,197.07,193.59,197.15,
-xyz:NET,295508.7445,395.54,395.67,395.17,
-xyz:RKLB,290256.88819,56.104,56.085,56.05,
-xyz:KRAKEN,270198.8969,18.937,25.0,19.168,
-xyz:MRVL,262820.4743000001,159.19,159.59,159.09,
-xyz:OPENAI,256299.1192,1614.6,1611.8,1617.1,
-xyz:DELL,250836.8611,366.48,366.23,366.18,
-xyz:AVGO,247482.3567000001,396.69,396.45,396.52,
-xyz:LITE,241527.4152899999,623.89,625.64,623.5,
-xyz:TLT,230580.50224,79.556,79.72,79.531,
-xyz:STRC,220777.6506,98.364,98.639,98.372,
-xyz:CXMT,208824.36453,5.5213,5.5312,5.518,
-xyz:RAMP,177229.603,110.54,79.0,112.72,
-xyz:AAOI,168506.82738,32.049,32.172,32.018,
-xyz:NFLX,165337.842573,65.158,65.295,65.177,
-xyz:BMNR,162615.20955,13.711,14.012,13.653,
-xyz:SHAZ,158366.68302,31.455,31.517,31.425,
-xyz:WDC,155499.67354,359.5,359.29,359.25,
-xyz:BABA,148035.369663,84.903,85.044,84.877,
-xyz:MRNA,134811.5122,246.86,247.7,246.84,
-xyz:ARM,131246.3063,183.54,183.33,183.43,
-xyz:MUU,119671.8343,13.35,13.488,13.335,
-xyz:BE,110946.4665,211.43,211.98,211.23,
-xyz:HIMS,109254.10218,13.302,13.357,13.287,
-xyz:TQQQ,101009.4772,53.921,54.183,53.89,
-xyz:LRCX,100125.3501,178.03,178.12,177.94,
-xyz:GME,92667.00595,22.227,22.315,22.221,
-xyz:TTWO,84375.8758,210.62,211.73,210.67,
-xyz:PANW,82332.112,501.96,501.68,501.98,
-xyz:PALLADIUM,69681.830866,941.46,939.93,941.39,
-xyz:EWT,60841.57187,75.302,75.203,75.28,
-xyz:QNT,58155.80097,63.764,63.821,63.703,
-xyz:JP225,56648.28792,60471.0,60366.0,60456.0,
-xyz:QCOM,54224.6841,163.96,164.76,163.91,
-xyz:XLE,52297.45369,62.243,62.134,62.252,
-xyz:AMAT,47878.27217,296.87,297.59,296.63,
-xyz:HYUNDAI,47600.46232,245.3,245.76,245.25,
-xyz:UMC,46326.4066,12.42,12.442,12.449,
-xyz:SHEIN,44836.41835,4.4971,4.499,4.4946,
-xyz:IBM,44236.0435,283.73,283.93,283.72,
-xyz:GIGADEV,42655.63487,29.899,30.183,29.893,
-xyz:U,41472.0837,53.116,53.936,53.906,
-xyz:COST,40208.91576,1053.3,1052.0,1053.4,
-xyz:SOFTBANK,34013.839205,27.369,27.389,27.35,
-xyz:CRWD,33577.2991,259.2,259.27,259.11,
-xyz:RBLX,31370.8536,77.334,77.405,77.334,
-xyz:ASML,29672.0343,1339.1,1342.9,1338.6,
-xyz:KR200,27964.03077,801.08,803.36,800.74,
-xyz:GBP,27418.017,1.28,1.2793,1.2797,
-xyz:COHR,24051.1751,254.41,254.16,253.75,
-xyz:BOT,21126.70718,24.607,24.54,24.607,
-xyz:GEV,18959.63836,810.86,812.27,810.59,
-xyz:RDDT,18779.535,114.7,114.92,114.67,
-xyz:HO,17153.0337,3.1727,3.1718,3.1814,
-xyz:TWST,12887.5662,121.28,121.84,121.34,
-xyz:EWZ,12617.05545,30.23,30.369,30.228,
-xyz:URNM,11918.6675,38.149,38.165,38.149,
-xyz:KRE,11854.343,61.576,61.053,61.444,
-xyz:MAGS,11423.59298,67.447,67.636,67.479,
-xyz:KSTR,9536.42098,17.627,17.661,17.627,
-xyz:NOW,9516.5465,79.759,79.875,79.78,
-xyz:STX,9088.9103,599.43,599.94,599.43,
-xyz:EWJ,8242.371917,89.146,89.619,89.175,
-xyz:GLW,8132.0287,106.08,106.08,106.04,
-xyz:CAMBRICON,7101.9045,128.06,128.7,127.97,
-xyz:NOK,6652.899371,8.2381,8.2454,8.2326,
-xyz:DKNG,6487.91125,17.628,17.658,17.641,
-xyz:SMCI,6419.3785,27.311,27.457,27.317,
-xyz:TENCENT,5845.4306,45.851,46.126,46.135,
-xyz:BIRD,4678.128698,1.0044,0.99719,1.0039,
-xyz:CVX,4447.356,209.56,210.12,210.21,
-xyz:EBAY,3532.72068,98.729,98.966,98.729,
-xyz:LYTE,3526.79887,14.722,14.795,14.722,
-xyz:ADVANTEST,3229.2387,164.54,163.54,164.34,
-xyz:XBI,2977.931,156.93,157.19,156.94,
-xyz:JIO,2956.7435,14.674,14.661,14.654,
-xyz:RIVN,2739.81734,13.07,13.091,13.07,
-xyz:NCLD,2275.1327,12.226,12.224,12.226,
-xyz:ZM,2003.695857,88.113,88.178,88.158,
-xyz:RELIANCE,1487.8372,13.113,13.284,13.176,
-xyz:IBIDEN,1261.88096,33.953,33.886,33.953,
-xyz:ICE,1073.4046,183.2,184.3,183.37,
-xyz:NU,983.0309,13.397,13.524,13.405,
-xyz:SNOW,421.7003,297.11,297.11,297.35,
-xyz:NIFTY,405.3753,25301.0,25246.0,25272.0,
-xyz:ACN,398.2095,224.75,226.0,225.29,
-xyz:BX,219.222,115.4,115.35,115.4,
-xyz:APP,176.8755,504.91,503.3,504.91,
-xyz:MELI,128.9072,1528.9,1535.0,1528.9,
-xyz:WULF,21.298,10.698,10.688,10.635,
-xyz:AMEC,7.3924,36.962,37.326,36.906,
-xyz:URANIUM,0,85.0,85.0,85.0,true
-xyz:ALUMINIUM,0,3080.0,3080.0,3080.0,true
-xyz:DXY,0,97.15,97.15,97.15,true
-xyz:VIX,0,20.0,20.0,20.0,true
-xyz:CORN,0,4.61,4.61,4.61,true
-xyz:WHEAT,0,6.3,6.3,6.3,true
-xyz:TTF,0,57.0,57.0,57.0,true
-xyz:VOL,0,15.0,15.0,15.0,true
-xyz:KRW,0,1333.9,1333.9,1333.9,true
-xyz:H100,0,2.6,2.6,2.6,true
-xyz:IBOV,0,175000.0,175000.0,175000.0,true
-xyz:YMTC,0,10.0,10.0,10.0,true
-xyz:OURA,0,48.721,48.721,48.749,true
-xyz:INNOLIGHT,0,133.87,133.87,133.87,true
-xyz:CATL,0,51.88,51.88,51.88,true
-xyz:SNAP,0,5.845,5.845,5.845,true
-xyz:DEEPSEEK,0,250.0,250.0,250.0,true
-xyz:VXX,0,19.35,19.35,19.35,true
-289 {"t":1798196700000,"T":1798196999999,"s":"xyz:NVDA","i":"5m","o":"140.55","c":"140.55","h":"140.66","l":"140.51","v":"258.889","n":142}
-[{"coin":"xyz:NVDA","side":"B","px":"140.82","sz":"1.34","time":1798283128482,"hash":"0x64970b43759a17586610044bceb70101d4002329109d362a085fb696349df143","tid":976374246988622,"users":["0x25f1dbfd11d1d4c3cfde1dc7620d70c795424742","0x9c70d39a75f55ef8ae41af10292a1c915e3c4323"]},{"coin":"xyz:NVDA","side":"A","px":"140.8","sz":"0.171","time":1798283126059,"hash":"0x000000000000000000000000000000000000
-{
-  subscriptionResponse: 34,
-  trades: 84,
-  l2Book: 3,
-  activeAssetCtx: 29,
-  bbo: 43,
-  allMids: 3
-} 307003
-{
-  subscriptionResponse: '{"channel":"subscriptionResponse","data":{"method":"subscribe","subscription":{"type":"trades","coin":"xyz:SP500"}}}',
-  trades: '{"channel":"trades","data":[{"coin":"xyz:SP500","side":"A","px":"7400.3","sz":"0.003","time":1798282993041,"hash":"0x0000000000000000000000000000000000000000000000000000000000000000","tid":385873686796717,"users":["0x46921f6961bdb411b756c9712f6bdb58fbd9164f","0x3bb32e260511874126a59785abf23df96a139c6b"]},{"coin":"xyz:SP500","side":"A","px":"7400.3","sz":"0.02","time":1798282999046,"hash":"0x0000000000000000000000000000000000000000000000000000000000000000","tid":1057124090128375,"users":["0x46921',
-  l2Book: '{"channel":"l2Book","data":{"coin":"xyz:NVDA","time":1798283136699,"levels":[[{"px":"140.81","sz":"189.93","n":14},{"px":"140.8","sz":"85.426","n":8},{"px":"140.79","sz":"274.575","n":12},{"px":"140.78","sz":"62.714","n":3},{"px":"140.77","sz":"55.638","n":7},{"px":"140.76","sz":"101.473","n":6},{"px":"140.75","sz":"201.954","n":10},{"px":"140.74","sz":"344.855","n":5},{"px":"140.73","sz":"208.539","n":5},{"px":"140.72","sz":"159.499","n":5},{"px":"140.71","sz":"376.796","n":8},{"px":"140.7","sz',
-  activeAssetCtx: '{"channel":"activeAssetCtx","data":{"coin":"xyz:NVDA","ctx":{"funding":"0.0000269701","openInterest":"2388775.0819999999","prevDayPx":"140.58","dayNtlVlm":"13829924.2920399979","premium":"0.0009311252","oraclePx":"140.69","markPx":"140.8","midPx":"140.815","impactPxs":["140.81","140.832"],"dayBaseVlm":"98671.772"}}}',
-  bbo: '{"channel":"bbo","data":{"coin":"xyz:NVDA","time":1798283137575,"bbo":[{"px":"140.81","sz":"188.865","n":13},{"px":"140.82","sz":"1.077","n":1}]}}',
-  allMids: '{"channel":"allMids","data":{"dex":"xyz","mids":{"xyz:AAOI":"32.059","xyz:AAPL":"344.125","xyz:ACN":"224.565","xyz:ADVANTEST":"164.87","xyz:ALUMINIUM":"3080.0","xyz:AMAT":"296.895","xyz:AMD":"477.735","xyz:AMEC":"37.116","xyz:AMZN":"272.695","xyz:ANDURIL":"197.07","xyz:ANT":"157.695","xyz:APP":"504.57","xyz:ARM":"183.55","xyz:ASML":"1339.1","xyz:AVGO":"396.735","xyz:BABA":"84.903","xyz:BB":"12.9915","xyz:BE":"211.505","xyz:BIRD":"1.00595","xyz:BMNR":"13.7165","xyz:BOT":"24.6165","xyz:BRENTOIL":"'
-}
-PETR4.SA 200 27897
-NVDA 200 28915
-^BVSP 200 17176
-BZ=F 200 27389
+avioes?modo=mil fetch failed
+tensao fetch failed
+versao window.DIARIO_RELEASE=Object.freeze({"version":1734,"label":"v1734","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});
+
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,MU,INTC,TSM,PLTR,COIN,HOOD,NFLX' from origin 'http://127.0.0.1
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+1440 placar 23 atualizações por segundo1.940 recebidas larg [ 1440, 1440, 55, 78 ]
+Ativo Preço 24 h Compra Venda Bolsa Diferença Giro 24 h NVDA Nvidia 140,77 +0,14% 140,77 140,78 — — 13,8 mi AAPL Apple 344,17 -0,25% 344,16 344,17 — — 2,7 mi MSFT Microsoft 463,65 -0,29% 463,63 463,68 — — 567 mil GOOGL Alphabet 290,38 +0,09% 290,38 290,40 — — 6,1 mi AMZN Amazon 272,76 -0,33% 272,75 272,76 — — 1,7 mi META Meta 730,75 -0,28% 730,76 730,78 — — 1,9 mi TSLA Tesla 392,13 -0,05% 392,09 392,10 — — 1,4 mi AMD AMD 477,62 -0,33% — — — — 499 mil MU Micron 755,93 -0,53% 755,89 755,93 — — 4,8 mi INTC Intel 56,53 -0,37% 56,53 56,53 — — 1,0 mi TSM TSMC 346,49 -0,33% — — — — 374 mil PLTR Palantir 206,73 -0,12% — — — — 479 mil COIN Coinbase 98,29 -4,74% 98,28 98,29 — — 31,2 mi HOOD Robinhood 76,28 -1,15% 76,27 76,28 — — 1,5 mi NFLX Netflix 65,15 -0,22% 65,13 65,16 — — 166 mil SPCX SpaceX 155,30 +0,55% 155,29 155,30 — — 11,4 mi OPENAI OpenAI 1.615,4 +0,01% 1.614,5 1.614,6 — — 256 mil ANT A
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,MU,INTC,TSM,PLTR,COIN,HOOD,NFLX' from origin 'http://127.0.0.1
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+1440 {"acendeu":87,"longo":0}
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+mundo 20 atualizações por segundo2.640 recebidas Ativo Preço 24 h Compra Venda Giro 24 h SP500 S&P 500 7.401,1 -0,29% 7.401,1 7.401,2 69,1 mi XYZ100 100 maiores da Nasdaq 27.882,0 -0,28% 27.881,0 27.882,0 47,6 mi EWZ Brasil em dólar 30,22 -0,48% — — 12,6 mil JP225 Japão 60.471,0 +0,17% — — 56,6 mil KR200 Coreia 800,90 -0,31% — — 28,0 mil BRENTOIL Petróleo Brent 88,19 +0,22% — — 4,2 mi CL Petróleo WTI 80,90 +0,25% — — 10,7 mi GOLD Ouro 3.642,9 +0,05% 3.642,8 3.642,9 9,8 mi SILVER Prata 42,71 +0,26% — — 13,2 mi COPPER Cobre 5,524 +0,15% — — 525  | ▲ Compra grande: BTC · US$ 123 mil a 49.288,0, às 08:18:36. Quem comprou aceitou o preço do outro lado. Um negócio grande sozinho não diz para onde o preço vai.
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+cripto 35 atualizações por segundo3.010 recebidas Ativo Preço 24 h Compra Venda Giro 24 h BTC Bitcoin 49.295,0 -1,64% 49.295,0 49.296,0 2,6 bi ETH Ethereum 1.572,5 -2,06% 1.572,5 1.572,6 530,3 mi SOL Solana 60,04 -3,45% 60,04 60,04 141,5 mi XRP XRP 0,8041 -2,45% 0,8041 0,8041 32,3 mi BNB BNB 466,21 -1,08% — — 4,0 mi HYPE Hyperliquid 69,27 -0,30% 69,27 69,27 126,3 mi DOGE Dogecoin 0,0493 -3,01% 0,0493 0,0493 6,1 mi ADA Cardano 0,1270 -3,88% 0,1270 0,1270 3,7 mi LINK Chainlink 7,823 -2,17% 7,823 7,823 3,7 mi AVAX Avalanche 5,728 -4,67% 5,728 5,72 | ▼ Venda grande: BTC · US$ 246 mil a 49.295,0, às 08:18:58. Quem vendeu aceitou o preço do outro lado. Um negócio grande sozinho não diz para onde o preço vai.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=PETR4,VALE3,ITUB4,BBDC4,BBAS3,B3SA3,WEGE3,ABEV3,ELET3,PRIO3,MGLU3&us=' from origin 'http://127.0.0.1:44919
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+br 11 atualizações por segundo3.140 recebidas Ativo Preço Dia Fonte WIN Mini-índice — — — WDO Minidólar — — — IBOV Ibovespa — — — PETR4 Petrobras — — — VALE3 Vale — — — ITUB4 Itaú — — — BBDC4 Bradesco — — — BBAS3 Banco do Brasil — — — B3SA3 B3 — — — WEGE3 WEG — — — ABEV3 Ambev — — — ELET3 Eletrobras — — — PRIO3 Prio — — — MGLU3 Magazine Luiza — — — | ▼ Venda grande: BTC · US$ 246 mil a 49.295,0, às 08:18:58. Quem vendeu aceitou o preço do outro lado. Um negócio grande sozinho não diz para onde o preço vai.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=PETR4,PRIO3,RECV3,BRAV3,UGPA3,PETR3,SMTO3,VBBR3&us=' from origin 'http://127.0.0.1:44919' has been blocked
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+PETR4 PETR3 — SMTO3 — PRIO3 — RECV3 — BRAV3 — VBBR3 — UGPA3 — PETR4 — PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 — As ligadas — Diferença — Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio — 0,68 RECV3 Petroreconcavo — 0,47 BRAV3 Brava Energia — 0,37 UGPA3 Ultrapar Participacoes — 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 23/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=AMD,FLEX,INTC,LRCX,TER,MU,AMAT,KLAC,COHR,JBL,FIX,SNDK,Q,MPWR,CAT,WDC,STX,LITE' from origin 'http://127
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+AMD JBL — FIX — FLEX — SNDK — INTC — Q — LRCX — MPWR — CAT — TER — WDC — STX — MU — AMAT — KLAC — LITE — COHR — AMD — AMD · Advanced Micro Devices Tecnologia · ligação com o S&P 500: 0,67 AMD — As ligadas — Diferença — Andam juntas, já sem o efeito da bolsa Ativo Dia Força FLEX Flex Ltd. — 0,58 INTC Intel — 0,56 LRCX Lam Research — 0,56 TER Teradyne — 0,52 MU Micron Technology — 0,50 AMAT Applied Materials — 0,50 KLAC KLA Corporation — 0,49 COHR Coherent Corp. — 0,48 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,67) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/2026. Para contar, a ligação precisa ter aparecido n
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+NVDA NVDA — NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA — As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,26) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período. Mostra o que os preços fizeram; não diz quem é fornecedor de quem e não é sinal de compra ou venda.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/candles?ativo=IBOV&intervalo=1d' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-All
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/noticias' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is pr
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/extremos' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is pr
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/dados-saiu' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: The 'Access-Control-Allow-Origin' header ha
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=agenda' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' hea
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/indices-b3' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:44919' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+mt page.selectOption: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#mt-qual')
+    - locator resolved to <select id="mt-qual">…</select>
+  - attempting select option action
+    2 × waiting
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,MU,INTC,TSM,PLTR,COIN,HOOD,NFLX' from origin 'http://127.0.0.1
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+390 placar 15 atualizações por segundo1.598 recebidas larg [ 390, 390, 55, 30 ]
+Ativo Preço 24 h Diferença NVDA 140,80 +0,09% — AAPL 344,16 -0,33% — MSFT 463,62 -0,32% — GOOGL 290,33 -0,04% — AMZN 272,75 -0,36% — META 730,69 -0,38% — TSLA 392,09 -0,08% — AMD 477,62 -0,33% — MU 755,96 -0,58% — INTC 56,53 -0,37% — TSM 346,49 -0,33% — PLTR 206,73 -0,12% — COIN 98,27 -4,98% — HOOD 76,28 -1,15% — NFLX 65,16 -0,21% — SPCX 155,27 +0,52% — OPENAI 1.615,4 +0,01% — ANT 157,62 -0,40% —
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,MU,INTC,TSM,PLTR,COIN,HOOD,NFLX' from origin 'http://127.0.0.1
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+390 {"acendeu":51,"longo":0}
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+mundo 27 atualizações por segundo1.992 recebidas Ativo Preço 24 h SP500 7.401,1 -0,41% XYZ100 27.882,0 -0,36% EWZ 30,22 -0,48% JP225 60.471,0 +0,17% KR200 800,90 -0,31% BRENTOIL 88,19 +0,22% CL 80,90 +0,25% GOLD 3.643,1 +0,05% SILVER 42,71 +0,26% COPPER 5,524 +0,15% NATGAS 3,088 -0,32% EUR 1,071 +0,10% JPY 161,70 0,00% GBP 1,280 +0,05% TLT 79,51 -0,16% SMH 446,69 -1,13% | ▲ Compra grande: SOL · US$ 180 mil a 60,08, às 08:20:59. Quem comprou aceitou o preço do outro lado. Um negócio grande sozinho não diz para onde o preço vai.
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+cripto 39 atualizações por segundo2.422 recebidas Ativo Preço 24 h BTC 49.282,0 -1,82% ETH 1.572,5 -2,03% SOL 60,05 -3,59% XRP 0,8041 -2,52% BNB 465,79 -1,12% HYPE 69,26 -0,48% DOGE 0,0493 -3,03% ADA 0,1271 -4,00% LINK 7,822 -2,15% AVAX 5,732 -4,64% SUI 0,5728 -3,94% | ▲ Compra grande: SOL · US$ 180 mil a 60,08, às 08:20:59. Quem comprou aceitou o preço do outro lado. Um negócio grande sozinho não diz para onde o preço vai.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=PETR4,VALE3,ITUB4,BBDC4,BBAS3,B3SA3,WEGE3,ABEV3,ELET3,PRIO3,MGLU3&us=' from origin 'http://127.0.0.1:39877
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+br 12 atualizações por segundo2.595 recebidas Ativo Preço Dia WIN — — WDO — — IBOV — — PETR4 — — VALE3 — — ITUB4 — — BBDC4 — — BBAS3 — — B3SA3 — — WEGE3 — — ABEV3 — — ELET3 — — PRIO3 — — MGLU3 — — | ▲ Compra grande: SOL · US$ 180 mil a 60,08, às 08:20:59. Quem comprou aceitou o preço do outro lado. Um negócio grande sozinho não diz para onde o preço vai.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=PETR4,PRIO3,RECV3,BRAV3,UGPA3&us=' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: N
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+PETR4 PRIO3 — RECV3 — BRAV3 — UGPA3 — PETR4 — PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 — As ligadas — Diferença — Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio — 0,68 RECV3 Petroreconcavo — 0,47 BRAV3 Brava Energia — 0,37 UGPA3 Ultrapar Participacoes — 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 23/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período. Mostra o que os preços
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=AMD,FLEX,INTC,LRCX,TER,MU,AMAT,KLAC,COHR' from origin 'http://127.0.0.1:39877' has been blocked by COR
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+AMD FLEX — INTC — LRCX — TER — MU — AMAT — KLAC — COHR — AMD — AMD · Advanced Micro Devices Tecnologia · ligação com o S&P 500: 0,67 AMD — As ligadas — Diferença — Andam juntas, já sem o efeito da bolsa Ativo Dia Força FLEX Flex Ltd. — 0,58 INTC Intel — 0,56 LRCX Lam Research — 0,56 TER Teradyne — 0,52 MU Micron Technology — 0,50 AMAT Applied Materials — 0,50 KLAC KLA Corporation — 0,49 COHR Coherent Corp. — 0,48 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,67) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período. Mostra o que os preços fize
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:39877' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+NVDA NVDA — NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA — As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,26) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período. Mostra o que os preços fizeram; não diz quem é fornecedor de quem e não é sinal de compra ou venda.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,MU,INTC,TSM,PLTR,COIN,HOOD,NFLX' from origin 'http://127.0.0.1
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+1100 placar 16 atualizações por segundo1.595 recebidas larg [ 1100, 1100, 55, 78 ]
+Ativo Preço 24 h Compra Venda Bolsa Diferença Giro 24 h NVDA Nvidia 140,82 +0,11% 140,82 140,83 — — 13,7 mi AAPL Apple 344,16 -0,33% 344,16 344,17 — — 2,7 mi MSFT Microsoft 463,61 -0,32% 463,62 463,68 — — 564 mil GOOGL Alphabet 290,36 -0,03% 290,35 290,36 — — 6,0 mi AMZN Amazon 272,77 -0,35% — — — — 1,7 mi META Meta 730,58 -0,40% 730,59 730,63 — — 1,9 mi TSLA Tesla 392,09 -0,08% 392,15 392,17 — — 1,3 mi AMD AMD 477,67 -0,32% 477,65 477,70 — — 499 mil MU Micron 755,90 -0,59% 755,87 755,91 — — 4,3 mi INTC Intel 56,54 -0,36% 56,54 56,54 — — 1,0 mi TSM TSMC 346,56 -0,31% 346,45 346,55 — — 374 mil PLTR Palantir 206,73 -0,12% — — — — 479 mil COIN Coinbase 98,28 -4,96% 98,27 98,28 — — 31,2 mi HOOD Robinhood 76,28 -1,15% 76,27 76,28 — — 1,5 mi NFLX Netflix 65,13 -0,26% — — — — 166 mil SPCX SpaceX 155,27 +0,52% 155,26 155,27 — — 11,4 mi OPENAI OpenAI 1.615,4 +0,01% — — — — 256 mil ANT Anthropic 1
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,AMD,MU,INTC,TSM,PLTR,COIN,HOOD,NFLX' from origin 'http://127.0.0.1
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+1100 {"acendeu":70,"longo":0}
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+mundo 12 atualizações por segundo2.062 recebidas Ativo Preço 24 h Compra Venda Giro 24 h SP500 S&P 500 7.401,1 -0,41% 7.401,1 7.401,2 64,2 mi XYZ100 100 maiores da Nasdaq 27.882,0 -0,36% — — 45,9 mi EWZ Brasil em dólar 30,22 -0,48% — — 12,6 mil JP225 Japão 60.471,0 +0,17% — — 56,6 mil KR200 Coreia 800,90 -0,31% — — 28,0 mil BRENTOIL Petróleo Brent 88,19 +0,22% — — 4,2 mi CL Petróleo WTI 80,91 +0,26% 80,90 80,91 10,7 mi GOLD Ouro 3.643,2 +0,06% 3.643,1 3.643,2 9,8 mi SILVER Prata 42,71 +0,25% 42,70 42,71 13,2 mi COPPER Cobre 5,525 +0,17% — — 52 | Aviso de negócio grande: aparece aqui quando passar um de US$ 100 mil ou mais.
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+cripto 24 atualizações por segundo2.382 recebidas Ativo Preço 24 h Compra Venda Giro 24 h BTC Bitcoin 49.310,0 -1,77% 49.310,0 49.311,0 2,6 bi ETH Ethereum 1.573,4 -1,97% 1.573,5 1.573,6 524,2 mi SOL Solana 60,07 -3,55% 60,07 60,07 141,2 mi XRP XRP 0,8048 -2,44% 0,8047 0,8048 32,1 mi BNB BNB 465,86 -1,11% 465,93 465,94 4,0 mi HYPE Hyperliquid 69,27 -0,46% 69,27 69,27 125,6 mi DOGE Dogecoin 0,0493 -3,00% 0,0493 0,0493 6,1 mi ADA Cardano 0,1271 -4,00% 0,1271 0,1271 3,7 mi LINK Chainlink 7,824 -2,12% 7,824 7,824 3,6 mi AVAX Avalanche 5,733 -4,62%  | Aviso de negócio grande: aparece aqui quando passar um de US$ 100 mil ou mais.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=PETR4,VALE3,ITUB4,BBDC4,BBAS3,B3SA3,WEGE3,ABEV3,ELET3,PRIO3,MGLU3&us=' from origin 'http://127.0.0.1:33403
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+br 8,8 atualizações por segundo2.489 recebidas Ativo Preço Dia Fonte WIN Mini-índice — — — WDO Minidólar — — — IBOV Ibovespa — — — PETR4 Petrobras — — — VALE3 Vale — — — ITUB4 Itaú — — — BBDC4 Bradesco — — — BBAS3 Banco do Brasil — — — B3SA3 B3 — — — WEGE3 WEG — — — ABEV3 Ambev — — — ELET3 Eletrobras — — — PRIO3 Prio — — — MGLU3 Magazine Luiza — — — | Aviso de negócio grande: aparece aqui quando passar um de US$ 100 mil ou mais.
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=PETR4,PRIO3,RECV3,BRAV3,UGPA3,PETR3,SMTO3,VBBR3&us=' from origin 'http://127.0.0.1:33403' has been blocked
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+PETR4 PETR3 — SMTO3 — PRIO3 — RECV3 — BRAV3 — VBBR3 — UGPA3 — PETR4 — PETR4 · Petroleo Brasileiro Petróleo e gás · ligação com o Ibovespa: 0,41 PETR4 — As ligadas — Diferença — Andam juntas, já sem o efeito da bolsa Ativo Dia Força PRIO3 Prio — 0,68 RECV3 Petroreconcavo — 0,47 BRAV3 Brava Energia — 0,37 UGPA3 Ultrapar Participacoes — 0,27 O que mais mexe com ela, além do Ibovespa Juro de 10 anos dos EUA: costuma subir junto (0,39) S&P 500: costuma ir para o lado contrário (-0,32) Petróleo Brent: costuma subir junto (0,28) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 23/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=AMD,FLEX,INTC,LRCX,TER,MU,AMAT,KLAC,COHR,JBL,FIX,SNDK,Q,MPWR,CAT,WDC,STX,LITE' from origin 'http://127
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+AMD JBL — FIX — FLEX — SNDK — INTC — Q — LRCX — MPWR — CAT — TER — WDC — STX — MU — AMAT — KLAC — LITE — COHR — AMD — AMD · Advanced Micro Devices Tecnologia · ligação com o S&P 500: 0,67 AMD — As ligadas — Diferença — Andam juntas, já sem o efeito da bolsa Ativo Dia Força FLEX Flex Ltd. — 0,58 INTC Intel — 0,56 LRCX Lam Research — 0,56 TER Teradyne — 0,52 MU Micron Technology — 0,50 AMAT Applied Materials — 0,50 KLAC KLA Corporation — 0,49 COHR Coherent Corp. — 0,48 O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,67) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/2026. Para contar, a ligação precisa ter aparecido n
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/cotacoes-ativos?br=&us=NVDA' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/itick-vivo' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is 
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=cotacoes&aba=cri' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control-Allow-O
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE Access to fetch at 'https://diario-trader.lucianosilva43567.workers.dev/v1/macro?modo=lote&abas=idx,cmd,fx,jur' from origin 'http://127.0.0.1:33403' has been blocked by CORS policy: No 'Access-Control
+CONSOLE Failed to load resource: net::ERR_FAILED
+CONSOLE WebSocket connection to 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker/xrpusdt@ticker/bnbusdt@ticker/adausdt@ticker/avaxusdt@ticker/linkusdt@ticker/dogeusdt
+NVDA NVDA — NVDA · Nvidia Tecnologia · ligação com o S&P 500: 0,73 NVDA — As ligadas — Diferença — Tirando o efeito da bolsa, nenhuma ação andou junto com NVDA de forma firme no último ano. O que mais mexe com ela, além do S&P 500 Nasdaq 100: costuma subir junto (0,26) Força vai de 0 a 1: quanto mais perto de 1, mais os preços andaram juntos em 247 pregões, até 24/12/2026. Para contar, a ligação precisa ter aparecido nas duas metades do período. Mostra o que os preços fizeram; não diz quem é fornecedor de quem e não é sinal de compra ou venda.
