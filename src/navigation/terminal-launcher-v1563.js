@@ -250,7 +250,7 @@
             '<span class="l-kicker" style="margin:0!important">TERMINAL BLOOMBERG PRO · INTEGRADO</span>' +
             '<a class="l-fs-btn" href="' + initFsUrl + '" data-dt1563-fullscreen="1">Tela cheia ↗</a>' +
           '</div>' +
-          '<iframe id="dt1563-embed-frame" class="l-embed-frame" title="Terminal Bloomberg" src="' + initEmbedUrl + '" loading="eager"></iframe>' +
+          '<iframe id="dt1563-embed-frame" class="l-embed-frame" title="Terminal Bloomberg" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" src="' + initEmbedUrl + '" loading="eager"></iframe>' +
         '</div>';
       app.prepend(box);
       const frame = doc.getElementById('dt1563-embed-frame');

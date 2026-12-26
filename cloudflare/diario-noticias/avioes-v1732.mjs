@@ -30,7 +30,7 @@ const milUS = (hex) => { const h = parseInt(hex, 16); return h >= 0xadf7c8 && h 
 export function papel(t, hex, desc = '') { const c = String(t || '').toUpperCase(); for (const [k, re] of PAPEL) if (re.test(c)) return k; if (c === 'B762' && milUS(hex)) return 'reab'; if (/tanker|stratotanker|pegasus|MRTT/i.test(desc)) return 'reab'; if (['B742', 'B752', 'GLF5', 'B737', 'B738'].includes(c) && milUS(hex)) return c === 'B742' ? 'comando' : 'outro'; return 'outro'; }
 
 /** Regiões: [id, nome, sul, oeste, norte, leste]. A ordem decide quando se cruzam. */
-export const ZONAS = [['cuba', 'Cuba e entorno', 18.9, -85.6, 24.15, -73.6], ['florida', 'Flórida', 24.15, -87.6, 31, -78.6], ['caribe', 'Caribe e Venezuela', 8, -76, 18.9, -59], ['ormuz', 'Golfo Pérsico e Ormuz', 22, 46.5, 31, 61], ['levante', 'Israel, Líbano e Síria', 28.5, 31.5, 37.5, 46.5], ['marverm', 'Mar Vermelho e Iêmen', 11, 32, 28.5, 46.5], ['negro', 'Ucrânia e Mar Negro', 41, 22, 53, 41], ['baltico', 'Báltico e Polônia', 53, 13, 61, 31], ['taiwan', 'Taiwan e Mar da China', 15, 109, 27, 125], ['coreia', 'Coreias e Japão', 31, 123, 44, 146]];
+export const ZONAS = [['cuba', 'Cuba e entorno', 18.9, -85.6, 24.15, -73.6], ['florida', 'Flórida', 24.15, -87.6, 31, -78.6], ['caribe', 'Caribe e Venezuela', 8, -76, 18.9, -59], ['ormuz', 'Golfo Pérsico e Ormuz', 22, 46.5, 31, 61], ['levante', 'Israel, Líbano e Síria', 28.5, 31.5, 37.5, 46.5], ['marverm', 'Mar Vermelho e Iêmen', 11, 32, 28.5, 46.5], ['moldavia', 'Moldávia e Romênia', 43.6, 20.2, 48.6, 30.2], ['negro', 'Ucrânia e Mar Negro', 41, 22, 53, 41], ['caucaso', 'Geórgia e Cáucaso', 38, 40, 44.5, 50.5], ['baltico', 'Báltico e Polônia', 53, 13, 61, 31], ['norte', 'Finlândia e Ártico', 61, 4, 72, 45], ['taiwan', 'Taiwan e Mar da China', 15, 109, 27, 125], ['coreia', 'Coreias e Japão', 31, 123, 44, 146]];
 export const zona = (lat, lon) => ZONAS.find((z) => lat >= z[2] && lat < z[4] && lon >= z[3] && lon < z[5])?.[0] || '';
 
 /** Registro da fonte → o que a tela usa. Torre, carro de pista e parado no chão ficam de fora da lista militar. */
@@ -45,6 +45,14 @@ async function pede(caminhos, buscar) {
   throw new Error(erro);
 }
 export async function lerMilitares(buscar = fetch) { const { fonte, j } = await pede([['adsb.fi', FI + '/v2/mil'], ['adsb.lol', LOL + '/v2/mil']], buscar), l = lista(j, true); return { fonte, em: new Date().toISOString(), lista: l }; }
+/** v1734: a lista mundial às vezes é recusada ao nosso servidor por horas, mas a leitura por área continua. Reserva: Cuba e Flórida sempre, e uma das outras áreas por rodada.
+ *  [zonas que o círculo cobre, latitude, longitude]. Só o que a área cobre entra na conta do normal. */
+export const RESERVA = [[['negro', 'moldavia'], 46, 31], [['baltico'], 56, 22], [['ormuz'], 26, 54], [['norte'], 66, 27]];
+export async function lerReserva(ms, buscar = fetch, antes = null) {
+  const alvo = [[['cuba', 'florida'], 24.5, -81], RESERVA[Math.floor(ms / 24e4) % RESERVA.length]], r = await Promise.allSettled(alvo.map((a) => pede([['adsb.lol', `${LOL}/v2/point/${a[1]}/${a[2]}/250`]], buscar))), ok = alvo.filter((_, i) => r[i].status === 'fulfilled'); if (!ok.length) throw r[0].reason;
+  const zs = ok.flatMap((a) => a[0]), l = r.flatMap((x) => (x.status === 'fulfilled' ? lista(x.value.j, false).filter((y) => y.m && zs.includes(y.z)) : [])), vis = new Set(l.map((x) => x.h)), velho = (antes?.lista || []).filter((x) => x.z && !zs.includes(x.z) && !vis.has(x.h) && ms - (x.em || Date.parse(antes.em)) < 20 * 6e4).map((x) => ({ ...x, em: x.em || Date.parse(antes.em) }));
+  return { fonte: 'adsb.lol', em: new Date(ms).toISOString(), parcial: zs, lista: [...l, ...velho] };
+}
 
 /* ---------- busca ---------- */
 const CIA = { LA: 'TAM', JJ: 'TAM', G3: 'GLO', AD: 'AZU', AA: 'AAL', DL: 'DAL', UA: 'UAL', B6: 'JBU', WN: 'SWA', NK: 'NKS', AF: 'AFR', KL: 'KLM', LH: 'DLH', BA: 'BAW', IB: 'IBE', TP: 'TAP', EK: 'UAE', QR: 'QTR', TK: 'THY', AV: 'AVA', CM: 'CMP', AR: 'ARG', LX: 'SWR', AC: 'ACA', AM: 'AMX', CU: 'CUB' };
@@ -97,11 +105,11 @@ export const noTg = async (a, env, ms, deps) => {
 export const avioesDevido = (ms) => Math.floor(ms / 6e4) % 4 === 0;
 /** Rodada do servidor: lê, conta por região, compara com o normal, grava e avisa. */
 export async function cronAvioes(ms, env, deps = {}) {
-  const db = env?.HISTORICO; if (!db?.prepare) return { status: 'sem_d1' }; await prepara(db); const foto = await lerMilitares(deps.buscar || fetch), ar = foto.lista.filter((x) => x.z && !x.g), h = Math.floor(ms / H), seis = ms - 6 * H;
+  const db = env?.HISTORICO; if (!db?.prepare) return { status: 'sem_d1' }; await prepara(db); const buscar = deps.buscar || fetch, foto = await lerMilitares(buscar).catch(async (e) => { const g = await db.prepare("SELECT json FROM avioes_foto WHERE k = 'mil'").first(); return { ...(await lerReserva(ms, buscar, g ? JSON.parse(g.json) : null)), falha: String(e?.message || e).slice(0, 60) }; }), conta = (z) => !foto.parcial || foto.parcial.includes(z), ar = foto.lista.filter((x) => x.z && !x.g && conta(x.z)), h = Math.floor(ms / H), seis = ms - 6 * H;
   const [vis, av, bases, prim] = await Promise.all([todas(db.prepare('SELECT hex, zona FROM avioes_visto WHERE em >= ?1').bind(seis)), todas(db.prepare("SELECT zona FROM avioes_alerta WHERE em >= ?1 AND id LIKE 'pico-%'").bind(seis)), basesDe(db, ms), db.prepare("SELECT k FROM avioes_foto WHERE k = 'mil'").first()]);
-  const as = prim ? alarmes(foto.lista, new Set(vis.map((x) => x.hex + '|' + x.zona)), bases, new Set(av.map((x) => x.zona)), ms) : []; // a primeira rodada só aprende quem já está no ar
+  const as = prim ? alarmes(ar, new Set(vis.map((x) => x.hex + '|' + x.zona)), bases, new Set(av.map((x) => x.zona)), ms) : []; // a primeira rodada só aprende quem já está no ar
   const g = []; for (const x of ar.filter((y) => y.z === 'cuba')) g.push(db.prepare('INSERT INTO avioes_visto (hex, zona, em) VALUES (?1, ?2, ?3) ON CONFLICT(hex, zona) DO UPDATE SET em = ?3').bind(x.h, 'cuba', ms)); for (const x of ar.filter(rumoCuba)) g.push(db.prepare('INSERT INTO avioes_visto (hex, zona, em) VALUES (?1, ?2, ?3) ON CONFLICT(hex, zona) DO UPDATE SET em = ?3').bind(x.h, 'rumo', ms));
-  for (const z of ZONAS) { const q = ar.filter((x) => x.z === z[0]); g.push(db.prepare('INSERT INTO avioes_hora (h, zona, n, forte) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(h, zona) DO UPDATE SET n = MAX(n, ?3), forte = MAX(forte, ?4)').bind(h, z[0], q.length, q.filter((x) => FORTES.includes(x.p)).length)); }
+  for (const z of ZONAS.filter((y) => conta(y[0]))) { const q = ar.filter((x) => x.z === z[0]); g.push(db.prepare('INSERT INTO avioes_hora (h, zona, n, forte) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(h, zona) DO UPDATE SET n = MAX(n, ?3), forte = MAX(forte, ?4)').bind(h, z[0], q.length, q.filter((x) => FORTES.includes(x.p)).length)); }
   for (const a of as) g.push(db.prepare('INSERT OR IGNORE INTO avioes_alerta (id, em, zona, nivel, titulo, corpo, avioes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(a.id, ms, a.zona, a.nivel, a.titulo, a.corpo, JSON.stringify(a.avioes)));
   g.push(db.prepare("INSERT INTO avioes_foto (k, em, json) VALUES ('mil', ?1, ?2) ON CONFLICT(k) DO UPDATE SET em = ?1, json = ?2").bind(ms, JSON.stringify(foto))); if (h % 24 === 3 && Math.floor(ms / 6e4) % 60 < 4) g.push(db.prepare('DELETE FROM avioes_visto WHERE em < ?1').bind(ms - 48 * H), db.prepare('DELETE FROM avioes_hora WHERE h < ?1').bind(h - 24 * 400)); await db.batch(g);
   const tg = []; for (const a of as) tg.push(await noTg(a, env, ms, deps).catch(() => 'erro')); return { status: 'ok', total: foto.lista.length, alarmes: as, tg };
@@ -116,7 +124,7 @@ export async function rotaAvioes(req, env, E, deps = {}) {
   let o; try {
     if (modo === 'busca') o = await buscarAvioes(q.get('q'), buscar); else if (modo === 'perto') { const p = new URLSearchParams(ck); o = await avioesPerto(p.get('lat'), p.get('lon'), p.get('raio'), buscar); }
     else if (modo === 'alarmes') { const x = await quadro(env, ms); o = { agora: new Date(ms).toISOString(), alarmes: x.alarmes }; }
-    else { const x = await quadro(env, ms), novo = x.foto && ms - Date.parse(x.foto.em) < 1e5 && ms >= Date.parse(x.foto.em), v = novo ? { ...x.foto, antigo: undefined } : await lerMilitares(buscar).catch(() => null), f = v || x.foto; /* v1733: a rodada do servidor acabou de ler? Usa ela: a adsb.lol tem limite diário */ if (!f) throw new Error('fontes_fora'); o = { versao: VERSAO_AVIOES, ...f, normal: x.normal, alarmes: x.alarmes, zonas: ZONAS }; }
+    else { const x = await quadro(env, ms), novo = x.foto && ms - Date.parse(x.foto.em) < (x.foto.parcial ? 3e5 : 1e5) && ms >= Date.parse(x.foto.em), v = novo ? { ...x.foto, antigo: undefined } : await lerMilitares(buscar).catch(() => null), f = v || x.foto; /* v1733: a rodada do servidor acabou de ler? Usa ela: a adsb.lol tem limite diário */ if (!f) throw new Error('fontes_fora'); o = { versao: VERSAO_AVIOES, ...f, normal: x.normal, alarmes: x.alarmes, zonas: ZONAS }; }
   } catch (e) { return E({ erro: 'fontes_fora', detalhe: String(e?.message || e).slice(0, 80) }, req, env, 502, 'no-store'); }
   if (cache) await cache.put(k, new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + ttl } })).catch(() => {}); return E(o, req, env, 200, 'public, max-age=20');
 }
