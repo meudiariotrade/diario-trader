@@ -2726,13 +2726,25 @@ try {
   const t = MGRP.find((a) => a[0] === "Ações");
   t && !t[1].includes("mercado:fl") && t[1].push("mercado:fl");
 } catch {}
+/* v1750: botão da aula da aba, só com a voz completa. Pede o índice uma vez. */
+let flAulaPedida = false;
+function flAula() {
+  const V = window.DiarioVideoaula;
+  if (!V?.liberada) return "";
+  if (V.liberada("tela-fluxo")) return '<p style="margin:0 0 10px"><button type="button" class="btn s" data-videoaula="tela-fluxo" style="min-height:40px">▶ Entender esta tela</button></p>';
+  if (!flAulaPedida) {
+    flAulaPedida = true;
+    Promise.resolve(V.indice?.()).then(() => { if (V.liberada("tela-fluxo") && tab === "mercado" && MKT.tab === "fl") render(); }).catch(() => {});
+  }
+  return "";
+}
 {
   const e = vMercado;
   vMercado = function () {
     return MKT.tab !== "fl"
       ? e.apply(this, arguments)
       : (setTimeout(() => typeof feCarrega === "function" && feCarrega(false), 0),
-        `<h1>Fluxo</h1><p class="sm mut" style="margin-top:-4px">Quem está comprando e vendendo Brasil: o saldo do investidor estrangeiro na B3 e as opções do EWZ em Nova York.</p>${typeof feHtml === "function" ? feHtml() : ""}<h2>Opções do EWZ</h2><p class="sm mut" style="margin-top:-4px">Net premium, boletas, estruturas, open interest e volatilidade.</p>${flwHtml()}`);
+        `<h1>Fluxo</h1><p class="sm mut" style="margin-top:-4px">Quem está comprando e vendendo Brasil: o saldo do investidor estrangeiro na B3 e as opções do EWZ em Nova York.</p>${flAula()}${typeof feHtml === "function" ? feHtml() : ""}<h2>Opções do EWZ</h2><p class="sm mut" style="margin-top:-4px">Net premium, boletas, estruturas, open interest e volatilidade.</p>${flwHtml()}`);
   };
 }
 (setInterval(() => {
