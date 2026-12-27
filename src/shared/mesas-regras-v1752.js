@@ -58,8 +58,8 @@
   /** Trava com preço calculado (só para o teste no passado): 30 dias, da entrada ao alvo 1, 5% de perda em cada ponta. */
   function travaTeorica(x, res, iv, dias = 30) { if (!encerrada(res.st) || !(iv > 0)) return null; const call = x.d > 0, T = dias / 365, corr = Math.min(dias, (res.saiEm - res.em) / 864e5 + 1), v = (S, t) => Math.max(0, bs(S, x.g, t, iv, call) - bs(S, x.a1, t, iv, call)), deb = v(res.e, T) * 1.05; if (!(deb > 0)) return null; return v(res.sai, Math.max(0, T - corr / 365)) * 0.95 / deb - 1; }
   /** Trava com preços da grade. series: [{c,t:'C'|'P',k,v,b,a,u}] → escolhe vencimento de 15 a 65 dias, compra perto da entrada e vende perto do alvo 1. */
-  function travaReal(x, series, hoje, { minDias = 15, maxDias = 65 } = {}) {
-    const tp = x.d > 0 ? 'C' : 'P', dias = (v) => Math.round((Date.parse(v) - Date.parse(hoje)) / 864e5), px = (o, lado) => (lado === 'a' ? (o.a > 0 ? o.a : o.u) : (o.b > 0 ? o.b : o.u)), L = (series || []).filter((o) => o.t === tp && o.k > 0 && dias(o.v) >= minDias && dias(o.v) <= maxDias && (o.u > 0 || o.b > 0));
+  function travaReal(x, series, hoje, { minDias = 15, maxDias = 65, minN = 0 } = {}) {
+    const tp = x.d > 0 ? 'C' : 'P', dias = (v) => Math.round((Date.parse(v) - Date.parse(hoje)) / 864e5), px = (o, lado) => (lado === 'a' ? (o.a > 0 ? o.a : o.u) : (o.b > 0 ? o.b : o.u)), L = (series || []).filter((o) => o.t === tp && o.k > 0 && dias(o.v) >= minDias && dias(o.v) <= maxDias && (o.u > 0 || o.b > 0) && (o.n ?? Infinity) >= minN); // série com um negócio só no dia não tem preço de verdade
     for (const v of [...new Set(L.map((o) => o.v))].sort((a, b) => Math.abs(dias(a) - 32) - Math.abs(dias(b) - 32))) {
       const g = L.filter((o) => o.v === v), perto = (p) => g.slice().sort((a, b) => Math.abs(a.k - p) - Math.abs(b.k - p))[0], c = perto(x.g), s = perto(x.a1); if (!c || !s || (s.k - c.k) * x.d <= 0) continue;
       const larg = Math.abs(s.k - c.k), deb = px(c, 'a') - px(s, 'b'); if (!(deb > 0.01 * larg) || deb >= larg * 0.75) continue;

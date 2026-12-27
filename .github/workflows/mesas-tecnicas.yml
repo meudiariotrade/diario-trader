@@ -37,6 +37,8 @@ jobs:
           node-version: 22
       - name: Sinais e placar do dia
         if: github.event.schedule != '10 8 5 * *'
+        env:
+          VER_GRADE: ${{ github.event_name == 'pull_request' && '1' || '' }}
         run: node scripts/mesas-tecnicas.cjs
       - name: Resultado no registro (PR)
         if: github.event_name == 'pull_request'
