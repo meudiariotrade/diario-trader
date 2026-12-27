@@ -14,6 +14,7 @@ on:
     types: [completed]
     branches: [main]
     workflows:
+      - 'Mesas do Técnico (sinais de Swing, Opções e Day trade)'
       - 'Atualizar aluguel de ações da B3'
       - 'Análises+ dados (lucro CVM e retornos setoriais)'
       - 'Placar dos Bancos Centrais (v1693)'

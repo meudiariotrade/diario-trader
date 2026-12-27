@@ -1,0 +1,71 @@
+name: Mesas do Técnico (sinais de Swing, Opções e Day trade)
+
+# Todo dia às 19h40 de Brasília, depois do fechamento de Nova York; a segunda rodada cobre atraso do GitHub e da fonte.
+# Dia 5 do mês: refaz o teste no passado. No PR roda tudo e guarda como artefato, sem gravar no repositório.
+on:
+  pull_request:
+    paths:
+      - scripts/mesas-tecnicas.cjs
+      - scripts/mesas-etfs.cjs
+      - src/shared/mesas-regras-v1752.js
+      - .github/workflows/mesas-tecnicas.yml
+  schedule:
+    - cron: '40 22 * * *'
+    - cron: '50 1 * * *'
+    - cron: '10 8 5 * *'
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Refazer o teste no passado'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: mesas-tecnicas-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  sinais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sinais e placar do dia
+        if: github.event.schedule != '10 8 5 * *'
+        run: node scripts/mesas-tecnicas.cjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: mesas-tecnicas
+          path: dados-publicos/mesas-tecnicas.json
+          retention-days: 7
+      - name: Versionar somente dados públicos
+        if: github.event_name != 'pull_request' && github.event.schedule != '10 8 5 * *'
+        run: bash scripts/gravar-dados.sh "dados(mesas): sinais do Técnico" dados-publicos/mesas-tecnicas.json
+  teste:
+    if: github.event_name == 'pull_request' || inputs.teste || github.event.schedule == '10 8 5 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A mesma regra no passado
+        run: node scripts/mesas-tecnicas.cjs teste
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: mesas-teste
+          path: dados-publicos/mesas-teste.json
+          retention-days: 7
+      - name: Versionar somente dados públicos
+        if: github.event_name != 'pull_request'
+        run: bash scripts/gravar-dados.sh "dados(mesas): teste no passado" dados-publicos/mesas-teste.json
