@@ -143,8 +143,12 @@
         tabela(['Tipo', 'Data com', 'Pagamento', 'Valor por ação', 'Referência'], lin, [0, 0, 0, 1, 0]) +
         '<p class="ap-mut">Quem tem a ação no fim do pregão da data com recebe. JCP tem 17,5% de IR retido na fonte desde 2026 (antes, 15%); dividendo só paga 10% quando passa de R$ 50 mil no mês, da mesma empresa.</p>' + fonte('B3 Empresas Listadas', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="prov"'));
     }
-    const ev = [...(e?.spl || []).map((s) => [E(s.tipo), data(s.com || s.ap), fin(s.f) ? nf(s.f, 4) : '—']), ...(e?.sub || []).map((s) => ['Subscrição' + (fin(s.preco) ? ' a ' + brl(s.preco) : ''), data(s.com || s.ap), fin(s.pct) ? pct(s.pct, 2) : '—'])];
-    if (ev.length) blocos.push(card('Eventos em ações e subscrições', tabela(['Evento', 'Data com', 'Fator ou %'], ev, [0, 0, 1]) + '<p class="ap-mut">Desdobramento e grupamento mudam a quantidade de ações, não o valor da empresa. Fator = ações novas por ação antiga.</p>' + fonte('B3 Empresas Listadas'), ' data-fc="spl"'));
+    /* v1754: a B3 repete a linha para cada papel, e o "fator" de desdobramento e bonificação é o percentual de ações novas (100 = dobrou). */
+    const NEV = { DESDOBRAMENTO: 'Desdobramento', GRUPAMENTO: 'Grupamento', BONIFICACAO: 'Bonificação', 'RESG TOTAL RV': 'Resgate de ações', INCORPORACAO: 'Incorporação', 'CIS RED CAP': 'Cisão', 'CIS RED CAP QTD': 'Cisão', 'REST CAP ACOES': 'Restituição de capital em ações', 'REST CAP C/ RED': 'Restituição de capital' }, vistos = new Set(), clT = cls(tk);
+    const spl = (e?.spl || []).filter((s) => !s.cl || s.cl === clT).filter((s) => { const k = [s.tipo, s.com, s.f].join('|'); if (vistos.has(k)) return false; vistos.add(k); return true; });
+    const efeito = (s) => (!fin(s.f) ? '—' : s.tipo === 'GRUPAMENTO' ? '1 para ' + nf(1 / s.f, 0) : /DESDOB|BONIF/.test(s.tipo) ? '+' + nf(s.f, s.f % 1 ? 2 : 0) + '% de ações' : nf(s.f, 2) + '%');
+    const ev = [...spl.map((s) => [E(NEV[s.tipo] || s.tipo), data(s.com || s.ap), efeito(s)]), ...(e?.sub || []).map((s) => ['Subscrição' + (fin(s.preco) ? ' a ' + brl(s.preco) : ''), data(s.com || s.ap), fin(s.pct) ? pct(s.pct, 2) : '—'])];
+    if (ev.length) blocos.push(card('Eventos em ações e subscrições', tabela(['Evento', 'Data com', 'Efeito'], ev, [0, 0, 1]) + '<p class="ap-mut">Desdobramento e grupamento mudam a quantidade de ações, não o valor da empresa. +100% = cada ação virou duas; 1 para 10 = dez viraram uma.</p>' + fonte('B3 Empresas Listadas'), ' data-fc="spl"'));
     return blocos.join('');
   }
 

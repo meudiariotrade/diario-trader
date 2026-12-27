@@ -1573,7 +1573,7 @@ function perfilExtrasBlocos(fx){
  if(!fx)return '';
  const kv=ls2=>'<div class="ap-kv">'+ls2.map(([k,v])=>'<div><span>'+E(k)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>';
  let h='';
- if(fx.acionistas?.length)h+='<h4>Principais acionistas (FRE)</h4>'+kv(fx.acionistas.map(a=>[a.nome+(a.ctrl?' · controlador':''),pct(a.pct,2)]));
+ if(fx.acionistas?.length&&!w.DiarioFichaCompleta?._d?.cad)h+='<h4>Principais acionistas (FRE)</h4>'+kv(fx.acionistas.map(a=>[a.nome+(a.ctrl?' · controlador':''),pct(a.pct,2)]));
  if(fx.remuneracao?.length){
   const ano=String(fx.remuneracao[0].fim||'').slice(0,4);
   h+='<h4>Remuneração da administração'+(ano?' ('+ano+')':'')+'</h4>'+kv(fx.remuneracao.map(x=>[x.orgao+(x.membros?' · '+fmt(x.membros,x.membros%1?1:0)+' membros':''),cmp(x.total)]));
@@ -1967,6 +1967,12 @@ function irFicha(t,tipo){
   if(st.origem){const h=r?.querySelector('.ap-ativo .ap-hero h2');if(h){h.setAttribute('tabindex','-1');try{h.focus({preventScroll:true})}catch{}}}});
  return true;
 }
+w.DiarioFichaCompleta?.quando?.(()=>{if(d.getElementById('ap-root')&&st.rows?.map?.get?.(st.tk)&&['visao','ind','res','div','empresa'].includes(st.sub))render()});
+/* v1754: o que a ficha completa precisa, tudo de base que o app já tem: balanços anuais, trimestres, eventos e a ficha certificada. */
+function ctxFicha1754(r){
+ const FK=w.DiarioFichaCompleta;fcPreparar(['br'],r.ticker);const eb=FC()?.empresaBr?.(r.ticker)||null,c=st.CVM?.tickers?.[r.ticker],emp=c?st.CVM.empresas?.[c]||null:null,ficha=w.DiarioDados?.fichaFiscal?.(r.ticker)||null,px=FK.precos(r.ticker);
+ return {emp,tri:eb?.tri||[],spl:eb?.spl||[],ficha,pares:st.rows.porSetor[r.setor]||[],anuais:FK.anuais(r.ticker,emp,{px:px||null,acoes:ficha?.acoes,unit:ficha?.unit||1,fin:r.isBanco,spl:eb?.spl||[]})};
+}
 function viewAtivo(){
  const r=st.rows.map.get(st.tk);
  if(!r){
@@ -1986,24 +1992,27 @@ function viewAtivo(){
  carregarFichasExtras();
  const fx=fichaExtra(r.ticker);
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,tese=teses().find(t=>t.tk===r.ticker&&t.status==='ativa');
- const subs=[['visao','Visão geral'],['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa & Calls']];
+ const FK=w.DiarioFichaCompleta,cx1754=FK?ctxFicha1754(r):null;
+ const subs=[['visao','Visão geral'],...(FK?[['ind','Indicadores'],['res','Resultados']]:[]),['raiox','Raio-X'],['div','Dividendos e preço justo'],['empresa','Empresa & Calls']];
  /* v1497: caixa real, cenários com TIR real e debate da tese, a mesma seção da ficha do ativo */
- if(w.DiarioCaixaReal?.htmlFicha)subs.splice(3,0,['caixa','Caixa real']);
+ if(w.DiarioCaixaReal?.htmlFicha)subs.splice(subs.length-1,0,['caixa','Caixa real']);
  if(GS())subs.splice(1,0,['setor','Setor']);
  let body='';
  if(FA_K.has(st.sub)&&faOk())body=faSlot(st.sub);
  else if(st.sub==='setor')body=gsHtml({ticker:r.ticker,mercado:'BR',setor:r.setor,segmento:FC()?.segmento?.(r.ticker)||r.segmento,preco:r.preco,cap:r.cap,pl:r.pl,dy:r.dy,pvp:r.pvp,banco:gsBanco(fx)});
+ else if(st.sub==='ind'&&FK)body=FK.htmlIndicadores(r,cx1754);
+ else if(st.sub==='res'&&FK)body=FK.htmlResultados(r,cx1754)+fcBr(r.ticker,'visao')+histFundHtml(r.ticker,'BR');
  else if(st.sub==='visao')body=fe1593Slot(r.ticker,'br')+leituraHumana(r)+painelAmplya(r)+cardRankingsAtivoV1519(r,'br')+cardConfluenciaMacroV1520(r)+(w.DiarioFichaExtras1390?.html?.({ticker:r.ticker,preco_referencia:r.preco,pl:r.pl,dividend_yield:r.dy},'br',{methods:{proprio:r.proprio,graham:r.graham}})||'')+'<div class="ap-2 ap-2w"><section class="ap-card"><h3>Cotação</h3>'+(r.profitFechado?'<small class="ap-mut">Profit · FECHADO · '+E(new Date(r.precoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</small>':r.profit?'<small class="ap-mut">Profit ao vivo</small>':'<small class="ap-mut">Rankings · referência</small>')+grafico(r)+'</section><section class="ap-card"><h3>Resumo</h3><div class="ap-kv">'+
   [['Nota',r.nota==null?'—':nt(r.nota)+' / 100'],['P/L',r.pl==null?'—':fmt(r.pl,1)+'x'],['P/VP',r.pvp==null?'—':fmt(r.pvp,2)+'x'],['Dividendo anunciado',pct(r.dy)],['Dividendo pago',pct(r.dyPago)],['ROE',pct(r.roe)],['ROIC',pct(r.roic)],
    ['DL/EBITDA',r.div_liq_ebitda==null?'—':fmt(r.div_liq_ebitda,1)+'x'],['Momentum 12m',sinal(r.momentum)],['RSI 14',fmt(r.rsi,0)],['Crowded',r.crowded==null?'—':fmt(r.crowded,0)+'%']].map(([k,v])=>'<div><span>'+k+(KQ[k]?q(KQ[k]):'')+'</span><b>'+v+'</b></div>').join('')+'</div>'+
   ''+(w.DiarioFiscal?.dividendos?.(r.raw||{}).texto?'<p class="ap-mut">'+E(w.DiarioFiscal.dividendos({...r.raw,dividend_yield:r.dy,dividendo_pago:r.dyPago}).texto)+'</p>':'')+'<h4>Preço justo'+q('justo')+'</h4><div class="ap-kv">'+[['Graham',r.graham],['Bazin',r.bazin],['Gordon',r.gordon],['Teto próprio',r.proprio]].map(([k,v])=>'<div><span>'+k+'</span><b>'+(v==null?'—':'~'+fmt(v)+' <small class="'+cor(r.preco?(v/r.preco-1):null)+'">'+sinal(r.preco?(v/r.preco-1)*100:null,0)+'</small>')+'</b></div>').join('')+'</div>'+
-  '<h4>Minha tese</h4>'+(tese?'<p>Alvo <b>'+brl(tese.alvo)+'</b> · '+E(tese.texto).slice(0,160)+'</p>':'<p class="ap-mut">Sem tese para '+r.ticker+'.</p>')+'<button type="button" class="btn s" data-ap-novatese="'+r.ticker+'">'+(tese?'Editar tese':'Nova tese')+'</button></section></div>'+histFundHtml(r.ticker,'BR');
+  '<h4>Minha tese</h4>'+(tese?'<p>Alvo <b>'+brl(tese.alvo)+'</b> · '+E(tese.texto).slice(0,160)+'</p>':'<p class="ap-mut">Sem tese para '+r.ticker+'.</p>')+'<button type="button" class="btn s" data-ap-novatese="'+r.ticker+'">'+(tese?'Editar tese':'Nova tese')+'</button></section></div>'+(FK?FK.htmlRendeu(r.ticker):fcBr(r.ticker,'visao')+histFundHtml(r.ticker,'BR'));
  else if(st.sub==='raiox')body=raiox(r);else if(st.sub==='div'){if(!BT19.done&&!BT19.busy)setTimeout(bt19Carregar,0);body=calcs(r);}else if(st.sub==='caixa'&&w.DiarioCaixaReal?.htmlFicha)body='<section class="ap-card cxr-emb" data-fa-sec="caixareal"><h3>Caixa real, TIR e debate da tese</h3>'+w.DiarioCaixaReal.htmlFicha(r.ticker,{aberto:true})+'</section>';
- else body='<section class="ap-card"><h3>'+E(r.empresa||r.ticker)+' · Auditoria &amp; Perfil CVM</h3><div class="ap-kv">'+[['Setor',r.setor],['Segmento',r.segmento||'—'],['Porte',r.porte||'—'],['Valor de mercado',cmp(r.cap)],['Liquidez diária',cmp(r.liquidez)],
+ else body=(FK?.htmlEmpresa(r.ticker)||'')+'<section class="ap-card"><h3>'+E(r.empresa||r.ticker)+' · Auditoria &amp; Perfil CVM</h3><div class="ap-kv">'+[['Setor',r.setor],['Segmento',r.segmento||'—'],['Porte',r.porte||'—'],['Valor de mercado',cmp(r.cap)],['Liquidez diária',cmp(r.liquidez)],
   fx?.acoes?.n?['Ações (ITR '+mesAno(fx.acoes.data)+')',fmt(fx.acoes.n,0)]:['Ações (estimado)',r.cap&&r.preco?fmt(r.cap/r.preco,0):'—'],fx?.ltm?.luc!=null?['Lucro 12m (ITR '+mesAno(fx.ltm.ate)+')',cmp(fx.ltm.luc)]:['Lucro 12m (estimado)',r.cap&&r.pl>0?cmp(r.cap/r.pl):'—'],['DL / EBITDA',r.div_liq_ebitda!=null?fmt(r.div_liq_ebitda,1)+'x':'—'],['FCF Yield',r.fcf_yield!=null?pct(r.fcf_yield):'—'],['Margem líquida',r.margem_liquida!=null?pct(r.margem_liquida):'—'],['Payout',r.payout!=null?pct(r.payout):'—'],['Balanço de referência',String(r.balanco).slice(0,10)||'—'],['Fonte',r.raw.fonte_principal||r.raw.source||'Screener público'],...perfilExtrasKv(r,fx)].map(([k,v])=>'<div><span>'+E(k)+'</span><b>'+E(v)+'</b></div>').join('')+'</div>'+perfilExtrasBlocos(fx)+
   '<div class="ap-bar" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+(r.raw.documento_balanco_url?'<a class="btn s" href="'+E(r.raw.documento_balanco_url)+'" target="_blank" rel="noopener">Documento CVM ↗</a>':'')+(/^https:\/\/www\.rad\.cvm\.gov\.br\//.test(fx?.doc?.link||'')&&fx.doc.link!==r.raw.documento_balanco_url?'<a class="btn s" href="'+E(fx.doc.link)+'" target="_blank" rel="noopener">Último ITR ('+E(mesAno(fx.doc.ref))+') ↗</a>':'')+'<a class="btn s" href="https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx" target="_blank" rel="noopener">Portal CVM (ITR/DFP) ↗</a><a class="btn s" href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm" target="_blank" rel="noopener">B3 Empresas Listadas ↗</a></div></section>'+gestaoHtml(r);
  /* v1633: resultados trimestrais, proventos com data com, pares do segmento e empresa (fundos, insiders, eventos, debêntures). */
- if(!FA_K.has(st.sub)){const fc=fcBr(r.ticker,st.sub,r.preco);if(fc)body=st.sub==='div'?fc+body:body+fc}
+ if(!FA_K.has(st.sub)&&st.sub!=='visao'){const fc=fcBr(r.ticker,st.sub,r.preco);if(fc)body=st.sub==='div'?fc+(FK?.htmlProventos(r.ticker,r.preco,cx1754?.spl)||'')+body:body+fc}
  if(st.sub==='visao'||st.sub==='div')body+=w.DiarioModelosSetor?.html?.(r,fx,()=>render())||''; /* v1697 */
  if(st.sub==='visao'||st.sub==='raiox'||st.sub==='div')body+=faSlot(st.sub);
  return '<div class="ap-ativo">'+barraAtivoTopo(r.ticker,'Ação B3')+
