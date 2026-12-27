@@ -8,12 +8,16 @@ permissions:
 jobs:
   s:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
-      - run: node --max-old-space-size=6000 sonda/s.cjs
+      - run: node --max-old-space-size=6000 sonda/s.cjs || true
+      - run: node --max-old-space-size=6000 scripts/cvm-historico.cjs
+      - run: node --max-old-space-size=6000 scripts/cvm-12m.cjs
+      - run: node --max-old-space-size=6000 scripts/fichas-completas-br.cjs
+      - run: node --max-old-space-size=6000 scripts/cadastro-br.cjs
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

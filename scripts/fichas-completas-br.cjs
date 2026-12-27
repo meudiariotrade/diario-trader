@@ -40,6 +40,7 @@ const docOk = (r, v) => Number(r.VERSAO) === v.get(cnpj(r.CNPJ_CIA) + '|' + r.DT
 function contaDre(r) {
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
   if (cd === '3.01') return 'rec';
+  if (cd === '3.02' && /^custo/.test(ds)) return 'cpv'; // v1754
   if (cd === '3.11') return 'luc';
   if (cd === '3.05' && /^resultado antes do resultado financeiro/.test(ds)) return 'ebit';
   if (/^3\.\d{2}$/.test(cd) && /^lucro.{0,25}(liquido|prejuizo).{0,40}periodo/.test(ds)) return 'luc2';
@@ -80,6 +81,8 @@ function balancoTrimestres(texto, v, lado, saida, grupos) {
     if (lado === 'A' && (cd === '1.01.01' || cd === '1.01.02')) k = 'cx';
     else if (lado === 'P' && ((cd === '2.01.04' || cd === '2.02.01') && /emprestimo/.test(ds))) k = 'div';
     else if (lado === 'P' && /^2\.0[3-9]$/.test(cd) && /^patrimonio liquido/.test(ds)) k = 'pl';
+    else if (lado === 'A' && cd === '1') k = 'at'; else if (lado === 'A' && cd === '1.01' && /^ativo circulante/.test(ds)) k = 'ac';
+    else if (lado === 'P' && cd === '2.01' && /^passivo circulante/.test(ds)) k = 'pc';
     if (!k) continue;
     const g = grupos?.get(c); if (g && r.__grupo && g !== r.__grupo) continue;
     const e = saida.get(c) || {}; const q = e[fim] = e[fim] || {};
@@ -95,14 +98,15 @@ function montarTrimestres(dre, bal, anual) {
     if (!a || q[fim]) continue;
     const t = {};
     for (const k of ['rec', 'ebit', 'luc']) if (Number.isFinite(a[k]) && Number.isFinite(nove[k])) t[k] = a[k] - nove[k];
+    if (Number.isFinite(a.cpv) && Number.isFinite(nove.cpv)) t.cpv = -a.cpv - nove.cpv; // o anual guarda o custo positivo
     if (Object.keys(t).length) { t.q4 = 1; q[fim] = t; }
   }
   const datas = new Set([...Object.keys(q), ...Object.keys(bal || {})]);
   for (const ano of Object.keys(anual || {})) if (q[ano + '-12-31'] || bal?.[ano + '-09-30']) datas.add(ano + '-12-31');
   const out = [];
   for (const fim of [...datas].sort().reverse()) {
-    const t = q[fim] || {}, b = bal?.[fim] || (/-12-31$/.test(fim) ? (() => { const a = anual?.[fim.slice(0, 4)]; return a ? { div: a.div, cx: a.cx, pl: a.pl } : null; })() : null) || {};
-    const reg = limpa({ t: fim, rec: r0(t.rec), ebit: r0(t.ebit), luc: r0(t.luc), div: r0(b.div), cx: r0(b.cx), pl: r0(b.pl), q4: t.q4 });
+    const t = q[fim] || {}, b = bal?.[fim] || (/-12-31$/.test(fim) ? (() => { const a = anual?.[fim.slice(0, 4)]; return a ? { div: a.div, cx: a.cx, pl: a.pl, at: a.at, ac: a.ac, pc: a.pc } : null; })() : null) || {};
+    const reg = limpa({ t: fim, rec: r0(t.rec), ebit: r0(t.ebit), luc: r0(t.luc), div: r0(b.div), cx: r0(b.cx), pl: r0(b.pl), cpv: t.cpv ? r0(-t.cpv) : undefined, at: r0(b.at), ac: r0(b.ac), pc: r0(b.pc), q4: t.q4 });
     if (reg.rec == null && reg.luc == null) continue;
     out.push(reg);
     if (out.length >= MAX_TRI) break;
@@ -451,7 +455,7 @@ async function main() {
     fontes: { itr: DOC + '/ITR/DADOS/', vlmo: DOC + '/VLMO/DADOS/', ipe: DOC + '/IPE/DADOS/', ofertas: CVM + '/OFERTA/DISTRIB/DADOS/', b3: 'B3 Empresas Listadas (sistemaswebb3-listados)', dfp: 'cvm-historico.json (DFP)' },
     unidade: 'reais; proventos em R$ por ação',
     campos: {
-      tri: 'trimestres isolados (t = fim do trimestre): receita, EBIT, lucro (ITR; q4 = DFP − 9 meses), dívida bruta (2.01.04 + 2.02.01), caixa (1.01.01 + 1.01.02) e patrimônio líquido',
+      tri: 'trimestres isolados (t = fim do trimestre): receita, EBIT, lucro (ITR; q4 = DFP − 9 meses), dívida bruta (2.01.04 + 2.02.01), caixa (1.01.01 + 1.01.02) e patrimônio líquido; cpv custo das vendas, at ativo, ac e pc circulantes',
       ins: 'VLMO consolidado, por mês: compras (c) e vendas (v) em R$; g = por grupo (dir diretoria, cons conselho, ctrl controlador, fisc conselho fiscal, cia própria companhia/tesouraria, out outros)',
       ev: 'IPE (12 meses): recompra, cancelamento, rating, fusões e aquisições, desdobramento, grupamento, bonificação, subscrição e avisos de proventos',
       ofertas: 'CVM Ofertas (3 anos): ofertas de ações, units e recibos (d = registro/início, valor, ipo = oferta inicial, rito, situação)',
