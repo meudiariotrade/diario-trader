@@ -1,0 +1,1524 @@
+{
+ "fre nomes": [
+  "fre_cia_aberta_2026.csv",
+  "fre_cia_aberta_acao_entregue_2026.csv",
+  "fre_cia_aberta_administrador_declaracao_genero_2026.csv",
+  "fre_cia_aberta_administrador_declaracao_raca_2026.csv",
+  "fre_cia_aberta_administrador_membro_conselho_fiscal_2026.csv",
+  "fre_cia_aberta_administrador_PCD_2026.csv",
+  "fre_cia_aberta_auditor_2026.csv",
+  "fre_cia_aberta_capital_social_2026.csv",
+  "fre_cia_aberta_capital_social_classe_acao_2026.csv",
+  "fre_cia_aberta_capital_social_titulo_conversivel_2026.csv",
+  "fre_cia_aberta_distribuicao_capital_2026.csv",
+  "fre_cia_aberta_distribuicao_capital_classe_acao_2026.csv",
+  "fre_cia_aberta_empregado_local_declaracao_genero_2026.csv",
+  "fre_cia_aberta_empregado_local_declaracao_raca_2026.csv",
+  "fre_cia_aberta_empregado_local_faixa_etaria_2026.csv",
+  "fre_cia_aberta_empregado_PCD_2026.csv",
+  "fre_cia_aberta_empregado_posicao_declaracao_genero_2026.csv",
+  "fre_cia_aberta_empregado_posicao_declaracao_raca_2026.csv",
+  "fre_cia_aberta_empregado_posicao_faixa_etaria_2026.csv",
+  "fre_cia_aberta_empregado_posicao_local_2026.csv",
+  "fre_cia_aberta_membro_comite_2026.csv",
+  "fre_cia_aberta_mercado_estrangeiro_2026.csv",
+  "fre_cia_aberta_outro_valor_mobiliario_2026.csv",
+  "fre_cia_aberta_participacao_sociedade_2026.csv",
+  "fre_cia_aberta_posicao_acionaria_2026.csv",
+  "fre_cia_aberta_posicao_acionaria_classe_acao_2026.csv",
+  "fre_cia_aberta_relacao_familiar_2026.csv",
+  "fre_cia_aberta_relacao_subordinacao_2026.csv",
+  "fre_cia_aberta_remuneracao_acao_2026.csv",
+  "fre_cia_aberta_remuneracao_maxima_minima_media_2026.csv",
+  "fre_cia_aberta_remuneracao_total_orgao_2026.csv",
+  "fre_cia_aberta_remuneracao_variavel_2026.csv",
+  "fre_cia_aberta_responsavel_2026.csv",
+  "fre_cia_aberta_titular_valor_mobiliario_2026.csv",
+  "fre_cia_aberta_titulo_exterior_2026.csv",
+  "fre_cia_aberta_transacao_parte_relacionada_2026.csv"
+ ],
+ "fre_cia_aberta_capital_social_2026.csv": {
+  "n": 2264,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "ID_Capital_Social",
+   "Tipo_Capital",
+   "Data_Autorizacao_Aprovacao",
+   "Valor_Capital",
+   "Prazo_Integralizacao",
+   "Quantidade_Acoes_Ordinarias",
+   "Quantidade_Acoes_Preferenciais",
+   "Quantidade_Total_Acoes"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Capital_Social": "361690",
+    "Tipo_Capital": "Capital Emitido",
+    "Data_Autorizacao_Aprovacao": "2014-04-02",
+    "Valor_Capital": "205431960490.52",
+    "Prazo_Integralizacao": "Não aplicável",
+    "Quantidade_Acoes_Ordinarias": "7442231382",
+    "Quantidade_Acoes_Preferenciais": "5446501379",
+    "Quantidade_Total_Acoes": "12888732761"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Capital_Social": "361691",
+    "Tipo_Capital": "Capital Subscrito",
+    "Data_Autorizacao_Aprovacao": "2014-04-02",
+    "Valor_Capital": "205431960490.52",
+    "Prazo_Integralizacao": "Não aplicável",
+    "Quantidade_Acoes_Ordinarias": "7442231382",
+    "Quantidade_Acoes_Preferenciais": "5446501379",
+    "Quantidade_Total_Acoes": "12888732761"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Capital_Social": "361692",
+    "Tipo_Capital": "Capital Integralizado",
+    "Data_Autorizacao_Aprovacao": "2014-04-02",
+    "Valor_Capital": "205431960490.52",
+    "Prazo_Integralizacao": "",
+    "Quantidade_Acoes_Ordinarias": "7442231382",
+    "Quantidade_Acoes_Preferenciais": "5446501379",
+    "Quantidade_Total_Acoes": "12888732761"
+   }
+  ]
+ },
+ "fre_cia_aberta_distribuicao_capital_2026.csv": {
+  "n": 661,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Quantidade_Acionistas_PF",
+   "Quantidade_Acionistas_PJ",
+   "Quantidade_Acionistas_Investidores_Institucionais",
+   "Quantidade_Acoes_Ordinarias_Circulacao",
+   "Percentual_Acoes_Ordinarias_Circulacao",
+   "Quantidade_Acoes_Preferenciais_Circulacao",
+   "Percentual_Acoes_Preferenciais_Circulacao",
+   "Quantidade_Total_Acoes_Circulacao",
+   "Percentual_Total_Acoes_Circulacao",
+   "Data_Ultima_Assembleia"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Quantidade_Acionistas_PF": "1175160",
+    "Quantidade_Acionistas_PJ": "5987",
+    "Quantidade_Acionistas_Investidores_Institucionais": "2628",
+    "Quantidade_Acoes_Ordinarias_Circulacao": "3478479815",
+    "Percentual_Acoes_Ordinarias_Circulacao": "46.740000",
+    "Quantidade_Acoes_Preferenciais_Circulacao": "4410957710",
+    "Percentual_Acoes_Preferenciais_Circulacao": "80.987000",
+    "Quantidade_Total_Acoes_Circulacao": "7889437525",
+    "Percentual_Total_Acoes_Circulacao": "61.212000",
+    "Data_Ultima_Assembleia": "2026-04-16"
+   }
+  ]
+ },
+ "fre_cia_aberta_distribuicao_capital_classe_acao_2026.csv": {
+  "n": 143,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Sigla_Classe_Acoes_Preferenciais",
+   "Classe_Acoes_Preferenciais",
+   "Quantidade_Acoes_Preferenciais_Circulacao",
+   "Percentual_Acoes_Preferenciais_Circulacao"
+  ],
+  "petr": []
+ },
+ "fre_cia_aberta_empregado_local_declaracao_genero_2026.csv": {
+  "n": 3010,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Local",
+   "Quantidade_Feminino",
+   "Quantidade_Masculino",
+   "Quantidade_Nao_Binario",
+   "Quantidade_Outros",
+   "Quantidade_Sem_Resposta"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Centro-Oeste",
+    "Quantidade_Feminino": "22",
+    "Quantidade_Masculino": "56",
+    "Quantidade_Nao_Binario": "1",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "204"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Exterior",
+    "Quantidade_Feminino": "0",
+    "Quantidade_Masculino": "0",
+    "Quantidade_Nao_Binario": "0",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "614"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Nordeste",
+    "Quantidade_Feminino": "409",
+    "Quantidade_Masculino": "1344",
+    "Quantidade_Nao_Binario": "4",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "3496"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Norte",
+    "Quantidade_Feminino": "27",
+    "Quantidade_Masculino": "141",
+    "Quantidade_Nao_Binario": "0",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "565"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_local_declaracao_raca_2026.csv": {
+  "n": 3012,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Local",
+   "Quantidade_Amarelo",
+   "Quantidade_Branco",
+   "Quantidade_Preto",
+   "Quantidade_Pardo",
+   "Quantidade_Indigena",
+   "Quantidade_Outros",
+   "Quantidade_Sem_Resposta"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Centro-Oeste",
+    "Quantidade_Amarelo": "5",
+    "Quantidade_Branco": "170",
+    "Quantidade_Preto": "15",
+    "Quantidade_Pardo": "76",
+    "Quantidade_Indigena": "1",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "16"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Exterior",
+    "Quantidade_Amarelo": "4",
+    "Quantidade_Branco": "26",
+    "Quantidade_Preto": "2",
+    "Quantidade_Pardo": "5",
+    "Quantidade_Indigena": "0",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "577"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Nordeste",
+    "Quantidade_Amarelo": "53",
+    "Quantidade_Branco": "2041",
+    "Quantidade_Preto": "605",
+    "Quantidade_Pardo": "2231",
+    "Quantidade_Indigena": "13",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "310"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Norte",
+    "Quantidade_Amarelo": "13",
+    "Quantidade_Branco": "239",
+    "Quantidade_Preto": "46",
+    "Quantidade_Pardo": "383",
+    "Quantidade_Indigena": "2",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "50"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_local_faixa_etaria_2026.csv": {
+  "n": 3009,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Local",
+   "Quantidade_Ate30Anos",
+   "Quantidade_30a50Anos",
+   "Quantidade_Acima50Anos"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Centro-Oeste",
+    "Quantidade_Ate30Anos": "1",
+    "Quantidade_30a50Anos": "201",
+    "Quantidade_Acima50Anos": "81"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Exterior",
+    "Quantidade_Ate30Anos": "16",
+    "Quantidade_30a50Anos": "368",
+    "Quantidade_Acima50Anos": "230"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Nordeste",
+    "Quantidade_Ate30Anos": "214",
+    "Quantidade_30a50Anos": "3441",
+    "Quantidade_Acima50Anos": "1598"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Local": "Norte",
+    "Quantidade_Ate30Anos": "2",
+    "Quantidade_30a50Anos": "447",
+    "Quantidade_Acima50Anos": "284"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_PCD_2026.csv": {
+  "n": 1112,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Codigo_Posicao",
+   "Posicao",
+   "Quantidade_PCD",
+   "Quantidade_Nao_PCD",
+   "Quantidade_Sem_Resposta"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Codigo_Posicao": "1",
+    "Posicao": "Liderança",
+    "Quantidade_PCD": "77",
+    "Quantidade_Nao_PCD": "5903",
+    "Quantidade_Sem_Resposta": "0"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Codigo_Posicao": "2",
+    "Posicao": "Não-liderança",
+    "Quantidade_PCD": "1726",
+    "Quantidade_Nao_PCD": "42981",
+    "Quantidade_Sem_Resposta": "0"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_posicao_declaracao_genero_2026.csv": {
+  "n": 1006,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Posicao",
+   "Quantidade_Feminino",
+   "Quantidade_Masculino",
+   "Quantidade_Nao_Binario",
+   "Quantidade_Outros",
+   "Quantidade_Sem_Resposta"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Liderança",
+    "Quantidade_Feminino": "789",
+    "Quantidade_Masculino": "2145",
+    "Quantidade_Nao_Binario": "3",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "3043"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Não-liderança",
+    "Quantidade_Feminino": "2968",
+    "Quantidade_Masculino": "11324",
+    "Quantidade_Nao_Binario": "54",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "30361"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_posicao_declaracao_raca_2026.csv": {
+  "n": 1004,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Posicao",
+   "Quantidade_Amarelo",
+   "Quantidade_Branco",
+   "Quantidade_Preto",
+   "Quantidade_Pardo",
+   "Quantidade_Indigena",
+   "Quantidade_Outros",
+   "Quantidade_Sem_Resposta"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Liderança",
+    "Quantidade_Amarelo": "78",
+    "Quantidade_Branco": "4057",
+    "Quantidade_Preto": "257",
+    "Quantidade_Pardo": "1243",
+    "Quantidade_Indigena": "9",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "336"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Não-liderança",
+    "Quantidade_Amarelo": "662",
+    "Quantidade_Branco": "24589",
+    "Quantidade_Preto": "3554",
+    "Quantidade_Pardo": "12588",
+    "Quantidade_Indigena": "86",
+    "Quantidade_Outros": "0",
+    "Quantidade_Sem_Resposta": "3228"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_posicao_faixa_etaria_2026.csv": {
+  "n": 1004,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Posicao",
+   "Quantidade_Ate30Anos",
+   "Quantidade_30a50Anos",
+   "Quantidade_Acima50Anos"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Liderança",
+    "Quantidade_Ate30Anos": "7",
+    "Quantidade_30a50Anos": "4834",
+    "Quantidade_Acima50Anos": "1139"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Não-liderança",
+    "Quantidade_Ate30Anos": "1885",
+    "Quantidade_30a50Anos": "29791",
+    "Quantidade_Acima50Anos": "13031"
+   }
+  ]
+ },
+ "fre_cia_aberta_empregado_posicao_local_2026.csv": {
+  "n": 1000,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "Posicao",
+   "Quantidade_Norte",
+   "Quantidade_Nordeste",
+   "Quantidade_Centro_Oeste",
+   "Quantidade_Sudeste",
+   "Quantidade_Sul",
+   "Quantidade_Exterior"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Liderança",
+    "Quantidade_Norte": "44",
+    "Quantidade_Nordeste": "404",
+    "Quantidade_Centro_Oeste": "40",
+    "Quantidade_Sudeste": "5224",
+    "Quantidade_Sul": "191",
+    "Quantidade_Exterior": "77"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "Posicao": "Não-liderança",
+    "Quantidade_Norte": "689",
+    "Quantidade_Nordeste": "4849",
+    "Quantidade_Centro_Oeste": "243",
+    "Quantidade_Sudeste": "36165",
+    "Quantidade_Sul": "2224",
+    "Quantidade_Exterior": "537"
+   }
+  ]
+ },
+ "fre_cia_aberta_posicao_acionaria_2026.csv": {
+  "n": 31696,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "ID_Acionista",
+   "Acionista",
+   "Tipo_Pessoa_Acionista",
+   "CPF_CNPJ_Acionista",
+   "ID_Acionista_Relacionado",
+   "Acionista_Relacionado",
+   "Tipo_Pessoa_Acionista_Relacionado",
+   "CPF_CNPJ_Acionista_Relacionado",
+   "Quantidade_Acao_Ordinaria_Circulacao",
+   "Percentual_Acao_Ordinaria_Circulacao",
+   "Quantidade_Acao_Preferencial_Circulacao",
+   "Percentual_Acao_Preferencial_Circulacao",
+   "Quantidade_Total_Acoes_Circulacao",
+   "Percentual_Total_Acoes_Circulacao",
+   "Nacionalidade",
+   "Sigla_UF",
+   "Residente_Exterior",
+   "Representante_Legal",
+   "Tipo_Pessoa_Representante_Legal",
+   "CPF_CNPJ_Representante_legal",
+   "Data_Composicao_Capital_Social",
+   "Data_Ultima_Alteracao",
+   "Acionista_Controlador",
+   "Participante_Acordo_Acionistas"
+  ],
+  "petr": [
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282261",
+    "Acionista": "Banco Nacional de Desenvolvimento Econômico e Social - BNDES",
+    "Tipo_Pessoa_Acionista": "PJ",
+    "CPF_CNPJ_Acionista": "33.657.248/0001-89",
+    "ID_Acionista_Relacionado": "",
+    "Acionista_Relacionado": "",
+    "Tipo_Pessoa_Acionista_Relacionado": "",
+    "CPF_CNPJ_Acionista_Relacionado": "",
+    "Quantidade_Acao_Ordinaria_Circulacao": "0",
+    "Percentual_Acao_Ordinaria_Circulacao": "0.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "135248258",
+    "Percentual_Acao_Preferencial_Circulacao": "2.483000",
+    "Quantidade_Total_Acoes_Circulacao": "135248258",
+    "Percentual_Total_Acoes_Circulacao": "1.049000",
+    "Nacionalidade": "Brasil",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "2026-04-16",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282262",
+    "Acionista": "União Federal",
+    "Tipo_Pessoa_Acionista": "PJ",
+    "CPF_CNPJ_Acionista": "00.394.460/0409-50",
+    "ID_Acionista_Relacionado": "8282261",
+    "Acionista_Relacionado": "Banco Nacional de Desenvolvimento Econômico e Social - BNDES",
+    "Tipo_Pessoa_Acionista_Relacionado": "PJ",
+    "CPF_CNPJ_Acionista_Relacionado": "33.657.248/0001-89",
+    "Quantidade_Acao_Ordinaria_Circulacao": "6273711452",
+    "Percentual_Acao_Ordinaria_Circulacao": "100.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "0",
+    "Percentual_Acao_Preferencial_Circulacao": "0.000000",
+    "Quantidade_Total_Acoes_Circulacao": "6273711452",
+    "Percentual_Total_Acoes_Circulacao": "100.000000",
+    "Nacionalidade": "Brasil",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "2026-04-16",
+    "Acionista_Controlador": "S",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282263",
+    "Acionista": "Ações Tesouraria",
+    "Tipo_Pessoa_Acionista": "",
+    "CPF_CNPJ_Acionista": "",
+    "ID_Acionista_Relacionado": "8282262",
+    "Acionista_Relacionado": "União Federal",
+    "Tipo_Pessoa_Acionista_Relacionado": "PJ",
+    "CPF_CNPJ_Acionista_Relacionado": "00.394.460/0409-50",
+    "Quantidade_Acao_Ordinaria_Circulacao": "0",
+    "Percentual_Acao_Ordinaria_Circulacao": "0.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "0",
+    "Percentual_Acao_Preferencial_Circulacao": "0.000000",
+    "Quantidade_Total_Acoes_Circulacao": "0",
+    "Percentual_Total_Acoes_Circulacao": "0.000000",
+    "Nacionalidade": "",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282264",
+    "Acionista": "Outros",
+    "Tipo_Pessoa_Acionista": "",
+    "CPF_CNPJ_Acionista": "",
+    "ID_Acionista_Relacionado": "8282262",
+    "Acionista_Relacionado": "União Federal",
+    "Tipo_Pessoa_Acionista_Relacionado": "PJ",
+    "CPF_CNPJ_Acionista_Relacionado": "00.394.460/0409-50",
+    "Quantidade_Acao_Ordinaria_Circulacao": "1",
+    "Percentual_Acao_Ordinaria_Circulacao": "100.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "0",
+    "Percentual_Acao_Preferencial_Circulacao": "0.000000",
+    "Quantidade_Total_Acoes_Circulacao": "1",
+    "Percentual_Total_Acoes_Circulacao": "100.000000",
+    "Nacionalidade": "",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282266",
+    "Acionista": "Ações Tesouraria",
+    "Tipo_Pessoa_Acionista": "",
+    "CPF_CNPJ_Acionista": "",
+    "ID_Acionista_Relacionado": "8282261",
+    "Acionista_Relacionado": "Banco Nacional de Desenvolvimento Econômico e Social - BNDES",
+    "Tipo_Pessoa_Acionista_Relacionado": "PJ",
+    "CPF_CNPJ_Acionista_Relacionado": "33.657.248/0001-89",
+    "Quantidade_Acao_Ordinaria_Circulacao": "0",
+    "Percentual_Acao_Ordinaria_Circulacao": "0.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "0",
+    "Percentual_Acao_Preferencial_Circulacao": "0.000000",
+    "Quantidade_Total_Acoes_Circulacao": "0",
+    "Percentual_Total_Acoes_Circulacao": "0.000000",
+    "Nacionalidade": "",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282267",
+    "Acionista": "Outros",
+    "Tipo_Pessoa_Acionista": "",
+    "CPF_CNPJ_Acionista": "",
+    "ID_Acionista_Relacionado": "8282261",
+    "Acionista_Relacionado": "Banco Nacional de Desenvolvimento Econômico e Social - BNDES",
+    "Tipo_Pessoa_Acionista_Relacionado": "PJ",
+    "CPF_CNPJ_Acionista_Relacionado": "33.657.248/0001-89",
+    "Quantidade_Acao_Ordinaria_Circulacao": "0",
+    "Percentual_Acao_Ordinaria_Circulacao": "0.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "0",
+    "Percentual_Acao_Preferencial_Circulacao": "0.000000",
+    "Quantidade_Total_Acoes_Circulacao": "0",
+    "Percentual_Total_Acoes_Circulacao": "0.000000",
+    "Nacionalidade": "",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282269",
+    "Acionista": "BNDES Participações - BNDESPAR",
+    "Tipo_Pessoa_Acionista": "PJ",
+    "CPF_CNPJ_Acionista": "00.383.281/0001-09",
+    "ID_Acionista_Relacionado": "",
+    "Acionista_Relacionado": "",
+    "Tipo_Pessoa_Acionista_Relacionado": "",
+    "CPF_CNPJ_Acionista_Relacionado": "",
+    "Quantidade_Acao_Ordinaria_Circulacao": "0",
+    "Percentual_Acao_Ordinaria_Circulacao": "0.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "900210496",
+    "Percentual_Acao_Preferencial_Circulacao": "16.528000",
+    "Quantidade_Total_Acoes_Circulacao": "900210496",
+    "Percentual_Total_Acoes_Circulacao": "6.984000",
+    "Nacionalidade": "Brasil",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "2026-04-16",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   },
+   {
+    "CNPJ_Companhia": "33.000.167/0001-01",
+    "Data_Referencia": "2026-12-31",
+    "Versao": "15",
+    "ID_Documento": "163140",
+    "Nome_Companhia": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    "ID_Acionista": "8282270",
+    "Acionista": "Banco Nacional de Desenvolvimento Econômico e Social - BNDES",
+    "Tipo_Pessoa_Acionista": "PJ",
+    "CPF_CNPJ_Acionista": "33.657.248/0001-89",
+    "ID_Acionista_Relacionado": "8282269",
+    "Acionista_Relacionado": "BNDES Participações - BNDESPAR",
+    "Tipo_Pessoa_Acionista_Relacionado": "PJ",
+    "CPF_CNPJ_Acionista_Relacionado": "00.383.281/0001-09",
+    "Quantidade_Acao_Ordinaria_Circulacao": "1",
+    "Percentual_Acao_Ordinaria_Circulacao": "100.000000",
+    "Quantidade_Acao_Preferencial_Circulacao": "0",
+    "Percentual_Acao_Preferencial_Circulacao": "0.000000",
+    "Quantidade_Total_Acoes_Circulacao": "1",
+    "Percentual_Total_Acoes_Circulacao": "100.000000",
+    "Nacionalidade": "Brasil",
+    "Sigla_UF": "",
+    "Residente_Exterior": "N",
+    "Representante_Legal": "",
+    "Tipo_Pessoa_Representante_Legal": "",
+    "CPF_CNPJ_Representante_legal": "",
+    "Data_Composicao_Capital_Social": "",
+    "Data_Ultima_Alteracao": "2025-04-16",
+    "Acionista_Controlador": "N",
+    "Participante_Acordo_Acionistas": "N"
+   }
+  ]
+ },
+ "fre_cia_aberta_posicao_acionaria_classe_acao_2026.csv": {
+  "n": 1922,
+  "cab": [
+   "CNPJ_Companhia",
+   "Data_Referencia",
+   "Versao",
+   "ID_Documento",
+   "Nome_Companhia",
+   "ID_Acionista",
+   "Tipo_Classe_Acao_Preferencial",
+   "Quantidade_Acoes",
+   "Percentual_Acoes"
+  ],
+  "petr": []
+ },
+ "fca nomes": [
+  "fca_cia_aberta_2026.csv",
+  "fca_cia_aberta_auditor_2026.csv",
+  "fca_cia_aberta_canal_divulgacao_2026.csv",
+  "fca_cia_aberta_departamento_acionistas_2026.csv",
+  "fca_cia_aberta_dri_2026.csv",
+  "fca_cia_aberta_endereco_2026.csv",
+  "fca_cia_aberta_escriturador_2026.csv",
+  "fca_cia_aberta_geral_2026.csv",
+  "fca_cia_aberta_pais_estrangeiro_negociacao_2026.csv",
+  "fca_cia_aberta_valor_mobiliario_2026.csv"
+ ],
+ "fca_cia_aberta_geral_2026.csv": [
+  {
+   "CNPJ_Companhia": "33.000.167/0001-01",
+   "Data_Referencia": "2026-01-01",
+   "Versao": "1",
+   "ID_Documento": "156276",
+   "Nome_Empresarial": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+   "Data_Nome_Empresarial": "",
+   "Nome_Empresarial_Anterior": "",
+   "Data_Constituicao": "1953-10-03",
+   "Codigo_CVM": "009512",
+   "Data_Registro_CVM": "1977-07-20",
+   "Categoria_Registro_CVM": "Categoria A",
+   "Data_Categoria_Registro_CVM": "2010-01-01",
+   "Situacao_Registro_CVM": "Ativo",
+   "Data_Situacao_Registro_CVM": "1977-07-20",
+   "Pais_Origem": "Brasil",
+   "Pais_Custodia_Valores_Mobiliarios": "Brasil",
+   "Setor_Atividade": "Petróleo e Gás",
+   "Descricao_Atividade": "Pesquisa, lavra, refinação, processamento, comércio e transporte de petróleo, de seus derivados, de gás natural e de outros hidrocarbonetos fluidos, além das atividades vinculadas à energia.",
+   "Situacao_Emissor": "Fase Operacional",
+   "Data_Situacao_Emissor": "1977-07-20",
+   "Especie_Controle_Acionario": "Estatal Holding",
+   "Data_Especie_Controle_Acionario": "",
+   "Dia_Encerramento_Exercicio_Social": "31",
+   "Mes_Encerramento_Exercicio_Social": "12",
+   "Data_Alteracao_Exercicio_Social": "",
+   "Pagina_Web": "http://www.petrobras.com.br"
+  }
+ ],
+ "fca_cia_aberta_valor_mobiliario_2026.csv": [
+  {
+   "CNPJ_Companhia": "33.000.167/0001-01",
+   "Data_Referencia": "2026-01-01",
+   "Versao": "1",
+   "ID_Documento": "156276",
+   "Nome_Empresarial": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+   "Valor_Mobiliario": "Ações Ordinárias",
+   "Sigla_Classe_Acao_Preferencial": "",
+   "Classe_Acao_Preferencial": "",
+   "Codigo_Negociacao": "PETR3",
+   "Composicao_BDR_Unit": "",
+   "Mercado": "Bolsa",
+   "Sigla_Entidade_Administradora": "B3",
+   "Entidade_Administradora": "B3 S.A. - Brasil, Bolsa, Balcão.",
+   "Data_Inicio_Negociacao": "2018-05-14",
+   "Data_Fim_Negociacao": "",
+   "Segmento": "Nível 2 de Governança Corporativa",
+   "Data_Inicio_Listagem": "1977-07-20",
+   "Data_Fim_Listagem": ""
+  },
+  {
+   "CNPJ_Companhia": "33.000.167/0001-01",
+   "Data_Referencia": "2026-01-01",
+   "Versao": "1",
+   "ID_Documento": "156276",
+   "Nome_Empresarial": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+   "Valor_Mobiliario": "Debêntures",
+   "Sigla_Classe_Acao_Preferencial": "",
+   "Classe_Acao_Preferencial": "",
+   "Codigo_Negociacao": "",
+   "Composicao_BDR_Unit": "",
+   "Mercado": "Balcão Não-Organizado",
+   "Sigla_Entidade_Administradora": "B3",
+   "Entidade_Administradora": "B3 S.A. - Brasil, Bolsa, Balcão.",
+   "Data_Inicio_Negociacao": "2019-02-12",
+   "Data_Fim_Negociacao": "",
+   "Segmento": "Básico",
+   "Data_Inicio_Listagem": "2019-02-12",
+   "Data_Fim_Listagem": ""
+  },
+  {
+   "CNPJ_Companhia": "33.000.167/0001-01",
+   "Data_Referencia": "2026-01-01",
+   "Versao": "1",
+   "ID_Documento": "156276",
+   "Nome_Empresarial": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+   "Valor_Mobiliario": "Nota Comercial",
+   "Sigla_Classe_Acao_Preferencial": "",
+   "Classe_Acao_Preferencial": "",
+   "Codigo_Negociacao": "",
+   "Composicao_BDR_Unit": "",
+   "Mercado": "Balcão Organizado",
+   "Sigla_Entidade_Administradora": "B3",
+   "Entidade_Administradora": "B3 S.A. - Brasil, Bolsa, Balcão.",
+   "Data_Inicio_Negociacao": "2022-12-14",
+   "Data_Fim_Negociacao": "",
+   "Segmento": "Básico",
+   "Data_Inicio_Listagem": "2022-09-12",
+   "Data_Fim_Listagem": ""
+  },
+  {
+   "CNPJ_Companhia": "33.000.167/0001-01",
+   "Data_Referencia": "2026-01-01",
+   "Versao": "1",
+   "ID_Documento": "156276",
+   "Nome_Empresarial": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+   "Valor_Mobiliario": "Ações Preferenciais",
+   "Sigla_Classe_Acao_Preferencial": "",
+   "Classe_Acao_Preferencial": "",
+   "Codigo_Negociacao": "PETR4",
+   "Composicao_BDR_Unit": "",
+   "Mercado": "Bolsa",
+   "Sigla_Entidade_Administradora": "B3",
+   "Entidade_Administradora": "B3 S.A. - Brasil, Bolsa, Balcão.",
+   "Data_Inicio_Negociacao": "2018-05-14",
+   "Data_Fim_Negociacao": "",
+   "Segmento": "Nível 2 de Governança Corporativa",
+   "Data_Inicio_Listagem": "1977-07-20",
+   "Data_Fim_Listagem": ""
+  }
+ ],
+ "dfp nomes": [
+  "dfp_cia_aberta_2025.csv",
+  "dfp_cia_aberta_BPA_con_2025.csv",
+  "dfp_cia_aberta_BPA_ind_2025.csv",
+  "dfp_cia_aberta_BPP_con_2025.csv",
+  "dfp_cia_aberta_BPP_ind_2025.csv",
+  "dfp_cia_aberta_composicao_capital_2025.csv",
+  "dfp_cia_aberta_DFC_MD_con_2025.csv",
+  "dfp_cia_aberta_DFC_MD_ind_2025.csv",
+  "dfp_cia_aberta_DFC_MI_con_2025.csv",
+  "dfp_cia_aberta_DFC_MI_ind_2025.csv",
+  "dfp_cia_aberta_DMPL_con_2025.csv",
+  "dfp_cia_aberta_DMPL_ind_2025.csv",
+  "dfp_cia_aberta_DRA_con_2025.csv",
+  "dfp_cia_aberta_DRA_ind_2025.csv",
+  "dfp_cia_aberta_DRE_con_2025.csv",
+  "dfp_cia_aberta_DRE_ind_2025.csv",
+  "dfp_cia_aberta_DVA_con_2025.csv",
+  "dfp_cia_aberta_DVA_ind_2025.csv",
+  "dfp_cia_aberta_parecer_2025.csv"
+ ],
+ "dfp_cia_aberta_BPA_con_2025.csv": [
+  "1 Ativo Total 1223389000.0000000000",
+  "1.01 Ativo Circulante 140026000.0000000000",
+  "1.01.01 Caixa e Equivalentes de Caixa 35608000.0000000000",
+  "1.01.02 Aplicações Financeiras 15000000.0000000000",
+  "1.01.02.01 Aplicações Financeiras Avaliadas a Valor Justo através do Resultado 0.0000000000",
+  "1.01.02.01.01 Títulos para Negociação 0.0000000000",
+  "1.01.02.01.02 Títulos Designados a Valor Justo 0.0000000000",
+  "1.01.02.02 Aplicações Financeiras Avaliadas a Valor Justo através de Outros Resultados Abrangentes 0.0000000000",
+  "1.01.02.03 Aplicações Financeiras Avaliadas ao Custo Amortizado 0.0000000000",
+  "1.01.03 Contas a Receber 25461000.0000000000",
+  "1.01.03.01 Clientes 0.0000000000",
+  "1.01.03.02 Outras Contas a Receber 0.0000000000",
+  "1.01.04 Estoques 45173000.0000000000",
+  "1.01.05 Ativos Biológicos 0.0000000000",
+  "1.01.06 Tributos a Recuperar 11147000.0000000000",
+  "1.01.06.01 Tributos Correntes a Recuperar 11147000.0000000000",
+  "1.01.06.01.01 Tributos sobre o lucro 3621000.0000000000",
+  "1.01.06.01.02 Impostos e contribuições 7526000.0000000000",
+  "1.01.07 Despesas Antecipadas 0.0000000000",
+  "1.01.08 Outros Ativos Circulantes 7637000.0000000000",
+  "1.01.08.01 Ativos Não-Correntes a Venda 136000.0000000000",
+  "1.01.08.02 Ativos de Operações Descontinuadas 0.0000000000",
+  "1.01.08.03 Outros 7501000.0000000000",
+  "1.01.08.03.01 Depósitos Vinculados a Class Action 0.0000000000",
+  "1.01.08.03.02 Adiantamento a fornecedores 0.0000000000",
+  "1.01.08.03.03 Pagamentos antecipados 2573000.0000000000",
+  "1.01.08.03.04 Outros ativos 4928000.0000000000",
+  "1.02 Ativo Não Circulante 1083363000.0000000000",
+  "1.02.01 Ativo Realizável a Longo Prazo 141830000.0000000000",
+  "1.02.01.01 Aplicações Financeiras Avaliadas a Valor Justo através do Resultado 0.0000000000",
+  "1.02.01.01.01 Títulos Designados a Valor Justo 0.0000000000",
+  "1.02.01.02 Aplicações Financeiras Avaliadas a Valor Justo através de Outros Resultados Abrangentes 0.0000000000",
+  "1.02.01.03 Aplicações Financeiras Avaliadas ao Custo Amortizado 14000.0000000000",
+  "1.02.01.04 Contas a Receber 4683000.0000000000",
+  "1.02.01.04.01 Clientes 0.0000000000",
+  "1.02.01.04.02 Outras Contas a Receber 0.0000000000",
+  "1.02.01.05 Estoques 0.0000000000",
+  "1.02.01.06 Ativos Biológicos 0.0000000000",
+  "1.02.01.07 Tributos Diferidos 30576000.0000000000",
+  "1.02.01.07.01 Tributos sobre o lucro 2008000.0000000000",
+  "1.02.01.07.02 Impostos e contribuições 22982000.0000000000",
+  "1.02.01.07.03 Tributos diferidos sobre o lucro 5586000.0000000000",
+  "1.02.01.08 Despesas Antecipadas 0.0000000000",
+  "1.02.01.09 Créditos com Partes Relacionadas 0.0000000000",
+  "1.02.01.09.01 Créditos com Coligadas 0.0000000000"
+ ],
+ "dfp_cia_aberta_BPP_con_2025.csv": [
+  "2 Passivo Total 1223389000.0000000000",
+  "2.01 Passivo Circulante 198368000.0000000000",
+  "2.01.01 Obrigações Sociais e Trabalhistas 15236000.0000000000",
+  "2.01.01.01 Obrigações Sociais 0.0000000000",
+  "2.01.01.02 Obrigações Trabalhistas 0.0000000000",
+  "2.01.02 Fornecedores 40948000.0000000000",
+  "2.01.02.01 Fornecedores Nacionais 0.0000000000",
+  "2.01.02.02 Fornecedores Estrangeiros 0.0000000000",
+  "2.01.03 Obrigações Fiscais 7110000.0000000000",
+  "2.01.03.01 Obrigações Fiscais Federais 7110000.0000000000",
+  "2.01.03.01.01 Imposto de Renda e Contribuição Social a Pagar 7110000.0000000000",
+  "2.01.03.02 Obrigações Fiscais Estaduais 0.0000000000",
+  "2.01.03.03 Obrigações Fiscais Municipais 0.0000000000",
+  "2.01.04 Empréstimos e Financiamentos 67253000.0000000000",
+  "2.01.04.01 Empréstimos e Financiamentos 12027000.0000000000",
+  "2.01.04.01.01 Em Moeda Nacional 0.0000000000",
+  "2.01.04.01.02 Em Moeda Estrangeira 0.0000000000",
+  "2.01.04.02 Debêntures 0.0000000000",
+  "2.01.04.03 Financiamento por Arrendamento 55226000.0000000000",
+  "2.01.05 Outras Obrigações 45321000.0000000000",
+  "2.01.05.01 Passivos com Partes Relacionadas 0.0000000000",
+  "2.01.05.01.01 Débitos com Coligadas 0.0000000000",
+  "2.01.05.01.03 Débitos com Controladores 0.0000000000",
+  "2.01.05.01.04 Débitos com Outras Partes Relacionadas 0.0000000000",
+  "2.01.05.02 Outros 45321000.0000000000",
+  "2.01.05.02.01 Dividendos e JCP a Pagar 11530000.0000000000",
+  "2.01.05.02.02 Dividendo Mínimo Obrigatório a Pagar 0.0000000000",
+  "2.01.05.02.03 Obrigações por Pagamentos Baseados em Ações 0.0000000000",
+  "2.01.05.02.04 Impostos, contribuições e participações governamentais 20966000.0000000000",
+  "2.01.05.02.05 Acordo com autoridades norte americanas 0.0000000000",
+  "2.01.05.02.06 Outros passivos 12825000.0000000000",
+  "2.01.06 Provisões 21934000.0000000000",
+  "2.01.06.01 Provisões Fiscais Previdenciárias Trabalhistas e Cíveis 0.0000000000",
+  "2.01.06.01.01 Provisões Fiscais 0.0000000000",
+  "2.01.06.01.02 Provisões Previdenciárias e Trabalhistas 0.0000000000",
+  "2.01.06.01.03 Provisões para Benefícios a Empregados 0.0000000000",
+  "2.01.06.01.04 Provisões Cíveis 0.0000000000",
+  "2.01.06.02 Outras Provisões 21934000.0000000000",
+  "2.01.06.02.01 Provisões para Garantias 0.0000000000",
+  "2.01.06.02.02 Provisões para Reestruturação 0.0000000000",
+  "2.01.06.02.03 Provisões para Passivos Ambientais e de Desativação 0.0000000000",
+  "2.01.06.02.04 Plano de pensão e de saúde 5701000.0000000000",
+  "2.01.06.02.05 Provisão para desmantelamento de áreas 16233000.0000000000",
+  "2.01.07 Passivos sobre Ativos Não-Correntes a Venda e Descontinuados 566000.0000000000",
+  "2.01.07.01 Passivos sobre Ativos Não-Correntes a Venda 566000.0000000000"
+ ],
+ "dfp_cia_aberta_DRE_con_2025.csv": [
+  "3.01 Receita de Venda de Bens e/ou Serviços 497549000.0000000000",
+  "3.02 Custo dos Bens e/ou Serviços Vendidos -260551000.0000000000",
+  "3.03 Resultado Bruto 236998000.0000000000",
+  "3.04 Despesas/Receitas Operacionais -91370000.0000000000",
+  "3.04.01 Despesas com Vendas -28954000.0000000000",
+  "3.04.02 Despesas Gerais e Administrativas -10802000.0000000000",
+  "3.04.03 Perdas pela Não Recuperabilidade de Ativos 0.0000000000",
+  "3.04.04 Outras Receitas Operacionais 0.0000000000",
+  "3.04.05 Outras Despesas Operacionais -51372000.0000000000",
+  "3.04.05.01 Tributárias -4241000.0000000000",
+  "3.04.05.02 Custos com pesquisa e desenvolvimento tecnológico -4814000.0000000000",
+  "3.04.05.03 Custos exploratórios para extração de petróleo e gás -6758000.0000000000",
+  "3.04.05.04 Participação nos Lucros ou Resultados 0.0000000000",
+  "3.04.05.05 Outras receitas (despesas) operacionais líquidas -27212000.0000000000",
+  "3.04.05.06 Baixa de gastos adicionais capitalizados indevidamente 0.0000000000",
+  "3.04.05.07 Perda, líquida, no valor de recuperação de ativos - Impairment -8347000.0000000000",
+  "3.04.06 Resultado de Equivalência Patrimonial -242000.0000000000",
+  "3.05 Resultado Antes do Resultado Financeiro e dos Tributos 145628000.0000000000",
+  "3.06 Resultado Financeiro 4971000.0000000000",
+  "3.06.01 Receitas Financeiras 8286000.0000000000",
+  "3.06.01.01 Receitas financeiras 8286000.0000000000",
+  "3.06.01.02 Variações Monetárias e Cambiais Líquidas 0.0000000000",
+  "3.06.02 Despesas Financeiras -3315000.0000000000",
+  "3.06.02.01 Despesas financeiras -24064000.0000000000",
+  "3.06.02.02 Variações monetárias e cambiais, líquidas 20749000.0000000000",
+  "3.07 Resultado Antes dos Tributos sobre o Lucro 150599000.0000000000",
+  "3.08 Imposto de Renda e Contribuição Social sobre o Lucro -39994000.0000000000",
+  "3.08.01 Corrente -35099000.0000000000",
+  "3.08.02 Diferido -4895000.0000000000",
+  "3.09 Resultado Líquido das Operações Continuadas 110605000.0000000000",
+  "3.10 Resultado Líquido de Operações Descontinuadas 0.0000000000",
+  "3.10.01 Lucro/Prejuízo Líquido das Operações Descontinuadas 0.0000000000",
+  "3.10.02 Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas 0.0000000000",
+  "3.11 Lucro/Prejuízo Consolidado do Período 110605000.0000000000",
+  "3.11.01 Atribuído a Sócios da Empresa Controladora 110129000.0000000000",
+  "3.11.02 Atribuído a Sócios Não Controladores 476000.0000000000",
+  "3.99 Lucro por Ação - (Reais / Ação) 0.0000000000",
+  "3.99.01 Lucro Básico por Ação 0.0000000000",
+  "3.99.01.01 ON 8.5400000000",
+  "3.99.01.02 PN 8.5400000000",
+  "3.99.02 Lucro Diluído por Ação 0.0000000000",
+  "3.99.02.01 ON 8.5400000000",
+  "3.99.02.02 PN 8.5400000000"
+ ],
+ "b3 ini": [
+  {
+   "codeCVM": "9512",
+   "issuingCompany": "PETR",
+   "companyName": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+   "tradingName": "PETROBRAS",
+   "cnpj": "33000167000101",
+   "marketIndicator": "17",
+   "typeBDR": "",
+   "dateListing": "27/08/1968",
+   "status": "A",
+   "segment": "Exploração. Refino e Distribuição",
+   "segmentEng": "Exploration. Refining and Distribution",
+   "type": "1",
+   "market": "N2"
+  }
+ ],
+ "b3 det": {
+  "issuingCompany": "PETR",
+  "companyName": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+  "tradingName": "PETROBRAS",
+  "cnpj": "33000167000101",
+  "industryClassification": "Petróleo. Gás e Biocombustíveis / Petróleo. Gás e Biocombustíveis / Exploração. Refino e Distribuição",
+  "industryClassificationEng": null,
+  "activity": "Pesquisa. lavra. refinação. processamento. comércio e transporte de petróleo. de seus derivados. de gás natural e de outros hidrocarbonetos fluidos. além das atividades vinculadas à energia.",
+  "website": "www.petrobras.com.br",
+  "hasQuotation": "S",
+  "status": "A",
+  "marketIndicator": "17",
+  "market": "BOVESPA NIVEL 2",
+  "institutionCommon": "BRADESCO",
+  "institutionPreferred": "BRADESCO",
+  "code": "PETR4",
+  "codeCVM": "9512",
+  "lastDate": "23/12/2026 23:44:19",
+  "otherCodes": [
+   {
+    "code": "PETR3",
+    "isin": "BRPETRACNOR9"
+   },
+   {
+    "code": "PETR4",
+    "isin": "BRPETRACNPR6"
+   },
+   {
+    "code": "PETR-DEB62",
+    "isin": "BRPETRDBS092"
+   }
+  ],
+  "hasEmissions": false,
+  "hasBDR": false,
+  "typeBDR": null,
+  "describleCategoryBVMF": null,
+  "dateQuotation": "20/07/1977"
+ },
+ "b3 prov": {
+  "page": {
+   "pageNumber": 1,
+   "pageSize": 120,
+   "totalRecords": 343,
+   "totalPages": 3
+  },
+  "prim": [
+   {
+    "typeStock": "ON",
+    "dateApproval": "06/08/2026",
+    "valueCash": "0,67407131",
+    "ratio": "1",
+    "corporateAction": "JRS CAP PROPRIO",
+    "lastDatePriorEx": "21/08/2026",
+    "dateClosingPricePriorExDate": "21/08/2026",
+    "closingPricePriorExDate": "49,34",
+    "quotedPerShares": "1",
+    "corporateActionPrice": "1,366176",
+    "lastDateTimePriorEx": "2026-08-21T00:00:00"
+   },
+   {
+    "typeStock": "ON",
+    "dateApproval": "06/08/2026",
+    "valueCash": "0,47156696",
+    "ratio": "1",
+    "corporateAction": "DIVIDENDO",
+    "lastDatePriorEx": "21/08/2026",
+    "dateClosingPricePriorExDate": "21/08/2026",
+    "closingPricePriorExDate": "49,34",
+    "quotedPerShares": "1",
+    "corporateActionPrice": "0,955750",
+    "lastDateTimePriorEx": "2026-08-21T00:00:00"
+   }
+  ],
+  "ult": [
+   {
+    "typeStock": "ON",
+    "dateApproval": "21/09/2007",
+    "valueCash": "0,5",
+    "ratio": "1",
+    "corporateAction": "JRS CAP PROPRIO",
+    "lastDatePriorEx": "05/10/2007",
+    "dateClosingPricePriorExDate": "05/10/2007",
+    "closingPricePriorExDate": "71,87",
+    "quotedPerShares": "1",
+    "corporateActionPrice": "0,695701",
+    "lastDateTimePriorEx": "2007-10-05T00:00:00"
+   },
+   {
+    "typeStock": "ON",
+    "dateApproval": "25/07/2007",
+    "valueCash": "0,5",
+    "ratio": "1",
+    "corporateAction": "JRS CAP PROPRIO",
+    "lastDatePriorEx": "17/08/2007",
+    "dateClosingPricePriorExDate": "17/08/2007",
+    "closingPricePriorExDate": "54,26",
+    "quotedPerShares": "1",
+    "corporateActionPrice": "0,921489",
+    "lastDateTimePriorEx": "2007-08-17T00:00:00"
+   }
+  ]
+ },
+ "tv number_of_employees": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     50687
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     49258
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     35000
+    ]
+   }
+  ]
+ },
+ "tv founded": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv revenue_seg_by_region_h": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv revenue_seg_by_business_h": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv revenue_seg_by_region_fy": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv revenue_seg_by_business_fy": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv revenue_seg_by_region_fq_h": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv web_site_url": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     null
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     null
+    ]
+   }
+  ]
+ },
+ "tv total_current_assets_fq": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     181761000000
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     28416086000
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     17652310000
+    ]
+   }
+  ]
+ },
+ "tv gross_margin_ttm": {
+  "totalCount": 3,
+  "data": [
+   {
+    "s": "BMFBOVESPA:PETR4",
+    "d": [
+     49.1158422890464
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:WEGE3",
+    "d": [
+     30.8990586738279
+    ]
+   },
+   {
+    "s": "BMFBOVESPA:MGLU3",
+    "d": [
+     26.436190937308
+    ]
+   }
+  ]
+ },
+ "anp ERRO": "fetch failed",
+ "anp2 ERRO": "fetch failed",
+ "i-petro ERRO": "HTTP 401 https://dados.gov.br/api/publico/conjuntos-dados?isPrivado=false&nomeConjuntoDados=producao%20concessionario"
+}
