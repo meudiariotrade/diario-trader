@@ -2210,6 +2210,15 @@
     return cv.toDataURL('image/png');
   }
 
+  /** v1746: a aula desta aba. Só aparece com a voz completa; se a lista de vozes chegar depois da tela, redesenha uma vez. */
+  let aulaPedida = false;
+  function botaoAula() {
+    const V = w.DiarioVideoaula; if (!V?.liberada) return '';
+    if (V.liberada('tela-tempo')) return '<button type="button" class="btn s" data-videoaula="tela-tempo">▶ Entender esta tela</button>';
+    if (!aulaPedida) { aulaPedida = true; Promise.resolve(V.indice?.()).then(() => { if (V.liberada('tela-tempo')) repinta(); }).catch(() => {}); }
+    return '';
+  }
+
   function conteudoHtml() {
     const soRelogio = ST.modo === 'relogio' && w.DiarioRelogio; // v1707: tem arquivo próprio, não espera o Worker
     if (ST.loading && !ST.dados && !soRelogio) {
@@ -2243,7 +2252,7 @@
           <p class="sm mut" style="margin:0">Termômetros de estresse, ${(D.maquina?.eventos || []).length || 'os'} eventos históricos (crises, guerras, juros, notícias e eleições), ciclos de Selic/Fed e comparador Hoje × Passado.</p>
           ${geradoTxt(D.geradoEm) ? `<small class="mut" data-mt-gerado style="display:block;margin-top:4px">Dados de ${esc(geradoTxt(D.geradoEm))} · atualiza sozinho após cada reunião do Copom e do Fed</small>` : ''}
         </div>
-        <button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : ICO.atualizar + 'Atualizar'}</button>
+        <div class="ext1329-acoes" style="display:flex;flex-wrap:wrap;gap:8px">${botaoAula()}<button type="button" class="btn s" data-ext-refresh="1">${ST.loading ? 'Atualizando…' : ICO.atualizar + 'Atualizar'}</button></div>
       </div>
       ${modoTabs}`;
 
