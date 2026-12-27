@@ -47,8 +47,8 @@ function funcionarios(texto, em) {
 function donos(texto, em) {
   const m = new Map();
   for (const r of novas(texto)) {
-    if (String(r.ID_Acionista_Relacionado || '').trim() && String(r.Acionista_Relacionado || '').trim() && !(numero(r.Quantidade_Total_Acoes_Circulacao) > 0)) continue;
-    const nome = String(r.Acionista || '').replace(/\s+/g, ' ').trim(), t = numero(r.Percentual_Total_Acoes_Circulacao); if (!nome || !(t > 0)) continue;
+    if (String(r.ID_Acionista_Relacionado || '').trim().replace(/^0$/, '')) continue; // dono do dono: não é acionista direto da companhia
+    const nome = String(r.Acionista || '').replace(/\s+/g, ' ').trim(), t = numero(r.Percentual_Total_Acoes_Circulacao); if (!nome || !(t > 0) || t > 100) continue;
     const c = cnpj(r.CNPJ_Companhia), k = norm(nome), x = m.get(c) || m.set(c, new Map()).get(c);
     const reg = limpa({ n: nome.slice(0, 70), on: r2(numero(r.Percentual_Acao_Ordinaria_Circulacao)), pn: r2(numero(r.Percentual_Acao_Preferencial_Circulacao)), t: r2(t), c: /^s/i.test(r.Acionista_Controlador || '') ? 1 : undefined });
     if (!x.has(k) || x.get(k).t < reg.t) x.set(k, reg);
@@ -67,6 +67,34 @@ const CLASSE = { ON: '3', PN: '4', PNA: '5', PNB: '6', PNC: '7', PND: '8', UNT: 
 function provento(x) {
   const v = (numero(x.valueCash) || 0) / (numero(x.quotedPerShares) || 1), d = L.dataIso(x.lastDatePriorEx), cl = CLASSE[String(x.typeStock || '').trim().toUpperCase()];
   return v > 0 && d && cl ? [d, TIPO(x.corporateAction), cl, Number(v.toFixed(6))] : null;
+}
+
+/* ---------- receita por negócio e por região (TradingView, cotação pública) ---------- */
+const PT = { brazil: 'Brasil', 'foreign market': 'Exterior', 'domestic market': 'Mercado interno', exterior: 'Exterior', abroad: 'Exterior', 'other countries': 'Outros países', others: 'Outros', other: 'Outros', china: 'China', asia: 'Ásia', europe: 'Europa', americas: 'Américas', 'north america': 'América do Norte', 'south america': 'América do Sul', 'latin america': 'América Latina', 'united states': 'Estados Unidos', 'united states of america': 'Estados Unidos', usa: 'Estados Unidos', africa: 'África', oceania: 'Oceania', japan: 'Japão', germany: 'Alemanha', mexico: 'México', canada: 'Canadá', 'middle east': 'Oriente Médio', argentina: 'Argentina', chile: 'Chile', singapore: 'Singapura',
+  eliminations: 'Eliminações', 'eliminations and adjustments': 'Eliminações e ajustes', retail: 'Varejo', industry: 'Indústria', energy: 'Energia', 'oil and gas': 'Petróleo e gás', 'other services': 'Outros serviços', 'financial operations': 'Operações financeiras', insurance: 'Seguros', services: 'Serviços', corporate: 'Corporativo', diesel: 'Diesel', gasoline: 'Gasolina', 'crude oil': 'Petróleo', 'natural gas': 'Gás natural', 'jet fuel': 'Querosene de aviação', naphtha: 'Nafta', 'iron ore': 'Minério de ferro', pellets: 'Pelotas', nickel: 'Níquel', copper: 'Cobre', steel: 'Aço', cement: 'Cimento', mining: 'Mineração', logistics: 'Logística', distribution: 'Distribuição', generation: 'Geração', transmission: 'Transmissão', paper: 'Papel', pulp: 'Celulose', packaging: 'Embalagens', wholesale: 'Atacado', 'real estate': 'Imóveis', 'exploration and production': 'Exploração e produção', refining: 'Refino', 'gas & power': 'Gás e energia', 'gas and power': 'Gás e energia', 'corporate and other': 'Corporativo e outros', 'refining, transportation and marketing': 'Refino, transporte e venda', 'refining, transportation & marketing': 'Refino, transporte e venda', beer: 'Cerveja', banking: 'Banco', beef: 'Carne bovina', poultry: 'Aves', pork: 'Suínos', water: 'Água', sewage: 'Esgoto', trading: 'Comercialização', commercialization: 'Comercialização', telecommunications: 'Telecomunicações', education: 'Educação', pharmacy: 'Farmácia', chemicals: 'Químicos', health: 'Saúde' };
+/** Cinco exercícios, sete maiores linhas; eliminação entre áreas fica à parte (negativa). */
+function serieSeg(h) {
+  return (Array.isArray(h) ? h : []).filter((x) => x?.date && Array.isArray(x.segments)).sort((a, b) => b.date - a.date).slice(0, 5).map((x) => {
+    const l = x.segments.filter((q) => Number.isFinite(q?.value) && q.value).map((q) => [PT[norm(q.label)] || String(q.label).slice(0, 48), Math.round(q.value / 1e6)]).filter((q) => q[1]).sort((a, b) => b[1] - a[1]);
+    const neg = l.filter((q) => q[1] < 0), pos = l.filter((q) => q[1] > 0), resto = pos.slice(7).reduce((s, q) => s + q[1], 0);
+    return [Number(String(x.date).slice(0, 4)), [...pos.slice(0, 7), ...(resto ? [['Demais', resto]] : []), ...(neg.length ? [['Eliminações', neg.reduce((s, q) => s + q[1], 0)]] : [])]];
+  }).filter((x) => x[1].length);
+}
+function segmentos(tickers) {
+  const F = ['revenue_seg_by_business_h', 'revenue_seg_by_region_h'], vistos = new Set(), lista = [];
+  const compl = (ler('fundamentos-complemento-br.json')?.rows || []).slice().sort((a, b) => (b.liquidez_diaria_brl || 0) - (a.liquidez_diaria_brl || 0)).map((r) => r.ticker);
+  for (const t of compl) { const c = tickers[t]; if (c && !vistos.has(c)) { vistos.add(c); lista.push([t, c]); } }
+  const porTk = new Map(lista), out = {};
+  const lote = (L0) => new Promise((ok, no) => {
+    const ws = new WebSocket('wss://data.tradingview.com/socket.io/websocket', { headers: { Origin: 'https://www.tradingview.com' } }), s = 'qs_' + Math.random().toString(36).slice(2, 10), falta = new Set(L0.map((x) => x[0]));
+    const env = (m, p) => { const q = JSON.stringify({ m, p }); ws.send('~m~' + q.length + '~m~' + q); }, fim = () => { clearTimeout(t); try { ws.close(); } catch { /* já fechado */ } ok(falta.size); }, t = setTimeout(fim, 40000);
+    ws.onopen = () => { env('set_auth_token', ['unauthorized_user_token']); env('quote_create_session', [s]); env('quote_set_fields', [s, ...F]); env('quote_add_symbols', [s, ...L0.map((x) => 'BMFBOVESPA:' + x[0])]); };
+    ws.onerror = () => { clearTimeout(t); no(Error('TradingView sem resposta')); };
+    ws.onmessage = (e) => { for (const p of String(e.data).split(/~m~\d+~m~/)) { if (!p) continue; if (p.startsWith('~h~')) { ws.send('~m~' + p.length + '~m~' + p); continue; } let j; try { j = JSON.parse(p); } catch { continue; }
+      if (j.m === 'qsd') { const q = j.p?.[1], tk = String(q?.n || '').split(':')[1], c = porTk.get(tk); if (!c) continue; const n = serieSeg(q.v?.[F[0]]), r = serieSeg(q.v?.[F[1]]); if (n.length) (out[c] = out[c] || {}).n = n; if (r.length) (out[c] = out[c] || {}).r = r; }
+      if (j.m === 'quote_completed') { falta.delete(String(j.p?.[1] || '').split(':')[1]); if (!falta.size) setTimeout(fim, 800); } } };
+  });
+  return (async () => { for (let i = 0; i < lista.length; i += 40) { await lote(lista.slice(i, i + 40)); await L.espera(600); } return out; })();
 }
 
 async function main() {
@@ -100,13 +128,19 @@ async function main() {
       if (process.env.CADASTRO_AMOSTRA) console.log(e.issuingCompany, 'registros', n, 'lidos', l.length, JSON.stringify(l.slice(0, 3)));
     });
   });
+  // A lista da B3 demora a trazer os últimos anúncios; o resumo da empresa (fichas-completas-br.json) já tem.
+  const novos = ler('fichas-completas-br.json')?.empresas || {}, T = { Dividendo: 'D', JCP: 'J', Rendimento: 'R' };
+  for (const [c, x] of Object.entries(novos)) { if (!listados.has(c) || !x.prov?.length) continue; const l = prov[c] || [], ult = l[0]?.[0] || '', mais = x.prov.filter((p) => p.com > ult && p.cl).map((p) => [p.com, T[p.tipo] || 'O', String(p.cl), p.v]); if (mais.length) prov[c] = [...mais, ...l].sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)); }
   for (const [c, l] of Object.entries(antP?.empresas || {})) if (!prov[c] && listados.has(c)) prov[c] = l;
-  const n = (k) => Object.values(out).filter((x) => x[k]).length, resumo = { empresas: Object.keys(out).length, fundacao: n('fund'), nivel: n('nivel'), funcionarios: n('func'), acionistas: n('don'), proventos: Object.keys(prov).length, b3_responderam: ok };
+  let seg = {}; if (!process.env.CADASTRO_AMOSTRA) await passo('receita por negócio e região', async () => { seg = await segmentos(tickers); });
+  { const v = ler('receita-segmentos-br.json')?.empresas || {}; for (const [c, x] of Object.entries(v)) if (!seg[c] && listados.has(c)) seg[c] = x; }
+  const n = (k) => Object.values(out).filter((x) => x[k]).length, resumo = { empresas: Object.keys(out).length, fundacao: n('fund'), nivel: n('nivel'), funcionarios: n('func'), acionistas: n('don'), proventos: Object.keys(prov).length, b3_responderam: ok, receita_negocio: Object.values(seg).filter((x) => x.n).length, receita_regiao: Object.values(seg).filter((x) => x.r).length };
   console.log(JSON.stringify(resumo), adv.join(' | '));
   if (resumo.empresas < 200 || resumo.nivel < 150) throw Error('Cadastro incompleto: ' + JSON.stringify(resumo) + ' · ' + adv.join(' | '));
   const cab = { versao: 1754, gerado_em: agora.toISOString() }, tk = Object.fromEntries(Object.entries(tickers).filter(([, c]) => out[c] || prov[c]));
   fs.writeFileSync(path.join(DADOS, 'cadastro-br.json'), JSON.stringify({ ...cab, fonte: 'CVM · FCA e FRE', campos: { fund: 'fundação', b3: 'início na bolsa', nivel: 'segmento de listagem', ctl: 'controle', func: 'funcionários (FRE)', pf: 'investidores pessoa física', don: 'acionistas: n nome, on/pn/t % das ordinárias, preferenciais e do total, c controlador' }, resumo, advertencias: adv, tickers: tk, empresas: out }) + '\n');
+  if (Object.keys(seg).length) fs.writeFileSync(path.join(DADOS, 'receita-segmentos-br.json'), JSON.stringify({ ...cab, fonte: 'TradingView (notas explicativas dos balanços anuais)', formato: 'n negócio, r região: [[ano, [[nome, R$ milhões], …]], …]', tickers: tk, empresas: seg }) + '\n');
   fs.writeFileSync(path.join(DADOS, 'proventos-historico-br.json'), JSON.stringify({ ...cab, fonte: 'B3 · Empresas Listadas', formato: '[data com, tipo (D dividendo, J juros sobre capital, R rendimento, O outro), classe, R$ por ação]', tickers: tk, empresas: prov }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { novas, nivel, papeis, geral, funcionarios, donos, donosSaida, provento };
+module.exports = { novas, nivel, papeis, geral, funcionarios, donos, donosSaida, provento, serieSeg };

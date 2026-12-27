@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lerJson, montar as montarAluguel } from './atualizar-aluguel-b3.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -362,7 +363,11 @@ async function coletarBtcB3() {
         console.warn(`B3 BDI ${iso} colunas nao mapeadas: ${cols.join(' | ')} (amostra=${JSON.stringify(rows1[0]).slice(0, 140)})`);
         continue;
       }
-      for (const row of allRows) {
+      // v1754: a B3 manda uma linha por mercado e outra "Total". Somar as duas dobrava o aluguel de todas as ações.
+      // Mesma conta do aluguel-b3.json: quem tem "Total" vale por ele.
+      const m = montarAluguel(lerJson({ columns: root.columns, values: allRows }), iso, null).ativos;
+      for (const [tk, x] of Object.entries(m)) if (/^[A-Z]{4}\d{1,2}$/.test(tk)) out[tk] = { qtd: x.q, volBrl: x.v };
+      if (!Object.keys(out).length) for (const row of allRows) {
         const tk = String(Array.isArray(row) ? row[iTk] : row?.[cols[iTk]] || '').trim().toUpperCase();
         if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) continue;
         const qtd = parseBrNum(Array.isArray(row) ? row[iQtd] : row?.[cols[iQtd]]);

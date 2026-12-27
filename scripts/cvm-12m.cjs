@@ -150,7 +150,7 @@ function saldos(texto, docs, arquivo, grupo, saida) {
     const cd = r.CD_CONTA, ds = norm(r.DS_CONTA), n = numero(r.VL_CONTA); if (n == null) continue;
     const e = cur || { g: grupo }; const x = n * escala(r);
     const anota = (k) => { const t = (e.cs = e.cs || {}); t[k] = t[k] ? t[k] + '+' + cd : cd; };
-    if (cd === '1') e.at = x;
+    if (cd === '1') { e.at = x; anota('at'); }
     else if (cd === '1.01' && /^ativo circulante/.test(ds)) { e.ac = x; anota('ac'); }
     else if (cd === '2.01' && /^passivo circulante/.test(ds)) { e.pc = x; anota('pc'); }
     else if (cd === '2.02' && /^passivo nao circulante/.test(ds)) { e.pnc = x; anota('pnc'); }

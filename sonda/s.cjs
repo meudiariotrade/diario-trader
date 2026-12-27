@@ -6,3 +6,4 @@ ws.onopen=()=>{env('set_auth_token',['unauthorized_user_token']);env('quote_crea
 ws.onmessage=e=>{const t=String(e.data);(out.m=out.m||[]).push(t.slice(0,6000));if(/~h~/.test(t))ws.send(t)};
 ws.onerror=e=>{out.erro=String(e.message||e.error||e)};
 setTimeout(()=>{fs.writeFileSync('sonda/saida.json',JSON.stringify(out,null,1));console.log(JSON.stringify(out).slice(0,3000));process.exit(0)},25000);
+// 1798395912

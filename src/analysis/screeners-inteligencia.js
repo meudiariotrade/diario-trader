@@ -797,11 +797,15 @@
   const isUs=String(row?.mercado||row?.market||'').toUpperCase()==='US'||(row?.ticker&&!/^[A-Z]{4}\d{1,2}$/.test(String(row.ticker)));
   const anoCvm=row?.cvmAno||row?.cvm_ano||(row?.cvm_competencia?String(row.cvm_competencia).slice(0,4):null);
   const comp=row?.cvm_competencia||row?.referencia_indicadores||row?.competencia||null;
+  /* v1754: linha certificada tem data própria (12 meses até o último balanço). "CVM DFP 2025" aparecia em número de set/2026. */
+  const ate=/^\d{4}-\d{2}/.test(String(row?.fiscal?.ate||''))?String(row.fiscal.ate).slice(5,7)+'/'+String(row.fiscal.ate).slice(0,4):null;
   const dtPx=String(row?.preco_referencia_em||row?.updated_at||'').slice(0,10);
   if(k==='preco'||k==='preco_referencia')return dtPx?'Spot ('+dtPx+')':'Spot';
   if(k==='momentum_12_1')return '12M−1M';
   if(k==='dist_mm200_pct')return '200 pregões';
   if(k==='forward_pe')return 'Próx. 12M (est.)';
+  if(ate&&!isUs&&['pvp','vpa','div_liq_ebitda','divida_liquida_ebitda','liq_corrente','div_liq_pl','div_bruta_pl','pl_ativo','passivo_ativo','p_ativo','p_cap_giro'].includes(k))return 'Balanço '+ate;
+  if(ate&&!isUs&&!['dividend_yield','dy','dpa_12m','total_shareholder_yield','justo','preco_justo'].includes(k))return '12M até '+ate;
   if(k==='pvp'||k==='vpa'||k==='div_liq_ebitda'||k==='divida_liquida_ebitda'||k==='net_debt_ebitda'){
    if(comp)return 'Balanço '+String(comp).slice(0,10);
    return isUs?'Últ. balanço (SEC)':'Últ. balanço (ITR/DFP)';

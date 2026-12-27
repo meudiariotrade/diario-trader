@@ -279,7 +279,9 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
    periodoNota:r.fiscal?.ate?'12 meses até '+r.fiscal.ate.split('-').reverse().join('/')+' (CVM)':'12 meses (uma fonte só)',fiscal:r.fiscal||null,
    momentum:N(r.momentum_12_1),mm200:N(r.dist_mm200_pct),rsi:N(r.rsi_14),peg:N(r.peg_ratio),balanco:r.data_competencia_balanco||r.fundamentais_em||(recCvm?.ano?recCvm.ano+'-12-31':''),porte:porte(cap),
    giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[tkU];const g1=recCvm?.saltou1?null:c?.g1??recCvm?.g1??null;const cagr3=recCvm?.saltou3?null:c?.cagr3??recCvm?.cagr3??null;
-   const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;return {g1,cagr3,pegC}})()};
+   const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;/* v1754: crescimento de 12 meses da ficha oficial; o anual só vale para quem não tem ficha. */
+   return {g1:r.fiscal?.ate?N(r.cresc_lucro_12m):g1,cagr3,pegC}})(),
+   ...Object.fromEntries((w.DiarioFiscal?.NOVOS||[]).map(k=>[k,N(r[k])])),margem_ebitda:N(r.margem_ebitda),conversao_caixa:N(r.conversao_caixa),cresc_receita_12m:N(r.cresc_receita_12m),f_score_de:N(r.f_score_de),cnpj:r.emissor_cnpj||CVM?.tickers?.[tkU]||null};
  });
  const mg=median(rows.map(r=>r.giro));rows.forEach(r=>r.crowded=r.giro!=null&&mg?r.giro/mg*100:null);
  const P=(k,desc,valido)=>rankPct(rows,k,desc,valido),pos=x=>x>0,naoBanco=(x,r)=>!r.isBanco,naoBancoPos=(x,r)=>!r.isBanco&&x>0;
@@ -1059,8 +1061,8 @@ function calcs(r){const lucro=r.cap&&r.pl>0?r.cap/r.pl:null,acoes=r.cap&&r.preco
   proj3Card+
   setorialCard+
   '<section class="ap-card" data-calc="graham"><h4>Graham</h4><p class="ap-mut">√(22,5 × LPA × VPA)</p>'+inp('lpa',r.lpa,'LPA (R$)')+inp('vpa',r.vpa,'VPA (R$)')+'<p class="ap-res"></p></section>'+
-  '<section class="ap-card" data-calc="bazin"><h4>Bazin</h4><p class="ap-mut">DPA ÷ yield mínimo</p>'+inp('dpa',r.dpa,'DPA 12m (R$)')+inp('y',6,'Yield mínimo (%)')+'<p class="ap-res"></p></section>'+
-  '<section class="ap-card" data-calc="gordon"><h4>Gordon</h4><p class="ap-mut">DPA × (1+g) ÷ (k − g)</p>'+inp('dpa',r.dpa,'DPA 12m (R$)')+inp('k',10,'Retorno exigido k (%)')+inp('g',4,'Crescimento g (%)')+'<p class="ap-res"></p></section>'+
+  '<section class="ap-card" data-calc="bazin"><h4>Bazin</h4><p class="ap-mut">Dividendo por ação ÷ rendimento mínimo. '+(r.valDin?.yieldBazinPct?'Começa com o rendimento que o app exige hoje ('+fmt(r.valDin.yieldBazinPct,1)+'%, juro real + 1,5); o clássico de Bazin é 6%.':'O clássico de Bazin é 6%.')+'</p>'+inp('dpa',r.dpa,'DPA 12m (R$)')+inp('y',r.valDin?.yieldBazinPct??6,'Yield mínimo (%)')+'<p class="ap-res"></p></section>'+
+  '<section class="ap-card" data-calc="gordon"><h4>Gordon</h4><p class="ap-mut">DPA × (1+g) ÷ (k − g)</p>'+inp('dpa',r.dpa,'DPA 12m (R$)')+inp('k',r.keNominalPct??10,'Retorno exigido k (%)')+inp('g',4,'Crescimento g (%)')+'<p class="ap-res"></p></section>'+
   '<section class="ap-card" data-calc="novo"><h4>Novo Bazin (seu método)</h4><p class="ap-mut">(lucro projetado × payout ÷ nº de ações) ÷ yield desejado</p>'+inp('l',lucro,'Lucro projetado (R$)')+inp('p',r.payout??50,'Payout (%)')+inp('a',acoes,'Nº de ações')+inp('y',7,'Yield desejado (%)')+'<p class="ap-res"></p></section></div>'+
   '<p class="ap-mut">Valores pré-preenchidos com o snapshot (FCF = Market Cap × FCF Yield ou 75% do Lucro LTM). Edite qualquer premissa para simular em tempo real.</p>'+bt19FichaBlocoHtml(r.ticker)}
 function calcRun(root){if(!root)return;const p=Number(root.dataset.preco);root.querySelectorAll('[data-calc]').forEach(s=>{const g=k=>Number(s.querySelector('[data-ap-calc="'+k+'"]')?.value);let v=null,custom=null;
@@ -1330,12 +1332,12 @@ function painelAmplya(r){
  const scorePct=r.nota!=null?Math.max(0,Math.min(100,Math.round((r.nota/4)*100))):0;
  const circ=2*Math.PI*34,dash=(circ*scorePct/100).toFixed(1);
  return '<div class="ap-amplya">'+
-  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores</h3><small class="ap-mut">Cada indicador mostra seu período · valores extremos viram N/D com motivo'+(r.recuperadoCvm?' · CVM DFP '+(r.cvmAno||''):'')+'</small></header>'+
+  '<section class="ap-card ap-amp-gauges"><header class="ap-amp-hd"><h3>Painel de Indicadores</h3><small class="ap-mut">Cada indicador mostra seu período · valores extremos viram N/D com motivo'+(r.fiscal?.ate?' · balanço oficial de '+r.fiscal.ate.split('-').reverse().join('/'):r.recuperadoCvm?' · CVM DFP '+(r.cvmAno||''):'')+'</small></header>'+
   '<div class="ap-g-grid">'+
    gRot('ROIC','roic',r.roic,0,30,'%',false)+
    gRot('ROE','roe',r.roe,0,30,'%',false)+
    gRot(r.dyPago!=null?'Dividendo pago':'Dividendo anunciado','dy',r.dyNota,0,14,'%',false)+
-   gaugeSvg('Cresc. Lucro (12M)',r.g1,-20,40,'%',false)+
+   gRot('Cresc. do lucro','cresc_lucro_12m',r.g1,-20,40,'%',false)+
    gRot('DL / EBITDA','div_liq_ebitda',r.div_liq_ebitda,0,4.5,'x',true)+
    gRot('P / L','pl',r.pl,0,30,'x',true)+
   '</div></section>'+
