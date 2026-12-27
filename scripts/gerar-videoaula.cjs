@@ -22,7 +22,7 @@ const dia = (a, d, onde) => { const x = (B3[a] || extra[a])?.find((q) => q[0] ==
 function congelar(id, v) {
   const arq = path.join(CONGELA, id + '.json'); if (fs.existsSync(arq)) return JSON.parse(fs.readFileSync(arq, 'utf8'));
   const ids = new Set(['USREC']); for (const b of v.blocos) for (const [, t] of b.f) if (t.k === 'lin') for (const g of t.g) ids.add(g[1]); if (ids.size === 1) return null;
-  const o = Object.fromEntries([...ids].sort().map((k) => { if (!MACRO[k]) throw Error(id + ': série ' + k + ' não existe'); return [k, MACRO[k]]; })); fs.mkdirSync(CONGELA, { recursive: true }); fs.writeFileSync(arq, JSON.stringify(o)); return o;
+  const o = Object.fromEntries([...ids].sort().map((k) => { const x = v.mensal?.[k] || MACRO[k]; if (!x) throw Error(id + ': série ' + k + ' não existe'); return [k, x]; })); fs.mkdirSync(CONGELA, { recursive: true }); fs.writeFileSync(arq, JSON.stringify(o)); return o;
 }
 const linha = (S, [, k, tp, dv]) => EUA.conta(S[k], tp, dv);
 function montar(id) {
