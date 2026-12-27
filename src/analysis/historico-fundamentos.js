@@ -195,5 +195,7 @@ w.__hf847={tk,c,meta:h,pos};
   ]);
   return {tk,us,meta:h,c:calcular(h,p,{tk,mk:us?'US':'BR'})}; // v1652: preço único
  }
- return {calcular,velocimetro,html,qualidadeHtml,abrir,fechar,carregar};
+ /** v1754: só os preços mensais, pelo mesmo cache. */
+ const precos=(tk,market)=>obter('/v1/historico-preco?market='+(market==='US'?'US':'BR')+'&ticker='+encodeURIComponent(tk));
+ return {precos,calcular,velocimetro,html,qualidadeHtml,abrir,fechar,carregar};
 });

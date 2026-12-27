@@ -1,17 +1,17 @@
 'use strict';
-/* v1704 — Nota do Brasil com seis pilares de peso igual e preço justo das ações dos EUA. */
+/* v1704 — Nota do Brasil com pilares de peso igual e preço justo das ações dos EUA. */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const I = require('../src/analysis/screeners-inteligencia.js'), J = require('../src/shared/preco-justo-eua-v1704.js'), F = require('../src/shared/dados-certificados-v1699.js'), P = require('../scripts/screeners-publicos-v897.cjs'), X = require('./fixtures/v1702-eua.json');
-const linha = { ticker: 'XPTO3', setor: 'Bens Industriais', roe: 18, roic: 15, margem_liquida: 10, pl: 8, ev_ebitda: 6, conversao_caixa: 1.1, volatilidade_12m: 30, dividend_yield: 7, momentum_12_1: 10 };
+const linha = { ...require('./fixtures/ficha-completa-v1754.json'), ticker: 'XPTO3', setor: 'Bens Industriais', roe: 18, roic: 15, margem_liquida: 10, pl: 8, ev_ebitda: 6, conversao_caixa: 1.1, volatilidade_12m: 30, dividend_yield: 7, momentum_12_1: 10 };
 const nota = (o) => I.diagnostics('BR', { ...linha, ...o }).modelScore;
 
-test('nota: seis pilares que somam 100, e quem oscila menos ou gera mais caixa pontua mais', () => {
-  assert.equal(I.weights.BR.length, 6); assert.equal(I.weights.BR.reduce((t, g) => t + g.weight, 0), 100); assert.equal(I.financeWeights.BR.reduce((t, g) => t + g.weight, 0), 100);
+test('nota: oito pilares (v1754) que somam 100, e quem oscila menos ou gera mais caixa pontua mais', () => {
+  assert.equal(I.weights.BR.length, 8); assert.equal(I.weights.BR.reduce((t, g) => t + g.weight, 0), 100); assert.equal(I.financeWeights.BR.reduce((t, g) => t + g.weight, 0), 100);
   assert.ok(nota({ volatilidade_12m: 20 }) > nota({}) && nota({}) > nota({ volatilidade_12m: 60 })); assert.ok(nota({ conversao_caixa: 1.4 }) > nota({ conversao_caixa: 0.3 }));
 });
 test('nota: prejuízo vale zero em preço e caixa; antes a linha sem P/L escapava da punição', () => {
   const d = I.diagnostics('BR', { ...linha, roe: -5, margem_liquida: -3, pl: null, conversao_caixa: null }), g = (id) => d.parts.find((p) => p.id === id);
-  assert.equal(g('caixa').score, 0); assert.ok(g('valuation').score <= 50); assert.equal(d.coverage, 100, 'não é falta de dado');
+  assert.equal(g('caixa').score, 0); assert.ok(g('valuation').score < I.diagnostics('BR', linha).parts.find((p) => p.id === 'valuation').score); assert.equal(d.coverage, 100, 'não é falta de dado');
 });
 test('nota: sem oscilação ou caixa os outros dividem o peso, e a soma das partes é a nota; sem lucro nem preço não há nota', () => {
   const d = I.diagnostics('BR', { ...linha, volatilidade_12m: null, conversao_caixa: null }); assert.ok(d.modelScore > 0); assert.ok(Math.abs(d.parts.reduce((t, p) => t + (p.points || 0), 0) - d.modelScore) < 0.05);

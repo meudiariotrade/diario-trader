@@ -68,20 +68,22 @@ function aplicaDRE(text,emps,ano,grupo){const v=versoes(text);
   const e=emps.get(c);if(!e||(grupo==='ind'&&e.grupo[ano]==='con'))continue;const a=conta(e,ano),n=numero(r.VL_CONTA);if(n==null)continue;
   const ds=norm(r.DS_CONTA);
   /* Bancos e seguradoras usam outra numeração na DRE: o lucro vem pela descrição da conta de nível 2. */
-  const k=r.CD_CONTA==='3.01'?'rec':r.CD_CONTA==='3.11'?'luc':r.CD_CONTA==='3.05'&&/^resultado antes do resultado financeiro/.test(ds)?'ebit':/^3\.\d{2}$/.test(r.CD_CONTA)&&/^lucro.{0,25}(liquido|prejuizo).{0,40}periodo/.test(ds)?'luc2':null;if(!k)continue;
-  a[k]=n*escala(r);e.grupo[ano]=grupo;}
+  const k=r.CD_CONTA==='3.01'?'rec':r.CD_CONTA==='3.11'?'luc':r.CD_CONTA==='3.05'&&/^resultado antes do resultado financeiro/.test(ds)?'ebit':/^3\.\d{2}$/.test(r.CD_CONTA)&&/^lucro.{0,25}(liquido|prejuizo).{0,40}periodo/.test(ds)?'luc2':r.CD_CONTA==='3.02'&&/^custo/.test(ds)&&n?'cpv':r.CD_CONTA==='3.08'&&/^imposto de renda/.test(ds)?'ir':/^3\.\d{2}\.01$/.test(r.CD_CONTA)&&/^atribuido a? ?(os )?socios da empresa controladora/.test(ds)&&n?'lucc':null;if(!k)continue;
+  a[k]=(k==='cpv'?Math.abs(n):n)*escala(r);e.grupo[ano]=grupo;}
  for(const e of emps.values()){const a=e.anos[ano];if(a&&a.luc==null&&a.luc2!=null)a.luc=a.luc2;if(a)delete a.luc2}
 }
 function aplicaBP(text,emps,ano,grupo,lado){const v=versoes(text);
  for(const r of linhas(text)){const c=cnpj(r.CNPJ_CIA);if(!ultimo(r)||Number(r.VERSAO)!==v.get(c)||r.DT_REFER.slice(0,4)!==String(ano))continue;
   const e=emps.get(c);if(!e||e.grupo[ano]!==grupo)continue;const a=conta(e,ano),n=numero(r.VL_CONTA);if(n==null)continue;
   const x=n*escala(r),cd=r.CD_CONTA,ds=norm(r.DS_CONTA);
-  if(lado==='A'){if(cd==='1')a.at=x;else if(cd==='1.01.01'||cd==='1.01.02')a.cx=(a.cx||0)+x;
+  if(lado==='A'){if(cd==='1')a.at=x;else if(cd==='1.01'&&/^ativo circulante/.test(ds))a.ac=x;else if(cd==='1.01.01'||cd==='1.01.02')a.cx=(a.cx||0)+x;
    /* v1496: base da ponte de caixa real (imobilizado e capital de giro), pela descrição para não pegar conta de outro nome. */
    else if(cd==='1.02.03'&&/^imobilizado/.test(ds))a.imob=x;else if(cd==='1.01.03'&&/receber/.test(ds))a.receb=x;else if(cd==='1.01.04'&&/^estoque/.test(ds))a.estoq=x;}
   else{if(/^2\.\d{2}$/.test(cd)&&/^patrimonio liquido/.test(ds))a.pl=x;
    else if((cd==='2.01.04'||cd==='2.02.01')&&/emprestimo/.test(ds))a.div=(a.div||0)+x;
-   else if(cd==='2.01.02'&&/^fornecedor/.test(ds))a.forn=x;}
+   else if(cd==='2.01.02'&&/^fornecedor/.test(ds))a.forn=x;
+   else if(cd==='2.01'&&/^passivo circulante/.test(ds))a.pc=x;else if(cd==='2.02'&&/^passivo nao circulante/.test(ds))a.pnc=x;
+   else if(/^2\.\d{2}\.\d{2}$/.test(cd)&&/^(participacao dos acionistas nao controladores|patrimonio liquido atribuido aos nao controladores)/.test(ds)&&x)a.plm=x;}
  }
 }
 const RE_DA=/deprecia|exaust|amortiza/,RE_DA_NAO=/emprestim|financiament|debentur|capta|transac|juros|premio|desconto|valor presente|agio|desagio|bonus|custo|tribut|imposto|arrendamento financeiro a pagar/;
@@ -91,6 +93,8 @@ function aplicaDFC(text,emps,ano,grupo){const v=versoes(text),achados=new Map(),
   const dsn=norm(r.DS_CONTA);
   /* v1432: caixa líquido das atividades operacionais (DFC 6.01), para a qualidade do lucro. */
   if(r.CD_CONTA==='6.01'){const n=numero(r.VL_CONTA);if(n!=null)conta(e,ano).fco=Math.round(n*escala(r));continue}
+  /* v1754: caixa de investimento e de financiamento, para a tabela de fluxo de caixa. */
+  if(r.CD_CONTA==='6.02'||r.CD_CONTA==='6.03'){const n=numero(r.VL_CONTA);if(n!=null)conta(e,ano)[r.CD_CONTA==='6.02'?'fci':'fcn']=Math.round(n*escala(r));continue}
   /* v1496: variação de ativos e passivos dentro do FCO (6.01.02) e aquisição de imobilizado/intangível (6.02.*). */
   if(r.CD_CONTA==='6.01.02'&&/variac/.test(dsn)){const n=numero(r.VL_CONTA);if(n!=null)conta(e,ano).vgiro=Math.round(n*escala(r));continue}
   if(/^6\.02\.\d/.test(r.CD_CONTA)&&/aquisi|compra|adic/.test(dsn)&&/imobilizad|intangive/.test(dsn)&&!/venda|alienac|baixa/.test(dsn)){const n=numero(r.VL_CONTA);
@@ -147,7 +151,7 @@ async function main(){
  const usados=Object.fromEntries(Object.entries(tickers).filter(([,c])=>empresas[c]));
  if(Object.keys(empresas).length<150||Object.keys(usados).length<150)throw Error('Histórico incompleto: '+Object.keys(empresas).length+' empresas, '+Object.keys(usados).length+' tickers. '+falhas.slice(0,5).join(' | '));
  const out={versao:1,gerado_em:agora.toISOString(),exercicios:[inicio,fim],fonte:'CVM · DFP (DRE, BPA, BPP, DFC, composição do capital) + FCA (códigos de negociação) + cadastro',
-  unidade:'reais (escala MIL convertida)',campos:{rec:'receita 3.01',luc:'lucro 3.11',at:'ativo total',cx:'caixa + aplicações (1.01.01/1.01.02)',pl:'patrimônio líquido',div:'empréstimos e financiamentos (2.01.04 + 2.02.01)',ebit:'resultado antes do resultado financeiro e dos tributos (DRE 3.05)',da:'depreciação, amortização e exaustão (ajustes do DFC 6.01.01)',dvd:'dividendos e JCP pagos (DFC 6.03)',fco:'caixa líquido das atividades operacionais (DFC 6.01)',vgiro:'variações nos ativos e passivos dentro do FCO (DFC 6.01.02)',capex:'aquisição de imobilizado e intangível (DFC 6.02, contas-folha)',imob:'imobilizado (BPA 1.02.03)',receb:'contas a receber (BPA 1.01.03)',estoq:'estoques (BPA 1.01.04)',forn:'fornecedores (BPP 2.01.02)',acoes:'ações em circulação (total − tesouraria)'},
+  unidade:'reais (escala MIL convertida)',campos:{rec:'receita 3.01',luc:'lucro 3.11',at:'ativo total',cx:'caixa + aplicações (1.01.01/1.01.02)',pl:'patrimônio líquido',div:'empréstimos e financiamentos (2.01.04 + 2.02.01)',ebit:'resultado antes do resultado financeiro e dos tributos (DRE 3.05)',da:'depreciação, amortização e exaustão (ajustes do DFC 6.01.01)',dvd:'dividendos e JCP pagos (DFC 6.03)',fco:'caixa líquido das atividades operacionais (DFC 6.01)',vgiro:'variações nos ativos e passivos dentro do FCO (DFC 6.01.02)',capex:'aquisição de imobilizado e intangível (DFC 6.02, contas-folha)',imob:'imobilizado (BPA 1.02.03)',receb:'contas a receber (BPA 1.01.03)',estoq:'estoques (BPA 1.01.04)',forn:'fornecedores (BPP 2.01.02)',acoes:'ações em circulação (total − tesouraria)',cpv:'custo das vendas (DRE 3.02)',ir:'imposto de renda e contribuição social (DRE 3.08)',lucc:'lucro do controlador',ac:'ativo circulante (BPA 1.01)',pc:'passivo circulante (BPP 2.01)',pnc:'passivo não circulante (BPP 2.02)',plm:'patrimônio dos não controladores',fci:'caixa de investimento (DFC 6.02)',fcn:'caixa de financiamento (DFC 6.03)'},
   advertencias:falhas.slice(0,40),tickers:usados,empresas};
  fs.writeFileSync(OUT,JSON.stringify(out));
  console.log('cvm-historico:',Object.keys(empresas).length,'empresas,',Object.keys(usados).length,'tickers,',(fs.statSync(OUT).size/1e6).toFixed(2),'MB');

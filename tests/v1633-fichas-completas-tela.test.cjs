@@ -69,7 +69,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await semEstouro(page, 'Visão geral');
     await page.locator('[data-ap-sub="div"]').click();
     await expect(raiz.locator('[data-fc="prov"]')).toContainText('A pagar', { timeout: 15000 });
-    await expect(raiz.locator('[data-fc="spl"]')).toContainText('DESDOBRAMENTO');
+    await expect(raiz.locator('[data-fc="spl"]')).toContainText('Desdobramento');
     await semEstouro(page, 'Dividendos');
     await page.locator('[data-ap-sub="raiox"]').click();
     await expect(raiz.locator('[data-fc="seg"]')).toContainText('PRIO3', { timeout: 15000 });

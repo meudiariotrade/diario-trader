@@ -348,7 +348,7 @@ function construirVereditoComparativo(comp,studies){
 
  const criterios=[
   {titulo:'Melhor empresa em fundamentos',vencedor:fundWin,
-   detalhe:fundWin?fundWin+(temG?' leva vantagem no julgamento de Graham, o mesmo da tela':' leva vantagem na contagem de nota, ROE, ROIC e margem')+((fundWin===tkA?a.score:b.score)!=null?' (nota quantitativa '+num((fundWin===tkA?a.score:b.score)/10,1)+'/10)':'')+'.':temG&&gMelhor.gVer==='Cautela'?'Sem vantagem: os dois ativos estão em cautela no julgamento de Graham.':'Sem vantagem conclusiva: os fundamentos disponíveis estão equilibrados ou incompletos.'},
+   detalhe:fundWin?fundWin+(temG?' leva vantagem no julgamento de Graham, o mesmo da tela':' leva vantagem na contagem de nota, ROE, ROIC e margem')+((fundWin===tkA?a.score:b.score)!=null?' (nota quantitativa '+num(fundWin===tkA?a.score:b.score,0)+'/100)':'')+'.':temG&&gMelhor.gVer==='Cautela'?'Sem vantagem: os dois ativos estão em cautela no julgamento de Graham.':'Sem vantagem conclusiva: os fundamentos disponíveis estão equilibrados ou incompletos.'},
   {titulo:'Melhor valuation',vencedor:valWin,
    detalhe:valWin?valWin+' negocia a múltiplos mais comprimidos'+((valWin===tkA?a:b).prejuizo?', sem P/L por prejuízo em 12 meses':'')+' ('+junta((v=>v&&'P/L '+v)(nd(valWin===tkA?a.pl:b.pl,1,'x')),(v=>v&&'P/VP '+v)(nd(valWin===tkA?a.pvp:b.pvp,2,'x')),(v=>v&&'EV/EBITDA '+v)(nd(valWin===tkA?a.evEbitda:b.evEbitda,1,'x')))+').':'Sem vantagem conclusiva nos múltiplos de valuation disponíveis.'},
   {titulo:'Maior crescimento do lucro',vencedor:crescWin,
@@ -420,7 +420,7 @@ function desenharPaginaAberturaComparativa(L,m,rows,studies,comp,fotos){
   L.line(p.x+14,kTop+29,p.x+cardW-14,kTop+29,L.C.rule);
 
   const mini=[
-   ['NOTA QUANT',p.ind.score!=null?num(p.ind.score/10,1)+' / 10':'N/D',L.C.ink],
+   ['NOTA QUANT',p.ind.score!=null?num(p.ind.score,0)+' / 100':'N/D',L.C.ink],
    ['PREÇO JUSTO',p.ind.justo!=null?p.ind.cur+' '+num(p.ind.justo,2):'N/D',L.C.ink],
    ['MARGEM SEG.',p.ind.margemSeg!=null?num(p.ind.margemSeg,1)+'%':'N/D',p.ind.margemSeg!=null?(p.ind.margemSeg>=0?L.C.green:L.C.red):L.C.muted],
    ['DIVIDEND YIELD',p.ind.dy!=null?num(p.ind.dy,1)+'%':'N/D',L.C.green]
@@ -693,7 +693,7 @@ function cover(L,market,rows,studies,opts={}){
  const scored=studies.filter(x=>x.score!==null).length,verified=studies.filter(x=>x.validated).length;
  L.page(market==='BR'?'Brasil  |  B3':'Estados Unidos  |  NYSE e NASDAQ', (opts.automatic?'Top '+rows.length+' automático  •  ':'')+rows.length+' empresas  •  '+scored+' com score  •  '+verified+' com cálculo conferido',true);
  L.write(opts.automatic?'RANKING AUTOMÁTICO — NOTAS DE 0 A 10':'RESUMO DA SELEÇÃO',L.M,L.y,{font:'bold',size:10,color:L.C.gold});L.y+=27;
- L.y=L.wrap('Este material mostra as empresas com melhor pontuação quantitativa calculável, os fatores que elevaram suas notas e os riscos a conferir. A nota de 0 a 10 vem do score de 0 a 100 dividido por dez. Score alto não garante preço atrativo nem retorno futuro.',L.M,L.y,L.CW,{size:9.8,leading:15})+22;
+ L.y=L.wrap('Este material mostra as empresas com melhor pontuação quantitativa calculável, os fatores que elevaram suas notas e os riscos a conferir. A nota vai de 0 a 100 e é a mesma da tela. Score alto não garante preço atrativo nem retorno futuro.',L.M,L.y,L.CW,{size:9.8,leading:15})+22;
  L.rectangle(L.M,L.y,L.CW,25,L.C.ink);
  const heads=[['TICKER',L.M+8],['EMPRESA',L.M+90],['NOTA',L.M+325],['COB.',L.M+397],['STATUS',L.M+447]];
  heads.forEach(([s,x])=>L.write(s,x,L.y+7,{font:'bold',size:7,color:L.C.white}));L.y+=25;
@@ -701,7 +701,7 @@ function cover(L,market,rows,studies,opts={}){
   const pre=opts.automatic?String(i+1).padStart(2,'0')+'  ':'';L.write(pre,L.M+8,L.y+10,{font:'bold',size:8.5});
   const dx=L.logo(r.ticker,L.M+8+(pre?18:0),L.y+8,14);L.write(r.ticker,L.M+8+(pre?18:0)+dx,L.y+10,{font:'bold',size:8.5});
   L.wrap(r.empresa||r.company_name||r.ticker,L.M+90,L.y+10,226,{size:8,maxLines:1});
-  L.write(s.score===null?'N/D':num((opts.automatic?s.modelScore:s.score)/10,1)+'/10',L.M+325,L.y+10,{size:8});
+  L.write(s.score===null?'N/D':num(opts.automatic?s.modelScore:s.score,0)+'/100',L.M+325,L.y+10,{size:8});
   L.write(num(s.coverage,0)+'%',L.M+397,L.y+10,{size:8});
   L.write(s.validated?'Fórmula OK':'Revisar',L.M+447,L.y+10,{size:7.5,color:s.validated?L.C.green:L.C.red});
   L.y+=33;
@@ -712,19 +712,19 @@ function individual(L,m,row,st,i,total,opts={}){
  const title=String(i+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'  '+row.ticker+'  —  '+st.company;
  L.page(title,(row.setor||row.sector||'Setor não informado')+'  |  Snapshot: '+date(row.updated_at));L.logo(row.ticker,L.W-L.M-34,76,34);
  L.write(opts.automatic?'NOTA NO RANKING AUTOMÁTICO':'NOTA QUANTITATIVA',L.M,L.y,{font:'bold',size:9,color:L.C.gold});
- L.write(st.score===null?'INCOMPLETO':num((opts.automatic?st.modelScore:st.score)/10,1)+' / 10',L.M,L.y+21,{font:'serif',size:22});
+ L.write(st.score===null?'INCOMPLETO':num(opts.automatic?st.modelScore:st.score,0)+' / 100',L.M,L.y+21,{font:'serif',size:22});
  {const c=coberturaNota(st);L.write(c.validas+' de '+c.previstas+' métricas previstas são válidas',L.W-L.M,L.y+43,{size:8,right:true,color:c.validas<c.previstas?L.C.red:L.C.muted})}
  L.write(st.level.toUpperCase(),L.W-L.M,L.y+27,{font:'bold',size:9,right:true,color:st.validated?L.C.green:L.C.red});L.y+=67;
  {const y0=L.y;L.rectangle(L.M,y0,L.CW,58,L.C.panel);L.wrap(st.profile||st.interpretation,L.M+12,y0+11,L.CW-24,{size:9,leading:13,maxLines:3});L.y=y0+76}
  L.write('POR QUE A EMPRESA RECEBEU ESTA PONTUAÇÃO',L.M,L.y,{font:'bold',size:9.5,color:L.C.gold});L.y+=24;
  st.parts.forEach(g=>{
-  L.bar(g.name+'  ('+num(g.weight,g.weight%1?1:0)+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points/10,g.weight/10);
+  L.bar(g.name+'  ('+num(g.weight,g.weight%1?1:0)+'% de peso)  ·  '+deMetricas(g)+(g.total===1?' válida':' válidas'),g.points==null?null:g.points,g.weight);
   const metrics=g.metrics.filter(x=>x.number!=null).map(x=>x.label+': '+num(x.number,1)+(x.unit==='%'?'%':x.unit==='x'?'x':''));
   if(g.id==='dividendos'&&row.fiscal&&Number(row.dividend_yield)===0){const c=caixaDe(row);if(c?.dvd>0)metrics.push('sem data com em 12 meses, mas pagou '+reais(c.dvd,moedaDe(row))+' declarados antes')}
   const zr=zerados(row,g);if(zr.length)metrics.push(zr.join(' e ')+': vale zero (prejuízo em 12 meses)');
   if(!metrics.length){L.write('Não há dados suficientes para este critério.',L.M+3,L.y,{size:8,color:L.C.red});L.y+=17}
   else{L.y=L.wrap(metrics.join('   •   '),L.M+3,L.y,L.CW-6,{size:8,color:L.C.muted,leading:11,maxLines:2})+12;
-   const f=foraDaMedia(row,g);if(f.length)L.y=L.wrap('Fora da média, sem virar zero: '+f.join('; ')+'.'+(g.points>=g.weight-.05?' '+num(g.points/10,1)+' de '+num(g.weight/10,g.weight%10?1:0)+' é a nota das métricas válidas, não cobertura completa.':''),L.M+3,L.y-6,L.CW-6,{size:7.6,color:L.C.red,leading:10.5,maxLines:2})+10}
+   const f=foraDaMedia(row,g);if(f.length)L.y=L.wrap('Fora da média, sem virar zero: '+f.join('; ')+'.'+(g.points>=g.weight-.05?' '+num(g.points,1)+' de '+num(g.weight,g.weight%1?1:0)+' é a nota das métricas válidas, não cobertura completa.':''),L.M+3,L.y-6,L.CW-6,{size:7.6,color:L.C.red,leading:10.5,maxLines:2})+10}
  });
  L.y+=5;L.write('PONTOS POSITIVOS OBSERVADOS',L.M,L.y,{font:'bold',size:9,color:L.C.green});L.y+=16;
  for(const v of (st.positives.length?st.positives:['Dados insuficientes para sustentar uma tese positiva.']).slice(0,2)){L.y=L.wrap('• '+v,L.M,L.y,L.CW,{size:8.5,leading:12,maxLines:2})+4}

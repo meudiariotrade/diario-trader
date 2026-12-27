@@ -42,12 +42,14 @@
     const px = num(q.px);
     const deProfit = /profit/i.test(String(q.fonte || q.source || '')) && pf;
     const base = deProfit ? pf : { ...extra, ...(linha || {}), ...q };
-    const ant = num(q.fechamentoAnterior) ?? num(base.fec) ?? (num(q.d1) != null ? px / (1 + q.d1 / 100) : null);
-    let max = num(base.max), min = num(base.min);
+    let ant = num(q.fechamentoAnterior) ?? num(base.fec) ?? (num(q.d1) != null ? px / (1 + q.d1 / 100) : null);
+    let max = num(base.max), min = num(base.min), d1Certo;
+    // v1754: com a bolsa fechada, a ponte repete o último preço como "fechamento anterior". A variação da lista desfaz; sem ela, não mostra.
+    if (ant === px && max > min && (q.fechado || base.fechado)) { const l = num(linha?.d1); if (l) { ant = px / (1 + l / 100); d1Certo = l; } else { ant = null; d1Certo = null; } }
     if (max != null) max = Math.max(max, px);
     if (min != null) min = Math.min(min, px);
     return {
-      sym: curto, px, d1: num(q.d1 ?? q.chg) ?? (ant ? (px / ant - 1) * 100 : null), ant,
+      sym: curto, px, d1: d1Certo !== undefined ? d1Certo : num(q.d1 ?? q.chg) ?? (ant ? (px / ant - 1) * 100 : null), ant,
       abe: num(base.abe), max, min, vol: num(base.vol), neg: num(base.neg),
       fonte: q.fonte || q.source || 'TradingView', em: q.horarioPreco || q.priceAt || q.dadoEm || q.at || null,
       atrasoSeg: num(q.atrasoSeg) || 0, fechado: !!q.fechado,

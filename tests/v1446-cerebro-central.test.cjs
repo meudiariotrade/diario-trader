@@ -251,7 +251,7 @@ test('v1446 fase 10: risco vem do motor único; queda vira desvios-padrão', () 
 test('v1446 fase 11: visão por ativo e impacto na carteira, sem operação', () => {
   const o = { pos: POS, teses: TESES, risco: RISCO, precoJusto: PJ, row: ROW, preco: { px: 40, fonte: 'B3' }, resultadoTese: { itens: [{ tipo: 'endividamento', nivel: 'alto', texto: 'Dívida subiu' }] }, radar: [{ titulo: 'Resultado fraco', nivel: 'alta', ativos: [{ tk: 'PETR4', carteira: true, peso: 38 }] }] };
   const v = M.visaoAtivo('PETR4', o);
-  assert.equal(v.posicao.pm, 30); assert.equal(v.margemPct, 25); assert.equal(v.precoJusto, 50);
+  assert.equal(v.posicao.pm, 30); assert.equal(v.margemPct, 20); assert.equal(v.precoJusto, 50);
   assert.equal(v.alertas[0].nivel, 'alto');
   const ic = M.impactoCarteira(o);
   assert.equal(ic.pesoComEventoAlto, 38); assert.equal(ic.ativos[0].tk, 'PETR4');

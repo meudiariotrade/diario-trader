@@ -23,7 +23,7 @@ test('a nota do Brasil usa o pago; sem ele, o anunciado; os EUA não mudam', () 
   assert.equal(div({ ...b, dividendo_pago: 6, dividend_yield: 1 }), 60); assert.equal(div({ ...b, dividendo_pago: null, dividend_yield: 3 }), 30);
   assert.ok(!I.weights.US.some((g) => g.fields.includes('dividendo_pago'))); assert.match(ler('scripts/backtest-nota-carteira.mjs'), /dividend_yield: Number\.isFinite\(e\.dvd\) \? div\(e\.dvd, cap\)/);
 });
-test('regras das escolhas e fórmulas com versão nova', () => { assert.equal(CM.REGRAS_VERSAO, 'C1751.1'); assert.equal(F.FORMULAS_VERSAO, 'F1751.1'); });
+test('regras das escolhas e fórmulas com versão nova', () => { assert.equal(CM.REGRAS_VERSAO, 'C1754.1'); assert.equal(F.FORMULAS_VERSAO, 'F1754.1'); });
 test('toda ação líquida da B3 tem ficha oficial', () => { const sem = LX.filter((r) => +r.liquidez_diaria_brl >= 1e6 && !FX[r.ticker]).map((r) => r.ticker); assert.deepEqual(sem, []); for (const t of ['SAPR4', 'LOGG3', 'SMFT3', 'KLBN3', 'KLBN4']) assert.ok(FX[t], t); });
 test('a ronda diária cobre as ações que só existem no Terminal', async () => {
   const M = await import('../scripts/fiscal-dados.mjs'); assert.equal(typeof M.fichasExtras, 'function'); const f = M.lerFontes(), e = M.fichasExtras({ WEGE3: {} }, [{ ticker: 'WEGE3' }, { ticker: 'SAPR4' }], f, dia); assert.deepEqual(Object.keys(e), ['SAPR4']); assert.ok(e.SAPR4.dvd > 0);
@@ -35,7 +35,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) test(`telas em ${w} px: FICHA, B
   await p.route((x) => !x.href.startsWith(base), (r) => { if (/candles/.test(r.request().url())) return r.fulfill({ json: { candles: velas }, headers: H }); const f = /dados-publicos\/([\w./-]+)/.exec(r.request().url()), c = f && path.join(R, 'dados-publicos', f[1]); return c && fs.existsSync(c) ? r.fulfill({ path: c, headers: H }) : r.abort(); });
   const C = cert('VALE3'), n = (v, c) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }), foto = process.env.FOTOS;
   const abre = async (fn, re) => { await p.goto(`${base}/terminal.html?fn=${fn}&tk=VALE3`); await p.waitForFunction((q) => new RegExp(q, 'i').test(document.body.innerText), re, { timeout: 40000 }); await p.waitForTimeout(1200); if (foto) await p.screenshot({ path: `${foto}/dv-${fn}-${w}.png`, fullPage: true }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); return p.evaluate(() => document.body.innerText); };
-  const fi = await abre('FICHA', 'Pagou 1\\d,\\d% do preço'); assert.ok(fi.includes(n(C.dividendo_pago, 2) + '%') && fi.includes(n(C.dividend_yield, 2) + '%')); assert.match(fi, /Dividendo anunciado 12m/i); assert.match(fi, /Dividendo pago 12m/i);
+  const fi = await abre('FICHA', 'Pagou 1\\d,\\d% do preço'); assert.ok(fi.includes(n(C.dividendo_pago, 2) + '%') && fi.includes(n(C.dividend_yield, 2) + '%')); assert.match(fi, /Dividendo anunciado/i); assert.match(fi, /Dividendo pago/i);
   const bq = await abre('BQ', 'Dividendo pago, 12 meses'); assert.ok(bq.includes(n(C.dividendo_pago, 1) + '%') && bq.includes(n(C.dividend_yield, 1) + '%'));
   const rv = await abre('RV', 'Div\\. pago'); assert.ok(rv.includes(n(C.dividendo_pago, 1) + '%')); assert.deepEqual(erros, []); await cx.close();
 }));

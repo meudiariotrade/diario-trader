@@ -488,4 +488,4 @@ async function main(){
  console.log(JSON.stringify(status));
 }
 if(require.main===module)main().catch(e=>{console.error('COLETA BLOQUEADA: '+String(e.message||e));process.exitCode=1});
-module.exports={certificarSaida,voltarAoBruto,valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update,volatilidadeDeMeses};
+module.exports={certificarSaida,voltarAoBruto,valid,scanner,scannerFields,computeSnapshot,secEvidence,enrichBR,mapCik,score,update,volatilidadeDeMeses,volatilidadeYahoo,momentumYahoo};

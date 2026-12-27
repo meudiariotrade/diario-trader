@@ -109,17 +109,20 @@
       empresa: row.empresa || row.company_name || null, setor: row.setor || row.sector || null
     };
   }
+  /* v1754: os outros múltiplos que andam com o preço. EV anda só pela parte do valor de mercado. */
+  const COM_PRECO = Object.freeze(['p_receita', 'p_ebitda', 'p_ebit', 'p_ativo', 'p_cap_giro']);
   /** Aplica multiplos() na própria linha (guarda a base uma vez para não refazer em cima de refeito). */
   function reprecificar(row, pxAgora) {
     if (!row) return row;
     if (row.preco_base1652 == null) row.preco_base1652 = precoBase(row);
-    if (row._fund1652 == null) row._fund1652 = { pl: row.pl, pvp: row.pvp, dy: row.dividend_yield ?? row.dy, cap: row.valor_mercado_brl, ev: row.ev_ebitda, dp: row.dividendo_pago };
+    if (row._fund1652 == null) row._fund1652 = { pl: row.pl, pvp: row.pvp, dy: row.dividend_yield ?? row.dy, cap: row.valor_mercado_brl, ev: row.ev_ebitda, dp: row.dividendo_pago, v1754: Object.fromEntries([...COM_PRECO, 'ev_ebit'].filter((k) => num(row[k]) != null).map((k) => [k, row[k]])) };
     const b = row._fund1652;
     const m = multiplos({ preco_base1652: row.preco_base1652, pl: b.pl, pvp: b.pvp, dividend_yield: b.dy, valor_mercado_brl: b.cap, ev_ebitda: b.ev }, pxAgora);
     if (!m) return row;
     row.pl = m.pl; row.pvp = m.pvp; if ('dividend_yield' in row || b.dy != null) row.dividend_yield = m.dy; if ('dy' in row) row.dy = m.dy;
     if (num(b.dp) != null) row.dividendo_pago = num(b.dp) / m.fator; // v1751: o pago também anda com o preço
     if (b.cap != null) row.valor_mercado_brl = m.cap; row.ev_ebitda = m.ev_ebitda;
+    for (const [k, v] of Object.entries(b.v1754 || {})) if (k !== 'ev_ebit') row[k] = v * m.fator; else if (num(b.ev) > 0 && num(m.ev_ebitda) > 0) row[k] = v * (m.ev_ebitda / b.ev); // o numerador é o mesmo do EV/EBITDA
     return row;
   }
 
@@ -170,7 +173,13 @@
   /** Linha de Ranking com os números conferidos. Brasil: ficha da CVM; EUA: contas da coleta entre si e com a SEC. */
   function certificarLinha(row, mk = 'BR') {
     const F = w.DiarioFiscal; if (!F || !row) return row;
-    try { if (mk === 'US') { const f = fichaFiscalUS(row.ticker); return row.fiscal && !(f && !row.fiscal.of) ? row : F.aplicarUS(row, null, f); } const f = fichaFiscal(row.ticker); return f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row; } catch { return row; }
+    try { if (mk === 'US') { const f = fichaFiscalUS(row.ticker), L = row.fiscal && !(f && !row.fiscal.of) ? row : F.aplicarUS(row, null, f); if (!f || L.margem_ebit !== undefined || !F.NOVOS) return L; const c = F.aplicarUS(L, null, f, { completa: true }), n = {}; for (const k of F.NOVOS) if (c[k] != null) n[k] = c[k]; return { ...L, ...n }; } /* v1754: ficha completa também nos EUA */ const f = fichaFiscal(row.ticker); return comNota(f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row); } catch { return row; }
+  }
+  /** v1754: a nota nasce aqui, junto com a linha certificada. Quem lê a linha lê a mesma nota: ficha, Rankings, carteiras, PDF e Terminal. */
+  function comNota(row) {
+    if (row.fiscal?.ate && row.pl_ativo === undefined) return row; // linha de coleta antiga, sem a ficha completa: fica a nota que veio com ela
+    const d = w.DiarioScreenersInteligencia?.diagnostics?.('BR', row); if (!d) return row;
+    return { ...row, score_quant_br: d.modelScore, score_model_version: d.expectedVersion, pilares: Object.fromEntries(d.parts.map((p) => [p.id, p.score])) };
   }
 
   let voo = null;
