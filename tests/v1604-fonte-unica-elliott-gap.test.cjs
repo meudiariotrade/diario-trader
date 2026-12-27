@@ -51,11 +51,13 @@ test('v1604: Conselho and Revista/Jornal updated with unified Motor Vivo source 
   assert.ok(rtq.includes('Elliott/ZigZag resistentes a gaps'));
 });
 
-test('v1604: Teses & Quant includes Day Trade sub-tab with evolution report KPIs', () => {
-  const rtq = fs.readFileSync(path.join(ROOT, 'src/analysis/research-teses-quant.js'), 'utf8');
-  assert.ok(rtq.includes("['dt','Day Trade ('"));
-  assert.ok(rtq.includes('function renderDayTrade1604()'));
-  assert.ok(rtq.includes('Curva de Evolução · Day Trade'));
-  assert.ok(rtq.includes('Taxa de Acerto'));
-  assert.ok(rtq.includes('Max Drawdown'));
+test('v1752: o Day trade saiu de Teses & Quant e o sinal intraday passa a ser guardado', () => {
+  const st = new Map(), antes = globalThis.localStorage; globalThis.localStorage = { getItem: (k) => st.get(k) ?? null, setItem: (k, v) => st.set(k, String(v)), removeItem: (k) => st.delete(k) };
+  try {
+    const f = path.join(ROOT, 'src/analysis/research-teses-quant.js'); delete require.cache[require.resolve(f)]; const T = require(f), x = { ticker: 'BTCUSDT', market: 'CRYPTO', buy: { valid: true, eligible: true, stage: 'confirmado', score: 7.5, price: 40, flags: [], metrics: {}, plan: { entry: 40, stop: 38, target1: 44, target2a: 46, rr: 2 } }, sell: { valid: false } };
+    T.guardarSinaisTecnico([x], { tf: '15m', market: 'CRYPTO' }); assert.deepEqual(T.sinaisDayTrade().map((s) => s.ticker + s.tf), ['BTCUSDT15m']); assert.deepEqual(T.sinaisTecnico(), [], 'intraday não entra no Swing');
+    assert.match(T.renderMesaTecnica('dt', ['US', 'CRYPTO']), /BTCUSDT/); assert.doesNotMatch(T.renderMesaTecnica('dt', ['BR']), /BTCUSDT/);
+    T.guardarSinaisTecnico([{ ...x, buy: { valid: false } }], { tf: '15m', market: 'CRYPTO' }); assert.equal(T.sinaisDayTrade().length, 0, 'sinal que sumiu sai da lista');
+    const l = T.guardarSinaisTecnico([x], { tf: '15m', market: 'CRYPTO' }); assert.equal(l, null); const k = [...st.keys()].find((q) => /daytrade-v1752/.test(q)), v = JSON.parse(st.get(k)); v[0].geradoEm = new Date(Date.now() - 2 * 864e5).toISOString(); st.set(k, JSON.stringify(v)); assert.equal(T.sinaisDayTrade().length, 0, 'vale só no dia');
+  } finally { globalThis.localStorage = antes; }
 });

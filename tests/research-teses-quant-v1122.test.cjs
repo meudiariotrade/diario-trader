@@ -206,13 +206,11 @@ test('v1148: renderCentralTeses separa visualmente as 3 carteiras, mostra explic
   assert.match(htmlMensal, /Curva Comparativa \(Base 100\)/);
   assert.match(htmlMensal, /<svg /);
 
-  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('tec'));
-  const htmlSwing = teses.renderCentralTeses('');
+  const htmlSwing = teses.renderMesaTecnica('tec', ['BR']); // v1752: a mesa mora em Research › Técnico
   assert.match(htmlSwing, /SWING TRADE/);
   assert.match(htmlSwing, /Por que foi escolhida:/);
 
-  localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('opcoes'));
-  const htmlOps = teses.renderCentralTeses('');
+  const htmlOps = teses.renderMesaTecnica('opcoes', ['BR']);
   assert.match(htmlOps, /Puxar Grade do Profit/);
   assert.match(htmlOps, /Por que foi escolhida:/);
 
@@ -285,7 +283,7 @@ test('v1150: Visao Geral (6 mesas), Simulador de Aporte (qtd + renda FIIs), cruz
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('geral'));
   const htmlGeral = teses.renderCentralTeses('');
   assert.match(htmlGeral, /Visão Geral/);
-  assert.match(htmlGeral, /7 mesas/); // v1297: + Renda Fixa (reserva)
+  assert.match(htmlGeral, /5 carteiras/); // v1297: + Renda Fixa (reserva)
   assert.match(htmlGeral, /Abrir mesa/);
 
   localStorage.setItem('diario-teses-subtab-v1083', JSON.stringify('mensal'));

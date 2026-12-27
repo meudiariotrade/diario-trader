@@ -45,6 +45,7 @@
     if (!ST.dados) lerCache();
     if (!forcar && ST.dados && Date.now() - ST.em < TTL) return ST.dados;
     if (ST.carregando) return ST.carregando;
+    if (!forcar && ST.falhouEm && Date.now() - ST.falhouEm < 60e3) return ST.dados; // v1752: sem rede, a tela pedia de novo a cada desenho e congelava
     ST.carregando = (async () => {
       for (const u of FONTES) {
         try {
@@ -52,11 +53,12 @@
           if (!r.ok) continue;
           const d = await r.json();
           if (!valido(d)) continue;
-          ST.dados = d; ST.em = Date.now(); ST.erro = '';
+          ST.dados = d; ST.em = Date.now(); ST.erro = ''; ST.falhouEm = 0;
           try { w.localStorage?.setItem(CHAVE, JSON.stringify({ em: ST.em, d })); } catch (_) {}
           return d;
         } catch (_) {}
       }
+      ST.falhouEm = Date.now();
       if (!ST.dados) ST.erro = 'A varredura do S&P 500 ainda não foi publicada. Ela roda todo dia útil depois do fechamento de Nova York.';
       return ST.dados;
     })().finally(() => { ST.carregando = null; avisar(); });
@@ -66,7 +68,7 @@
     if (!ST.dados) lerCache();
     if ((!ST.dados || Date.now() - ST.em >= TTL) && !ST.carregando && typeof fetch === 'function') carregar();
   }
-  function setDados(d) { if (valido(d)) { ST.dados = d; ST.em = Date.now(); ST.erro = ''; } }
+  function setDados(d) { if (valido(d)) { ST.dados = d; ST.em = Date.now(); ST.erro = ''; ST.falhouEm = 0; } }
 
   function ativo(t) {
     const k = String(t || '').toUpperCase().replace(/-/g, '.');
