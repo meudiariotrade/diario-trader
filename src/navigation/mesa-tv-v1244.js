@@ -1212,6 +1212,15 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
     return `<button type="button" class="mtv-pchip" data-mtv-ir-pulso="1" title="Abrir Mercado → Pulso">${esc(lbl)}</button>`;
   }
 
+  /** v1747: a aula desta aba. Só aparece com a voz completa; se a lista de vozes chegar depois da tela, redesenha uma vez. */
+  let aulaPulsoPedida = false;
+  function botaoAulaPulso() {
+    const V = root.DiarioVideoaula; if (!V?.liberada) return '';
+    if (V.liberada('tela-pulso')) return '<button type="button" class="mtv-pbtn" data-videoaula="tela-pulso">▶ Entender esta tela</button>';
+    if (!aulaPulsoPedida) { aulaPulsoPedida = true; Promise.resolve(V.indice?.()).then(() => { if (V.liberada('tela-pulso')) pinta(); }).catch(() => {}); }
+    return '';
+  }
+
   function blocoPulsoHero() {
     const p = lerPulso(), an = analisarPulso(p);
     const alOn = pulsoAlertasOn();
@@ -1227,7 +1236,7 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
     <p class="mtv-phero-txt">${esc(txt)}</p>
   </div>
   <div class="mtv-phero-acts">
-    <button type="button" class="mtv-eia" data-mtv-pulso-ia="1" title="Pedir plano operacional à Áurea com os números do Pulso">✦ IA</button>
+    ${botaoAulaPulso()}<button type="button" class="mtv-eia" data-mtv-pulso-ia="1" title="Pedir plano operacional à Áurea com os números do Pulso">✦ IA</button>
     <button type="button" class="mtv-pbtn${alOn ? ' on' : ''}" data-mtv-pulso-alerta-tog="1" title="Alertar quando B3, EUA ou Cripto cruzarem ≤25 ou ≥75">${alOn ? '🔔 Alertas ON' : '🔕 Alertas OFF'}</button>
   </div>
 </div>
