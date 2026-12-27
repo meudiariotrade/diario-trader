@@ -2621,6 +2621,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     });
 
     doc.addEventListener('diario:render', () => montarNaTela()); // v1723: no mesmo desenho; um quadro depois, piscava
+    doc.addEventListener('diario:analises-render', () => montarNaTela()); // v1756: o Research troca a tela quando os dados chegam, sem diario:render; a caixa sumia até o próximo
     doc.addEventListener('click', (e) => {
       if (e.target?.matches?.('input,textarea,select,option')) return;
       if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarNaTela);

@@ -1060,6 +1060,10 @@ html[data-v427-tema=claro] #ap-root .ap-subs button:is(.on,.selected,[aria-selec
 @media (max-width:1099px){
  #an-root .tech-tv-frame-wrap{height:320px}
  #an-root.an830-tech-ws .an830-aside-tech{order:-1}
+ /* v1756: sem espaço para o painel ficar ao lado, ele ocupa a linha inteira e não fica preso no topo (cobria a tabela ao rolar). Nas mesas, vem depois dos sinais. */
+ #an-root.an830.an830-tech-ws .an830-split>.ui-main,#an-root.an830.an830-tech-ws .an830-split>.an830-aside-tech{flex:1 1 100%!important;min-width:0!important;max-width:none!important}
+ #an-root.an830.an830-tech-ws .an830-split>.an830-aside-tech{position:static}
+ #an-root.an830.an830-tech-ws .an830-split:has(#mt1752)>.an830-aside-tech{order:1}
 }
 html[data-v427-tema=claro] #an-root .tech-tv-bar{background:var(--gf-cla,#F8FAFC);border-bottom-color:#E2E8F0;color:#0F172A}
 html[data-v427-tema=claro] #an-root .tech-tv-nota{background:var(--gf-amb-veu,#FEF3C7);color:var(--gf-amb-tx,#92400E)}

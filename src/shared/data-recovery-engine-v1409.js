@@ -2842,6 +2842,7 @@
       }
     });
     doc.addEventListener('diario:render', () => montarHealthCenter()); // v1723: no mesmo desenho; um quadro depois, piscava
+    doc.addEventListener('diario:analises-render', () => montarHealthCenter()); // v1756: o Research troca a tela quando os dados chegam, sem diario:render; a caixa sumia até o próximo
     doc.addEventListener('click', (e) => {
       if (e.target?.closest?.('#data-health-v1409')) return;
       if (e.target?.closest?.('#an-root')) w.requestAnimationFrame(montarHealthCenter);
