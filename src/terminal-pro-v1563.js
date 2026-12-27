@@ -5266,7 +5266,8 @@
         ['Valor de Mercado', fmtBi(f.valor_mercado_brl ?? f.valor_mercado)],
         ['P/L', capNd(f.pl ?? f.PL, FUND_CAPS.pl, null, 'pl')],
         ['P/VP', capNd(pvpVal, FUND_CAPS.pvp, null, 'pvp')],
-        ['Dividend Yield', capNd(fii && num(dyVal) === 0 ? null : dyVal, FUND_CAPS.dividend_yield, fmtValPct, 'dividend_yield')], // v1648: DY 0 de FII = sem dado
+        ['Dividendo anunciado 12m', capNd(fii && num(dyVal) === 0 ? null : dyVal, FUND_CAPS.dividend_yield, fmtValPct, 'dividend_yield')], // v1648: DY 0 de FII = sem dado
+        ...(f.dividendo_pago != null ? [['Dividendo pago 12m', fmtValPct(f.dividendo_pago)]] : []), // v1751: pelo fluxo de caixa
         ['ROE', fmtValPct(f.roe ?? f.ROE)],
         ['ROIC', fmtValPct(f.roic)],
         ['EV/EBITDA', capNd(evVal, FUND_CAPS.ev_ebitda, null, 'ev_ebitda')],
@@ -5301,6 +5302,7 @@
                   ? metricas.map(([k, v]) => `<div class="kpi-card"><div class="kpi-lbl">${E(k)}</div><div class="kpi-val" style="font-size:14px">${typeof v === 'number' ? fmtN(v, 2) : E(v)}</div></div>`).join('')
                   : `<div class="kpi-card" style="grid-column:1/-1"><div class="kpi-lbl">Ativo ${E(tk)}</div><div class="kpi-sub">Sem múltiplos cadastrados para ${E(tk)} na base fundamentalista local (386 ações B3 e 220 FIIs). Use o gráfico GIP ao lado para análise técnica.</div></div>`}
               </div>
+              ${root.DiarioFiscal?.dividendos?.(f).texto ? `<div class="mut" style="padding:0 10px 10px;line-height:1.45">${E(root.DiarioFiscal.dividendos(f).texto)}</div>` : ''}
               ${acionistas.length ? `<div style="padding:0 10px 10px"><div class="hs-stats-title" style="margin:6px 0">Principais Acionistas (CVM FRE)</div><table class="bbg-tbl"><thead><tr><th>Acionista</th><th class="num">Part.%</th></tr></thead><tbody>${acionistas.map((a) => `<tr><td class="nm">${E(a.nome)}</td><td class="num amb">${fmtN(a.pct, 2)}%</td></tr>`).join('')}</tbody></table></div>` : ''}
               <div class="pane-hd" style="border-top:1px solid var(--line-hi)"><div class="pane-title">Notícias Relacionadas · ${E(tk)}</div></div>
               ${renderNewsHtml(tk, f.empresa)}

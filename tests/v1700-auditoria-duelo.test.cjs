@@ -108,11 +108,11 @@ test('4. margem de segurança se refaz com os centavos impressos', async () => {
 
 test('5. certificado: níveis exclusivos somam os aprovados e as sobreposições estão explicadas', async () => {
   const { acha, linhas, txt } = await pdf(), at = ['PETR4', 'BRAV3'].map((t) => ({ tk: t, mk: 'BR', preco: FX.linhas[t].preco_referencia, ficha: F.limparFicha(FX.fichas[t]), tv: F.segundaFonte(FX.linhas[t]) })), foto = F.certificar(at, { em: '2026-12-23T04:00:00Z' }), p = F.proveniencia(foto);
-  assert.ok(F.reproduz(foto)); assert.deepEqual([p.previstos, p.aprovados, p.retirados, p.naoSeAplica, p.semDado], [36, 31, 0, 5, 0]); assert.deepEqual([p.completos, p.soOficiais, p.secundarios], [11, 16, 4]); assert.deepEqual([p.oficiais, p.parciais], [27, 20]); assert.equal(p.fecha, true);
+  assert.ok(F.reproduz(foto)); assert.deepEqual([p.previstos, p.aprovados, p.retirados, p.naoSeAplica, p.semDado], [38, 33, 0, 5, 0]); assert.deepEqual([p.completos, p.soOficiais, p.secundarios], [11, 18, 4]); assert.deepEqual([p.oficiais, p.parciais], [29, 22]); assert.equal(p.fecha, true);
   const [a, b] = foto.ativos; assert.equal(F.nivel(a, 'roe'), 'completo'); assert.equal(F.nivel(a, 'pl'), 'oficial'); assert.equal(F.nivel(a, 'fcf_yield'), 'secundario'); assert.equal(F.nivel(b, 'ev_ebitda'), 'secundario'); assert.equal(F.nivel(b, 'pl'), null, 'o que não se aplica não conta');
   const semDoc = F.certificar(at.map((x) => ({ ...x, ficha: { ...x.ficha, doc: undefined } })), { em: '2026-12-23T04:00:00Z' }); assert.equal(F.proveniencia(semDoc).completos, 0, 'sem número do documento nada é completo');
-  const c = acha(/Código da foto/); assert.match(c, /36 indicadores = 31 aprovados \+ 0 retirados \+ 5 não se aplicam \+ 0 sem dado/); assert.match(c, /31 com a conta refeita = 11 \(A\) \+ 16 \(B\) \+ 4 \(C\)/); assert.match(c, /fonte oficial = A \+ B = 27 · rastro parcial = B \+ C = 20/); assert.match(c, /Não é comprovação documental de todos os números/); assert.doesNotMatch(c, /garante a origem/);
-  const t = linhas[txt.indexOf(acha(/RASTRO DE CADA INDICADOR/))]; assert.deepEqual(['A · Completo', 'B · Oficial', 'C · Secundária'].map((q) => t.filter((x) => x === q).length), [11, 16, 4], 'a página 13 bate com a 14');
+  const c = acha(/Código da foto/); assert.match(c, /38 indicadores = 33 aprovados \+ 0 retirados \+ 5 não se aplicam \+ 0 sem dado/); assert.match(c, /33 com a conta refeita = 11 \(A\) \+ 18 \(B\) \+ 4 \(C\)/); assert.match(c, /fonte oficial = A \+ B = 29 · rastro parcial = B \+ C = 22/); assert.match(c, /Não é comprovação documental de todos os números/); assert.doesNotMatch(c, /garante a origem/);
+  const t = linhas[txt.indexOf(acha(/RASTRO DE CADA INDICADOR/))]; assert.deepEqual(['A · Completo', 'B · Oficial', 'C · Secundária'].map((q) => t.filter((x) => x === q).length), [11, 18, 4], 'a página 13 bate com a 14');
 });
 
 test('certificado: a soma fecha em todas as ações da B3 e nas dos EUA', () => {

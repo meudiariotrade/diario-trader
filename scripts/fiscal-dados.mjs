@@ -39,8 +39,10 @@ export function ronda(rowsBR, rowsUS, f, agora = Date.now()) {
   return { versao: 1699, formulas: Fiscal.FORMULAS_VERSAO, gerado_em: new Date(agora).toISOString(), fontes: { cvm12: f.cvm12?.gerado_em || null, sec12: f.sec12?.gerado_em || null, trimestres: f.completas?.gerado_em || null, acoes: f.extras?.gerado_em || null, macro: f.macroFiscal?.gerado_em || null },
     taxas, resumo: { br: rowsBR.length, com_ficha: comFicha, us: rowsUS.length, us_com_ficha: usFicha, indicadores: st, provas: prova, taxas: Taxas.resumo(taxas) }, sem_ficha: sem, falhas, br };
 }
+/* v1751: a coleta dos Rankings tem 174 ações; a do Terminal, umas 380. As que só existem lá também precisam da ficha oficial. */
+export function fichasExtras(br, linhas, f, hoje) { const o = {}; for (const row of linhas || []) if (row?.ticker && !br[row.ticker] && !o[row.ticker]) { const F = fichaDe(row, f, hoje); if (F) o[row.ticker] = F; } return o; }
 /* Só o que o app precisa: tira o que é nulo para o arquivo ficar leve. */
-const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v !== null && k !== 'fontes' && k !== 'link'));
+export const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v !== null && k !== 'fontes' && k !== 'link'));
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const dir = process.env.SCREENERS_DIR || '/tmp/screeners', linhas = (m) => { const j = JSON.parse(fs.readFileSync(path.join(dir, m + '.json'), 'utf8')); return j.universe_rows || j.rows || []; };
@@ -49,6 +51,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   for (const [k, p] of Object.entries(R.resumo.provas)) console.log(k, p.nome, 'ok', p.ok, 'falha', p.falha, 'não testada', p.nt);
   for (const t of Object.values(R.taxas)) console.log('taxa', t.id, t.v, t.data, t.st, t.motivo);
   if (R.resumo.com_ficha < R.resumo.br * 0.7) throw Error('Menos de 70% das ações com ficha oficial');
+  const ext = fichasExtras(R.br, ler('fundamentos-complemento-br.json')?.rows, f, new Date().toISOString().slice(0, 10)); Object.assign(R.br, ext); R.resumo.extras = Object.keys(ext).length; console.log('fichas só do Terminal', R.resumo.extras);
   R.br = Object.fromEntries(Object.entries(R.br).map(([k, v]) => [k, enxuta(v)]));
   fs.writeFileSync(path.join(RAIZ, 'dados-publicos', 'fiscal-dados.json'), JSON.stringify(R) + '\n');
 }

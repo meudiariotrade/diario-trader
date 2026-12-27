@@ -5,7 +5,7 @@
   'use strict';
   if (w.DiarioSeloDados) return;
   const d = w.document, E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), br = (x) => (x ? String(x).slice(0, 10).split('-').reverse().join('/') : ''), nf = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
-  const PCT = new Set(['roe', 'roic', 'margem_liquida', 'margem_ebitda', 'fcf_yield', 'dividend_yield', 'payout', 'cresc_receita', 'cresc_lucro', 'fcf_margin']), MOEDA = new Set(['lpa', 'vpa', 'graham', 'bazin']);
+  const PCT = new Set(['roe', 'roic', 'margem_liquida', 'margem_ebitda', 'fcf_yield', 'dividend_yield', 'dividendo_pago', 'payout', 'cresc_receita', 'cresc_lucro', 'fcf_margin']), MOEDA = new Set(['lpa', 'vpa', 'graham', 'bazin']);
   /** Situação de uma linha dos Rankings. */
   function situacao(row, us) { const f = row?.fiscal; if (!f || !f.ate || (us && !f.of)) return { k: 'cinza', t: 'Fonte secundária' }; return f.fora > 0 ? { k: 'ambar', t: f.fora + ' em conferência', ate: f.ate } : { k: 'verde', t: 'Balanço conferido', ate: f.ate }; }
   function chip(row, us, curto = false) {

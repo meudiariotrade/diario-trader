@@ -666,12 +666,12 @@ function multUnico1652(row,m){
  const px=pxUnico1652(row,m),D=w.DiarioDados;
  const p0=Number(row?.preco_referencia??row?.preco??row?.price);
  let mm=null;try{mm=D?.multiplos&&p0>0?D.multiplos({...row,preco_base1652:p0},px):null}catch{mm=null}
- if(mm)return {preco:px,pl:mm.pl,pvp:mm.pvp,dy:mm.dy,ev_ebitda:mm.ev_ebitda,cap:mm.cap};
+ if(mm)return {preco:px,pl:mm.pl,pvp:mm.pvp,dy:mm.dy,ev_ebitda:mm.ev_ebitda,cap:mm.cap,fator:mm.fator};
  const nn=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
  return {preco:px,pl:nn(row?.pl),pvp:nn(row?.pvp),dy:nn(row?.dividend_yield??row?.dy),ev_ebitda:nn(row?.ev_ebitda),cap:nn(row?.valor_mercado_brl)};
 }
 // v1652: cópia só para exibir (preço único + múltiplos centrais). A valuação recebe a linha original.
-function linhaVis1652(row,m){const mm=multUnico1652(row,m);if(!row||!(mm.preco>0))return row;return {...row,preco_referencia:mm.preco,pl:mm.pl,pvp:mm.pvp,dividend_yield:mm.dy,ev_ebitda:mm.ev_ebitda,valor_mercado_brl:mm.cap}}
+function linhaVis1652(row,m){const mm=multUnico1652(row,m);if(!row||!(mm.preco>0))return row;return {...row,preco_referencia:mm.preco,pl:mm.pl,pvp:mm.pvp,dividend_yield:mm.dy,...(row.dividendo_pago!=null&&mm.fator>0?{dividendo_pago:row.dividendo_pago/mm.fator}:{}),ev_ebitda:mm.ev_ebitda,valor_mercado_brl:mm.cap}}
 const mny=(x,usd)=>x==null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:usd?'USD':'BRL',maximumFractionDigits:0,notation:'compact'}).format(Number(x));
 const state={br:{},us:{}},cache=new Map();let timer=null,reqId=0;
 function init(m){const s=state[m]||(state[m]={});if(s.preset===undefined)Object.assign(s,{search:'',sector:'',custody:'todos',liquidity:'0',cap:'all',preset:'top',order:'score',tgLP:'0',tgDiv:'0',tgMag:'0',yieldAceitavel:'0.07',safetyMethod:'todos',page:0,chart:'auto',zoom:1,panX:0,panY:0,focus:'',detailTicker:'',selected:[],selectedRows:{},rows:null,data:null,loading:false,error:'',pdfBusy:false,pdfError:'',topData:null,topBusy:false,topError:'',topPdfBusy:false,topPdfMessage:'',requested:''});const uid=owner();if(s.account!==uid){s.account=uid;s.selected=[];s.selectedRows={};s.detailTicker='';s.focus='';s.data=null;s.topData=null;s.topError='';s.topBusy=false;s.topPdfMessage='';}return s}
@@ -1510,7 +1510,7 @@ function localScreener(m,s,global){
   }else{
    if(Number(s.liquidity)>0&&!(v(r.liquidez_diaria_brl)>=Number(s.liquidity)))return false;
    if(s.safetyMethod!=='todos'&&!(vBR(r,s)?.margins?.[s.safetyMethod]>0))return false;
-   if(s.preset==='dividendos'&&!(v(r.dividend_yield)>0&&v(r.fcf_yield)>0&&v(r.payout_implicito)>=10&&v(r.payout_implicito)<=90))return false;
+   if(s.preset==='dividendos'&&!((v(r.dividendo_pago)??v(r.dividend_yield))>0&&v(r.fcf_yield)>0&&v(r.payout_implicito)>=10&&v(r.payout_implicito)<=90))return false;
    if(s.preset==='valor'&&!(v(r.roic)>0&&(v(r.pl)>0||v(r.ev_ebitda)>0)))return false;
    if(s.preset==='bancos'&&!(v(r.roe)>0&&v(r.pvp)!=null&&/banc|financ|segur/i.test(r.setor||'')))return false;
   }
