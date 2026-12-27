@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /* v1235 — Coletor gratuito (R$ 0) de:
  * 1) Consenso Sell-Side & Forward P/E via TradingView Scanner (brazil/scan — ~100 ações líquidas B3)
- * 2) Aluguel de Ações / Short Interest via B3 CSV Bulk Download (LendingOpenPosition)
+ * 2) Aluguel de Ações / Short Interest via B3 CSV Bulk Download (LendingOpenPosition), lido de aluguel-b3.json
  * Salva dados-publicos/consenso-btc.json (zero Supabase, roda no GitHub Actions 1x/dia útil).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lerJson, montar as montarAluguel } from './atualizar-aluguel-b3.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -299,95 +298,14 @@ async function coletarCriptoDerivativos() {
 }
 
 /* ---------- 2. B3 BDI Oficial: Empréstimo de Ativos / Posições em Aberto (BTB/BTC) ---------- */
-async function bdiPost(tabela, iso, page = 1, pageSize = 1000) {
-  const url = `https://arquivos.b3.com.br/bdi/table/${tabela}/${iso}/${iso}/${page}/${pageSize}`;
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'User-Agent': UA,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Origin: 'https://arquivos.b3.com.br',
-      Referer: 'https://arquivos.b3.com.br/bdi/tabelas',
-    },
-    body: '{}',
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!r.ok) return { ok: false, status: r.status };
-  const j = await r.json();
-  return { ok: true, data: j };
-}
-
-function parseBrNum(v) {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
-  const s = String(v ?? '').trim();
-  if (!s) return 0;
-  if (s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.')) || 0;
-  return Number(s) || 0;
-}
-
-async function coletarBtcB3() {
-  const out = {};
-  let dataRef = null;
-  const hoje = new Date();
-  for (let d = 1; d <= 10; d++) {
-    const dt = new Date(hoje.getTime() - d * 86400000);
-    if (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) continue;
-    const iso = dt.toISOString().slice(0, 10);
-    try {
-      const p1 = await bdiPost('BTBLendingOpenPosition', iso, 1, 1000);
-      if (!p1.ok) {
-        if (d <= 3) console.warn(`B3 BDI BTBLendingOpenPosition ${iso}: HTTP ${p1.status}`);
-        continue;
-      }
-      const root = p1.data?.table || p1.data;
-      const cols = (root?.columns || []).map((c) => String(c?.name ?? c?.friendlyName ?? c ?? '').toLowerCase());
-      const rows1 = root?.values || root?.rows || [];
-      if (!rows1.length) {
-        if (d <= 3) console.warn(`B3 BDI ${iso}: 0 linhas (keys=${Object.keys(p1.data || {}).join(',')})`);
-        continue;
-      }
-      const iTk = cols.findIndex((x) => x === 'tckrsymb' || x.includes('ticker') || x.includes('codigo') || x.includes('ativo'));
-      const iQtd = cols.findIndex((x) => x === 'stockbalance' || x.includes('balqty') || x.includes('qtd') || x.includes('quant') || x.includes('qty'));
-      const iVol = cols.findIndex((x) => x === 'balance' || x.includes('balval') || x.includes('vol') || x.includes('val') || x.includes('saldo'));
-      const totalPages = Math.min(10, Number(root?.pageCount || p1.data?.pageCount || 1));
-      const allRows = [...rows1];
-      for (let pg = 2; pg <= totalPages; pg++) {
-        const pn = await bdiPost('BTBLendingOpenPosition', iso, pg, 1000);
-        if (pn.ok) {
-          const rN = (pn.data?.table || pn.data)?.values || (pn.data?.table || pn.data)?.rows || [];
-          allRows.push(...rN);
-        }
-      }
-      if (iTk < 0 || iQtd < 0) {
-        console.warn(`B3 BDI ${iso} colunas nao mapeadas: ${cols.join(' | ')} (amostra=${JSON.stringify(rows1[0]).slice(0, 140)})`);
-        continue;
-      }
-      // v1754: a B3 manda uma linha por mercado e outra "Total". Somar as duas dobrava o aluguel de todas as ações.
-      // Mesma conta do aluguel-b3.json: quem tem "Total" vale por ele.
-      const m = montarAluguel(lerJson({ columns: root.columns, values: allRows }), iso, null).ativos;
-      for (const [tk, x] of Object.entries(m)) if (/^[A-Z]{4}\d{1,2}$/.test(tk)) out[tk] = { qtd: x.q, volBrl: x.v };
-      if (!Object.keys(out).length) for (const row of allRows) {
-        const tk = String(Array.isArray(row) ? row[iTk] : row?.[cols[iTk]] || '').trim().toUpperCase();
-        if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) continue;
-        const qtd = parseBrNum(Array.isArray(row) ? row[iQtd] : row?.[cols[iQtd]]);
-        const vol = iVol >= 0 ? parseBrNum(Array.isArray(row) ? row[iVol] : row?.[cols[iVol]]) : 0;
-        if (!(qtd > 0)) continue;
-        const cur = out[tk] || { qtd: 0, volBrl: 0 };
-        cur.qtd += qtd;
-        cur.volBrl += vol;
-        out[tk] = cur;
-      }
-      if (Object.keys(out).length >= 30) {
-        dataRef = iso;
-        console.log(`B3 BDI BTC OK (${iso}, ${totalPages}p): ${Object.keys(out).length} ativos`);
-        return { dataRef, itens: out };
-      }
-    } catch (e) {
-      if (d <= 3) console.warn(`B3 BDI ${iso} erro:`, e?.message || e);
-    }
-  }
-  return { dataRef, itens: out };
+/** v1754: o aluguel sai de um arquivo só, dados-publicos/aluguel-b3.json (scripts/atualizar-aluguel-b3.mjs, que roda antes deste no
+ * mesmo fluxo). A leitura própria que existia aqui somava as linhas de cada mercado com a linha "Total" da B3 e dobrava o aluguel. */
+function aluguelDoArquivo() {
+  try {
+    const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'dados-publicos', 'aluguel-b3.json'), 'utf8')), itens = {};
+    for (const [tk, x] of Object.entries(a.ativos || {})) if (/^[A-Z]{4}\d{1,2}$/.test(tk) && x.q > 0) itens[tk] = { qtd: x.q, volBrl: x.v };
+    return { dataRef: a.data || null, itens };
+  } catch (e) { console.warn('aluguel-b3.json:', e.message); return { dataRef: null, itens: {} }; }
 }
 
 /* ---------- 3. Deribit Public API: Opções Cripto (BTC & ETH · IV %, Put/Call Ratio, OI USD) ---------- */
@@ -485,7 +403,7 @@ async function main() {
     coletarConsensoUsTradingView(),
     coletarCriptoDerivativos(),
     coletarOpcoesDeribit(),
-    coletarBtcB3(),
+    aluguelDoArquivo(),
   ]);
 
   const consFinal = Object.keys(consenso).length >= 10 ? consenso : (anterior?.consenso || consenso);

@@ -38,13 +38,16 @@
   return {selic,ipca,juroReal:ntnb??jr,central:true};
  }
  const weights={
-  /* v1704 — seis pilares de peso igual. Peso igual de propósito: nenhum foi escolhido para agradar o teste (scripts/backtest-nota-carteira.mjs). */
-  BR:[{id:'qualidade',name:'Qualidade',weight:17,fields:['roe','roic','margem_liquida']},
-      {id:'valuation',name:'Valuation',weight:17,fields:['pl','ev_ebitda']},
-      {id:'caixa',name:'Caixa',weight:17,opcional:true,fields:['conversao_caixa']},
-      {id:'estabilidade',name:'Estabilidade',weight:17,opcional:true,fields:['volatilidade_12m']},
-      {id:'dividendos',name:'Dividendos',weight:16,fields:['dividendo_pago']}, /* v1751: o pago, o mesmo do teste histórico (scripts/backtest-nota-carteira.mjs) */
-      {id:'momentum',name:'Momentum',weight:16,fields:['momentum_12_1']}],
+  /* v1754 — nota única, com a ficha inteira da empresa: oito pilares de peso igual (pedido do dono: a seleção usa todos os dados).
+   * Peso igual de propósito: nenhum foi escolhido para agradar o teste. Comparação com a nota de seis pilares em scripts/comparar-notas.mjs. */
+  BR:[{id:'qualidade',name:'Qualidade',weight:12.5,fields:['roe','roic','roce','roa','margem_bruta','margem_ebitda','margem_ebit','margem_liquida','giro_ativo']},
+      {id:'valuation',name:'Valuation',weight:12.5,fields:['pl','ev_ebitda','ev_ebit','pvp','p_receita']},
+      {id:'caixa',name:'Caixa',weight:12.5,opcional:true,fields:['conversao_caixa','fcf_yield']},
+      {id:'solidez',name:'Solidez',weight:12.5,opcional:true,fields:['div_liq_ebitda','div_liq_pl','liq_corrente','pl_ativo']},
+      {id:'crescimento',name:'Crescimento',weight:12.5,opcional:true,fields:['cresc_receita_12m','cresc_lucro_12m','cagr5_receita','cagr5_lucro']},
+      {id:'estabilidade',name:'Estabilidade',weight:12.5,opcional:true,fields:['volatilidade_12m']},
+      {id:'dividendos',name:'Dividendos',weight:12.5,fields:['dividendo_pago']}, /* v1751: o pago, o mesmo do teste histórico (scripts/backtest-nota-carteira.mjs) */
+      {id:'momentum',name:'Momentum',weight:12.5,fields:['momentum_12_1']}],
   US:[{id:'qualidade',name:'Crescimento e qualidade',weight:30,fields:['roic','roe','fcf_margin','eps_growth_yoy','revenue_growth_yoy']},
       {id:'valuation',name:'Valuation',weight:30,fields:['forward_pe','peg_ratio','ev_fcf']},
       {id:'momentum',name:'Momentum e tendência',weight:25,fields:['momentum_12_1','dist_mm200_pct']},
@@ -64,11 +67,13 @@
   return /(?:\bbanc(?:o|os|orp)?\b|\bunibanco\b|\bitau\b|\bbradesco\b|\bsantander\b|\bbtg\s+pactual\b|\bbanrisul\b|\bporto\s+seguro\b|\bcaixa\s+seguridade\b|\bbb\s+seguridade\b|\birb\b|\bsulamerica\b|\bbank(?:ing|s)?\b|\bsegur(?:o|os|adora|adoras|idade)?\b|\bresseguros?\b|\binsur(?:ance|er|ers)?\b|\bfinancial\s+holdings?\b|\bholdings?\s+financeiras?\b|\bbco\b|\bjpmorgan\b|\bmorgan\s+stanley\b|\bgoldman\s+sachs\b|\bwells\s+fargo\b|\bcitigroup\b|\bcapital\s+one\b|\bpnc\s+financial\b|\bchubb\b|\bprogressive\s+corporation\b|\ballstate\s+corporation\b|\btravelers\s+companies\b)/i.test(detail);
  }
  const financeWeights={
-  BR:[{id:'qualidade',name:'Qualidade financeira',weight:20,fields:['roe']},
-      {id:'valuation',name:'Valuation financeiro',weight:20,fields:['pl','pvp']},
-      {id:'estabilidade',name:'Estabilidade',weight:20,opcional:true,fields:['volatilidade_12m']},
-      {id:'dividendos',name:'Dividendos',weight:20,fields:['dividendo_pago']},
-      {id:'momentum',name:'Momentum',weight:20,fields:['momentum_12_1']}],
+  BR:[{id:'qualidade',name:'Qualidade financeira',weight:15,fields:['roe','roa']},
+      {id:'valuation',name:'Valuation financeiro',weight:15,fields:['pl','pvp']},
+      {id:'solidez',name:'Solidez',weight:14,opcional:true,fields:['pl_ativo']},
+      {id:'crescimento',name:'Crescimento',weight:14,opcional:true,fields:['cresc_lucro_12m','cagr5_lucro']},
+      {id:'estabilidade',name:'Estabilidade',weight:14,opcional:true,fields:['volatilidade_12m']},
+      {id:'dividendos',name:'Dividendos',weight:14,fields:['dividendo_pago']},
+      {id:'momentum',name:'Momentum',weight:14,fields:['momentum_12_1']}],
   US:[{id:'qualidade',name:'Qualidade financeira',weight:30,fields:['roe']},
       {id:'valuation',name:'Valuation financeiro',weight:30,fields:['forward_pe','pvp']},
       {id:'momentum',name:'Momentum e tendência',weight:25,fields:['momentum_12_1','dist_mm200_pct']},
@@ -99,7 +104,12 @@
   short_interest_pct:['Short interest','%', 'Parcela vendida a descoberto; fonte pode estar indisponível'],
   total_shareholder_yield:['Total Yield','%', 'Dividendos pagos + recompras − emissões de ações (10-K SEC) ÷ valor de mercado'],
   buyback_yield:['Buyback Yield','%', 'Recompras sobre valor de mercado; conferir se é bruto ou líquido'],
-  net_debt_ebitda:['Dívida líq./EBITDA','x','A dívida exige comparação com o setor']
+  net_debt_ebitda:['Dívida líq./EBITDA','x','A dívida exige comparação com o setor'],
+  roa:['ROA','%','Lucro sobre tudo que a empresa tem'],roce:['ROCE','%','Lucro operacional sobre o capital de longo prazo'],
+  margem_bruta:['Margem bruta','%','Sobra da venda depois do custo do produto'],margem_ebitda:['Margem EBITDA','%','Geração operacional sobre a receita, 12 meses'],margem_ebit:['Margem EBIT','%','Lucro da operação sobre a receita, 12 meses'],
+  giro_ativo:['Giro do ativo','x','Receita de 12 meses sobre o ativo'],ev_ebit:['EV/EBIT','x','Valor da firma sobre o lucro operacional'],p_receita:['P/Receita','x','Preço sobre a receita por ação'],
+  div_liq_ebitda:['Dívida líq./EBITDA','x','Anos de geração operacional para pagar a dívida'],div_liq_pl:['Dívida líq./patrimônio','x','Dívida sem o caixa sobre o patrimônio'],liq_corrente:['Liquidez corrente','x','Ativo sobre passivo de até um ano'],pl_ativo:['Patrimônio/ativos','x','Quanto da empresa é dos sócios'],
+  cresc_receita_12m:['Receita 12 meses','%','Contra os 12 meses anteriores'],cresc_lucro_12m:['Lucro 12 meses','%','Contra os 12 meses anteriores'],cagr5_receita:['Receita em 5 anos','%','Média por ano, balanços anuais'],cagr5_lucro:['Lucro em 5 anos','%','Média por ano, balanços anuais']
  };
  const allRequired=(m,row)=>[...new Set(groupsFor(m,row).flatMap(g=>g.fields))];
  function isVal(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))}
@@ -122,8 +132,10 @@
   const v=k=>value(row,k);
   if(financialSubtype(row)){
    if(m==='BR')return [
-    scale(v('roe'),0,30),
+    avg([scale(v('roe'),0,30),scale(v('roa'),0,3)]),
     blendValuationBR(avg([plBR(),scale(v('pvp'),.6,3,true)]),row),
+    scale(v('pl_ativo'),.04,.14),
+    avg([scale(v('cresc_lucro_12m'),-30,50),scale(v('cagr5_lucro'),-10,30)]),
     estavel(),
     scale(v('dividendo_pago'),0,10),
     scale(v('momentum_12_1'),-30,50)
@@ -137,9 +149,11 @@
    ];
   }
   if(m==='BR')return [
-   avg([scale(v('roe'),0,30),scale(v('roic'),0,25),scale(v('margem_liquida'),0,25)]),
-   blendValuationBR(avg([plBR(),scale(v('ev_ebitda'),3,18,true)]),row),
-   perde?0:scale(v('conversao_caixa'),.2,1.5),
+   avg([scale(v('roe'),0,30),scale(v('roic'),0,25),scale(v('roce'),0,30),scale(v('roa'),0,12),scale(v('margem_liquida'),0,25),scale(v('margem_ebit'),0,30),scale(v('margem_ebitda'),0,40),scale(v('margem_bruta'),10,60),scale(v('giro_ativo'),.1,1.2)]),
+   blendValuationBR(avg([plBR(),scale(v('ev_ebitda'),3,18,true),scale(v('ev_ebit'),4,25,true),scale(v('pvp'),.5,4,true),scale(v('p_receita'),.2,4,true)]),row),
+   perde?0:avg([scale(v('conversao_caixa'),.2,1.5),v('fcf_yield')===null||Math.abs(v('fcf_yield'))>50?null:scale(v('fcf_yield'),0,15)]),
+   avg([v('div_liq_ebitda')===null?null:100-scale(v('div_liq_ebitda'),0,4),v('div_liq_pl')===null?null:100-scale(v('div_liq_pl'),0,1.5),scale(v('liq_corrente'),.7,2.2),scale(v('pl_ativo'),.15,.65)]),
+   avg([scale(v('cresc_receita_12m'),-10,25),scale(v('cresc_lucro_12m'),-30,50),scale(v('cagr5_receita'),-5,20),scale(v('cagr5_lucro'),-10,30)]),
    estavel(),
    scale(v('dividendo_pago'),0,10),
    scale(v('momentum_12_1'),-30,50)
@@ -306,7 +320,7 @@
   const coverage=all.length?Math.round(eligible/all.length*100):0;
   const diff=official!==null&&model!==null?Math.abs(official-model):null;
   const oldFund=age(row?.sec_facts_at||row?.fundamentais_em,now);
-  const version=m==='BR'&&vs[1]!==null&&valuationBR(row).scoreActive?(financialSubtype(row)?'v3.1-fin-val':'v3.1-val'):financialSubtype(row)?(m==='BR'?'v3.1-fin':'us_v2.1-fin'):(m==='BR'?'v3.1':'us_v2.0');const expected=String(row?.score_model_version||'legado');
+  const version=m==='BR'&&vs[1]!==null&&valuationBR(row).scoreActive?(financialSubtype(row)?'v4.0-fin-val':'v4.0-val'):financialSubtype(row)?(m==='BR'?'v4.0-fin':'us_v2.1-fin'):(m==='BR'?'v4.0':'us_v2.0');const expected=String(row?.score_model_version||'legado');
   const competence=row?.data_competencia_balanco||null;
   const oldTech=age(row?.tecnicos_em,now);
   const concerns=[],supports=[];
