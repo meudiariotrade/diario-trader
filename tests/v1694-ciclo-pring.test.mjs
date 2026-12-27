@@ -7,6 +7,8 @@ import { SERIES_PRING, EXCLUIR_DUPLA_PRING, PERFIS_COMMODITIES_PRING, TAMANHO_PR
 const require = createRequire(import.meta.url);
 const P = require('../src/analysis/ciclo-pring-v1693.js');
 const JSON_ATUAL = JSON.parse(fs.readFileSync(new URL('../dados-publicos/ciclo-pring.json', import.meta.url), 'utf8'));
+/* v1752: os casos "Europa dividida" e "empate no Brasil" são de um dia real, congelado. Com o arquivo vivo o teste caía sozinho quando o dado mudava. */
+const RETRATO = JSON.parse(fs.readFileSync(new URL('./fixtures/ciclo-pring-v1694.json', import.meta.url), 'utf8'));
 
 function blocoSintetico(n) {
   const e = P.ESTAGIOS[n - 1];
@@ -68,7 +70,7 @@ test('4. Dupla contagem eliminada em SERIES_PRING e configurada para EUA/Brasil'
 });
 
 test('5. Divergência real (Europa) nunca gera superconfiança nem leitura firme', () => {
-  const eu = P.ler(JSON_ATUAL.regioes.europa, {}, { refIso: JSON_ATUAL.gerado_em });
+  const eu = P.ler(RETRATO.regioes.europa, {}, { refIso: RETRATO.gerado_em });
   assert.equal(eu.firmeza, 'dividida');
   assert.equal(eu.divergencia, true);
   assert.equal(eu.confianca.concordancia.rotulo, 'baixa');
@@ -134,7 +136,7 @@ test('9. (S1) Uma única verificação disponível resulta em insuficiência de 
 });
 
 test('10. (S5) Empate técnico sem vencedor isolado (Brasil) não sai como concordância alta', () => {
-  const br = P.ler(JSON_ATUAL.regioes.brasil, {}, { refIso: JSON_ATUAL.gerado_em });
+  const br = P.ler(RETRATO.regioes.brasil, {}, { refIso: RETRATO.gerado_em });
   assert.equal(br.vencedores_claros, 0);
   assert.equal(br.a_favor, 3);
   assert.equal(br.de, 3);

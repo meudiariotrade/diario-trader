@@ -927,7 +927,7 @@ function placarOperacoes(itens=[]){
   porCarteira:cart.map(c=>({carteira:c,...grupo(L.filter(x=>(x.carteira||'Swing')===c))})),
   porMercado:mks.map(m=>({market:m,...grupo(L.filter(x=>String(x.market||'BR').toUpperCase()===m))})),
   encerradas:L.filter(x=>x.status==='encerrada').sort((a,b)=>String(b.encerradaEm||'').localeCompare(String(a.encerradaEm||''))).slice(0,40),
-  nota:'Operações das carteiras Swing e Opções do Teses & Quant, ganhando ou perdendo. No Swing, o resultado é medido sobre a distância entre entrada e stop; nas Opções, sobre o débito da trava, que é o risco máximo.'};
+  nota:'Operações das mesas Swing e Opções, ganhando ou perdendo. No Swing, o resultado é medido sobre a distância entre entrada e stop; nas Opções, sobre o débito da trava, que é o risco máximo.'};
 }
 /** Confere o sinal aberto com os candles fechados depois dele (máxima e mínima). Stop e alvo no mesmo candle = stop. */
 function desfechoPorCandles(sinal,candles){

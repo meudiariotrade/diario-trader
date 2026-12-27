@@ -134,7 +134,7 @@ test('v1480: capital só na Visão Geral; cada subaba mostra capital inicial e a
   store['diario-patrimonio-mesa-v1297']=JSON.stringify({total:100000,alocacao:{rf:20,mensal:25,us:15,fiis:15,etfs:10,tec:10,opcoes:5}});
   for(const sub of ['tec','opcoes','mensal','us','fiis','etfs','rf']){
    store['diario-teses-subtab-v1083']=JSON.stringify(sub);
-   const html=api.renderCentralTeses('');
+   const html=['tec','opcoes'].includes(sub)?api.renderMesaTecnica(sub,['BR']):api.renderCentralTeses(''); // v1752
    assert.doesNotMatch(html,/data-rtq-capop="[a-z]+\.capital"/,sub+': sem campo de capital');
    assert.doesNotMatch(html,/data-rtq-aporte-inp|data-rtq-rfsim-val/,sub+': sem campo de aporte');
    assert.match(html,/Capital inicial/,sub+': capital inicial');
@@ -142,7 +142,6 @@ test('v1480: capital só na Visão Geral; cada subaba mostra capital inicial e a
   }
   store['diario-teses-subtab-v1083']=JSON.stringify('mensal');
   assert.match(api.renderCentralTeses(''),/R\$ 25\.000/,'Carteira BR usa 25% do patrimônio');
-  store['diario-teses-subtab-v1083']=JSON.stringify('tec');
-  assert.match(api.renderCentralTeses(''),/R\$ 10\.000/,'Swing usa 10% do patrimônio');
+  assert.match(api.renderMesaTecnica('tec',['BR']),/R\$ 10\.000/,'Swing usa 10% do patrimônio');
  }finally{restaurar();}
 });
