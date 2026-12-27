@@ -1216,6 +1216,8 @@ const getQuote=ticker=>w.DiarioFeedSaude?.get(ticker)||null;
    Reaproveita o cache e a auditoria de candles; no máximo uma requisição por ativo por hora. */
 const series=new Map();
 function serie(ticker,market='br'){
+ /* v1750: a auditoria compara o mercado em maiúsculas; com 'br' toda série era recusada (rotação dos setores no Research). */
+ market=String(market||'BR').toUpperCase();
  const k=market+':'+ticker,hit=series.get(k);
  if(hit&&Date.now()-hit.at<3600000)return hit.p;
  const p=candles({ticker,market},'1d').then(r=>{
