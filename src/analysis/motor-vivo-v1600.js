@@ -531,7 +531,7 @@ html[data-v427-tema=claro] .mv16{--mv-mut:var(--gf-tx2,#3a3b40);--mv-up:#0b7a53;
 .mv16-central{display:grid;grid-template-columns:1fr;gap:10px}
 @media(min-width:1024px){.mv16-central{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);align-items:start}}
 .mv16-hub-wrap{background:radial-gradient(circle at 50% 45%,rgba(245,158,11,.10),#090e16 70%);border:1px solid var(--mv-bd);border-radius:14px;padding:10px;overflow:hidden}
-.mv16-hub-wrap .mv16-tit{color:#e8edf5!important} /* v1753: o quadro é escuro nos dois temas */
+html:root:root:root:root[data-v427-tema] body #app#app .mv16-tit.mv16-tit.mv16-tit{color:#e8edf5!important;-webkit-text-fill-color:#e8edf5!important} /* v1753: o quadro é escuro nos dois temas */
 .mv16-hub-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
 .mv16-hub-ctrls{display:flex;flex-wrap:wrap;gap:5px}
 .mv16-hub-ctrls button{border:1px solid var(--mv-bd);background:#121b28;color:var(--mv-tx);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer}
