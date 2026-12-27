@@ -33,6 +33,7 @@ on:
       - 'Fichas completas (CVM, B3, SEC e FINRA)'
       - 'Fichas extras B3 (CVM ITR/FRE/IPE e Bacen IF.data)'
       - 'Atualizar FIIs públicos (B3)'
+      - 'Cadastro, donos, proventos antigos e receita por negócio (B3)'
       - 'Fiscal dos Dados (12 meses da CVM e da SEC, taxas e provas)'
       - 'Complemento de fundamentos BR (Research v1423)'
       - 'Carteira dos grandes fundos dos EUA (v1725)'

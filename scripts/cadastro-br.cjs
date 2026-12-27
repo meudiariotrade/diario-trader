@@ -150,7 +150,7 @@ async function main() {
   if (resumo.empresas < 200 || resumo.nivel < 150) throw Error('Cadastro incompleto: ' + JSON.stringify(resumo) + ' · ' + adv.join(' | '));
   const cab = { versao: 1754, gerado_em: agora.toISOString() }, tk = Object.fromEntries(Object.entries(tickers).filter(([, c]) => out[c] || prov[c]));
   fs.writeFileSync(path.join(DADOS, 'cadastro-br.json'), JSON.stringify({ ...cab, fonte: 'CVM · FCA e FRE', campos: { fund: 'fundação', b3: 'início na bolsa', nivel: 'segmento de listagem', ctl: 'controle', func: 'funcionários (FRE)', pf: 'investidores pessoa física', don: 'acionistas: n nome, on/pn/t % das ordinárias, preferenciais e do total, c controlador' }, resumo, advertencias: adv, tickers: tk, empresas: out }) + '\n');
-  if (Object.keys(seg).length) fs.writeFileSync(path.join(DADOS, 'receita-segmentos-br.json'), JSON.stringify({ ...cab, fonte: 'TradingView (notas explicativas dos balanços anuais)', formato: 'n negócio, r região: [[ano, [[nome, R$ milhões], …]], …]', tickers: tk, empresas: seg }) + '\n');
+  if (Object.keys(seg).length >= 200) fs.writeFileSync(path.join(DADOS, 'receita-segmentos-br.json'), JSON.stringify({ ...cab, fonte: 'TradingView (notas explicativas dos balanços anuais)', formato: 'n negócio, r região: [[ano, [[nome, R$ milhões], …]], …]', tickers: tk, empresas: seg }) + '\n');
   fs.writeFileSync(path.join(DADOS, 'proventos-historico-br.json'), JSON.stringify({ ...cab, fonte: 'B3 · Empresas Listadas', formato: '[data com, tipo (D dividendo, J juros sobre capital, R rendimento, O outro), classe, R$ por ação]', tickers: tk, empresas: prov }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });

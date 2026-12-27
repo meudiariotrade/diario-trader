@@ -122,7 +122,7 @@
     row.pl = m.pl; row.pvp = m.pvp; if ('dividend_yield' in row || b.dy != null) row.dividend_yield = m.dy; if ('dy' in row) row.dy = m.dy;
     if (num(b.dp) != null) row.dividendo_pago = num(b.dp) / m.fator; // v1751: o pago também anda com o preço
     if (b.cap != null) row.valor_mercado_brl = m.cap; row.ev_ebitda = m.ev_ebitda;
-    for (const [k, v] of Object.entries(b.v1754 || {})) if (k !== 'ev_ebit') row[k] = v * m.fator;
+    for (const [k, v] of Object.entries(b.v1754 || {})) if (k !== 'ev_ebit') row[k] = v * m.fator; else if (num(b.ev) > 0 && num(m.ev_ebitda) > 0) row[k] = v * (m.ev_ebitda / b.ev); // o numerador é o mesmo do EV/EBITDA
     return row;
   }
 
@@ -177,6 +177,7 @@
   }
   /** v1754: a nota nasce aqui, junto com a linha certificada. Quem lê a linha lê a mesma nota: ficha, Rankings, carteiras, PDF e Terminal. */
   function comNota(row) {
+    if (row.fiscal?.ate && row.pl_ativo === undefined) return row; // linha de coleta antiga, sem a ficha completa: fica a nota que veio com ela
     const d = w.DiarioScreenersInteligencia?.diagnostics?.('BR', row); if (!d) return row;
     return { ...row, score_quant_br: d.modelScore, score_model_version: d.expectedVersion, pilares: Object.fromEntries(d.parts.map((p) => [p.id, p.score])) };
   }

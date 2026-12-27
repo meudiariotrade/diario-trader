@@ -51,8 +51,8 @@ test('Ondas 3/4.2: Margem de Segurança padronizada ((Justo - Preço)/Justo) em 
   assert.match(motSrc, /if\s*\(!banco\s*&&\s*fcf\s*!==\s*null\s*&&\s*fcf\s*<\s*0\)/);
 
   const plusSrc = fs.readFileSync(path.join(ROOT, 'src/analysis/analises-plus.js'), 'utf8');
-  assert.match(plusSrc, /naoBancoPos=\(x,r\)=>!r\.isBanco&&x>0/);
-  assert.match(plusSrc, /Math\.abs\(x\)<=50/);
+  // v1754: a nota nasce no motor único; o corte do FCF yield fora da faixa continua lá.
+  assert.match(fs.readFileSync(path.join(ROOT, 'src/analysis/screeners-inteligencia.js'), 'utf8'), /Math\.abs\(v\('fcf_yield'\)\)>50\?null/);
 });
 
 test('Ondas 3/4.3: atualizar-fiis.mjs lê NTN-B dinamicamente de dados-publicos/ntnb-tesouro.json', () => {

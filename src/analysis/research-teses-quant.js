@@ -1424,7 +1424,7 @@ function proximoBalancoDias(ticker,opts={}){
 /* ---------- v1122/v1186: MODELOS QUANTITATIVOS (SAÚDE 0–5, PIOTROSKI 0–9, MAGIC FORMULA, ACCRUALS & RS) ---------- */
 function avaliarQuantAcao(rRaw,opts={}){
  const mktOpt=String(opts?.market||rRaw?.mercado||rRaw?.market||'BR').toUpperCase();
- const r=typeof root?.DiarioDataRecovery?.mesclarComScreener==='function'?root.DiarioDataRecovery.mesclarComScreener(rRaw,mktOpt):rRaw;
+ const r=mktOpt==='US'&&typeof root?.DiarioDataRecovery?.mesclarComScreener==='function'?root.DiarioDataRecovery.mesclarComScreener(rRaw,mktOpt):rRaw;
  // v1652: preço único (DiarioDados.px) e P/L, P/VP, EV/EBITDA, DY refeitos por ele (DiarioDados.multiplos, com os LIMITES).
  const D1652=DD1652(),px0=N(r?.preco??r?.price??r?.preco_referencia);
  const px1652=D1652?.px&&r?.ticker?N(D1652.px(r.ticker,mktOpt==='US'?'US':'BR',px0)):null;

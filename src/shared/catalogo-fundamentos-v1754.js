@@ -57,15 +57,15 @@
   const ITENS = Object.freeze(GRUPOS.flatMap((g) => g.itens)), POR = new Map(ITENS.map((x) => [x.k, x]));
   const valor = (row, k) => { for (const c of ALIAS[k] || [k]) { const v = num(row?.[c]) ?? num(row?.raw?.[c]); if (v != null) return v; } return null; };
   const nf = (v, c) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }).replace(/^-/, '−');
-  function formata(u, v, de) { v = num(v); if (v == null) return '—'; return u === '%' ? nf(v, Math.abs(v) >= 100 ? 0 : 1) + '%' : u === 'r' ? 'R$ ' + nf(v, 2) : u === 'f' ? nf(v, 0) + ' de ' + (num(de) || 9) : u === 'x' ? nf(v, 2) + 'x' : nf(v, 2); }
+  function formata(u, v, de, casas) { v = num(v); if (v == null) return '—'; return u === '%' ? nf(v, casas ?? (Math.abs(v) >= 100 ? 0 : 1)) + '%' : u === 'r' ? 'R$ ' + nf(v, 2) : u === 'f' ? nf(v, 0) + ' de ' + (num(de) || 9) : u === 'x' ? nf(v, 2) + 'x' : nf(v, 2); }
   const fiscal = (row) => row?.fiscal || row?.raw?.fiscal || null;
   /** Por que não há número: 'na' não se aplica, 'conf' em conferência, 'cob' falta dado. */
   function motivo(row, item) { const f = fiscal(row); return f?.mot?.[item.motor] || f?.mot?.tudo || ''; }
   function situacao(row, item) { const f = fiscal(row); return f?.st?.[item.motor] || (f?.st?.tudo ? 'unica' : 'ok'); }
   /** Tudo pronto para mostrar: [{id, nome, itens:[{...item, v, texto, motivo, st}]}]. */
-  function ficha(row) { return GRUPOS.map((g) => ({ id: g.id, nome: g.nome, itens: g.itens.map((x) => { const v = valor(row, x.k), st = situacao(row, x); return { ...x, v, texto: v == null ? (st === 'na' ? 'Não se aplica' : st === 'conf' ? 'Em conferência' : 'Sem dado') : formata(x.u, v, row?.f_score_de ?? row?.raw?.f_score_de), motivo: v == null ? motivo(row, x) : '', st }; }) })); }
+  function ficha(row, casas) { return GRUPOS.map((g) => ({ id: g.id, nome: g.nome, itens: g.itens.map((x) => { const v = valor(row, x.k), st = situacao(row, x); return { ...x, v, texto: v == null ? (st === 'na' ? 'Não se aplica' : st === 'conf' ? 'Em conferência' : 'Sem dado') : formata(x.u, v, row?.f_score_de ?? row?.raw?.f_score_de, casas), motivo: v == null ? motivo(row, x) : '', st }; }) })); }
   /** Pares [nome, texto] só do que tem número: PDF e Terminal. */
-  const pares = (row) => ficha(row).flatMap((g) => g.itens.filter((x) => x.v != null).map((x) => [x.nome, x.texto]));
+  const pares = (row, casas) => ficha(row, casas).flatMap((g) => g.itens.filter((x) => x.v != null).map((x) => [x.nome, x.texto]));
   const formula = (x) => w?.DiarioFiscal?.FORMULAS?.[x.motor] || '';
   return Object.freeze({ GRUPOS, ITENS, item: (k) => POR.get(k) || null, valor, formata, ficha, pares, motivo, situacao, formula });
 });

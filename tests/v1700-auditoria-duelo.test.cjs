@@ -63,17 +63,17 @@ test('3. FCF Yield se refaz com a memória impressa e não vira promessa de divi
 
 test('nota: métricas válidas contra previstas, sem virar zero e sem mudar a conta', async () => {
   const { rows, R, I, txt, acha } = await pdf(), r = rows[1], st = I.diagnostics('BR', r, AGORA, null), aj = R.ajustarEstudo(r, st), c = R.coberturaNota(st);
-  assert.deepEqual([c.validas, c.previstas], [9, 9]); assert.deepEqual({ ...c.grupos.valuation }, { validas: 2, previstas: 2 }); assert.equal(aj.modelScore, st.modelScore); assert.equal(aj.score, st.score);
-  const g = st.parts.find((x) => x.id === 'valuation'), q = (r.ev_ebitda - 3) / 15 * 100, media = (0 + 100 - Math.max(0, Math.min(100, q))) / 2; assert.ok(Math.abs(g.points - media * 0.17) < 0.01, 'P/L com prejuízo vale zero'); assert.equal(st.parts.find((x) => x.id === 'caixa').points, 0);
+  assert.deepEqual([c.validas, c.previstas], [21, 27]); assert.deepEqual({ ...c.grupos.valuation }, { validas: 5, previstas: 5 }); assert.equal(aj.modelScore, st.modelScore); assert.equal(aj.score, st.score);
+  const g = st.parts.find((x) => x.id === 'valuation'), e = (v, a, b) => 100 - Math.max(0, Math.min(100, (v - a) / (b - a) * 100)), media = (0 + e(r.ev_ebitda, 3, 18) + e(r.ev_ebit, 4, 25) + e(r.pvp, 0.5, 4) + e(r.p_receita, 0.2, 4)) / 5; assert.ok(Math.abs(g.points - media * g.weight / 100) < 0.02, 'P/L com prejuízo vale zero'); assert.equal(st.parts.find((x) => x.id === 'caixa').points, 0);
   assert.ok(Math.abs(st.modelScore - st.parts.reduce((t, x) => t + x.points, 0)) < 0.02);
-  const p = txt.find((t) => /02 \/ 02 BRAV3/.test(t)); assert.match(p, /9 de 9 métricas previstas são válidas/); assert.match(p, /Valuation \(17% de peso\) · 2 de 2 métricas válidas/); assert.match(p, /P\/L: vale zero \(prejuízo em 12 meses\)/); assert.match(p, /Caixa ÷ lucro: vale zero \(prejuízo em 12 meses\)/);
-  assert.match(txt.find((t) => /01 \/ 02 PETR4/.test(t)), /9 de 9 métricas previstas são válidas/);
+  const p = txt.find((t) => /02 \/ 02 BRAV3/.test(t)); assert.match(p, /21 de 27 métricas previstas são válidas/); assert.match(p, /Valuation \(12,5% de peso\) · 5 de 5 métricas válidas/); assert.match(p, /P\/L: vale zero \(prejuízo em 12 meses\)/); assert.match(p, /Caixa ÷ lucro: vale zero \(prejuízo em 12 meses\)/);
+  assert.match(txt.find((t) => /01 \/ 02 PETR4/.test(t)), /\d+ de 27 métricas previstas são válidas/);
 });
 
 test('nota: o máximo impresso de cada grupo é o peso da metodologia', async () => {
-  const { I, linhas, txt, acha } = await pdf(), W = [...I.weights.BR], esperado = W.map((g) => { const m = g.weight / 10; return br(m, Number.isInteger(m) ? 0 : 1); }), met = linhas[txt.indexOf(acha(/PESOS DO MODELO/))];
-  assert.deepEqual(esperado, ['1,7', '1,7', '1,7', '1,7', '1,6', '1,6']); assert.ok(Math.abs(esperado.reduce((t, x) => t + n(x), 0) - 10) < 1e-9, 'os máximos somam 10');
-  for (const t of ['01 / 02 PETR4', '02 / 02 BRAV3']) { const l = linhas[txt.findIndex((x) => x.includes(t))]; W.forEach((g, i) => { const k = l.findIndex((x) => x.startsWith(g.name + ' (' + g.weight + '% de peso)') || x.startsWith(g.name + '  (' + g.weight + '% de peso)')); assert.ok(k >= 0, t + ' ' + g.name); const [v, max] = l[k + 1].split(' / '); assert.equal(max, esperado[i], t + ' ' + g.name); assert.ok(n(v) <= n(max)); }); }
+  const { I, linhas, txt, acha } = await pdf(), W = [...I.weights.BR], esperado = W.map((g) => { const m = g.weight; return br(m, Number.isInteger(m) ? 0 : 1); }), met = linhas[txt.indexOf(acha(/PESOS DO MODELO/))];
+  assert.deepEqual(esperado, Array(8).fill('12,5')); assert.ok(Math.abs(esperado.reduce((t, x) => t + n(x), 0) - 100) < 1e-9, 'os máximos somam 100');
+  for (const t of ['01 / 02 PETR4', '02 / 02 BRAV3']) { const l = linhas[txt.findIndex((x) => x.includes(t))]; W.forEach((g, i) => { const k = l.findIndex((x) => x.startsWith(g.name + ' (' + br(g.weight, 1) + '% de peso)') || x.startsWith(g.name + '  (' + br(g.weight, 1) + '% de peso)')); assert.ok(k >= 0, t + ' ' + g.name); const [v, max] = l[k + 1].split(' / '); assert.equal(max, esperado[i], t + ' ' + g.name); assert.ok(n(v) <= n(max)); }); }
   for (const g of W) assert.equal(met[met.indexOf(g.name) + 1], br(g.weight, 1) + ' / 100', 'página da metodologia');
 });
 

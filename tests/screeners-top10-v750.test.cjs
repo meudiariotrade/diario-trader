@@ -70,7 +70,7 @@ test('Top 10 usa snapshot global elegível e gera PDF local sem varrer tickers',
  assert.match(app,/topTen\(m,s\)/);
  assert.match(app,/DiarioScreenersRelatorio\.share\(m\.toUpperCase\(\),rows,/);
  assert.match(pdf,/opts\.automatic/);
- assert.match(pdf,/num\(\(opts\.automatic\?s\.modelScore:s\.score\)\/10,1\)/);
+ assert.match(pdf,/num\(opts\.automatic\?s\.modelScore:s\.score,0\)/);
  assert.doesNotMatch(pdf,/supabase\.co|SERVICE_ROLE_KEY/);
  assert.match(html,/screeners-top10\.js/);
  const sw=read('src/service-worker.js');

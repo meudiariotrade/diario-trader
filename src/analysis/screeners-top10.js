@@ -87,8 +87,8 @@
    const groups=[...x.diagnosis.parts].filter(p=>p.points!==null)
       .sort((a,b)=>(b.points/b.weight)-(a.points/a.weight))
       .slice(0,2);
-   const strengths=groups.map(p=>p.name+' '+(p.points/10).toLocaleString('pt-BR',{maximumFractionDigits:2})+'/'+
-     (p.weight/10).toLocaleString('pt-BR',{maximumFractionDigits:1}));
+   const strengths=groups.map(p=>p.name+' '+(p.points).toLocaleString('pt-BR',{maximumFractionDigits:1})+'/'+
+     (p.weight).toLocaleString('pt-BR',{maximumFractionDigits:1}));
    const caution=x.diagnosis.risks[0]||'Conferir preço, cenário e qualidade dos fundamentos';
    entries.push({...x,rank:entries.length+1,reason:strengths.join(' · '),caution});
    if(entries.length===10)break;
