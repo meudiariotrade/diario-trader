@@ -411,12 +411,13 @@
   // e giram na roleta da Central. Se o scanner já tem o ativo, o card dele ganha a etiqueta SEPA 8/8.
   // v1753: os sinais do robô para Darvas, Weinstein, O'Neil e Minervini entram do mesmo jeito, no Brasil e nos EUA.
   function listarComExtras(rows, tf = '1d', market = ST._market) {
-    const base = comLivros(listarOportunidades(rows, tf), market);
+    // o card do SEPA completo entra primeiro: o sinal do robô só acrescenta a etiqueta, nunca toma o lugar dele.
+    const base = listarOportunidades(rows, tf);
     const mm = market === 'US' && w.DiarioMinerviniSP500?.oportunidades ? w.DiarioMinerviniSP500 : null;
-    if (!mm) return base.sort(ordemOps);
+    if (!mm) return comLivros(base, market).sort(ordemOps);
     let extras = [];
     try { extras = mm.oportunidades() || []; } catch (_) {}
-    if (!extras.length) return base.sort(ordemOps);
+    if (!extras.length) return comLivros(base, market).sort(ordemOps);
     const porKey = new Map(base.map(o => [o.key, o]));
     for (const x of extras) {
       const o = porKey.get(x.key);
@@ -428,7 +429,7 @@
       const vivo = precoVivo(x.ticker, x.preco);
       base.push({ ...x, preco: vivo.px, fontePreco: vivo.src === 'Candle' ? 'Fechamento' : vivo.src });
     }
-    return base.sort(ordemOps);
+    return comLivros(base, market).sort(ordemOps);
   }
 
   function comLivros(base, market) {
