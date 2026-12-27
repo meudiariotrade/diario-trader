@@ -1,6 +1,6 @@
 /* v1600 — Research > Técnico: Motor Vivo (Oportunidades + Central do Motor)
  * - Duas visões limpas e alternáveis (sem empilhar telas): Oportunidades | Central do Motor | Scanner Clássico.
- * - Compra (Long) e Venda (Short) com as 8 estratégias canônicas (estrategias-canonicas-v1585.js)
+ * - Compra (Long) e Venda (Short) com as 10 estratégias canônicas (estrategias-canonicas-v1585.js)
  *   + mecânicas de Price Action (Pin Bar, Engolfo, Armadilha Spring/Upthrust, Bipolaridade),
  *   filtro Anti-FOMO 2σ ("Vela Amarela") e hierarquia 1D (T1/T2/T3 a favor vs. 1 alvo repique contra).
  * - Disparo automático de sinais confirmados (A+/A, sem conflito, não esticado) para
@@ -26,7 +26,9 @@
     { id: 'pring_kst', nome: 'Martin Pring KST', curto: 'KST' },
     { id: 'pocket_pivot', nome: 'Pocket Pivot', curto: 'PP' },
     { id: 'bollinger_squeeze', nome: 'Bollinger Squeeze', curto: 'BB/Sqz' },
-    { id: 'weinstein_stage', nome: 'Weinstein MM30S', curto: 'Estágio' }
+    { id: 'weinstein_stage', nome: 'Weinstein MM30S', curto: 'Estágio' },
+    { id: 'darvas_box', nome: 'Nicolas Darvas (caixa)', curto: 'Darvas' },
+    { id: 'larry_williams', nome: 'Larry Williams', curto: 'Larry W.' }
   ]);
 
   const MODULOS_NEURAIS = Object.freeze([
@@ -37,7 +39,7 @@
     { id: 'momento', label: '05 · Momento', sub: 'IFR / aceleração' },
     { id: 'conv', label: '06 · Convergência', sub: 'MACD / cruzam.' },
     { id: 'forca', label: '07 · Força', sub: 'volume / OBV' },
-    { id: 'canon', label: '08 · Canônicas', sub: '8 estratégias' }
+    { id: 'canon', label: '08 · Canônicas', sub: '10 estratégias' }
   ]);
 
   const ST = {
@@ -311,8 +313,10 @@
     const canonSell = canonPainel.filter(x => x && up(x.direcao) === 'VENDA' && (up(x.estado) === 'ACIONADO' || up(x.estado) === 'AGUARDANDO_GATILHO'));
     const pa = Array.isArray(rawCandles) && rawCandles.length >= 6 ? detectarPriceAction(rawCandles) : { compra: [], venda: [] };
 
-    const pesoBuy = bScore + canonBuy.length * 0.45 + pa.compra.length * 0.35;
-    const pesoSell = sScore + canonSell.length * 0.45 + pa.venda.length * 0.35;
+    // v1755: Larry Williams aparece na Central, mas não soma na nota: no teste com custos os padrões dele deram prejuízo.
+    const soma = l => l.filter(x => (x.estrategiaId || x.id) !== 'larry_williams').length;
+    const pesoBuy = bScore + soma(canonBuy) * 0.45 + pa.compra.length * 0.35;
+    const pesoSell = sScore + soma(canonSell) * 0.45 + pa.venda.length * 0.35;
     const conflito = bValid && sValid && bScore >= 5 && sScore >= 5 && Math.abs(pesoBuy - pesoSell) < 1.2;
 
     const dir = pesoBuy >= pesoSell ? 'buy' : 'sell';
@@ -328,7 +332,7 @@
     const hier = avaliarHierarquiaAlvos(sig, dir, trend1d);
 
     // Nota 0..100 + Letra (A+ / A / B / C)
-    const rawPts = Math.round(Math.min(100, Math.max(0, baseScore * 9 + canonAtivas.length * 6 + paAtivos.length * 5 + (sig?.obv ? 4 : 0) + (hier.aFavor1D ? 4 : -6) - (conflito ? 18 : 0) - (antiFomo.esticado ? 14 : 0))));
+    const rawPts = Math.round(Math.min(100, Math.max(0, baseScore * 9 + soma(canonAtivas) * 6 + paAtivos.length * 5 + (sig?.obv ? 4 : 0) + (hier.aFavor1D ? 4 : -6) - (conflito ? 18 : 0) - (antiFomo.esticado ? 14 : 0))));
     const letra = conflito ? 'C' : (rawPts >= 82 ? 'A+' : rawPts >= 68 ? 'A' : rawPts >= 52 ? 'B' : 'C');
     const confirmado = !conflito && !antiFomo.esticado && !!(sig?.valid && sig?.plan) && (letra === 'A+' || letra === 'A');
 
@@ -405,13 +409,15 @@
 
   // v1628: na aba EUA, as ações do S&P 500 que passam nas 8 do Trend Template entram como cards (setup SEPA 8/8)
   // e giram na roleta da Central. Se o scanner já tem o ativo, o card dele ganha a etiqueta SEPA 8/8.
+  // v1755: os sinais do robô para Darvas, Weinstein, O'Neil e Minervini entram do mesmo jeito, no Brasil e nos EUA.
   function listarComExtras(rows, tf = '1d', market = ST._market) {
+    // o card do SEPA completo entra primeiro: o sinal do robô só acrescenta a etiqueta, nunca toma o lugar dele.
     const base = listarOportunidades(rows, tf);
     const mm = market === 'US' && w.DiarioMinerviniSP500?.oportunidades ? w.DiarioMinerviniSP500 : null;
-    if (!mm) return base;
+    if (!mm) return comLivros(base, market).sort(ordemOps);
     let extras = [];
     try { extras = mm.oportunidades() || []; } catch (_) {}
-    if (!extras.length) return base;
+    if (!extras.length) return comLivros(base, market).sort(ordemOps);
     const porKey = new Map(base.map(o => [o.key, o]));
     for (const x of extras) {
       const o = porKey.get(x.key);
@@ -423,7 +429,23 @@
       const vivo = precoVivo(x.ticker, x.preco);
       base.push({ ...x, preco: vivo.px, fontePreco: vivo.src === 'Candle' ? 'Fechamento' : vivo.src });
     }
-    return base.sort(ordemOps);
+    return comLivros(base, market).sort(ordemOps);
+  }
+
+  function comLivros(base, market) {
+    let L = [];
+    try { L = w.DiarioMesasTecnico?.oportunidades?.(market) || []; } catch (_) {}
+    for (const x of L) {
+      const o = base.find(y => y.key === x.key);
+      if (o) {
+        o.estIds = [...new Set([...o.estIds, ...x.estIds])];
+        o.estNomes = [...new Set([...o.estNomes, ...x.estNomes])];
+        continue;
+      }
+      const vivo = precoVivo(x.ticker, x.preco);
+      base.push({ ...x, preco: vivo.px, fontePreco: vivo.src === 'Candle' ? 'Fechamento' : vivo.src });
+    }
+    return base;
   }
 
   function registrarLog(tipo, msg) {
@@ -510,6 +532,7 @@ html[data-v427-tema=claro] .mv16{--mv-mut:var(--gf-tx2,#3a3b40);--mv-up:#0b7a53;
 .mv16-central{display:grid;grid-template-columns:1fr;gap:10px}
 @media(min-width:1024px){.mv16-central{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);align-items:start}}
 .mv16-hub-wrap{background:radial-gradient(circle at 50% 45%,rgba(245,158,11,.10),#090e16 70%);border:1px solid var(--mv-bd);border-radius:14px;padding:10px;overflow:hidden}
+html:root:root:root:root[data-v427-tema] body #app#app .mv16-tit.mv16-tit.mv16-tit{color:#e8edf5!important;-webkit-text-fill-color:#e8edf5!important} /* v1755: o quadro é escuro nos dois temas */
 .mv16-hub-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
 .mv16-hub-ctrls{display:flex;flex-wrap:wrap;gap:5px}
 .mv16-hub-ctrls button{border:1px solid var(--mv-bd);background:#121b28;color:var(--mv-tx);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer}
@@ -1025,7 +1048,7 @@ html[data-v427-tema=claro] .mv16{--mv-mut:var(--gf-tx2,#3a3b40);--mv-up:#0b7a53;
       <div class="mv16-central">
         <div class="mv16-hub-wrap">
           <div class="mv16-hub-top">
-            <strong style="font-size:13px">Central Neural Ao Vivo ${foco ? '· ' + E(foco.ticker) : ''}</strong>
+            <strong class="mv16-tit" style="font-size:13px">Central Neural Ao Vivo ${foco ? '· ' + E(foco.ticker) : ''}</strong>
             <div class="mv16-hub-ctrls">
               <button type="button" class="${ST.roleta ? 'on' : ''}" data-mv-roleta="1">Roleta: ${ST.roleta ? 'ON' : 'OFF'}</button>
               <button type="button" data-mv-pause="1">${ST.pausado ? '▶ Retomar' : '⏸ Pausar'}</button>

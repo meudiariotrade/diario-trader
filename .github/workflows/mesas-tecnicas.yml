@@ -8,6 +8,7 @@ on:
       - scripts/mesas-tecnicas.cjs
       - scripts/mesas-etfs.cjs
       - src/shared/mesas-regras-v1752.js
+      - src/shared/setups-livros-v1755.js
       - .github/workflows/mesas-tecnicas.yml
   schedule:
     - cron: '40 22 * * *'
@@ -67,6 +68,9 @@ jobs:
           node-version: 22
       - name: A mesma regra no passado
         run: node scripts/mesas-tecnicas.cjs teste
+      - name: As estratégias dos livros no passado
+        if: github.event_name != 'pull_request'
+        run: node scripts/testar-livros.cjs
       - name: Resultado no registro (PR)
         if: github.event_name == 'pull_request'
         run: |
@@ -82,4 +86,4 @@ jobs:
       - name: Versionar somente dados públicos
         if: github.event_name != 'pull_request'
         run: |
-          bash scripts/gravar-dados.sh "dados(mesas): teste no passado" dados-publicos/mesas-teste.json
+          bash scripts/gravar-dados.sh "dados(mesas): teste no passado" dados-publicos/mesas-teste.json dados-publicos/livros-teste.json

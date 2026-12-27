@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), RAIZ = path.join(__dirname, '..'), DP = (f) => path.join(RAIZ, 'dados-publicos', f), ler = (f) => { try { return JSON.parse(fs.readFileSync(DP(f), 'utf8')); } catch { return null; } };
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.DiarioIndicadoresCentrais = require('../src/shared/indicadores-centrais-v1531.js');
-const M = require('../src/analysis/tecnico-engine.js'), T = require('../src/analysis/research-teses-quant.js'), R = require('../src/shared/mesas-regras-v1752.js');
+const M = require('../src/analysis/tecnico-engine.js'), T = require('../src/analysis/research-teses-quant.js'), R = require('../src/shared/mesas-regras-v1752.js'), LV = require('../src/shared/setups-livros-v1755.js');
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' }, espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const CRIPTO = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'LINK', 'AVAX', 'DOT', 'LTC', 'BCH', 'TRX', 'XLM', 'ATOM', 'NEAR'], NOTA_MIN = 6;
 const simb = (tk, mk) => (mk === 'BR' ? tk + '.SA' : mk === 'US' ? tk.replace('.', '-') : tk + '-USD');
@@ -48,8 +48,23 @@ async function grade(tk, mk) {
   return j?.result ? { fonte: 'Deribit, compra e venda em dólar', data: new Date().toISOString().slice(0, 10), series: j.result.map((o) => { const m = /-(\d{1,2})([A-Z]{3})(\d{2})-(\d+)-([CP])$/.exec(o.instrument_name), S = o.underlying_price; return m && { c: o.instrument_name, t: m[5], k: +m[4], v: `20${m[3]}-${String(MES[m[2]]).padStart(2, '0')}-${m[1].padStart(2, '0')}`, b: (o.bid_price || 0) * S, a: (o.ask_price || 0) * S, n: o.open_interest }; }).filter((o) => o && o.b > 0 && o.a > 0) } : null;
 }
 const placar = (L, dt) => { const e = L.filter((x) => R.encerrada(x.st)), r = R.resumo(e.map((x) => ({ t: x.em, rr: x.rr, ret: x.ret })), dt ? { grupo: (t) => new Date(t).toISOString().slice(0, 10) } : {}); return { total: L.length, aguardando: L.filter((x) => x.st === 'aguardando').length, abertas: L.filter((x) => x.st === 'aberta').length, canceladas: L.filter((x) => x.st === 'cancelado').length, ...r }; };
+/* v1755 — livros (Darvas, Weinstein, O'Neil, Minervini) no diário e os níveis de Larry Williams para o próximo pregão. Mesma conta do teste (scripts/testar-livros.cjs). */
+const IND = { BR: 'BOVA11', US: 'SPY', CRYPTO: 'BTC' }, FIM_LV = ['stop', 'movel', 'alvo', 'regra'], cx = (v) => +(+v).toFixed(R.casas(Math.abs(v)));
+async function livros(mk, D, livro, ultimo, liquidos) {
+  const I = D[IND[mk]] || (await baixar([IND[mk]], mk, '2y', '1d'))[IND[mk]]; if (!I || I.length < 260) { console.warn('AVISO: sem índice para os livros em', mk); return null; } const pos = new Map(I.map((b, i) => [b.dia, i])), alta = LV.mercadoAlta(I), novos = [], curto = [], opc = [];
+  const meus = () => [...livro.values()].filter((x) => x.mk === mk && x.m === 'livro');
+  /* primeiro acompanha, para saber quem ainda está com operação aberta */
+  for (const x of meus()) { if (!['aguardando', 'aberta'].includes(x.st) || !D[x.tk]) continue; const a = D[x.tk], i = a.findIndex((b) => b.dia === x.dia); if (i < 0) continue; const s = LV.seguirTendencia(x.plano, a, i, { custo: R.CUSTO[mk] }); for (const c of ['e', 'em', 'sai', 'saiEm', 'n', 'ret', 'rr', 'sAtual']) delete x[c]; x.st = s.st; x.px = cx(a.at(-1).c); if (s.e) Object.assign(x, { e: cx(s.e), em: s.em, ret: +s.ret.toFixed(2), n: s.n }); if (s.st === 'aberta') x.sAtual = cx(s.s); if (s.sai) Object.assign(x, { sai: cx(s.sai), saiEm: s.saiEm, rr: +s.rr.toFixed(2) }); }
+  const preso = new Set(meus().filter((x) => x.st === 'aberta' || x.st === 'aguardando' || (x.saiEm && new Date(x.saiEm).toISOString().slice(0, 10) >= ultimo)).map((x) => x.tk + x.set));
+  for (const tk of Object.keys(D)) { if (tk === IND[mk]) continue; const a = D[tk]; if (a.length < 262 || a.at(-1).dia !== ultimo) continue; const fr = a.map((b) => { const k = pos.get(b.dia); return k == null ? null : b.c / I[k].c; }); for (let i = 1; i < fr.length; i++) if (fr[i] == null) fr[i] = fr[i - 1]; const ctx = { alta, fr: LV.forca(fr.slice(-252)) }, w = a.slice(-420);
+    for (const f of ['darvas', 'weinstein', 'oneil', 'minervini']) { const k = [mk, 'livro', tk, f, ultimo].join('|'); if (livro.has(k)) { novos.push(livro.get(k)); continue; } if (preso.has(tk + f)) continue; const p = LV[f](w, ctx); if (!p) continue; const x = { id: k, mk, m: 'livro', tk, dia: ultimo, set: f, d: 1, g: cx(p.g), s: cx(p.s), a1: cx(p.g + 2 * (p.g - p.s)), px: cx(a.at(-1).c), plano: p, st: 'aguardando' }; if (p.base) x.base = p.base; if (p.alvo) x.alvo = cx(p.g * (1 + p.alvo)); if (p.lim) x.lim = cx(p.lim); livro.set(k, x); novos.push(x); }
+    if (liquidos.includes(tk)) for (const x of LV.niveisLarry(a.slice(-61))) curto.push({ tk, set: x.set, d: x.d, g: cx(x.g), s: cx(x.s), px: cx(a.at(-1).c) }); }
+  for (const x of novos.slice(0, 40)) { const g = await grade(x.tk, mk), tr = g && R.travaReal(x, g.series, ultimo, { minN: mk === 'BR' ? 5 : 10 }), rt = !tr && mk === 'US' ? R.roteiro(x, ultimo) : null; if (tr || rt) opc.push({ tk: x.tk, d: 1, set: x.set, g: x.g, s: x.s, a1: x.a1, px: x.px, ...(tr ? { ...tr, fonte: g.fonte, data: g.data } : rt) }); }
+  const T = meus(), fim = T.filter((x) => FIM_LV.includes(x.st)), pl = (L) => { const r = R.resumo(L.map((x) => ({ t: x.em, rr: x.rr, ret: x.ret }))); return { n: r.n, acerto: r.acerto, media: r.media }; }; console.log('livros', mk, 'mercado em alta', alta, 'novos', novos.length, 'abertas', T.filter((x) => x.st === 'aberta').length, 'travas', opc.length, 'Larry', curto.length);
+  return { regras: LV.VERSAO, alta, novos: novos.map((x) => x.id), abertas: T.filter((x) => x.st === 'aberta').map((x) => x.id), curto: curto.slice(0, 60), opcoes: opc, placar: pl(fim) };
+}
 async function dia() {
-  const ant = ler('mesas-tecnicas.json') || {}, livro = new Map((ant.regras === R.REGRAS_VERSAO ? ant.livro || [] : []).map((x) => [x.id, x])), out = { versao: 1752, regras: R.REGRAS_VERSAO, gerado_em: new Date().toISOString(), mercados: {}, placar: {} };
+  const ant = ler('mesas-tecnicas.json') || {}, livro = new Map((ant.livro || []).filter((x) => (x.m === 'livro' ? ant.livros_regras === LV.VERSAO : ant.regras === R.REGRAS_VERSAO)).map((x) => [x.id, x])), out = { versao: 1752, regras: R.REGRAS_VERSAO, livros_regras: LV.VERSAO, gerado_em: new Date().toISOString(), mercados: {}, placar: {} };
   for (const mk of ['BR', 'US', 'CRYPTO']) {
     const uni = universo(mk), D = await baixar(uni, mk, '2y', '1d'), tks = Object.keys(D), ultimo = tks.map((t) => D[t].at(-1).dia).sort().at(-1); if (tks.length < Math.min(10, uni.length * 0.5)) { console.warn('AVISO: poucos candles em', mk, tks.length, '/', uni.length); if (ant.mercados?.[mk]) out.mercados[mk] = ant.mercados[mk]; continue; }
     /* 1) sinais do último fechamento */
@@ -63,6 +78,7 @@ async function dia() {
     /* 4) day trade do último pregão completo */
     const uDt = mk === 'US' ? uni.filter((t) => D[t]).sort((a, b) => D[b].slice(-20).reduce((s, x) => s + x.v * x.c, 0) - D[a].slice(-20).reduce((s, x) => s + x.v * x.c, 0)).slice(0, 60) : uni.slice(0, 60), I = await baixar(uDt, mk, '1mo', '15m', { ajusta: false, iv: 9e5 }), ops = []; for (const tk of Object.keys(I)) for (const x of dayTrade(I[tk], ultimo, mk)) { const k = id(mk, 'dt', tk, x, x.t); const y = { id: k, mk, m: 'dt', tk, dia: ultimo, ...x }; if (!livro.has(k)) livro.set(k, y); ops.push(y); }
     out.mercados[mk] = { dia: ultimo, varridos: tks.length, swing: novos.slice(0, 40).map((x) => x.id), abertas: vivos.filter((x) => x.st === 'aberta').map((x) => x.id), opcoes, dt: ops.sort((a, b) => a.t - b.t).map((x) => x.id), dt_ativos: Object.keys(I).length };
+    out.mercados[mk].livros = await livros(mk, D, livro, ultimo, uDt).catch((e) => (console.warn('AVISO livros', mk, e), null));
     console.log(mk, ultimo, 'ativos', tks.length, 'novos', novos.length, 'abertas', out.mercados[mk].abertas.length, 'travas', opcoes.length, 'sem grade', semGrade, 'sem trava', semTrava, 'day trade', ops.length);
   }
   /* Livro: tudo o que está vivo e as 1.500 últimas; o resumo antigo não se perde porque o placar guarda o total. */
@@ -83,4 +99,4 @@ async function teste() {
   out.etfs = await require('./mesas-etfs.cjs').testar(T).catch((e) => (console.warn('etfs', e), null)); console.log('etfs', JSON.stringify(out.etfs)); fs.writeFileSync(DP('mesas-teste.json'), JSON.stringify(out)); console.log('fim', Math.round((Date.now() - t0) / 1000) + 's');
 }
 if (require.main === module) (process.argv[2] === 'teste' ? teste() : dia()).catch((e) => { console.error(e); process.exitCode = 1; });
-module.exports = { candles, sinais, dayTrade, universo, grade };
+module.exports = { candles, sinais, dayTrade, universo, grade, baixar };

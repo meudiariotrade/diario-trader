@@ -29,13 +29,14 @@ test('v1601: release.config.json integer version 1601, index.html wiring, and SW
   assert.deepEqual(missing, [], 'Every local script in index.html must be in SW CORE');
 });
 
-test('v1600: 8 canonical strategies and 8 neural modules registered', () => {
-  assert.equal(MV.ESTRATEGIAS_META.length, 8);
+test('v1600: 10 canonical strategies and 8 neural modules registered', () => {
+  assert.equal(MV.ESTRATEGIAS_META.length, 10);
   assert.equal(MV.MODULOS_NEURAIS.length, 8);
   const ids = MV.ESTRATEGIAS_META.map(e => e.id);
   for (const id of [
     'tchacabum', 'pisani', 'minervini_sepa', 'oneil_canslim',
-    'pring_kst', 'pocket_pivot', 'bollinger_squeeze', 'weinstein_stage'
+    'pring_kst', 'pocket_pivot', 'bollinger_squeeze', 'weinstein_stage',
+    'darvas_box', 'larry_williams'
   ]) {
     assert.ok(ids.includes(id), `Missing canonical strategy ${id}`);
   }

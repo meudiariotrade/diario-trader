@@ -1106,6 +1106,13 @@
     let estado = ESTADOS.NEUTRO, direcao = 'neutro';
     if (oopsCompra) { direcao = 'compra'; estado = ESTADOS.ACIONADO; }
     else if (oopsVenda) { direcao = 'venda'; estado = ESTADOS.ACIONADO; }
+    /* v1755: Smash Day, Smash Day oculto e armadilha, com o nível que vale para o próximo candle. */
+    let LV = (typeof globalThis !== 'undefined' && globalThis.DiarioSetupsLivros) || null, nivel = null;
+    if (!LV && typeof require === 'function') { try { LV = require('../shared/setups-livros-v1755.js'); } catch (_) {} }
+    if (estado === ESTADOS.NEUTRO && LV && n >= 61) {
+      nivel = LV.niveisLarry(candles.slice(-61))[0] || null;
+      if (nivel) { direcao = nivel.d > 0 ? 'compra' : 'venda'; estado = ESTADOS.AGUARDANDO_GATILHO; }
+    }
 
     return criarSinalCanonico({
       id: 'larry_williams', nome: 'Larry Williams · Oops! & Williams %R(14)', autor: 'Larry Williams',
@@ -1114,9 +1121,9 @@
       estado, direcao,
       confianca: estado === ESTADOS.ACIONADO ? 'alta' : 'baixa',
       contexto: `Williams %R(14): ${wr.toFixed(1)} (contexto; não é gatilho isolado)`,
-      setup: oopsCompra ? 'Oops! comprador: abriu em gap abaixo da mínima anterior e recuperou' : oopsVenda ? 'Oops! vendedor: abriu acima da máxima anterior e devolveu' : 'Sem padrão de falha de gap (Oops!) ativo.',
-      gatilho: oopsCompra ? Number(prev.l.toFixed(4)) : oopsVenda ? Number(prev.h.toFixed(4)) : null,
-      stop: oopsCompra ? Number(cur.l.toFixed(4)) : oopsVenda ? Number(cur.h.toFixed(4)) : null,
+      setup: oopsCompra ? 'Oops! comprador: abriu em gap abaixo da mínima anterior e recuperou' : oopsVenda ? 'Oops! vendedor: abriu acima da máxima anterior e devolveu' : nivel ? LV.LIVROS[nivel.set].nome.replace('Larry Williams: ', '') + ': ' + (nivel.d > 0 ? 'compra' : 'venda') + ' se passar do gatilho no próximo candle' : 'Sem padrão de falha de gap (Oops!) ativo.',
+      gatilho: oopsCompra ? Number(prev.l.toFixed(4)) : oopsVenda ? Number(prev.h.toFixed(4)) : nivel ? Number(nivel.g.toFixed(4)) : null,
+      stop: oopsCompra ? Number(cur.l.toFixed(4)) : oopsVenda ? Number(cur.h.toFixed(4)) : nivel ? Number(nivel.s.toFixed(4)) : null,
       alvo: null,
       invalidacao: 'Perda do extremo do dia do Oops! após recuperação do gap.',
       saida: 'Primeiro fechamento lucrativo ou condução curta conforme risco.',
