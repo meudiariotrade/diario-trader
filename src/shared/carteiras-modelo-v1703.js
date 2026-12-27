@@ -6,14 +6,14 @@
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioCarteirasModelo = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const REGRAS_VERSAO = 'C1704.1', N_ACOES = 10, POR_SETOR = 3, FOLGA = 20;
+  const REGRAS_VERSAO = 'C1751.1', N_ACOES = 10, POR_SETOR = 3, FOLGA = 20;
   const num = (x) => (x === null || x === undefined || x === '' || typeof x === 'boolean' || !Number.isFinite(Number(x)) ? null : Number(x));
   const LIQ = { BR: 5e6, US: 2e7 };
   /** Campos com um nome só nos dois mercados. */
   function ler(r, mk) {
-    const g = (k) => num(r[k]), us = mk === 'US';
+    const g = (k) => num(r[k]), us = mk === 'US', pago = us ? null : g('dividendo_pago'); // v1751: Brasil usa o dividendo pago, com o payout da mesma conta
     return { tk: String(r.ticker || '').toUpperCase(), emp: r.empresa || r.company_name || '', setor: r.setor || r.sector || 'Outros', px: g('preco_referencia') ?? g('preco'), liq: us ? g('avg_daily_volume_usd') : g('liquidez_diaria_brl'), oficial: us ? !!r.fiscal?.of : !!r.fiscal?.ate || r.oficial === true,
-      pl: g('pl'), ev: g('ev_ebitda'), roe: g('roe'), roic: g('roic'), ml: g('margem_liquida'), fcf: g('fcf_yield'), mfcf: g('fcf_margin'), conv: g('conversao_caixa'), dy: g('dividend_yield'), pay: g('payout_implicito'), dl: us ? g('net_debt_ebitda') : g('div_liq_ebitda'), cl: g('cresc_lucro_12m'), cr: g('cresc_receita_12m'), tsy: g('total_shareholder_yield'), nota: g(us ? 'score_quant_us' : 'score_quant_br') };
+      pl: g('pl'), ev: g('ev_ebitda'), roe: g('roe'), roic: g('roic'), ml: g('margem_liquida'), fcf: g('fcf_yield'), mfcf: g('fcf_margin'), conv: g('conversao_caixa'), dy: pago ?? g('dividend_yield'), pay: pago != null && g('pl') > 0 ? pago * g('pl') : g('payout_implicito'), dl: us ? g('net_debt_ebitda') : g('div_liq_ebitda'), cl: g('cresc_lucro_12m'), cr: g('cresc_receita_12m'), tsy: g('total_shareholder_yield'), nota: g(us ? 'score_quant_us' : 'score_quant_br') };
   }
   const ok = (v, min, max = Infinity) => v != null && v >= min && v <= max;
   /* passa(): filtro. ordem: [campo, +1 maior é melhor | −1 menor é melhor]. quer: o que a tela explica. */

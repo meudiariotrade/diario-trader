@@ -7,7 +7,7 @@ test('BR: confere a nota salva com a fórmula',{timeout:2000},()=>{
  const date=new Date().toISOString().slice(0,10);
  const row={ticker:'PETR3',empresa:'Petrobras',roe:22,roic:18,pl:5,ev_ebitda:4,margem_liquida:20,conversao_caixa:1.2,volatilidade_12m:32,
   dividend_yield:7,payout_implicito:0,momentum_12_1:10,liquidez_diaria_brl:1e7,
-  fundamentais_em:date,tecnicos_em:date,score_model_version:'v3.0',ativo_elegivel:true,
+  fundamentais_em:date,tecnicos_em:date,score_model_version:'v3.1',ativo_elegivel:true,
   data_competencia_balanco:new Date(Date.now()-40*86400000).toISOString().slice(0,10),
   documento_balanco_tipo:'ITR',documento_balanco_id:'123456789',
   documento_balanco_url:'https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/',documento_balanco_publicado_em:date};
@@ -40,7 +40,7 @@ test('Ranking escolhe a classe de maior liquidez por emissor e não altera Carte
  const today=new Date().toISOString().slice(0,10);
  const base={empresa:'Empresa A',roe:22,roic:18,pl:6,ev_ebitda:5,margem_liquida:18,conversao_caixa:1.1,volatilidade_12m:33,
  dividend_yield:5,payout_implicito:35,momentum_12_1:11,
- score_model_version:'v3.0',ativo_elegivel:true,fundamentais_em:today,tecnicos_em:today,
+ score_model_version:'v3.1',ativo_elegivel:true,fundamentais_em:today,tecnicos_em:today,
  data_competencia_balanco:new Date(Date.now()-40*86400000).toISOString().slice(0,10),
  documento_balanco_tipo:'ITR',documento_balanco_id:'123456789',
  documento_balanco_url:'https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/',documento_balanco_publicado_em:today};

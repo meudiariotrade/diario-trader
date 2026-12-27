@@ -39,7 +39,7 @@ test('v787: quatro métodos certificados entram em 20% do pilar Valuation',()=>{
  assert.equal(val.scoreActive,true);assert.ok(val.compositeMargin!==null);
  const legacy=I.calculate('BR',{...row,valuation_insumos_conferidos:false});
  assert.ok(Math.abs(groups[1]-(legacy[1]*.8+val.scoreValuation*.2))<1e-8);
- assert.equal(I.diagnostics('BR',{...row,score_model_version:'v3.0-val'}).expectedVersion,'v3.0-val');
+ assert.equal(I.diagnostics('BR',{...row,score_model_version:'v3.1-val'}).expectedVersion,'v3.1-val');
 });
 test('v787: sem prova completa mantém score anterior, sem inventar DPA/lucro',()=>{
  const row=fixture();delete row.dpa_media_consistente_5a;

@@ -358,9 +358,9 @@ function linha(r,k,l,f){return r?.[k]==null?'':'<div class="fa-kv"><span>'+E(l)+
 function fundHtml(tk,r){
  if(!r)return '<p class="fa-mut">Sem fundamentos no snapshot deste aparelho. Abra Análises › Screener uma vez para baixar.</p>';
  const br=ehBR(tk);
- return '<div class="fa-grid">'+(br?linha(r,'pl','P/L',v=>N(v,1)+'x')+linha(r,'pvp','P/VP',v=>N(v,2)+'x')+linha(r,'roe','ROE',P)+linha(r,'dividend_yield','Dividend yield',P)+linha(r,'ev_ebitda','EV/EBITDA',v=>N(v,1)+'x')+linha(r,'score_quant_br','Nota',v=>N(v/10,1)+'/10')
+ return '<div class="fa-grid">'+(br?linha(r,'pl','P/L',v=>N(v,1)+'x')+linha(r,'pvp','P/VP',v=>N(v,2)+'x')+linha(r,'roe','ROE',P)+linha(r,'dividend_yield','Dividendo anunciado, 12m',P)+linha(r,'dividendo_pago','Dividendo pago, 12m',P)+linha(r,'ev_ebitda','EV/EBITDA',v=>N(v,1)+'x')+linha(r,'score_quant_br','Nota',v=>N(v/10,1)+'/10')
   :linha(r,'roic','ROIC',P)+linha(r,'forward_pe','Forward P/E',v=>N(v,1)+'x')+linha(r,'total_shareholder_yield','Total Yield',P)+linha(r,'fcf_margin','Margem FCF',P)+linha(r,'revenue_growth_yoy','Cresc. receita',P)+linha(r,'score_quant_us','Nota',v=>N(v/10,1)+'/10'))+
-  linha(r,'momentum_12_1','Momentum 12m',P)+'</div>';
+  linha(r,'momentum_12_1','Momentum 12m',P)+'</div>'+(br&&w.DiarioFiscal?.dividendos?.(r).texto?'<p class="fa-mut">'+E(w.DiarioFiscal.dividendos(r).texto)+'</p>':'');
 }
 function opsHtml(L){
  if(!L.length)return '<p class="fa-mut">Você ainda não registrou operações neste ativo.</p>';
@@ -378,7 +378,7 @@ function compHtml(base,lista){
  const br=ehBR(base.tk);
  return '<div class="fa-scroll"><table class="fa-comp"><thead><tr><th></th>'+cols.map(c=>'<th>'+E(c.tk)+'</th>').join('')+'</tr></thead><tbody>'+
   lin('Preço',c=>c.q?N(c.q.px):'—')+lin('Dia',c=>c.q?.d1!=null?P(c.q.d1,2):'—')+
-  (br?lin('P/L',c=>N(c.f?.pl,1))+lin('P/VP',c=>N(c.f?.pvp,2))+lin('ROE',c=>P(c.f?.roe))+lin('DY',c=>P(c.f?.dividend_yield))
+  (br?lin('P/L',c=>N(c.f?.pl,1))+lin('P/VP',c=>N(c.f?.pvp,2))+lin('ROE',c=>P(c.f?.roe))+lin('Div. anunciado',c=>P(c.f?.dividend_yield))+lin('Div. pago',c=>P(c.f?.dividendo_pago))
    :lin('ROIC',c=>P(c.f?.roic))+lin('Fwd P/E',c=>N(c.f?.forward_pe,1))+lin('Total Yield',c=>P(c.f?.total_shareholder_yield))+lin('Margem FCF',c=>P(c.f?.fcf_margin)))+
   lin('Momentum 12m',c=>P(c.f?.momentum_12_1))+lin('Nota',c=>{const v=c.f?.[br?'score_quant_br':'score_quant_us'];return v==null?'—':N(v/10,1)})+'</tbody></table></div>';
 }

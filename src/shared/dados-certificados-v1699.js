@@ -15,7 +15,7 @@
   if (root) root.DiarioFiscal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const FORMULAS_VERSAO = 'F1704.1';
+  const FORMULAS_VERSAO = 'F1751.1';
   const DIA = 864e5, IR = 0.34, IR_US = 0.21;
   const num = (x) => { if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
   const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
@@ -35,10 +35,11 @@
     ev_ebitda: '(valor de mercado + dívida bruta − caixa) ÷ EBITDA de 12 meses', div_liq_ebitda: '(dívida bruta − caixa) ÷ EBITDA de 12 meses',
     fcf_yield: '(caixa das operações − investimento) ÷ valor de mercado, 12 meses', conversao: 'caixa das operações ÷ lucro, 12 meses',
     dividend_yield: 'proventos com data com nos últimos 12 meses ÷ cotação', payout: 'proventos de 12 meses ÷ lucro por ação de 12 meses',
+    dividendo_pago: 'dividendos e juros sobre capital pagos em 12 meses, pelo fluxo de caixa ÷ número de ações ÷ preço',
     cresc_receita: 'receita dos 4 últimos trimestres ÷ 4 anteriores − 1', cresc_lucro: 'lucro dos 4 últimos trimestres ÷ 4 anteriores − 1',
     graham: '√(22,5 × lucro por ação × patrimônio por ação)', bazin: 'proventos de 12 meses ÷ 6%',
   });
-  const NOMES = Object.freeze({ lpa: 'Lucro por ação', vpa: 'Patrimônio por ação', pl: 'P/L', pvp: 'P/VP', roe: 'ROE', roic: 'ROIC', margem_liquida: 'Margem líquida', margem_ebitda: 'Margem EBITDA', ev_ebitda: 'EV/EBITDA', div_liq_ebitda: 'Dívida líquida ÷ EBITDA', fcf_yield: 'Caixa livre ÷ valor de mercado', conversao: 'Caixa ÷ lucro', dividend_yield: 'Dividend yield', payout: 'Payout', cresc_receita: 'Crescimento da receita', cresc_lucro: 'Crescimento do lucro', graham: 'Graham', bazin: 'Bazin', ev_fcf: 'EV/caixa livre', fcf_margin: 'Margem de caixa livre', peg_ratio: 'PEG' });
+  const NOMES = Object.freeze({ lpa: 'Lucro por ação', vpa: 'Patrimônio por ação', pl: 'P/L', pvp: 'P/VP', roe: 'ROE', roic: 'ROIC', margem_liquida: 'Margem líquida', margem_ebitda: 'Margem EBITDA', ev_ebitda: 'EV/EBITDA', div_liq_ebitda: 'Dívida líquida ÷ EBITDA', fcf_yield: 'Caixa livre ÷ valor de mercado', conversao: 'Caixa ÷ lucro', dividend_yield: 'Dividendo anunciado', dividendo_pago: 'Dividendo pago', payout: 'Payout', cresc_receita: 'Crescimento da receita', cresc_lucro: 'Crescimento do lucro', graham: 'Graham', bazin: 'Bazin', ev_fcf: 'EV/caixa livre', fcf_margin: 'Margem de caixa livre', peg_ratio: 'PEG' });
   const INDICADORES = Object.freeze(Object.keys(FORMULAS));
 
   /* ------------------------------------------------------------------ FICHA */
@@ -187,6 +188,12 @@
       if (F.lucc != null && F.lucc <= 0) poe('payout', null, 'na', 'Prejuízo em 12 meses'); else poe('payout', lpa > 0 ? F.prov12 / lpa * 100 : null, 'ok', I.lpa.motivo);
       if (F.prov12 > 0) poe('bazin', F.prov12 / 0.06); else poe('bazin', null, 'na', 'Sem proventos em 12 meses');
     }
+    /* v1751: o anunciado usa a data com; o pago sai do caixa. No fim de 2025 muita empresa antecipou dividendo, e um ano depois o anunciado
+     * caiu a zero em quem continuava pagando. O caixa consolidado inclui o que vai para sócios de controladas: com muita parte deles, não serve. */
+    if (!us) { const minor = F.pl > 0 ? (F.plm || 0) / F.pl : 0, pg = F.dvd == null ? null : porAcao && A.ok !== false && preco > 0 ? F.dvd * porAcao / preco * 100 : cap > 0 ? F.dvd / cap * 100 : null; // por ação, no preço da própria classe, como o P/L
+      if (pg > 0 && minor > 0.15) poe('dividendo_pago', null, 'na', 'O caixa junta o que foi pago a sócios de empresas controladas');
+      else if (pg > 45) poe('dividendo_pago', null, 'conf', 'Pagamento acima de 45% do valor de mercado');
+      else poe('dividendo_pago', pg, 'ok', 'A companhia não separou o pagamento no fluxo de caixa'); }
     const salto = F.rec_ant > 0 && F.rec_tri > 0 ? F.rec_tri / F.rec_ant : null;
     poe('cresc_receita', salto != null && !F.fin ? (salto - 1) * 100 : null, F.fin ? 'na' : 'ok', F.fin ? 'Não se aplica a banco e seguradora' : 'Faltam 8 trimestres seguidos');
     if (F.luc_tri != null && F.luc_ant != null && (F.luc_tri <= 0 || F.luc_ant <= 0)) poe('cresc_lucro', null, 'na', F.luc_tri <= 0 ? 'Prejuízo em 12 meses' : 'Vinha de prejuízo: não há porcentagem que se leia'); else poe('cresc_lucro', F.luc_tri > 0 && F.luc_ant > 0 ? (F.luc_tri / F.luc_ant - 1) * 100 : null, 'ok', 'Faltam 8 trimestres seguidos');
@@ -277,12 +284,20 @@
   }
 
   /* ---------------------------------------------------- LINHA E CERTIFICADO */
-  const CAMPO = Object.freeze({ pl: 'pl', pvp: 'pvp', roe: 'roe', roic: 'roic', margem_liquida: 'margem_liquida', margem_ebitda: 'margem_ebitda', ev_ebitda: 'ev_ebitda', div_liq_ebitda: 'div_liq_ebitda', fcf_yield: 'fcf_yield', dividend_yield: 'dividend_yield', payout: 'payout_implicito', lpa: 'lpa', vpa: 'vpa', conversao: 'conversao_caixa', cresc_receita: 'cresc_receita_12m', cresc_lucro: 'cresc_lucro_12m' });
+  const CAMPO = Object.freeze({ pl: 'pl', pvp: 'pvp', roe: 'roe', roic: 'roic', margem_liquida: 'margem_liquida', margem_ebitda: 'margem_ebitda', ev_ebitda: 'ev_ebitda', div_liq_ebitda: 'div_liq_ebitda', fcf_yield: 'fcf_yield', dividend_yield: 'dividend_yield', payout: 'payout_implicito', dividendo_pago: 'dividendo_pago', lpa: 'lpa', vpa: 'vpa', conversao: 'conversao_caixa', cresc_receita: 'cresc_receita_12m', cresc_lucro: 'cresc_lucro_12m' });
   /** Volta a linha ao que veio da coleta. Aplicar duas vezes dá o mesmo resultado que aplicar uma. */
   function desfazer(row) { if (!row?._bruto1699) return row; const { _bruto1699: b, fiscal: _f, ...o } = row; return { ...o, ...b }; }
   /** Guarda só o que mudou: o snapshot americano tem limite de tamanho na borda. */
   const mudou = (bruto, out) => Object.fromEntries(Object.entries(bruto).filter(([k, v]) => v !== (out[k] ?? null)));
   const segundaFonte = (linha) => { const row = desfazer(linha), g = (k, c) => num(row?.[c || k]); return { cap: g('cap', 'valor_mercado_brl'), pl: g('pl'), pvp: g('pvp'), roe: g('roe'), margem_liquida: g('margem_liquida'), fcf_yield: g('fcf_yield'), ev_ebitda: g('ev_ebitda'), dy: g('dy', 'dividend_yield') }; };
+  /** v1751: o dividendo da ação, dos dois jeitos. difere: distância que muda a leitura. texto: a explicação que as telas mostram. */
+  function dividendos(row) {
+    const an = num(row?.dividend_yield), pg = num(row?.dividendo_pago), P1 = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    const difere = an != null && pg != null && Math.abs(an - pg) >= 1.5 && Math.max(an, pg) >= 1.5 * Math.min(an, pg);
+    const semPago = pg == null && row?.fiscal?.st?.dividendo_pago === 'na' && /controladas/.test(row.fiscal.mot?.dividendo_pago || '');
+    const texto = semPago ? 'Dividendo pago sem número: o caixa da empresa junta o que foi pago a sócios de empresas controladas.' : !difere ? '' : pg > an ? `Pagou ${P1(pg)} do preço em 12 meses, mas anunciou só ${P1(an)}: parte do que entrou na conta foi anunciada antes e pode não se repetir.` : `Anunciou ${P1(an)} do preço em 12 meses, mas pagou só ${P1(pg)}: parte ainda vai ser paga ou foi anunciada há pouco.`;
+    return { an, pg, difere, texto };
+  }
   const nOk = (I) => Object.values(I).filter((x) => x.st === 'ok').length;
   /** Resumo que viaja com a linha: situação e motivo só do que não está liberado. */
   function selo(res, F) {
@@ -370,13 +385,13 @@
 
   /* ------------------------------------------------- PROVENIÊNCIA DE CADA INDICADOR (v1700) */
   /** Parcelas de cada indicador. cotação e valor de mercado são dado de mercado, não documento. */
-  const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'], fcf_margin: ['fco', 'capex', 'rec'], ev_fcf: ['cap', 'div', 'cx', 'fco', 'capex'], peg_ratio: ['cotacao', 'lucc', 'acoes'] });
+  const PARCELAS = Object.freeze({ lpa: ['lucc', 'acoes'], vpa: ['pl', 'acoes'], pl: ['cotacao', 'lucc', 'acoes'], pvp: ['cotacao', 'pl', 'acoes'], roe: ['lucc', 'pl'], roic: ['ebit', 'pl', 'div', 'cx'], margem_liquida: ['lucc', 'rec'], margem_ebitda: ['ebit', 'da', 'rec'], ev_ebitda: ['cap', 'div', 'cx', 'ebit', 'da'], div_liq_ebitda: ['div', 'cx', 'ebit', 'da'], fcf_yield: ['fco', 'capex', 'cap'], conversao: ['fco', 'luc'], dividend_yield: ['prov', 'cotacao'], dividendo_pago: ['dvd', 'acoes', 'cotacao'], payout: ['prov', 'lucc', 'acoes'], cresc_receita: ['tri'], cresc_lucro: ['tri'], graham: ['lucc', 'pl', 'acoes'], bazin: ['prov'], fcf_margin: ['fco', 'capex', 'rec'], ev_fcf: ['cap', 'div', 'cx', 'fco', 'capex'], peg_ratio: ['cotacao', 'lucc', 'acoes'] });
   const FALTA_RASTRO = Object.freeze({ acoes: 'nº de ações sem conta', cotacao: 'cotação de mercado', cap: 'valor de mercado do TradingView', prov: 'proventos da B3 sem protocolo', tri: 'trimestres anteriores sem documento guardado' });
   /** Um indicador aprovado: a parte contábil é oficial? Cada parcela tem documento e conta? */
   function rastro(a, k) {
     const x = a?.indicadores?.[k], F = a?.entrada?.ficha; if (!x || x.st !== 'ok') return null;
     if (!F || x.sec) return { oficial: false, completa: false, falta: [F ? 'número do TradingView: o balanço não traz a linha ou não bateu com duas fontes' : 'coleta de uma fonte secundária'] };
-    const us = a.mk === 'US', falta = [], capTv = !/^cotação ×/.test(a.base?.cap_fonte || ''), fluxo = ['lucc', 'luc', 'ebit', 'da', 'rec', 'fco', 'capex'];
+    const us = a.mk === 'US', falta = [], capTv = !/^cotação ×/.test(a.base?.cap_fonte || ''), fluxo = ['lucc', 'luc', 'ebit', 'da', 'rec', 'fco', 'capex', 'dvd'];
     let oficial = true;
     for (const p of PARCELAS[k] || []) {
       if (us && ((p === 'acoes' && F.ct?.acoes) || (p === 'prov' && F.ct?.dpa))) continue; // nos EUA o próprio documento traz ações e dividendo
@@ -497,5 +512,5 @@
     }
     return null;
   }
-  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, travar, TRAVA_RONDAS, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
+  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, travar, TRAVA_RONDAS, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, dividendos, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
 });

@@ -43,7 +43,7 @@
       {id:'valuation',name:'Valuation',weight:17,fields:['pl','ev_ebitda']},
       {id:'caixa',name:'Caixa',weight:17,opcional:true,fields:['conversao_caixa']},
       {id:'estabilidade',name:'Estabilidade',weight:17,opcional:true,fields:['volatilidade_12m']},
-      {id:'dividendos',name:'Dividendos',weight:16,fields:['dividend_yield']},
+      {id:'dividendos',name:'Dividendos',weight:16,fields:['dividendo_pago']}, /* v1751: o pago, o mesmo do teste histórico (scripts/backtest-nota-carteira.mjs) */
       {id:'momentum',name:'Momentum',weight:16,fields:['momentum_12_1']}],
   US:[{id:'qualidade',name:'Crescimento e qualidade',weight:30,fields:['roic','roe','fcf_margin','eps_growth_yoy','revenue_growth_yoy']},
       {id:'valuation',name:'Valuation',weight:30,fields:['forward_pe','peg_ratio','ev_fcf']},
@@ -67,7 +67,7 @@
   BR:[{id:'qualidade',name:'Qualidade financeira',weight:20,fields:['roe']},
       {id:'valuation',name:'Valuation financeiro',weight:20,fields:['pl','pvp']},
       {id:'estabilidade',name:'Estabilidade',weight:20,opcional:true,fields:['volatilidade_12m']},
-      {id:'dividendos',name:'Dividendos',weight:20,fields:['dividend_yield']},
+      {id:'dividendos',name:'Dividendos',weight:20,fields:['dividendo_pago']},
       {id:'momentum',name:'Momentum',weight:20,fields:['momentum_12_1']}],
   US:[{id:'qualidade',name:'Qualidade financeira',weight:30,fields:['roe']},
       {id:'valuation',name:'Valuation financeiro',weight:30,fields:['forward_pe','pvp']},
@@ -83,6 +83,7 @@
   ev_ebitda:['EV/EBITDA','x','Múltiplo de valor da firma'],
   fcf_yield:['FCF Yield','%', 'Fluxo de caixa livre / valor de mercado'],
   dividend_yield:['Dividend Yield','%', 'Dividendo histórico; não garante pagamento futuro'],
+  dividendo_pago:['Dividendo pago','%', 'Pago em 12 meses pelo fluxo de caixa; sem ele, vale o anunciado. Não garante pagamento futuro'],
   payout_implicito:['Payout','%', 'Parcela estimada do lucro distribuída'],
   momentum_12_1:['Momentum 12-1','%', 'Retorno de 12 meses excluindo o mês mais recente'],
   margem_liquida:['Margem líquida','%','Lucro do controlador sobre a receita, 12 meses'],
@@ -102,7 +103,7 @@
  };
  const allRequired=(m,row)=>[...new Set(groupsFor(m,row).flatMap(g=>g.fields))];
  function isVal(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))}
- function value(row,k){if(!row)return null;const v=isVal(row[k])?Number(row[k]):null;
+ function value(row,k){if(!row)return null;if(k==='dividendo_pago'&&!isVal(row[k]))k='dividend_yield';const v=isVal(row[k])?Number(row[k]):null;
   if(k==='payout_implicito'&&(v===null||v===0)&&isVal(row.dividend_yield)&&Number(row.dividend_yield)>0&&isVal(row.pl)&&Number(row.pl)>0)
   return Number(row.dividend_yield)*Number(row.pl);
   return v}
@@ -124,7 +125,7 @@
     scale(v('roe'),0,30),
     blendValuationBR(avg([plBR(),scale(v('pvp'),.6,3,true)]),row),
     estavel(),
-    scale(v('dividend_yield'),0,10),
+    scale(v('dividendo_pago'),0,10),
     scale(v('momentum_12_1'),-30,50)
    ];
    return [
@@ -140,7 +141,7 @@
    blendValuationBR(avg([plBR(),scale(v('ev_ebitda'),3,18,true)]),row),
    perde?0:scale(v('conversao_caixa'),.2,1.5),
    estavel(),
-   scale(v('dividend_yield'),0,10),
+   scale(v('dividendo_pago'),0,10),
    scale(v('momentum_12_1'),-30,50)
   ];
   return [
@@ -305,7 +306,7 @@
   const coverage=all.length?Math.round(eligible/all.length*100):0;
   const diff=official!==null&&model!==null?Math.abs(official-model):null;
   const oldFund=age(row?.sec_facts_at||row?.fundamentais_em,now);
-  const version=m==='BR'&&vs[1]!==null&&valuationBR(row).scoreActive?(financialSubtype(row)?'v3.0-fin-val':'v3.0-val'):financialSubtype(row)?(m==='BR'?'v3.0-fin':'us_v2.1-fin'):(m==='BR'?'v3.0':'us_v2.0');const expected=String(row?.score_model_version||'legado');
+  const version=m==='BR'&&vs[1]!==null&&valuationBR(row).scoreActive?(financialSubtype(row)?'v3.1-fin-val':'v3.1-val'):financialSubtype(row)?(m==='BR'?'v3.1-fin':'us_v2.1-fin'):(m==='BR'?'v3.1':'us_v2.0');const expected=String(row?.score_model_version||'legado');
   const competence=row?.data_competencia_balanco||null;
   const oldTech=age(row?.tecnicos_em,now);
   const concerns=[],supports=[];

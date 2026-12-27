@@ -325,7 +325,7 @@ function segmentoB3(det) {
 }
 
 /** v1699: códigos que o cadastro da CVM ainda não liga à companhia. */
-const CNPJ_EXTRA = { CSNA3: '33042730000104', CMIN3: '08902291000115', MBRF3: '03853896000140' };
+const CNPJ_EXTRA = { CSNA3: '33042730000104', CMIN3: '08902291000115', MBRF3: '03853896000140', KLBN3: '89637490000145', KLBN4: '89637490000145' };
 async function main() {
   const agora = new Date(), hoje = agora.toISOString().slice(0, 10), ano = agora.getUTCFullYear(), advert = [];
   const um = new Date(agora); um.setUTCFullYear(ano - 1); const haUmAno = um.toISOString().slice(0, 10);

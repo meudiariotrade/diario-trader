@@ -113,11 +113,12 @@
   function reprecificar(row, pxAgora) {
     if (!row) return row;
     if (row.preco_base1652 == null) row.preco_base1652 = precoBase(row);
-    if (row._fund1652 == null) row._fund1652 = { pl: row.pl, pvp: row.pvp, dy: row.dividend_yield ?? row.dy, cap: row.valor_mercado_brl, ev: row.ev_ebitda };
+    if (row._fund1652 == null) row._fund1652 = { pl: row.pl, pvp: row.pvp, dy: row.dividend_yield ?? row.dy, cap: row.valor_mercado_brl, ev: row.ev_ebitda, dp: row.dividendo_pago };
     const b = row._fund1652;
     const m = multiplos({ preco_base1652: row.preco_base1652, pl: b.pl, pvp: b.pvp, dividend_yield: b.dy, valor_mercado_brl: b.cap, ev_ebitda: b.ev }, pxAgora);
     if (!m) return row;
     row.pl = m.pl; row.pvp = m.pvp; if ('dividend_yield' in row || b.dy != null) row.dividend_yield = m.dy; if ('dy' in row) row.dy = m.dy;
+    if (num(b.dp) != null) row.dividendo_pago = num(b.dp) / m.fator; // v1751: o pago também anda com o preço
     if (b.cap != null) row.valor_mercado_brl = m.cap; row.ev_ebitda = m.ev_ebitda;
     return row;
   }

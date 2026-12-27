@@ -180,7 +180,7 @@
     pedirFund(sym); const d = fundCache.sym === sym ? fundCache.data : null;
     const pct = v => nf(v, 1) + '%', mult = v => nf(v, 1) + 'x', bi = v => 'R$ ' + nf(Number(v) / 1e9, 1) + ' Bi';
     const mc = d ? (Number.isFinite(Number(d.valor_mercado_brl)) ? ['valor_mercado_brl', 'Mkt Cap', bi, 'monitor'] : ['market_cap_usd', 'Mkt Cap', v => 'US$ ' + nf(v / 1e9, 1) + ' Bi', 'monitor']) : ['valor_mercado_brl', 'Mkt Cap', bi, 'monitor'];
-    const campos = [mc, ['pl', 'P/L', mult, 'barras'], ['pvp', 'P/VP', mult, 'noticia'], ['dividend_yield', 'DY (12M)', pct, 'pct'], ['roe', 'ROE', pct, 'info']]
+    const campos = [mc, ['pl', 'P/L', mult, 'barras'], ['pvp', 'P/VP', mult, 'noticia'], ['dividend_yield', 'Dividendo anunciado 12m', pct, 'pct'], ...(d?.dividendo_pago != null ? [['dividendo_pago', 'Dividendo pago 12m', pct, 'pct']] : []), ['roe', 'ROE', pct, 'info']]
       .concat(completo ? [['roic', 'ROIC', pct, 'info'], ['ev_ebitda', 'EV/EBITDA', mult, 'barras'], ['fcf_margin', 'Margem FCF', pct, 'pct'], ['revenue_growth_yoy', 'Receita a/a', pct, 'grafico']] : []);
     const linhas = campos.map(([k, l, f, i]) => { const v = d?.[k]; const ok = v != null && Number.isFinite(Number(v)); return '<div class="tm9-fl">' + ic(i, 16) + '<span>' + l + '</span><b>' + (ok ? E(f(Number(v))) : '—') + '</b></div>'; }).join('');
     const nota = fundCache.estado === 'carregando' ? 'Lendo dados do Research…' : !d ? 'Fundamentos indisponíveis para este ativo.' : 'Snapshot do Research · não é cotação ao vivo.';
