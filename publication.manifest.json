@@ -31,6 +31,7 @@
     "src/studies/videoaulas/tela-tempo.json": "Videoaula da aba Mercado › Tempo (aberta sob demanda)",
     "src/studies/videoaulas/tela-pulso.json": "Videoaula da aba Mercado › Pulso (aberta sob demanda)",
     "src/studies/videoaulas/tela-fluxo.json": "Videoaula da aba Mercado › Fluxo (aberta sob demanda)",
+    "src/studies/videoaulas/tela-empresa.json": "Videoaula Terminal: como ler uma empresa (aberta sob demanda)",
     "src/studies/videoaulas/tecnica-pivos.json": "Videoaula de Topos, fundos e pivôs (aberta sob demanda)",
     "src/studies/cursos/tecnica.json": "Curso de Análise técnica (aberto sob demanda)",
     "src/studies/cursos/analise-tecnica.pdf": "PDF do curso de Análise técnica",

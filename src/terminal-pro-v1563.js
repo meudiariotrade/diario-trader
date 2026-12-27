@@ -673,7 +673,11 @@
     return state.cache.indicesB3 || null;
   }
   async function ensureCvmReleases() {
-    if (!state.cache.cvmReleases) state.cache.cvmReleases = await fetchPublicJson('cvm-releases.json');
+    if (!state.cache.cvmReleases) {
+      const j = state.cache.cvmReleases = await fetchPublicJson('cvm-releases.json');
+      // v1751: a CVM junta vários assuntos com "||"; na tela vira " · ".
+      for (const x of Object.values(j?.itens || {})) for (const r of x?.releases || []) if (typeof r.titulo === 'string') r.titulo = r.titulo.replace(/\s*\|\|\s*/g, ' · ');
+    }
     return state.cache.cvmReleases;
   }
   async function ensureSecFund() {
@@ -1027,8 +1031,22 @@
   }
   async function ensureFundBr() {
     if (!state.cache.fundBr) state.cache.fundBr = await fetchPublicJson('fundamentos-complemento-br.json');
+    await certificarFundBr();
     return state.cache.fundBr;
   }
+  /* v1751: os mesmos números do Research. Cada linha passa pela ficha oficial (Fiscal dos Dados) antes de chegar à FICHA,
+   * BQ, RV, EQS, PESQ, WPE e às outras telas. Sem isto, o dividendo da WEG saía 4,2% aqui e 0,85% lá. Sem a ficha, tenta de novo na próxima tela. */
+  async function certificarFundBr() {
+    const fb = state.cache.fundBr, D = dadosUnicos();
+    if (!Array.isArray(fb?.rows) || fb.certificado || typeof D?.certificarLinha !== 'function') return;
+    try {
+      if (!D.fiscal?.()?.br) { const f = await fetchPublicJson('fiscal-dados.json'); if (f?.br) D.alimentar({ fiscal: f }); }
+      if (!D.fiscal?.()?.br || fb.certificado) return;
+      fb.rows = fb.rows.map((r) => D.certificarLinha(r)); fb.certificado = true;
+    } catch { /* fica a coleta, como antes */ }
+  }
+  const SETOR_PT = {'Finance':'Financeiro','Energy Minerals':'Petróleo e gás','Non-Energy Minerals':'Mineração e siderurgia','Utilities':'Energia e saneamento','Retail Trade':'Varejo','Consumer Non-Durables':'Consumo básico','Consumer Durables':'Bens duráveis','Consumer Services':'Serviços ao consumidor','Process Industries':'Indústria de base','Producer Manufacturing':'Bens de capital','Transportation':'Transporte e logística','Technology Services':'Tecnologia','Electronic Technology':'Tecnologia (hardware)','Health Services':'Saúde','Health Technology':'Saúde (farma)','Communications':'Telecom','Industrial Services':'Serviços industriais','Commercial Services':'Serviços','Distribution Services':'Distribuição','Miscellaneous':'Outros','Government':'Governo'};
+  const setorPT = (x) => SETOR_PT[x] || x;
   // v1654: fundamentos dos EUA na FICHA — a mesma base do Research (screener US no Cloudflare, com a cópia
   // do GitHub de reserva) e o mesmo consenso; os números saem de DiarioDados.fundamentosUS, iguais às duas telas.
   const URL_FUND_US = 'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
@@ -4616,7 +4634,7 @@
     const lista = base.filter((r) => { try { return pr.f(r); } catch { return false; } }).sort(pr.ord).slice(0, 40);
     const setores = new Map();
     for (const r of lista) setores.set(r.setor || '—', (setores.get(r.setor || '—') || 0) + 1);
-    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(r.setor || '')}</td><td class="num">${fmtN(r.preco_unico ?? r.preco_referencia, 2)}</td><td class="num">${r._nd?.pl ? 'N/D' : fmtN(r.pl, 1)}</td><td class="num">${r._nd?.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td><td class="num up">${r._nd?.dividend_yield ? 'N/D' : (r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—')}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${r._nd?.ev_ebitda ? 'N/D' : fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
+    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(setorPT(r.setor || ''))}</td><td class="num">${fmtN(r.preco_unico ?? r.preco_referencia, 2)}</td><td class="num">${r._nd?.pl ? 'N/D' : fmtN(r.pl, 1)}</td><td class="num">${r._nd?.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td><td class="num up">${r._nd?.dividend_yield ? 'N/D' : (r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—')}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${r._nd?.ev_ebitda ? 'N/D' : fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 300px">
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
         <div class="pane-hd"><div class="pane-title">EQS · Filtro de ações da B3</div><span class="pane-badge">${lista.length} de ${base.length} ações líquidas</span></div>
@@ -4625,7 +4643,7 @@
         <div class="mut v1630-nota">Fundamentos do TradingView coletados no GitHub em ${E(dataCurta(dataBrIso(fb?.gerado_em)))}. Filtro não é recomendação: confira a Ficha antes de operar.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">Setores no filtro</div></div>
-        <div class="pane-body">${barrasHtml([...setores.entries()].sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ rot: s, v: n, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 0) })}
+        <div class="pane-body">${barrasHtml([...setores.entries()].sort((a, b) => b[1] - a[1]).map(([s, n]) => ({ rot: setorPT(s), v: n, barra: 'neu', cls: 'amb' })), { fmt: (v) => fmtN(v, 0) })}
         <div class="hs-stats-title" style="margin:12px 0 6px">Abrir no Terminal</div><div style="display:flex;gap:6px;flex-wrap:wrap">${lista.slice(0, 3).length >= 2 ? `<button type="button" class="pbtn" data-pesq-preset="${E(lista.slice(0, 3).map((r) => r.ticker).join(','))}">Comparar os 3 primeiros no PESQ</button>` : ''}<button type="button" class="pbtn" data-fn="FII">FIIs</button></div></div>
       </section></div>
     </div>`;
@@ -5182,7 +5200,7 @@
       const pct = (v) => { const n = num(v); return n === null ? null : fmtN(n, 2) + '%'; };
       const x = (v) => { const n = num(v); return n === null ? null : fmtN(n, 2); };
       const metricas = fu ? [
-        ['Empresa', fu.empresa], ['Setor', fu.setor], ['Valor de Mercado', usd(fu.cap)],
+        ['Empresa', fu.empresa], ['Setor', setorPT(fu.setor)], ['Valor de Mercado', usd(fu.cap)],
         ['P/L (12 meses)', x(fu.pl)], ['P/L projetado', x(fu.peProj)], ['P/VP', x(fu.pvp)],
         ['Dividend Yield', pct(fu.dy)], ['Retorno ao acionista', pct(fu.tsy)], ['EV/EBITDA', x(fu.ev_ebitda)],
         ['ROE', pct(fu.roe)], ['ROIC', pct(fu.roic)], ['Margem Líq.', pct(fu.margem_liquida)],
@@ -5244,7 +5262,7 @@
       const dlVal = f.div_liq_ebitda ?? f.divLiqEbitda ?? f.dlEbitda;
       const metricas = [
         ['Empresa', f.empresa || null],
-        ['Setor / Seg.', f.setor || f.segmento || null],
+        ['Setor / Seg.', setorPT(f.setor || f.segmento || null)],
         ['Valor de Mercado', fmtBi(f.valor_mercado_brl ?? f.valor_mercado)],
         ['P/L', capNd(f.pl ?? f.PL, FUND_CAPS.pl, null, 'pl')],
         ['P/VP', capNd(pvpVal, FUND_CAPS.pvp, null, 'pvp')],
@@ -5272,6 +5290,7 @@
             <div class="pane-hd">
               <div class="pane-title">FICHA BLOOMBERG · ${E(tk)}</div>
               <div class="pane-tools">
+                ${root.DiarioVideoaula?.liberada?.('tela-empresa') ? '<button type="button" class="pbtn" data-videoaula="tela-empresa">▶ Entender esta tela</button>' : ''}
                 <button type="button" class="pbtn" data-hs-preset="${E(tk)}|IBOV|/">Spread vs IBOV</button>
                 <button type="button" class="pbtn" data-fn="BIBLIOTECA">Biblioteca</button>
               </div>
@@ -5725,7 +5744,7 @@
           roe: f.roe ?? f.ROE ?? null,
           ev: f.ev_ebitda ?? f.evEbitda ?? f.evebitda ?? null,
           dl: f.div_liq_ebitda ?? f.divLiqEbitda ?? f.dlEbitda ?? null,
-          setor: f.setor || f.segmento || '—'
+          setor: setorPT(f.setor || f.segmento || '—')
         };
       });
       ws.innerHTML = `<div class="split-h">
