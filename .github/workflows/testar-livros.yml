@@ -1,0 +1,30 @@
+name: Teste das estratégias dos livros
+on:
+  pull_request:
+    paths:
+      - scripts/testar-livros.cjs
+      - src/shared/setups-livros-v1753.js
+      - .github/workflows/testar-livros.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testar-livros-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  livros:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/testar-livros.cjs
+      - name: Resultado no registro
+        run: |
+          echo INICIO-DADOS
+          gzip -9c dados-publicos/livros-teste.json | base64 -w 900
+          echo FIM-DADOS

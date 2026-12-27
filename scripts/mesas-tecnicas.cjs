@@ -83,4 +83,4 @@ async function teste() {
   out.etfs = await require('./mesas-etfs.cjs').testar(T).catch((e) => (console.warn('etfs', e), null)); console.log('etfs', JSON.stringify(out.etfs)); fs.writeFileSync(DP('mesas-teste.json'), JSON.stringify(out)); console.log('fim', Math.round((Date.now() - t0) / 1000) + 's');
 }
 if (require.main === module) (process.argv[2] === 'teste' ? teste() : dia()).catch((e) => { console.error(e); process.exitCode = 1; });
-module.exports = { candles, sinais, dayTrade, universo, grade };
+module.exports = { candles, sinais, dayTrade, universo, grade, baixar };
