@@ -157,7 +157,7 @@
     if (dados.br === undefined) return carregandoHtml('eventos da empresa');
     const ev = empresaBr(tk)?.ev; if (!ev?.length) return '';
     const lin = ev.slice(0, 15).map((x) => [data(x.d), '<span class="ap-tag ' + (TIPO_CLASSE[x.tipo] || '') + '">' + E(x.tipo) + '</span>', E(x.txt || x.cat || ''), x.link ? '<a class="ap-link" href="' + E(x.link) + '" target="_blank" rel="noopener">Documento ↗</a>' : '']);
-    return card('Eventos da empresa (12 meses)', tabela(['Data', 'Evento', 'Assunto', ''], lin) + fonte('CVM IPE (fatos relevantes, comunicados e avisos)', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="ev"');
+    return card('Eventos da empresa (12 meses)', tabela(['Data', 'Evento', 'Assunto', 'Link'], lin) + fonte('CVM IPE (fatos relevantes, comunicados e avisos)', 'gerado em ' + data(dados.br?.gerado_em)), ' data-fc="ev"');
   }
 
   const GRUPO = { dir: 'Diretoria', cons: 'Conselho de administração', ctrl: 'Controlador', fisc: 'Conselho fiscal', cia: 'A própria empresa (tesouraria)', out: 'Outros' };

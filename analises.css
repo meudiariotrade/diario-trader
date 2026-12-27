@@ -1380,3 +1380,5 @@ html.claro .fc-bar-rec,body.claro .fc-bar-rec{fill:rgba(15,23,42,.28)}
 #ap-root .fic-mes .medio{border-style:dashed}
 #ap-root .fic-det summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px;color:var(--gf-amb-tx,#d4a017)}
 @media(max-width:600px){#ap-root .fic-t th[scope=row]{min-width:108px;max-width:118px}#ap-root .fic-g{grid-template-columns:repeat(2,minmax(0,1fr))}#ap-root .fic-col{gap:3px}#ap-root .fic-col b{font-size:10.5px}}
+#ap-root .ap-radarsvg .ap-ax{font-size:13px}
+@media(min-width:961px){#ap-root .ap-amp-rad .ap-radarsvg{max-width:400px;width:100%;height:auto;max-height:none}}

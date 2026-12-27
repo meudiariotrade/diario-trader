@@ -905,7 +905,7 @@ function grafico(r){
 // v1035: com pares do setor, desenha a mediana do setor tracejada por baixo da área do ativo.
 function radarSvg(r,pares){const ks=Object.keys(r.eixos),C=130,med=(pares||[]).length>=3?Object.fromEntries(Object.keys(r.eixos).map(k=>{const v=pares.map(p=>p.eixos&&p.eixos[k]).filter(x=>x!=null).sort((a,b)=>a-b);return[k,v.length?v[Math.floor(v.length/2)]:null]})):null,R0=100,pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/ks.length;return[C+Math.cos(a)*R0*v,C+Math.sin(a)*R0*v]};
  const poly=v=>ks.map((k,i)=>pt(i,v(k)).map(x=>x.toFixed(1)).join(',')).join(' ');
- return '<svg viewBox="-46 -4 352 268" class="ap-radarsvg">'+[.25,.5,.75,1].map(t=>'<polygon points="'+poly(()=>t)+'" class="ap-grid"/>').join('')+
+ return '<svg viewBox="-66 -4 392 268" class="ap-radarsvg">'+[.25,.5,.75,1].map(t=>'<polygon points="'+poly(()=>t)+'" class="ap-grid"/>').join('')+
   (med?'<polygon points="'+poly(k=>(med[k]??0)/4)+'" fill="none" stroke="#64748B" stroke-width="1.2" stroke-dasharray="4 3"/>':'')+
   '<polygon points="'+poly(k=>(r.eixos[k]??0)/4)+'" class="ap-area"/>'+ks.map((k,i)=>{const[x,y]=pt(i,1.09);return '<text x="'+x.toFixed(0)+'" y="'+y.toFixed(0)+'" text-anchor="'+(x>C+20?'start':x<C-20?'end':'middle')+'" class="ap-ax">'+k+' '+nt(r.eixos[k])+'</text>'}).join('')+'</svg>'}
 function raiox(r){const pares=st.rows.porSetor[r.setor]||[],M=[['P/L','pl',0,'x'],['P/VP','pvp',0,'x'],['EV/EBITDA','ev_ebitda',0,'x'],['Dividendo anunciado','dy',1,'%'],['Dividendo pago','dyPago',1,'%'],['Payout','payout',null,'%'],['ROE','roe',1,'%'],['ROIC','roic',1,'%'],
