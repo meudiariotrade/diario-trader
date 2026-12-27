@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1744)
+# CLAUDE.md — Diário de Trader (v1745)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
@@ -81,6 +81,7 @@ Estourou em 21/12/2026 e derrubou preços, notícias e diário na nuvem. Por iss
 - **Avisos no celular (v1728):** saem no ciclo leve de 5 em 5 min (`notificar`, ação `tick_leve`, no diario-radar). Aviso novo entra em `supabase/functions/notificar/avisos-vivos.ts`, com janela `naHora` (10 min) e chave que não repete; botão sem envio não fica na tela. Nada no servidor lê o diário da tabela `diario` do Supabase: a cópia está parada; o app manda o resumo nas preferências do aviso.
 - Diário inteiro sobe em pedaços: no máximo um envio automático por minuto (`syncSoon`).
 - `DiarioNuvem.uso()` no console mostra pedidos feitos, economizados e segurados.
+- **Memória do aparelho (v1745):** `localStorage` tem 5 MB para o app inteiro e, cheio, `ls.set` falha calado. Arquivo público grande vai para o cache de arquivos (`arquivoGrande` em `analises-plus.js`), nunca para lá. Trocou o nome de uma chave de cache, ponha o antigo em `SOBRAS_1745`; dado do usuário não entra nessa lista.
 
 - **`SESS` e `CQ` não estão no `window` (v1705):** são `let`/`const` do núcleo. Leia com `typeof CQ !== 'undefined' ? CQ : window.CQ`; por `root.SESS` o Terminal ficou sem o Profit.
 

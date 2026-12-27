@@ -1530,25 +1530,28 @@ function viewUsAtivo(r){
 /* v1233/v1234: Releases automáticos (CVM IPE), Guidance (Prometeu x Entregou) e Mudança de Tom da Gestão (100% local + Áurea IA) */
 const K_GESTAO='dt-gestao-calls-v1233',K_CVMREL='dt-cvm-rel-cache-v1234',K_CONSBTC='dt-cons-btc-cache-v1235';
 let _cvmRelLoad=0,_consBtcLoad=0;
+/* v1745: os três arquivos públicos grandes (1,2 MB) saem do localStorage, que tem 5 MB para o app inteiro, e ficam no cache de arquivos do navegador. */
+const CACHE_GRANDES='dados-grandes-v1745',HORAS_GRANDES=6*3600000;
+const urlGrande=k=>'./cache-local/'+k;
+async function lerGrande(k){try{const r=await(await w.caches.open(CACHE_GRANDES)).match(urlGrande(k)),c=r&&await r.json();return c&&Date.now()-(c._ts||0)<HORAS_GRANDES?c:null}catch{return null}}
+async function guardarGrande(k,j){try{await(await w.caches.open(CACHE_GRANDES)).put(urlGrande(k),new Response(JSON.stringify({...j,_ts:Date.now()}),{headers:{'Content-Type':'application/json'}}))}catch{}}
+/** Baixa só quando a cópia guardada passou de 6 horas ou não serve. */
+const arquivoGrande=async(k,url,serve,force)=>{if(!force){const c=await lerGrande(k);if(serve(c))return c}const r=await fetch(url,{cache:'no-cache',credentials:'omit'}),j=r.ok?await r.json():null;if(serve(j))void guardarGrande(k,j);return j};
 function carregarCvmReleases(force){
  if(!force&&w.DiarioCvmReleases?.itens)return Promise.resolve(w.DiarioCvmReleases);
  if(w.DIARIO_DEMO)return Promise.resolve(null);
- if(!force){try{const c=JSON.parse(localStorage.getItem(K_CVMREL)||'null');if(c&&c.itens&&Date.now()-(c._ts||0)<6*3600000){w.DiarioCvmReleases=c;aplicarSinaisExternosRanking();return Promise.resolve(c);}}catch{}}
  if(_cvmRelLoad&&!force)return _cvmRelLoad;
- _cvmRelLoad=fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/cvm-releases.json',{cache:'no-cache',credentials:'omit'})
-  .then(r=>r.ok?r.json():null)
-  .then(j=>{if(j&&j.itens){w.DiarioCvmReleases=j;try{localStorage.setItem(K_CVMREL,JSON.stringify({...j,_ts:Date.now()}))}catch{}aplicarSinaisExternosRanking();if(d.getElementById('ap-root'))render();}return j;})
+ _cvmRelLoad=arquivoGrande(K_CVMREL,'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/cvm-releases.json',c=>!!(c&&c.itens),force)
+  .then(j=>{if(j&&j.itens){w.DiarioCvmReleases=j;aplicarSinaisExternosRanking();if(d.getElementById('ap-root'))render();}return j;})
   .catch(()=>null).finally(()=>{_cvmRelLoad=0});
  return _cvmRelLoad;
 }
 function carregarConsensoBtc(force){
  if(!force&&(w.DiarioConsensoBtc?.consenso||w.DiarioConsensoBtc?.btc))return Promise.resolve(w.DiarioConsensoBtc);
  if(w.DIARIO_DEMO)return Promise.resolve(null);
- if(!force){try{const c=JSON.parse(localStorage.getItem(K_CONSBTC)||'null');if(c&&(c.consenso||c.btc)&&Date.now()-(c._ts||0)<6*3600000){w.DiarioConsensoBtc=c;aplicarSinaisExternosRanking();return Promise.resolve(c);}}catch{}}
  if(_consBtcLoad&&!force)return _consBtcLoad;
- _consBtcLoad=fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/consenso-btc.json',{cache:'no-cache',credentials:'omit'})
-  .then(r=>r.ok?r.json():null)
-  .then(j=>{if(j&&(j.consenso||j.btc)){w.DiarioConsensoBtc=j;try{localStorage.setItem(K_CONSBTC,JSON.stringify({...j,_ts:Date.now()}))}catch{}aplicarSinaisExternosRanking();if(d.getElementById('ap-root'))render();}return j;})
+ _consBtcLoad=arquivoGrande(K_CONSBTC,'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/consenso-btc.json',c=>!!(c&&(c.consenso||c.btc)),force)
+  .then(j=>{if(j&&(j.consenso||j.btc)){w.DiarioConsensoBtc=j;aplicarSinaisExternosRanking();if(d.getElementById('ap-root'))render();}return j;})
   .catch(()=>null).finally(()=>{_consBtcLoad=0});
  return _consBtcLoad;
 }
@@ -1557,11 +1560,9 @@ const K_FICHAS='dt-fichas-extras-cache-v1499';let _fichasLoad=0;
 function carregarFichasExtras(force){
  if(!force&&w.DiarioFichasExtras?.empresas)return Promise.resolve(w.DiarioFichasExtras);
  if(w.DIARIO_DEMO)return Promise.resolve(null);
- if(!force){try{const c=JSON.parse(localStorage.getItem(K_FICHAS)||'null');if(c&&c.empresas&&Date.now()-(c._ts||0)<6*3600000){w.DiarioFichasExtras=c;return Promise.resolve(c);}}catch{}}
  if(_fichasLoad&&!force)return _fichasLoad;
- _fichasLoad=fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/fichas-extras-br.json',{cache:'no-cache',credentials:'omit'})
-  .then(r=>r.ok?r.json():null)
-  .then(j=>{if(j&&j.empresas){w.DiarioFichasExtras=j;try{localStorage.setItem(K_FICHAS,JSON.stringify({...j,_ts:Date.now()}))}catch{}if(d.getElementById('ap-root'))render();}return j;})
+ _fichasLoad=arquivoGrande(K_FICHAS,'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/fichas-extras-br.json',c=>!!(c&&c.empresas),force)
+  .then(j=>{if(j&&j.empresas){w.DiarioFichasExtras=j;if(d.getElementById('ap-root'))render();}return j;})
   .catch(()=>null).finally(()=>{_fichasLoad=0});
  return _fichasLoad;
 }
