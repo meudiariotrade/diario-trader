@@ -1173,26 +1173,32 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
 
   function analisarPulso(p) {
     if (!p) return null;
+    /* v1748: o veredito é da bolsa (B3 e EUA) e diz quem acendeu. Cripto em extremo vira aviso à parte: antes, um 15 em cripto mandava ficar defensivo na B3.
+       O texto só diz o que o índice mede; nada de fundo ou topo sem teste. */
     const extremos = [];
-    const chk = (nome, v) => {
+    const chk = (nome, v, onde = extremos) => {
       if (v == null || !isFinite(v)) return;
-      if (v <= 25) extremos.push({ nome, v, tipo: 'medo', cls: 'r', rot: `Medo Extremo (${nome} ${v})`, dica: 'zona histórica de exaustão vendedora — evite vender no fundo e reduza alavancagem' });
-      else if (v >= 75) extremos.push({ nome, v, tipo: 'ganancia', cls: 'am', rot: `Ganância Extrema (${nome} ${v})`, dica: 'euforia elevada — proteja lucro com parciais e evite perseguir rompimentos esticados' });
+      if (v <= 25) onde.push({ nome, v, tipo: 'medo', cls: 'r', rot: `Medo Extremo (${nome} ${v})`, dica: 'o preço costuma andar mais, para os dois lados. Mão menor e stop definido. Não é sinal de fundo.' });
+      else if (v >= 75) onde.push({ nome, v, tipo: 'ganancia', cls: 'am', rot: `Ganância Extrema (${nome} ${v})`, dica: 'otimismo muito acima do comum. Não entre só porque já subiu. Não é sinal de topo.' });
     };
-    chk('B3', p.b3); chk('EUA', p.us); chk('Cripto', p.cr);
+    const cripto = [];
+    chk('B3', p.b3); chk('EUA', p.us); chk('Cripto', p.cr, cripto);
+    const quem = (tipo) => extremos.filter((x) => x.tipo === tipo).map((x) => (x.nome === 'B3' ? 'na B3' : 'nos EUA')).join(' e ');
     const temMedo = extremos.some(x => x.tipo === 'medo');
     const temGan = extremos.some(x => x.tipo === 'ganancia');
     const rg = p.regime || 'neutro';
     const volAlta = p.vol != null && p.vol >= 22;
-    let badge = 'Neutro · Seletivo', cls = 'am', postura = 'Sem direção extrema — priorize setups A+, respeite os horários de maior liquidez e evite overtrading.';
+    let badge = 'Neutro · Seletivo', cls = 'am', postura = volAlta
+      ? 'Bolsa sem extremo, mas com volatilidade alta — mão menor, stop definido e só os melhores setups.'
+      : 'Sem direção extrema — priorize setups A+, respeite os horários de maior liquidez e evite overtrading.';
     if (rg === 'risk-off' || temMedo) {
-      badge = temMedo ? 'Medo Extremo · Defensivo' : 'Risk-Off · Defensivo';
+      badge = temMedo ? `Medo Extremo ${quem('medo')} · Defensivo` : 'Risk-Off · Defensivo';
       cls = 'r';
       postura = volAlta
         ? 'Aversão a risco com volatilidade alta — reduza o tamanho de mão, use stops objetivos e atenção a repiques violentos.'
         : 'Fluxo global defensivo — prefira operações seletivas, mão controlada e proteção de capital.';
     } else if (temGan) {
-      badge = 'Ganância Extrema · Cautela';
+      badge = `Ganância Extrema ${quem('ganancia')} · Cautela`;
       cls = 'am';
       postura = 'Mercado esticado em euforia — favoreça realização parcial, trailing stop e evite entradas atrasadas.';
     } else if (rg === 'risk-on') {
@@ -1200,7 +1206,7 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
       cls = 'g';
       postura = 'Apetite a risco alinhado — cenário favorável a continuidade de tendência e rompimentos com volume.';
     }
-    return { extremos, badge, cls, postura, rg };
+    return { extremos, cripto: cripto[0] || null, badge, cls, postura, rg };
   }
 
   function chipPulsoNoticias() {
@@ -1229,6 +1235,9 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
     const alertasHtml = alOn && an?.extremos?.length
       ? an.extremos.map(x => `<div class="mtv-palerta ${x.cls}"><b>⚠ Alerta · ${esc(x.rot)}</b><span>${esc(x.dica)}</span></div>`).join('')
       : '';
+    const criptoHtml = alOn && an?.cripto
+      ? `<div class="mtv-palerta am"><b>Cripto à parte · ${esc(an.cripto.rot)}</b><span>vale para Bitcoin e Ethereum. Não entra no veredito da bolsa.</span></div>`
+      : '';
     return `<section class="mtv-phero" aria-label="Veredito do Pulso">
 <div class="mtv-phero-top">
   <div class="mtv-phero-l">
@@ -1240,7 +1249,7 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
     <button type="button" class="mtv-pbtn${alOn ? ' on' : ''}" data-mtv-pulso-alerta-tog="1" title="Alertar quando B3, EUA ou Cripto cruzarem ≤25 ou ≥75">${alOn ? '🔔 Alertas ON' : '🔕 Alertas OFF'}</button>
   </div>
 </div>
-${alertasHtml}
+${alertasHtml}${criptoHtml}
 <div class="mtv-plinks"><span>Ir para</span><button type="button" class="mtv-plink" data-dt1563-open="PULSO">Pulso no Terminal ↗</button><button type="button" class="mtv-plink" data-dt1563-open="MAPA">Mapa Mundial ↗</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="nt">Notícias ›</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ag">Agenda ›</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ls">Long &amp; Short ›</button></div>
 </section>`;
   }
@@ -1560,7 +1569,7 @@ ${alertasHtml}
     if (e.target.closest?.('[data-mtv-pulso-ia]')) {
       e.preventDefault();
       const p = lerPulso(), an = analisarPulso(p);
-      const det = p ? `Sentimento B3: ${p.b3 ?? '—'} · Medo & Ganância EUA: ${p.us ?? '—'} · Cripto: ${p.cr ?? '—'} · Regime: ${p.regime || 'neutro'} · Correlação Ibov×Dólar (60d): ${p.corr ?? '—'} · Vol Ibov 20d: ${p.vol != null ? p.vol + '%' : '—'}${an?.extremos?.length ? ' · Alertas: ' + an.extremos.map(x => x.rot).join(', ') : ''}.` : 'Dados atuais do Pulso do Mercado.';
+      const det = p ? `Sentimento B3: ${p.b3 ?? '—'} · Medo & Ganância EUA: ${p.us ?? '—'} · Cripto: ${p.cr ?? '—'} · Regime: ${p.regime || 'neutro'} · Correlação Ibov×Dólar (60d): ${p.corr ?? '—'} · Vol Ibov 20d: ${p.vol != null ? p.vol + '%' : '—'}${an?.extremos?.length ? ' · Alertas: ' + an.extremos.map(x => x.rot).join(', ') : ''}${an?.cripto ? ` · Cripto à parte, fora do veredito da bolsa: ${an.cripto.rot}` : ''}.` : 'Dados atuais do Pulso do Mercado.';
       abrirNaAurea({ titulo: `Pulso do Mercado hoje (${an?.badge || 'Regime'})`, ia: { resumo: det + ' Monte um plano operacional prático (gestão de risco, tamanho de mão e viés em WIN, WDO, DI e ações).' } });
       return;
     }
