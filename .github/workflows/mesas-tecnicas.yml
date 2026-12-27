@@ -46,7 +46,8 @@ jobs:
           retention-days: 7
       - name: Versionar somente dados públicos
         if: github.event_name != 'pull_request' && github.event.schedule != '10 8 5 * *'
-        run: bash scripts/gravar-dados.sh "dados(mesas): sinais do Técnico" dados-publicos/mesas-tecnicas.json
+        run: |
+          bash scripts/gravar-dados.sh "dados(mesas): sinais do Técnico" dados-publicos/mesas-tecnicas.json
   teste:
     if: github.event_name == 'pull_request' || inputs.teste || github.event.schedule == '10 8 5 * *'
     runs-on: ubuntu-latest
@@ -68,4 +69,5 @@ jobs:
           retention-days: 7
       - name: Versionar somente dados públicos
         if: github.event_name != 'pull_request'
-        run: bash scripts/gravar-dados.sh "dados(mesas): teste no passado" dados-publicos/mesas-teste.json
+        run: |
+          bash scripts/gravar-dados.sh "dados(mesas): teste no passado" dados-publicos/mesas-teste.json
