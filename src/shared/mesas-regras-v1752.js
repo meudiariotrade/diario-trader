@@ -67,5 +67,11 @@
     }
     return null;
   }
-  return Object.freeze({ REGRAS_VERSAO, CUSTO, CUSTO_DT, ESPERA, PRAZO, ESPERA_DT, SETUPS, SELOS, planoOk, seguir, encerrada, resumo, seloCarteira, bs, volHist, travaTeorica, travaReal, casas });
+  /** Trava sem preço, para mercado sem fonte aberta de opções: strikes redondos e a terceira sexta-feira de 20 a 55 dias à frente. */
+  function roteiro(x, hoje) {
+    const p = x.g, passo = p < 25 ? 0.5 : p < 100 ? 1 : p < 250 ? 2.5 : p < 1000 ? 5 : 10, k = (v) => r(Math.round(v / passo) * passo), kc = k(x.g), kv = k(x.a1); if ((kv - kc) * x.d <= 0) return null;
+    for (let m = 0; m < 3; m++) { const b = new Date(hoje + 'T00:00:00Z'), f = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth() + m, 1)), v = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), 1 + ((12 - f.getUTCDay()) % 7) + 14)), dias = Math.round((v - b) / 864e5); if (dias >= 20 && dias <= 55) return { semPreco: true, v: v.toISOString().slice(0, 10), dias, kc, kv, max: r(Math.abs(kv - kc)) }; }
+    return null;
+  }
+  return Object.freeze({ roteiro, REGRAS_VERSAO, CUSTO, CUSTO_DT, ESPERA, PRAZO, ESPERA_DT, SETUPS, SELOS, planoOk, seguir, encerrada, resumo, seloCarteira, bs, volHist, travaTeorica, travaReal, casas });
 });

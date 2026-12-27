@@ -24,6 +24,9 @@ test('trava: paga na compra, recebe na venda, risco é o débito, vencimento de 
   assert.deepEqual([tr.cc, tr.cv, tr.deb, tr.max, tr.eq, tr.dias, tr.dupla], ['A', 'B', 2.2, 2.8, 102.2, 32, true]); assert.equal(R.travaReal(X, L, '2026-01-30'), null); assert.equal(R.travaReal(X, L, '2026-01-05', { minN: 6 }), null, 'série quase sem negócio fica de fora'); assert.equal(R.travaReal(V, L, '2026-01-05'), null);
   assert.ok(Math.abs(R.bs(100, 100, 1, 0.2, true) - 7.9656) < 0.001); assert.ok(R.travaTeorica(X, { st: 'alvo', e: 100, sai: 110, em: 0, saiEm: 5 * D }, 0.3) > 0.3); assert.ok(R.travaTeorica(X, { st: 'stop', e: 100, sai: 95, em: 0, saiEm: 5 * D }, 0.3) < -0.3);
 });
+test('sem fonte de preço sai só o desenho: strikes redondos e terceira sexta-feira', () => {
+  assert.deepEqual(R.roteiro({ d: 1, g: 211.3, a1: 224 }, '2026-12-24'), { semPreco: true, v: '2027-01-15', dias: 22, kc: 212.5, kv: 225, max: 12.5 }); assert.deepEqual(R.roteiro({ d: -1, g: 60, a1: 52 }, '2026-12-30').v, '2027-02-19'); assert.equal(R.roteiro({ d: 1, g: 100, a1: 100.4 }, '2026-12-24'), null);
+});
 test('robô: candles só fechados, sinal nunca olha o futuro e preço pequeno não vira zero', () => {
   const M = require('../scripts/mesas-tecnicas.cjs'); let p = 0.3, s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647 - 0.5, cs = Array.from({ length: 700 }, (_, i) => { const o = p; p *= 1 + r() * 0.05 + 0.0012; return { t: Date.UTC(2024, 0, 1) + i * D, dia: new Date(Date.UTC(2024, 0, 1) + i * D).toISOString().slice(0, 10), o, h: Math.max(o, p) * 1.006, l: Math.min(o, p) * 0.994, c: p, v: 1e6 }; });
   let n = 0; for (let i = 300; i < 690; i++) for (const x of M.sinais(cs.slice(0, i + 1), { mk: 'CRYPTO' })) { n++; assert.ok(R.planoOk(x)); assert.ok(Math.abs(x.g / cs[i].c - 1) < 0.2, JSON.stringify(x)); } assert.ok(n > 5, String(n));
