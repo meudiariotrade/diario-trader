@@ -161,6 +161,7 @@ const sincAia=()=>{try{w.DiarioAnalistaIA?.sincronizar?.()}catch{}};
 const sincPro=()=>{try{const s=current&&states[current];if(!s||!s.modoPro||s.aia||s.chartHidden)return;const el=d.getElementById('op1611-tech-mount');if(el&&w.DiarioOsciladoresPro)w.DiarioOsciladoresPro.mount(el,{ticker:el.dataset.opTk,market:el.dataset.opMkt,tf:el.dataset.opTf});}catch{}};
 function render(){
  if(!current||!active()||typeof tab!=='undefined'&&tab!=='analises')return;
+ if(mesaDe(current)!=='varredura'){renderMesa(current);return}
  queueMicrotask(()=>{sincAia();sincPro();});
  const root=d.getElementById('an-root');if(!root)return;
  const m=current,s=states[m];
@@ -377,7 +378,7 @@ function renderHistoricoSinaisTec(m){
  const p=EV.placarOperacoes(base.itens),g=p.geral;
  const vr=v=>v==null?'—':(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),2)+'x';
  return '<section class="scr-panel" style="margin-top:12px"><p style="margin:0;font-weight:700">🎯 Placar dos sinais · '+p.total+' operações · '+g.encerradas+' encerradas · acerto '+(g.acertoPct!=null?fmt(g.acertoPct,1)+'%':'em formação')+' · soma '+E(vr(g.somaRisco))+' o risco</p>'+
-  '<p class="sm mut" style="margin:6px 0 0">Mesmas operações das carteiras Swing e Opções do Teses &amp; Quant. O detalhe por carteira, por mercado e as últimas encerradas ficam em Motor Vivo › Placar dos sinais.</p></section>';
+  '<p class="sm mut" style="margin:6px 0 0">Mesmas operações das mesas Swing e Opções. O detalhe por carteira, por mercado e as últimas encerradas ficam em Motor Vivo › Placar dos sinais.</p></section>';
 }
 function mobileCards(rows,s,sigMap){
  if(!rows.length)return '';
@@ -824,11 +825,28 @@ function buildParts(m){
  }
  return {tvKey,mvTopHtml,barHtml,frameHtml,bodyHtml:_finalBody,sideInner,chartHidden:_finalHideChart,hideTvPanel:_hideTvPanel};
 }
+/* v1752: Varredura | Swing | Opções | Day trade. A escolha vale enquanto o app está aberto e é uma por mercado. */
+const mesaDe=m=>w.DiarioMesasTecnico&&states[m]?.mesa||'varredura';
+const mesaHtml=m=>mesaDe(m)==='varredura'?'':w.DiarioMesasTecnico.html(m,mesaDe(m));
+function viewMesa(m){return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'"><div id="tech-mesas">'+w.DiarioMesasTecnico.barra(mesaDe(m))+'</div><div id="tech-mesa-corpo">'+mesaHtml(m)+'</div></div>'}
+function renderMesa(m){
+ const el=d.querySelector('#an-root [data-tech-root="'+m+'"] #tech-mesa-corpo');if(!el)return false;
+ const h=mesaHtml(m);if(el._h===h)return true;
+ const abertos=new Set([...el.querySelectorAll('details[open]')].map(x=>x.querySelector('summary')?.textContent));w.DiarioScrollAbas?.capture(el);el.innerHTML=h;el._h=h;
+ el.querySelectorAll('details').forEach(x=>{if(abertos.has(x.querySelector('summary')?.textContent))x.open=true});w.DiarioScrollAbas?.restore(el);return true;
+}
+function trocaMesa(m,k){
+ states[m].mesa=k;const root=d.getElementById('an-root');if(!root||!w.DiarioAnalises?.view)return;
+ w.DiarioAnalises.refresh();if(k==='varredura')void enter(m);d.querySelector('[data-tech-mesa="'+k+'"]')?.focus?.({preventScroll:true});
+}
+function abrirMesa(m,k){states[m].mesa=k;d.querySelector('[data-an-sub^="tecnico-"]')?.click()}
 function view(m){
+ if(mesaDe(m)!=='varredura')return viewMesa(m);
  const p=buildParts(m);
  // v1716: a barra nasce sabendo o que mostra; sem isso a 1ª atualização a refazia igual e engolia o toque.
  queueMicrotask(()=>{const b=d.querySelector('[data-tech-root="'+m+'"] #tech-tv-bar');if(b&&b._h===undefined)b._h=p.barHtml;sincAia();sincPro();});
  return '<div data-tech-root="'+m+'" data-cl-src="tec-'+m+'">'+
+  (w.DiarioMesasTecnico?'<div id="tech-mesas">'+w.DiarioMesasTecnico.barra('varredura')+'</div>':'')+
   '<div id="tech-mv-top">'+p.mvTopHtml+'</div>'+
   '<section class="scr-panel tech-tv-panel" aria-label="Gráfico TradingView do ativo selecionado"'+(p.hideTvPanel?' hidden':'')+'>'+
    '<div class="tech-tv-bar" id="tech-tv-bar">'+p.barHtml+'</div>'+
@@ -837,6 +855,7 @@ function view(m){
   '<div id="tech-main-body">'+p.bodyHtml+'</div></div>';
 }
 function sidebarView(m){
+ if(mesaDe(m)!=='varredura')return '';
  const p=buildParts(m);
  return '<section class="ui-card tech-side-card" data-tech-side="'+m+'" aria-label="Controles do Scanner Técnico">'+p.sideInner+'</section>';
 }
@@ -864,6 +883,7 @@ async function enter(m){
  w.DiarioMotorVivo?.startRoleta?.(()=>current&&states[current]?states[current].rows:[],()=>current&&states[current]?states[current].tf:'1d',()=>{if(current&&active())render();});
  const s=states[m],u=owner();
  if(s.owner!==u){s.owner=u;s.rows=[];s.universe=[];s.next=0;s.detail='';s.unavailable=[];s.autoScan=false;}
+ if(mesaDe(m)!=='varredura'){Promise.resolve(w.DiarioAnalisesPlus?.garantirDados?.()).then(()=>{w.DiarioAnalisesPlus?.sincronizarMesas?.();if(current===m&&active())render()}).catch(()=>{});return} // v1752: a mesa não gasta varredura
  if(s.rows.length||s.loading)return;
  const cached=await read('snapshot|'+m+'|'+s.tf,15*60000);
  if(current!==m||owner()!==u)return;
@@ -992,6 +1012,11 @@ d.addEventListener('change',e=>{
 d.addEventListener('input',e=>{if(!e.target?.matches?.('[data-tech-search]')||!active())return;const s=states[current];s.search=e.target.value;// Refiltrar sem requisição externa.
  // A pesquisa completa é aplicada no próximo redesenho, sem timer em segundo plano.
  if(e.target.value.length===0||e.target.value.length>=2){const sel=e.target.selectionStart;render();const field=d.querySelector('[data-tech-search]');if(field){field.focus();field.setSelectionRange(sel,sel)}}
+});
+d.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-tech-mesa],[data-mesa-varrer]');if(!b||!current||!active())return;e.preventDefault();e.stopPropagation();const m=current;
+ if(b.dataset.techMesa){if(mesaDe(m)!==b.dataset.techMesa)trocaMesa(m,b.dataset.techMesa);return}
+ const s=states[m];if(s.tf!=='15m'){s.tf='15m';s.rows=[];s.universe=[];s.next=0;s.unavailable=[]}trocaMesa(m,'varredura');
 });
 d.addEventListener('click',async e=>{
  // v1369: clicar em qualquer linha da tabela ou card de Oportunidades troca o gráfico TradingView acima imediatamente
@@ -1153,7 +1178,7 @@ const MV_TTL_VELAS=30*86400000;
 async function mvCandles(tk,mkt,tf){const r=await read('candles|'+String(mkt||'BR').toUpperCase()+'|'+String(tk||'').toUpperCase()+'|'+tf,MV_TTL_VELAS);return Array.isArray(r?.candles)?r.candles:null}
 /* v1643: o Placar é o das carteiras Swing e Opções; conferir = passar as teses de Swing abertas pelos candles diários guardados. */
 async function mvConferirPlacar(){
- const RT=w.DiarioResearchTeses;if(!RT?.placarCarteiras||!RT.conferirSwingComCandles)throw Error('Teses & Quant ainda não carregou');
+ const RT=w.DiarioResearchTeses;if(!RT?.placarCarteiras||!RT.conferirSwingComCandles)throw Error('As mesas ainda não carregaram');
  const abertas=RT.placarCarteiras({}).itens.filter(x=>x.carteira==='Swing'&&x.status==='aberta'&&String(x.tf||'1d')==='1d');
  const mapa=new Map();
  for(const x of abertas){const k=String(x.ticker).toUpperCase()+'|1d';if(mapa.has(k))continue;const cs=await mvCandles(x.ticker,x.market,'1d');if(cs&&cs.length)mapa.set(k,cs)}
@@ -1243,5 +1268,5 @@ function analistaModo(on){
  const m=current;if(!m||!states[m])return false;
  const s=states[m];s.aia=!!on;if(on){w.DiarioMotorVivo?.setModo?.('classico');s.chartHidden=false;if(s.aiaAtivo)s.aiaFixo={ticker:s.aiaAtivo.ticker,market:s.aiaAtivo.market}}render();return true;
 }
-w.DiarioTecnico={view,sidebarView,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal),ativoAnalista,analistaModo,analistaAtivo:()=>!!(current&&states[current]?.aia)};
+w.DiarioTecnico={abrirMesa,refazer:()=>{if(current&&active())render()},mesaDe,view,sidebarView,enter,leave,load,getQuote,serie,historicoEstudio,candles:(asset,tf,signal)=>candles(asset,tf,signal),ativoAnalista,analistaModo,analistaAtivo:()=>!!(current&&states[current]?.aia)};
 })(window,document);

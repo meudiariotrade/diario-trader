@@ -13,7 +13,7 @@
   /** Plano válido: stop de um lado, alvos do outro. */
   const planoOk = (x) => x && [x.g, x.s, x.a1, x.a2].every((v) => v > 0) && (x.g - x.s) * x.d > 0 && (x.a1 - x.g) * x.d > 0 && (x.a2 - x.a1) * x.d >= 0;
   /** Acompanha um sinal nos candles que vieram DEPOIS dele. barras: [{t,o,h,l,c}]. Devolve o estado de hoje. */
-  function seguir(x, barras, { custo = 0, espera = ESPERA, prazo = PRAZO, zera = false } = {}) {
+  function seguir(x, barras, { custo = 0, espera = ESPERA, prazo = PRAZO, zera = false, folga = false } = {}) {
     if (!planoOk(x)) return { st: 'invalido' }; const d = x.d; let e = null, ie = -1;
     const fim = (st, sai, i) => { const risco = Math.abs(e - x.s), ret = (sai - e) * d / e - custo; return { st, e: r(e, casas(e)), em: barras[ie].t, sai: r(sai, casas(sai)), saiEm: barras[i].t, n: i - ie + 1, ret: r(ret * 100), rr: r(ret * e / risco) }; };
     for (let i = 0; i < barras.length; i++) {
@@ -24,7 +24,8 @@
         if ((b.o - x.g) * d >= 0) { if ((x.a2 - b.o) * d < RR_MIN * Math.abs(b.o - x.s)) return { st: 'cancelado', mot: 'abriu longe demais da entrada' }; e = b.o; }
         else if ((d > 0 ? b.h : -b.l) >= x.g * d) e = x.g;
         else { if ((d > 0 ? -b.l : b.h) >= -x.s * d) return { st: 'cancelado', mot: 'bateu no stop antes de entrar' }; continue; }
-        ie = i; if ((d > 0 ? -b.l : b.h) >= -x.s * d) return fim('stop', x.s, i);
+        /* No candle da entrada não dá para saber se o stop veio antes ou depois. A regra conta como stop; folga (só para conferir o teste) conta só se fechou além dele. */
+        ie = i; if (folga ? (b.c - x.s) * d <= 0 : (d > 0 ? -b.l : b.h) >= -x.s * d) return fim('stop', x.s, i);
         if ((d > 0 ? b.h : -b.l) >= x.a2 * d) return fim('alvo', x.a2, i);
       } else {
         if ((b.o - x.s) * d <= 0) return fim('stop', b.o, i);

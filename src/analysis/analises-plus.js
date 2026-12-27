@@ -2054,6 +2054,8 @@ function viewAtivo(){
 
 /* ---------- teses ---------- */
 const teses=()=>ls.get(K_TESES,[]);
+/* v1752: as simulações do aparelho (Swing, Opções e carteiras) são atualizadas daqui, venham de Teses & Quant ou das mesas do Técnico. */
+function sincronizarMesas1752(etfs){if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,...(etfs?{etfs}:{})});}catch{}}
 function viewTeses(){
  const l=teses(),ed=st.teseEdit,map=st.rows?.map;
  const form=ed?'<section class="ap-card ap-form"><h3>'+(ed.id?'Editar tese':'Nova tese institucional')+'</h3><div class="ap-fgrid">'+
@@ -2129,7 +2131,7 @@ function viewTeses(){
  const etfsLive=ETFS_B3.map(e=>{const c=P[e.tk]||(typeof CQ==='object'&&CQ?.d?.[e.tk])||null,u=precoUnico1652(e.tk,e.mkt);return {...e,px:N(u?.px)>0?N(u.px):N(c?.ult??c?.px),d1:N(u?.px)>0&&N(u?.d1)!=null?N(u.d1):N(c?.var??c?.d1)};});
  if(!st.fiis?.rows?.length&&!st.fiiLoading&&!st.fiiErr)setTimeout(()=>carregarFiis(false),0);
  if(!st.usRows?.length&&!st.usLoading&&!st.usErr)void carregarUS(false);
- if(st.rows?.rows?.length)try{w.DiarioResearchTeses?.syncMesaQuant?.(st.rows.rows,{market:'BR',fiis:st.fiis?.rows,ntnb:st.fiis?.ntnb_ref,etfs:etfsLive});}catch{}
+ sincronizarMesas1752(etfsLive);
  if(ed)return manualHtml;
  return w.DiarioResearchTeses?.renderCentralTeses?w.DiarioResearchTeses.renderCentralTeses(manualHtml):manualHtml;
 }
@@ -3062,7 +3064,7 @@ function precoJustoAtivo(tk){const r=st.rows?.map?.get(String(tk||'').toUpperCas
  const margemSeguranca=SI?.calcMargemSeguranca?.(r.justo,r.preco)??null;
  return {graham:r.graham,bazin:r.bazin,gordon:r.gordon,proprio:r.proprio,precoJustoPB:r.precoJustoPB,justo:r.justo,preco:r.preco,
   upside,margemSeguranca,margem:margemSeguranca,motivoIndisponivel:r.motivoIndisponivel||null,periodo:r.valDin?.periodo||SI?.periodoIndicador?.(r,'justo')||'12M (TTM)',metodo:r.valDin?.metodoLabel||null}}
-w.DiarioAnalisesPlus={ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,precosAgora,linhaUS,medianasSetor,carteiraSetores,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
+w.DiarioAnalisesPlus={sincronizarMesas:sincronizarMesas1752,ativoAberto:()=>!!(st.tk&&st.tab!=='guia'),precoJustoAtivo,calcularRankingsV1519,bt19AparicoesAtivo,view,enter,abrir,briefing,carregarUS,estadoUS,avaliarAtivo,dueloAtivos,precosAgora,linhaUS,medianasSetor,carteiraSetores,estadoDuelo,tickersBase,garantirDados,garantirFiis,temDadosBusca,buscarLocal949,prepararBusca949,abrirFicha,carregarCvmReleases,carregarConsensoBtc,carregarFichasExtras,aplicaProfit,rowsMap:()=>st.rows?.map||null,TABS:['rankpro','radar','teses','guia','ativo']};
 /* v1525 — trazidos do Screener antigo (sem botão desde a v1520) para os Rankings, sem duplicar o que já existe aqui:
  * Top 10 auditado (só entra empresa com documento CVM/SEC, datas e linhagem conferidos) com PDF,
  * seleção de até 10 ativos para o PDF comparativo, lista de observação (★) e filtro de custódia.

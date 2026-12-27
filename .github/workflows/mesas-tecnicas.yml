@@ -38,6 +38,12 @@ jobs:
       - name: Sinais e placar do dia
         if: github.event.schedule != '10 8 5 * *'
         run: node scripts/mesas-tecnicas.cjs
+      - name: Resultado no registro (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          echo INICIO-DADOS
+          gzip -9c dados-publicos/mesas-tecnicas.json | base64 -w 900
+          echo FIM-DADOS
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
@@ -61,6 +67,12 @@ jobs:
           node-version: 22
       - name: A mesma regra no passado
         run: node scripts/mesas-tecnicas.cjs teste
+      - name: Resultado no registro (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          echo INICIO-DADOS
+          gzip -9c dados-publicos/mesas-teste.json | base64 -w 900
+          echo FIM-DADOS
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
