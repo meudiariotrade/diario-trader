@@ -1,11 +1,11 @@
-/* v1753 — Regras de Darvas, Weinstein, O'Neil, Minervini e Larry Williams, das folhas de 1 página do dono, escritas como conta.
+/* v1755 — Regras de Darvas, Weinstein, O'Neil, Minervini e Larry Williams, das folhas de 1 página do dono, escritas como conta.
  * Uma regra só para o teste no passado, o robô e a tela. Nada aqui olha candle futuro. Funções puras.
  * O que não dá para medir no passado fica fora e é dito: fundos comprando, novidade da empresa e lucro por trimestre na data. */
 (function (root, factory) {
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioSetupsLivros = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSAO = 'L1753.1';
+  const VERSAO = 'L1755.1';
   const LIVROS = Object.freeze({
     darvas: { nome: 'Darvas', oque: 'Rompe o topo da caixa, perto da máxima do ano', prazo: 'swing' },
     weinstein: { nome: 'Weinstein', oque: 'Rompe a pausa no estágio 2, com volume', prazo: 'swing' },

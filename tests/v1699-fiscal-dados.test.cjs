@@ -15,7 +15,7 @@ test('achado 3: caixa livre = operações − investimento em 12 meses da CVM', 
 });
 test('achado 4: crescimento não compara empresa que mudou de tamanho', () => {
   assert.equal(prova('JHSF3').I.cresc_receita.st, 'conf'); assert.equal(F.medianaAnos({ anos: [{ rec: 1, luc: 1 }, { rec: 1.7, luc: 1 }, { rec: 11.6, luc: 2 }] }, 'luc'), null);
-  assert.match(ler('src/analysis/analises-plus.js'), /saltou3\?null:c\?\.cagr3/);
+  assert.match(ler('src/analysis/analises-plus.js'), /salto=\[0,1,2\][\s\S]*!salto&&luc/);
 });
 test('achado 5: proventos da B3 pela data com (PETR4 5,11 em 12 meses)', () => { perto(X.fichas.PETR4.prov12, 5.1122, 0.01); perto(prova('PETR4').I.dividend_yield.v, 12.59, 0.01); });
 test('achado 6: trimestres seguidos, em reais; faltando um, não há crescimento', () => {

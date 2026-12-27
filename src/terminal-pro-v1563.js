@@ -1042,13 +1042,19 @@
     try {
       if (!D.fiscal?.()?.br) { const f = await fetchPublicJson('fiscal-dados.json'); if (f?.br) D.alimentar({ fiscal: f }); }
       if (!D.fiscal?.()?.br || fb.certificado) return;
-      fb.rows = fb.rows.map((r) => D.certificarLinha(r)); fb.certificado = true;
+      /* v1754: a base dos Rankings (preço, momento e oscilação) entra por cima da coleta do Terminal. É ela que faz a nota daqui ser a mesma de lá. */
+      let sc = null; for (const url of [URL_FUND_BR, URL_FUND_BR_RESERVA]) { try { sc = await fetchJson(url, { credentials: 'omit' }, 15000); } catch { sc = null; } if (sc?.universe_rows?.length) break; }
+      const S = new Map((sc?.universe_rows || []).map((r) => [r.ticker, r])), cheio = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+      const vistos = new Set(fb.rows.map((r) => r.ticker)), todas = [...fb.rows.map((r) => (S.has(r.ticker) ? { ...r, ...cheio(S.get(r.ticker)) } : r)), ...[...S.values()].filter((r) => !vistos.has(r.ticker))];
+      fb.rows = todas.map((r) => D.certificarLinha(r)); fb.certificado = true;
     } catch { /* fica a coleta, como antes */ }
   }
   const SETOR_PT = {'Finance':'Financeiro','Energy Minerals':'Petróleo e gás','Non-Energy Minerals':'Mineração e siderurgia','Utilities':'Energia e saneamento','Retail Trade':'Varejo','Consumer Non-Durables':'Consumo básico','Consumer Durables':'Bens duráveis','Consumer Services':'Serviços ao consumidor','Process Industries':'Indústria de base','Producer Manufacturing':'Bens de capital','Transportation':'Transporte e logística','Technology Services':'Tecnologia','Electronic Technology':'Tecnologia (hardware)','Health Services':'Saúde','Health Technology':'Saúde (farma)','Communications':'Telecom','Industrial Services':'Serviços industriais','Commercial Services':'Serviços','Distribution Services':'Distribuição','Miscellaneous':'Outros','Government':'Governo'};
   const setorPT = (x) => SETOR_PT[x] || x;
   // v1654: fundamentos dos EUA na FICHA — a mesma base do Research (screener US no Cloudflare, com a cópia
   // do GitHub de reserva) e o mesmo consenso; os números saem de DiarioDados.fundamentosUS, iguais às duas telas.
+  const URL_FUND_BR = 'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=BR&snapshot=1&universe=1';
+  const URL_FUND_BR_RESERVA = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/screeners-BR.json';
   const URL_FUND_US = 'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1';
   const URL_FUND_US_RESERVA = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/screeners-dados/dados-publicos/screeners-US.json';
   async function ensureFundUs() {
@@ -4604,6 +4610,8 @@
     if (!m) return fundCapRow(r);
     const tinha = { pl: num(r.pl ?? r.p_l ?? r.price_earnings_ttm), pvp: num(r.pvp ?? r.p_vp ?? r.price_book_fq), dividend_yield: num(r.dividend_yield ?? r.dy ?? r.dividends_yield_current), ev_ebitda: num(r.ev_ebitda) };
     const o = { ...r, _nd: {}, pl: m.pl, pvp: m.pvp, dividend_yield: m.dy, ev_ebitda: m.ev_ebitda, preco_unico: m.preco, fontePxUnico: q?.fonte || null };
+    /* v1754: os outros múltiplos que andam com o preço, pela mesma conta do Research. */
+    if (px > 0 && D.reprecificar) { const rp = D.reprecificar({ ...r, _fund1652: null, preco_base1652: null }, px); for (const k of ['p_receita', 'p_ebitda', 'p_ebit', 'p_ativo', 'p_cap_giro', 'ev_ebit', 'dividendo_pago']) if (num(r[k]) != null) o[k] = rp[k]; }
     if ('dy' in r) o.dy = m.dy;
     if ('p_vp' in r) o.p_vp = m.pvp;
     if (m.cap != null) o.valor_mercado_brl = m.cap;
@@ -4622,6 +4630,7 @@
 
   // EQS: filtro de ações da B3 com os fundamentos públicos (TradingView, coleta no GitHub).
   const EQS_PRESETS = {
+    nota: { nome: 'Nota', regra: 'Nota do app de 60 ou mais', f: (r) => num(r.score_quant_br) >= 60, ord: (a, b) => b.score_quant_br - a.score_quant_br },
     valor: { nome: 'Valor', regra: 'P/L entre 0 e 10 e P/VP abaixo de 1,5', f: (r) => r.pl > 0 && r.pl <= 10 && r.pvp > 0 && r.pvp < 1.5, ord: (a, b) => a.pl - b.pl },
     dividendos: { nome: 'Dividendos', regra: 'Dividend yield acima de 6%', f: (r) => r.dividend_yield > 6, ord: (a, b) => b.dividend_yield - a.dividend_yield },
     qualidade: { nome: 'Qualidade', regra: 'ROE acima de 15% e dívida líquida/EBITDA abaixo de 2', f: (r) => r.roe > 15 && (r.div_liq_ebitda == null || r.div_liq_ebitda < 2), ord: (a, b) => b.roe - a.roe },
@@ -4634,12 +4643,12 @@
     const lista = base.filter((r) => { try { return pr.f(r); } catch { return false; } }).sort(pr.ord).slice(0, 40);
     const setores = new Map();
     for (const r of lista) setores.set(r.setor || '—', (setores.get(r.setor || '—') || 0) + 1);
-    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(setorPT(r.setor || ''))}</td><td class="num">${fmtN(r.preco_unico ?? r.preco_referencia, 2)}</td><td class="num">${r._nd?.pl ? 'N/D' : fmtN(r.pl, 1)}</td><td class="num">${r._nd?.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td><td class="num up">${r._nd?.dividend_yield ? 'N/D' : (r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—')}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${r._nd?.ev_ebitda ? 'N/D' : fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
+    const rows = lista.map((r) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(r.ticker)}">${E(r.ticker)}</button></td><td class="nm">${E(r.empresa || '')}</td><td class="nm">${E(setorPT(r.setor || ''))}</td><td class="num amb">${num(r.score_quant_br) != null ? fmtN(r.score_quant_br, 0) : '—'}</td><td class="num">${fmtN(r.preco_unico ?? r.preco_referencia, 2)}</td><td class="num">${r._nd?.pl ? 'N/D' : fmtN(r.pl, 1)}</td><td class="num">${r._nd?.pvp ? 'N/D' : fmtN(r.pvp, 2)}</td><td class="num up">${r._nd?.dividend_yield ? 'N/D' : (r.dividend_yield != null ? fmtN(r.dividend_yield, 1) + '%' : '—')}</td><td class="num">${r.roe != null ? fmtN(r.roe, 1) + '%' : '—'}</td><td class="num">${r._nd?.ev_ebitda ? 'N/D' : fmtN(r.ev_ebitda, 1)}</td><td class="num">${fmtN(r.div_liq_ebitda, 1)}</td><td class="num ${clsChg(r.dist_mm200_pct)}">${r.dist_mm200_pct != null ? fmtPct(r.dist_mm200_pct, 1) : '—'}</td><td class="num flat">${r.liquidez_diaria_brl ? 'R$ ' + fmtN(r.liquidez_diaria_brl / 1e6, 1) + ' mi' : '—'}</td></tr>`).join('');
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 300px">
       <div class="dt-desk-col"><section class="pane dt-pane-grow">
         <div class="pane-hd"><div class="pane-title">EQS · Filtro de ações da B3</div><span class="pane-badge">${lista.length} de ${base.length} ações líquidas</span></div>
         <div class="hs-bar">${Object.entries(EQS_PRESETS).map(([k, p]) => `<button type="button" class="pbtn${p === pr ? ' on' : ''}" data-eqs-preset="${k}">${E(p.nome)}</button>`).join('')}<span class="mut" style="margin-left:8px">Regra: ${E(pr.regra)} · liquidez diária acima de R$ 1 mi</span></div>
-        <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Empresa</th><th>Setor</th><th class="num">Preço</th><th class="num">P/L</th><th class="num">P/VP</th><th class="num">DY</th><th class="num">ROE</th><th class="num">EV/EBITDA</th><th class="num">Dív/EBITDA</th><th class="num">vs MM200</th><th class="num">Liquidez</th></tr></thead><tbody>${rows || `<tr><td colspan="12" class="empty-msg">${fb ? 'Nenhuma ação passa nesse filtro hoje.' : 'Carregando os fundamentos…'}</td></tr>`}</tbody></table>
+        <div class="pane-body"><table class="bbg-tbl"><thead><tr><th>Ticker</th><th>Empresa</th><th>Setor</th><th class="num">Nota</th><th class="num">Preço</th><th class="num">P/L</th><th class="num">P/VP</th><th class="num">DY</th><th class="num">ROE</th><th class="num">EV/EBITDA</th><th class="num">Dív/EBITDA</th><th class="num">vs MM200</th><th class="num">Liquidez</th></tr></thead><tbody>${rows || `<tr><td colspan="12" class="empty-msg">${fb ? 'Nenhuma ação passa nesse filtro hoje.' : 'Carregando os fundamentos…'}</td></tr>`}</tbody></table>
         <div class="mut v1630-nota">Fundamentos do TradingView coletados no GitHub em ${E(dataCurta(dataBrIso(fb?.gerado_em)))}. Filtro não é recomendação: confira a Ficha antes de operar.</div></div>
       </section></div>
       <div class="dt-desk-col dt-pc-only"><section class="pane dt-pane-grow"><div class="pane-hd"><div class="pane-title">Setores no filtro</div></div>
@@ -5260,7 +5269,11 @@
       const mLiqVal = f.margem_liquida ?? f.margemLiq;
       const mBrutaVal = f.margem_bruta;
       const dlVal = f.div_liq_ebitda ?? f.divLiqEbitda ?? f.dlEbitda;
-      const metricas = [
+      const CAT = !fii && f.fiscal ? root.DiarioCatalogo : null; // v1754: ação com ficha oficial mostra o catálogo inteiro, o mesmo da ficha do Research
+      const metricas = CAT ? [
+        ['Empresa', f.empresa || null], ['Setor / Seg.', setorPT(f.setor || f.segmento || null)], ['Valor de Mercado', fmtBi(f.valor_mercado_brl)], ['Nota do app', num(f.score_quant_br) != null ? fmtN(f.score_quant_br, 0) + ' de 100' : null],
+        ...CAT.pares(f, 2).map(([k, v]) => [k, v]), ['Receita 12 meses (CVM)', fmtBi(f.ltm?.rec)], ['Free Float', fmtValPct(f.ff?.pct)]
+      ].filter(([, v]) => v !== null && v !== undefined && v !== '') : [
         ['Empresa', f.empresa || null],
         ['Setor / Seg.', setorPT(f.setor || f.segmento || null)],
         ['Valor de Mercado', fmtBi(f.valor_mercado_brl ?? f.valor_mercado)],

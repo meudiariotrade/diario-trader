@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/testar-livros.cjs
-      - src/shared/setups-livros-v1753.js
+      - src/shared/setups-livros-v1755.js
       - .github/workflows/testar-livros.yml
   workflow_dispatch:
 permissions:

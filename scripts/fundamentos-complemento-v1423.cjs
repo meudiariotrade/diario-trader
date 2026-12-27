@@ -222,6 +222,12 @@ async function main() {
     // Mantém o arquivo anterior: um retrato parcial faria tickers bons parecerem sem negociação.
     throw new Error('Coleta incompleta; arquivo anterior mantido');
   }
+  /* v1754: momento e oscilação de 12 meses, pela mesma conta do robô dos Rankings. Sem eles não havia nota para a ação fora dos Rankings. */
+  if (!process.env.COMPLEMENTO_SEM_YAHOO) {
+    const S = require('./screeners-publicos-v897.cjs'), antes = new Map((lerJson(SAIDA)?.rows || []).map((r) => [r.ticker, r]));
+    const L = res.rows.map((r) => ({ ...r })); const m = await S.momentumYahoo('BR', L), v = await S.volatilidadeYahoo(L); console.log(JSON.stringify({ momentum: m, oscilacao: v }));
+    const novo = new Map(L.map((r) => [r.ticker, r])); for (const r of res.rows) for (const k of ['momentum_12_1', 'volatilidade_12m']) { const x = novo.get(r.ticker)?.[k] ?? antes.get(r.ticker)?.[k]; if (x != null) r[k] = x; }
+  }
   fs.mkdirSync(path.dirname(SAIDA), { recursive: true });
   fs.writeFileSync(SAIDA, JSON.stringify(montarArquivo(res, tickers.length)));
 }

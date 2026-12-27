@@ -136,7 +136,7 @@
     const linhasDados = [];
     if (av) {
       if (av.empresa) linhasDados.push(`Ativo: ${tk} (${av.empresa}${av.setor ? ' · ' + av.setor : ''})`);
-      if (av.preco != null) linhasDados.push(`Preço atual: ${fmtBrl(av.preco)}${av.nota != null ? ` · Nota Research: ${Number(av.nota).toFixed(1)}/4` : ''}${av.margem != null ? ` · Margem p/ justo: ${fmtPct(av.margem)}` : ''}${av.dy != null ? ` · DY: ${fmtPct(av.dy)}` : ''}`);
+      if (av.preco != null) linhasDados.push(`Preço atual: ${fmtBrl(av.preco)}${av.nota != null ? ` · Nota Research: ${Math.round(Number(av.nota) * 25)} de 100` : ''}${av.margem != null ? ` · Margem p/ justo: ${fmtPct(av.margem)}` : ''}${av.dy != null ? ` · DY: ${fmtPct(av.dy)}` : ''}`);
       if (av.graham?.fatos?.length) linhasDados.push(`Fatos fundamentalistas: ${av.graham.fatos.join(' · ')}`);
       if (av.livermore?.fatos?.length) linhasDados.push(`Fatos técnicos: ${av.livermore.fatos.join(' · ')}`);
       if (av.munger?.riscos?.length) linhasDados.push(`Riscos numéricos detectados: ${av.munger.riscos.join(' | ')}`);

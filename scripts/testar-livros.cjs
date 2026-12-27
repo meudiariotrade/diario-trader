@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* v1753 — As regras dos livros no passado. Tendência: 10 anos de diário. Larry: sinal no diário e execução em candles de 1 hora (2 anos, o que a fonte guarda).
+/* v1755 — As regras dos livros no passado. Tendência: 10 anos de diário. Larry: sinal no diário e execução em candles de 1 hora (2 anos, o que a fonte guarda).
  * São 12 regras em 3 mercados, compra e venda: com tanta conta, alguma parece boa por sorte. Por isso o selo pede t ≥ 3, e não 2. */
 'use strict';
-const fs = require('fs'), path = require('path'), B = require('./mesas-tecnicas.cjs'), R = require('../src/shared/mesas-regras-v1752.js'), L = require('../src/shared/setups-livros-v1753.js'), SAIDA = path.join(__dirname, '..', 'dados-publicos', 'livros-teste.json');
+const fs = require('fs'), path = require('path'), B = require('./mesas-tecnicas.cjs'), R = require('../src/shared/mesas-regras-v1752.js'), L = require('../src/shared/setups-livros-v1755.js'), SAIDA = path.join(__dirname, '..', 'dados-publicos', 'livros-teste.json');
 const IND = { BR: 'BOVA11', US: 'SPY', CRYPTO: 'BTC' }, r = (x, c = 3) => (Number.isFinite(x) ? Math.round(x * 10 ** c) / 10 ** c : null), media = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 function selo(ops, opt) { const s = R.resumo(ops, opt); if (!s.n) return s; const ex = ops.map((o) => o.ex).filter(Number.isFinite); s.excesso = r(media(ex), 2); s.ganho = r(media(ops.filter((o) => o.ret > 0).map((o) => o.ret)), 2); s.perda = r(media(ops.filter((o) => o.ret <= 0).map((o) => o.ret)), 2); s.dias = r(media(ops.map((o) => o.n).filter(Number.isFinite)), 0); const pi = ops.map((o) => o.pior).filter(Number.isFinite); if (pi.length) { s.pior = r(media(pi)); s.duvida = r(ops.filter((o) => o.amb).length / ops.length * 100, 0); } s.selo = s.n < 100 ? 'sem_prova' : s.media <= 0 ? 'nao_passou' : s.t >= 3 && s.metades.every((x) => x > 0) && !(s.excesso <= 0) && !(s.pior <= 0) ? 'passou' : 'sem_prova'; return s; }
 async function main() {
-  const out = { versao: 1753, regras: L.VERSAO, gerado_em: new Date().toISOString(), corte_t: 3, tendencia: {}, opcoes: {}, curto: {}, dia: {}, indice: {} };
+  const out = { versao: 1755, regras: L.VERSAO, gerado_em: new Date().toISOString(), corte_t: 3, tendencia: {}, opcoes: {}, curto: {}, dia: {}, indice: {} };
   for (const mk of ['BR', 'US', 'CRYPTO']) {
     const uni = B.universo(mk, mk === 'US' ? 503 : 110), lista = [...new Set([...(mk === 'US' ? uni.filter((_, i) => i % 3 === 0) : uni), IND[mk]])], D = await B.baixar(lista, mk, '10y', '1d'), I = D[IND[mk]]; if (!I) { console.warn('sem índice', mk); continue; }
     const pos = new Map(I.map((b, i) => [b.dia, i])), alta = I.map((_, i) => i > 225 && L.mercadoAlta(I.slice(i - 225, i + 1))), T = { darvas: [], weinstein: [], oneil: [], minervini: [] }, O = { darvas: [], weinstein: [], oneil: [], minervini: [] };

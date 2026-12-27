@@ -313,7 +313,7 @@
     const canonSell = canonPainel.filter(x => x && up(x.direcao) === 'VENDA' && (up(x.estado) === 'ACIONADO' || up(x.estado) === 'AGUARDANDO_GATILHO'));
     const pa = Array.isArray(rawCandles) && rawCandles.length >= 6 ? detectarPriceAction(rawCandles) : { compra: [], venda: [] };
 
-    // v1753: Larry Williams aparece na Central, mas não soma na nota: no teste com custos os padrões dele deram prejuízo.
+    // v1755: Larry Williams aparece na Central, mas não soma na nota: no teste com custos os padrões dele deram prejuízo.
     const soma = l => l.filter(x => (x.estrategiaId || x.id) !== 'larry_williams').length;
     const pesoBuy = bScore + soma(canonBuy) * 0.45 + pa.compra.length * 0.35;
     const pesoSell = sScore + soma(canonSell) * 0.45 + pa.venda.length * 0.35;
@@ -409,7 +409,7 @@
 
   // v1628: na aba EUA, as ações do S&P 500 que passam nas 8 do Trend Template entram como cards (setup SEPA 8/8)
   // e giram na roleta da Central. Se o scanner já tem o ativo, o card dele ganha a etiqueta SEPA 8/8.
-  // v1753: os sinais do robô para Darvas, Weinstein, O'Neil e Minervini entram do mesmo jeito, no Brasil e nos EUA.
+  // v1755: os sinais do robô para Darvas, Weinstein, O'Neil e Minervini entram do mesmo jeito, no Brasil e nos EUA.
   function listarComExtras(rows, tf = '1d', market = ST._market) {
     // o card do SEPA completo entra primeiro: o sinal do robô só acrescenta a etiqueta, nunca toma o lugar dele.
     const base = listarOportunidades(rows, tf);
@@ -532,7 +532,7 @@ html[data-v427-tema=claro] .mv16{--mv-mut:var(--gf-tx2,#3a3b40);--mv-up:#0b7a53;
 .mv16-central{display:grid;grid-template-columns:1fr;gap:10px}
 @media(min-width:1024px){.mv16-central{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);align-items:start}}
 .mv16-hub-wrap{background:radial-gradient(circle at 50% 45%,rgba(245,158,11,.10),#090e16 70%);border:1px solid var(--mv-bd);border-radius:14px;padding:10px;overflow:hidden}
-html:root:root:root:root[data-v427-tema] body #app#app .mv16-tit.mv16-tit.mv16-tit{color:#e8edf5!important;-webkit-text-fill-color:#e8edf5!important} /* v1753: o quadro é escuro nos dois temas */
+html:root:root:root:root[data-v427-tema] body #app#app .mv16-tit.mv16-tit.mv16-tit{color:#e8edf5!important;-webkit-text-fill-color:#e8edf5!important} /* v1755: o quadro é escuro nos dois temas */
 .mv16-hub-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
 .mv16-hub-ctrls{display:flex;flex-wrap:wrap;gap:5px}
 .mv16-hub-ctrls button{border:1px solid var(--mv-bd);background:#121b28;color:var(--mv-tx);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer}

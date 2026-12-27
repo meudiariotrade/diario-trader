@@ -1,4 +1,4 @@
-/* v1753 — o sinal do robô não toma o lugar do card do SEPA completo na Central do Motor. */
+/* v1755 — o sinal do robô não toma o lugar do card do SEPA completo na Central do Motor. */
 const test = require('node:test'), assert = require('node:assert/strict'), MV = require('../src/analysis/motor-vivo-v1600.js');
 test('SEPA completo continua confirmado quando o robô acha a mesma ação', () => {
   const c = (x) => ({ key: 'ABNB|buy', ticker: 'ABNB', market: 'US', dir: 'buy', conflito: false, preco: 190, estIds: ['minervini_sepa'], ...x }), g = globalThis, a = [g.DiarioMinerviniSP500, g.DiarioMesasTecnico];

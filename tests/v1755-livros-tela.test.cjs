@@ -1,4 +1,4 @@
-/* v1753 — livros nas mesas do Técnico e na Central do Motor. */
+/* v1755 — livros nas mesas do Técnico e na Central do Motor. */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { withApp } = require('./helpers/app.cjs');
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), T0 = Date.UTC(2026, 11, 23), J = JSON.parse(ler('dados-publicos/livros-teste.json'));
 const lv = (mk, tk, set, st, px, extra = {}) => ({ id: [mk, 'livro', tk, set].join('|'), mk, m: 'livro', tk, dia: '2026-12-23', set, d: 1, g: px * 1.01, s: px * 0.94, a1: px * 1.15, px, plano: { tipo: set === 'oneil' || set === 'weinstein' ? 'abertura' : 'stop' }, st, ...extra });

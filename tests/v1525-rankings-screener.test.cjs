@@ -54,7 +54,7 @@ test('seleção do PDF: até 10 por mercado, botão desligado quando cheio, ★ 
 });
 
 test('Top 10 auditado: lista com motivo, ponto a conferir, nota e PDF; nada sem dado vira número', () => {
-  const entries = [{ rank: 1, note: 8.4, caution: 'balanço de 2025', row: { ticker: 'WEGE3' },
+  const entries = [{ rank: 1, score: 84, note: 8.4, caution: 'balanço de 2025', row: { ticker: 'WEGE3' },
     diagnosis: { company: 'WEG <SA>', parts: [{ name: 'Qualidade', score: 1, points: 27, weight: 30 }, { name: 'Valuation', score: null, points: 0, weight: 30 }] } }];
   const { api } = ctx({ w: { DiarioScreeners: {}, DiarioScreenersTop10: { generate: () => ({ entries, reason: 'Critério X.' }) } } });
   api.T10.br.data = { rows: [], total: 400, coverage: { com_score: 380 } };
@@ -65,7 +65,7 @@ test('Top 10 auditado: lista com motivo, ponto a conferir, nota e PDF; nada sem 
   assert.match(h, /Por que entrou: Qualidade: 2,7\/3,0/);
   assert.doesNotMatch(h, /Valuation:/, 'critério sem dado não entra no motivo');
   assert.match(h, /A conferir: balanço de 2025/);
-  assert.match(h, /8,4<small class="ap-mut"> \/ 10/);
+  assert.match(h, /84<small class="ap-mut"> \/ 100/);
   assert.match(h, /data-ap-t10pdf="br"/);
   assert.match(h, /1 empresas aprovadas; 380 com nota entre 400/);
   const vazio = ctx({ w: { DiarioScreeners: {}, DiarioScreenersTop10: { generate: () => ({ entries: [], reason: '' }) } } });

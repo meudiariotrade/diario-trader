@@ -1,5 +1,5 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert'), L = require('../src/shared/setups-livros-v1753.js');
+const test = require('node:test'), assert = require('node:assert'), L = require('../src/shared/setups-livros-v1755.js');
 const dia = (i) => Date.UTC(2024, 0, 1) + i * 864e5, b = (i, o, h, l, c, v = 100) => ({ t: dia(i), dia: new Date(dia(i)).toISOString().slice(0, 10), o, h, l, c, v });
 test('caixa de Darvas: topo e fundo só valem depois de 3 dias', () => {
   const a = [b(0, 8, 9, 8, 9), b(1, 9, 10, 9, 10), b(2, 9.5, 9.8, 9.2, 9.4), b(3, 9.4, 9.6, 9, 9.1), b(4, 9.1, 9.3, 8.6, 8.8), b(5, 8.8, 9.2, 8.8, 9), b(6, 9, 9.4, 8.9, 9.3), b(7, 9.3, 9.6, 9, 9.5)];

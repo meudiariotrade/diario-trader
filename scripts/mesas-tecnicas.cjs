@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), RAIZ = path.join(__dirname, '..'), DP = (f) => path.join(RAIZ, 'dados-publicos', f), ler = (f) => { try { return JSON.parse(fs.readFileSync(DP(f), 'utf8')); } catch { return null; } };
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.DiarioIndicadoresCentrais = require('../src/shared/indicadores-centrais-v1531.js');
-const M = require('../src/analysis/tecnico-engine.js'), T = require('../src/analysis/research-teses-quant.js'), R = require('../src/shared/mesas-regras-v1752.js'), LV = require('../src/shared/setups-livros-v1753.js');
+const M = require('../src/analysis/tecnico-engine.js'), T = require('../src/analysis/research-teses-quant.js'), R = require('../src/shared/mesas-regras-v1752.js'), LV = require('../src/shared/setups-livros-v1755.js');
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' }, espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const CRIPTO = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'LINK', 'AVAX', 'DOT', 'LTC', 'BCH', 'TRX', 'XLM', 'ATOM', 'NEAR'], NOTA_MIN = 6;
 const simb = (tk, mk) => (mk === 'BR' ? tk + '.SA' : mk === 'US' ? tk.replace('.', '-') : tk + '-USD');
@@ -48,7 +48,7 @@ async function grade(tk, mk) {
   return j?.result ? { fonte: 'Deribit, compra e venda em dólar', data: new Date().toISOString().slice(0, 10), series: j.result.map((o) => { const m = /-(\d{1,2})([A-Z]{3})(\d{2})-(\d+)-([CP])$/.exec(o.instrument_name), S = o.underlying_price; return m && { c: o.instrument_name, t: m[5], k: +m[4], v: `20${m[3]}-${String(MES[m[2]]).padStart(2, '0')}-${m[1].padStart(2, '0')}`, b: (o.bid_price || 0) * S, a: (o.ask_price || 0) * S, n: o.open_interest }; }).filter((o) => o && o.b > 0 && o.a > 0) } : null;
 }
 const placar = (L, dt) => { const e = L.filter((x) => R.encerrada(x.st)), r = R.resumo(e.map((x) => ({ t: x.em, rr: x.rr, ret: x.ret })), dt ? { grupo: (t) => new Date(t).toISOString().slice(0, 10) } : {}); return { total: L.length, aguardando: L.filter((x) => x.st === 'aguardando').length, abertas: L.filter((x) => x.st === 'aberta').length, canceladas: L.filter((x) => x.st === 'cancelado').length, ...r }; };
-/* v1753 — livros (Darvas, Weinstein, O'Neil, Minervini) no diário e os níveis de Larry Williams para o próximo pregão. Mesma conta do teste (scripts/testar-livros.cjs). */
+/* v1755 — livros (Darvas, Weinstein, O'Neil, Minervini) no diário e os níveis de Larry Williams para o próximo pregão. Mesma conta do teste (scripts/testar-livros.cjs). */
 const IND = { BR: 'BOVA11', US: 'SPY', CRYPTO: 'BTC' }, FIM_LV = ['stop', 'movel', 'alvo', 'regra'], cx = (v) => +(+v).toFixed(R.casas(Math.abs(v)));
 async function livros(mk, D, livro, ultimo, liquidos) {
   const I = D[IND[mk]] || (await baixar([IND[mk]], mk, '2y', '1d'))[IND[mk]]; if (!I || I.length < 260) { console.warn('AVISO: sem índice para os livros em', mk); return null; } const pos = new Map(I.map((b, i) => [b.dia, i])), alta = LV.mercadoAlta(I), novos = [], curto = [], opc = [];

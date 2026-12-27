@@ -1106,9 +1106,9 @@
     let estado = ESTADOS.NEUTRO, direcao = 'neutro';
     if (oopsCompra) { direcao = 'compra'; estado = ESTADOS.ACIONADO; }
     else if (oopsVenda) { direcao = 'venda'; estado = ESTADOS.ACIONADO; }
-    /* v1753: Smash Day, Smash Day oculto e armadilha, com o nível que vale para o próximo candle. */
+    /* v1755: Smash Day, Smash Day oculto e armadilha, com o nível que vale para o próximo candle. */
     let LV = (typeof globalThis !== 'undefined' && globalThis.DiarioSetupsLivros) || null, nivel = null;
-    if (!LV && typeof require === 'function') { try { LV = require('../shared/setups-livros-v1753.js'); } catch (_) {} }
+    if (!LV && typeof require === 'function') { try { LV = require('../shared/setups-livros-v1755.js'); } catch (_) {} }
     if (estado === ESTADOS.NEUTRO && LV && n >= 61) {
       nivel = LV.niveisLarry(candles.slice(-61))[0] || null;
       if (nivel) { direcao = nivel.d > 0 ? 'compra' : 'venda'; estado = ESTADOS.AGUARDANDO_GATILHO; }

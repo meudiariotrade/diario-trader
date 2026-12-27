@@ -8,7 +8,7 @@ on:
       - scripts/mesas-tecnicas.cjs
       - scripts/mesas-etfs.cjs
       - src/shared/mesas-regras-v1752.js
-      - src/shared/setups-livros-v1753.js
+      - src/shared/setups-livros-v1755.js
       - .github/workflows/mesas-tecnicas.yml
   schedule:
     - cron: '40 22 * * *'

@@ -29,7 +29,7 @@ test('v1429: cíclicas misturam EV/EBITDA de ciclo (65%) no preço justo', () =>
 });
 
 test('v1429: Rankings, PDF de valuation, Análises e PDF de cobertura leem a mesma fonte', () => {
-  assert.match(ler('src/analysis/analises-plus.js'), /SI\.precoJustoAcao\(rRec,macro,\{isBanco\}\)/);
+  assert.match(ler('src/analysis/analises-plus.js'), /SI\.precoJustoAcao\(r,macro,\{isBanco\}\)/);
   assert.match(ler('src/analysis/screeners-relatorio.js'), /precoJustoAcao/);
   assert.match(ler('src/analysis/analises.js'), /precoJustoAcao/);
   const plus = ler('src/analysis/analises-plus.js');

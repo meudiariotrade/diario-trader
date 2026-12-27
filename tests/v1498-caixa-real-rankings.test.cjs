@@ -10,7 +10,7 @@ const C = require('../src/shared/caixa-real-v1496.js');
 
 test('v1498 Rankings: aba Caixa real ao lado de Dividendos, com a mesma seção da ficha e hidratada a cada render', () => {
   const s = ler('src/analysis/analises-plus.js');
-  assert.match(s, /if\(w\.DiarioCaixaReal\?\.htmlFicha\)subs\.splice\(3,0,\['caixa','Caixa real'\]\)/);
+  assert.match(s, /if\(w\.DiarioCaixaReal\?\.htmlFicha\)subs\.splice\(subs\.length-1,0,\['caixa','Caixa real'\]\)/);
   assert.match(s, /st\.sub==='caixa'&&w\.DiarioCaixaReal\?\.htmlFicha\)body='<section class="ap-card cxr-emb" data-fa-sec="caixareal">/);
   assert.equal((s.match(/w\.DiarioCaixaReal\?\.hidratar\?\.\(el\)/g) || []).length, 2, 'hidrata no render completo e quando só a cotação muda');
   assert.equal(typeof C.hidratar, 'function');

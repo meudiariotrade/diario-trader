@@ -22,7 +22,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const ordem = (r) => norm(r.ORDEM_EXERC);
 const escala = (r) => (String(r.ESCALA_MOEDA || '').toUpperCase() === 'MIL' ? 1000 : 1);
 const dia = (d) => Date.parse(d + 'T00:00:00Z') / 864e5;
-const FLUXOS = ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da'];
+const FLUXOS = ['rec', 'ebit', 'luc', 'lucc', 'fco', 'capex', 'da', 'cpv', 'ir', 'fci', 'fcn']; // v1754: custo, imposto, caixa de investimento e de financiamento
 /* v1700 — o que sai do caixa livre antes de chegar ao acionista: juros e arrendamentos pagos no financiamento (não estão
  * no caixa das operações), dividendos, recompras, e compra e venda de empresas e ativos (fora do caixa livre).
  * jurop = juros já descontados dentro do caixa das operações. jmix = juros na mesma linha do principal: não dá para separar. */
@@ -46,6 +46,8 @@ const RE_DA = /deprecia|exaust|amortiza/, RE_DA_NAO = /emprestim|financiament|de
 function contaDre(r) {
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
   if (cd === '3.01') return 'rec';
+  if (cd === '3.02' && /^custo/.test(ds)) return 'cpv';
+  if (cd === '3.08' && /^imposto de renda/.test(ds)) return 'ir';
   if (cd === '3.05' && /^resultado antes do resultado financeiro/.test(ds)) return 'ebit';
   if (cd === '3.09' && /^resultado liquido das operacoes continuadas/.test(ds)) return 'cont';
   if (cd === '3.10' && /operacoes descontinuadas/.test(ds)) return 'desc';
@@ -60,6 +62,8 @@ function contaDfc(r) {
   if (VER.has(cnpj(r.CNPJ_CIA))) { const c = cnpj(r.CNPJ_CIA); linhasDfc.set(c, [...(linhasDfc.get(c) || []), [r.DT_REFER, r.ORDEM_EXERC.slice(0, 3), r.CD_CONTA, r.DS_CONTA, r.VL_CONTA].join('|')]); }
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
   if (cd === '6.01') return 'fco';
+  if (cd === '6.02') return 'fci';
+  if (cd === '6.03') return 'fcn';
   if (/^6\.02\.\d/.test(cd) && /aquisi|compra|adic/.test(ds) && /imobilizad|intangive/.test(ds) && !/venda|alienac|baixa/.test(ds)) return 'capex';
   // Parte das companhias escreve só "Imobilizado" ou "Aplicações no intangível": vale quando é saída de caixa.
   if (/^6\.02\.\d/.test(cd) && /imobil[i]?zad|intangive|ativos? de contrato/.test(ds) && !/venda|alienac|baixa|receb|reducao|resgate|fornecedor|financiament|controlada|variacao cambial/.test(ds) && numero(r.VL_CONTA) < 0) return 'capex';
@@ -146,7 +150,10 @@ function saldos(texto, docs, arquivo, grupo, saida) {
     const cd = r.CD_CONTA, ds = norm(r.DS_CONTA), n = numero(r.VL_CONTA); if (n == null) continue;
     const e = cur || { g: grupo }; const x = n * escala(r);
     const anota = (k) => { const t = (e.cs = e.cs || {}); t[k] = t[k] ? t[k] + '+' + cd : cd; };
-    if (cd === '1') e.at = x;
+    if (cd === '1') { e.at = x; anota('at'); }
+    else if (cd === '1.01' && /^ativo circulante/.test(ds)) { e.ac = x; anota('ac'); }
+    else if (cd === '2.01' && /^passivo circulante/.test(ds)) { e.pc = x; anota('pc'); }
+    else if (cd === '2.02' && /^passivo nao circulante/.test(ds)) { e.pnc = x; anota('pnc'); }
     else if (cd === '1.01.01' || cd === '1.01.02') { e.cx = (e.cx || 0) + x; anota('cx'); }
     else if ((cd === '2.01.04' || cd === '2.02.01') && /emprestimo/.test(ds)) { e.div = (e.div || 0) + x; anota('div'); }
     else if (/^2\.0[12]\./.test(cd) && !/^2\.0(1\.04|2\.01)/.test(cd) && RE_DIV.test(ds) && !RE_NDIV.test(ds)) (e.dx = e.dx || {})[cd] = x;
@@ -243,7 +250,8 @@ async function main() {
     const e = { ate: d.ref, form: d.form, v: d.versao, em: d.receb || undefined, g: (itr || dfp).g };
     if (/^https?:\/\/www\.rad\.cvm\.gov\.br\//.test(d.link)) e.link = d.link.replace(/^http:/, 'https:');
     descontinuada(itr, velho.get(c), dfp); { const o = outraSoma(itr, dfp); if (o) e.alt = o; }
-    for (const k of FLUXOS) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(x); }
+    for (const k of FLUXOS) { const x = dozeMeses(itr, dfp, k); if (x != null) e[k] = Math.round(k === 'cpv' ? -x : x); }
+    if (e.cpv != null && !(e.cpv > 0)) delete e.cpv; // sem linha de custo não há margem bruta
     // v1700: memória do caixa livre (parcelas e contas) e destino do caixa.
     const usos = DESTINO.filter((k) => [itr?.atual, itr?.anterior, dfp?.atual].some((p) => p?.[k] != null)); comZeros(itr, usos); comZeros(dfp, usos);
     // Pagamento com sinal trocado é linha que a companhia usou para outra coisa: fica de fora.
@@ -255,7 +263,7 @@ async function main() {
     if ([itr, dfp].filter(Boolean).every((x) => x.fecha === true)) e.fz = 1;
     if (dd && d !== dd) { const x = Object.fromEntries(Object.entries(dfp?.atual?.ct || {}).filter(([k, v]) => e.ct?.[k] && e.ct[k] !== v)); e.dfp = { ate: dd.ref, v: dd.versao, em: dd.receb || undefined, ...(Object.keys(x).length ? { ct: x } : {}) }; }
     { const id = (x) => (/num(?:ero)?SequencialDocumento=(\d+)/i.exec(x?.link || '') || [])[1]; if (id(d)) e.doc = id(d); if (e.dfp && id(dd)) e.dfp.doc = id(dd); }
-    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c + e.g); if (s && s.g === e.g) s.div = dividaDe(s, Math.max(e.jurf || 0, e.jurop || 0, e.jurad || 0)); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
+    const s = (d.form === 'ITR' ? sd.ITR : sd.DFP).get(c + e.g); if (s && s.g === e.g) s.div = dividaDe(s, Math.max(e.jurf || 0, e.jurop || 0, e.jurad || 0)); if (s && s.g === e.g) for (const k of ['at', 'pl', 'plm', 'cx', 'div', 'ac', 'pc', 'pnc']) if (s[k] != null) { e[k] = Math.round(s[k]); if (s.cs?.[k]) (e.ct = e.ct || {})[k] = s.cs[k]; }
     const vo = velho.get(c); if (vo && itr && vo.g === itr.g && vo.atual.ini === itr.anterior.ini && vo.atual.fim === itr.anterior.fim) {
       const rl = reapresentado(itr.anterior.luc, vo.atual.luc), rr = reapresentado(itr.anterior.rec, vo.atual.rec);
       if ((rl != null && Math.abs(rl) >= 2) || (rr != null && Math.abs(rr) >= 2)) e.reap = { luc: rl, rec: rr };

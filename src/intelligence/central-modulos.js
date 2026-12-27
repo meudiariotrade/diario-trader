@@ -264,7 +264,7 @@
     const pos = pf.posicoes[0] || null, r = riscoAtivo(t, o), est = estadoTese(t, o), evs = eventosRadar(t, o);
     const pj = f.precoJusto;
     const px = fin(q?.px) ? q.px : (pj?.preco ?? null);
-    const margem = pj && fin(px) && px > 0 ? r2((pj.justo / px - 1) * 100) : null;
+    const margem = pj && fin(px) && px > 0 && pj.justo > 0 ? r2((1 - px / pj.justo) * 100) : null; // v1754: margem de segurança, (justo − preço) ÷ justo, a mesma do Research. Antes era o potencial de alta e a frase dizia "99% abaixo"
     const alertas = [];
     if (est.estado === 'potencialmente_invalidada' || est.estado === 'enfraquecida') alertas.push({ nivel: 'alto', texto: `Tese ${est.nome.toLowerCase()}: ${est.mudaTese[0] || 'veja o monitor de teses'}` });
     for (const e of evs.filter((x) => x.nivel === 'alta').slice(0, 2)) alertas.push({ nivel: 'alto', texto: e.titulo });
