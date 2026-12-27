@@ -113,5 +113,9 @@
     }
     return { st: 'aberta' };
   }
-  return Object.freeze({ VERSAO, LIVROS, mercadoAlta, forca, caixa, darvas, weinstein, oneil, minervini, espelho, larry, seguirTendencia, seguirCurto, semanas });
+  /** Trava a partir de um sinal de tendência: compra a call da entrada e vende a que fica a 2 riscos. bs: Black-Scholes. Leva até 30 dias corridos. */
+  function travaTeorica(e, s, a, ie, saiEm, sai, iv, bs) { if (!(iv > 0)) return null; const alvo = e + 2 * (e - s), t0 = a[ie].t, T = 30 / 365, v = (S, t) => Math.max(0, bs(S, e, t, iv, true) - bs(S, alvo, t, iv, true)), deb = v(e, T) * 1.05; if (!(deb > 0)) return null; let S = sai, t = saiEm; if (saiEm - t0 >= 30 * 864e5) { let k = ie; while (k + 1 < a.length && a[k + 1].t - t0 < 30 * 864e5) k++; S = a[k].c; t = t0 + 30 * 864e5; } return v(S, Math.max(0, T - (t - t0) / (365 * 864e5))) * 0.95 / deb - 1; }
+  /** Níveis de Larry já conhecidos antes da abertura do próximo pregão, compra e venda, só a favor da tendência. */
+  function niveisLarry(a) { const y = a.at(-1), o = []; for (const d of [1, -1]) for (const x of larry(d > 0 ? a : espelho(a))) { if (!x.alta || !['lw_smash', 'lw_oculto', 'lw_armadilha'].includes(x.set)) continue; const p = x.abre(y.c * d); if (p && Math.abs(p.g - p.s) / Math.abs(p.g) >= 0.003) o.push({ set: x.set, d, g: p.g * d, s: p.s * d }); } return o; }
+  return Object.freeze({ travaTeorica, niveisLarry, VERSAO, LIVROS, mercadoAlta, forca, caixa, darvas, weinstein, oneil, minervini, espelho, larry, seguirTendencia, seguirCurto, semanas });
 });
