@@ -8,10 +8,10 @@ const read=path=>fs.readFileSync(path,'utf8');
 const ONTEM=new Date(Date.now()-864e5).toISOString().slice(0,10);
 const app=read('src/analysis/analises.js'),pdf=read('src/analysis/screeners-relatorio.js'),html=read('src/index.html');
 function br(ticker,index){
- const row={ticker,empresa:'Companhia '+ticker,roe:20-index/2,roic:17-index/3,pl:7+index/3,
+ const row={...require('./fixtures/ficha-completa-v1754.json'),ticker,empresa:'Companhia '+ticker,roe:20-index/2,roic:17-index/3,pl:7+index/3,
   ev_ebitda:6+index/4,margem_liquida:15,conversao_caixa:1,volatilidade_12m:30,dividend_yield:8-index/6,liquidez_diaria_brl:12000000,
   payout_implicito:45,momentum_12_1:22-index,updated_at:ONTEM,
-  fundamentais_em:ONTEM,tecnicos_em:ONTEM,score_model_version:'v3.1',ativo_elegivel:true,
+  fundamentais_em:ONTEM,tecnicos_em:ONTEM,score_model_version:'v4.0',ativo_elegivel:true,
   data_competencia_balanco:'2026-09-30',documento_balanco_tipo:'ITR',documento_balanco_id:'123456789',
   documento_balanco_url:'https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/',documento_balanco_publicado_em:'2026-11-14'};
  const weights=intel.weights.BR;

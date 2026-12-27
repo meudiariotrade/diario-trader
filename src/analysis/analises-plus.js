@@ -47,18 +47,20 @@ const COLS=[
  ['nota','Nota',1],['cons','Consolidado',1],['plroe','P/L × ROE',1],['rkMag','F. Mágica',0],['setor','Setor',1],['porte','Porte',1],['crowded','Crowded',1],['preco','Preço',1],
  ['graham','Justo Graham',1],['bazin','Justo Bazin',1],['gordon','Justo Gordon',1],['justo','Justo médio',1],['proprio','Teto próprio',1],
  ['pl','P/L',1],['pvp','P/VP',1],['ev_ebitda','EV/EBITDA',1],['dy','DY',1],['payout','Payout',0],['roe','ROE',1],['roic','ROIC',1],
- ['margem_liquida','Margem líq.',1],['fcf_yield','FCF yield',0],['div_liq_ebitda','DL/EBITDA',1],['momentum','Momentum 12m',1],['g1','Cresc. lucro',1],['cagr3','CAGR lucro 3a',0],['cagr5','CAGR lucro 5a',0],['cagr5r','CAGR receita 5a',0],['anosLucro','Anos com lucro',0],['pegC','PEG',0],
+ ['margem_liquida','Margem líq.',1],['fcf_yield','FCF yield',0],['div_liq_ebitda','DL/EBITDA',1],['momentum','Momentum 12m',1],['g1','Cresc. lucro',1],['cagr3','CAGR lucro 3a',0],['anosLucro','Anos com lucro',0],['pegC','PEG',0],
  ['mm200','Dist. MM200',0],['rsi','RSI 14',0],['lpa','LPA',0],['vpa','VPA',0],['dpa','DPA',0],['liquidez','Liquidez diária',1],
  ['cap','Valor de mercado',1],['balanco','Balanço',0]];
+/* v1754: o resto das colunas vem do catálogo único. Indicador novo no catálogo já nasce como coluna e com explicação. */
+for(const x of w.DiarioCatalogo?.ITENS||[])if(!COLS.some(c=>c[0]===x.k||c[0]==='g1'&&x.k==='cresc_lucro_12m')&&x.k!=='dyPago')COLS.push([x.k,x.nome,0]);
 let vis=ls.get(K_COLS,null)||COLS.filter(c=>c[2]).map(c=>c[0]);
-const COLS_RK={anosLucro:['anosLucro'],cresc5:['cagr5r','cagr5']};
+const COLS_RK={anosLucro:['anosLucro'],cresc5:['cagr5_receita','cagr5_lucro']};
 const colsAtivas=()=>{const x=COLS_RK[st.f?.sort]||[],l=COLS.filter(c=>(st.colMode==='essencial'?ESSENTIAL_COLS:vis).includes(c[0])&&!x.includes(c[0]));return x.length?[...l.slice(0,1),...x.map(k=>COLS.find(c=>c[0]===k)),...l.slice(1)]:l};
 /* v1695: regularidade e crescimento pelos balanços anuais da CVM (2016 em diante). */
 function historicoLucro(tk,CVM){
  const a=CVM?.empresas?.[CVM?.tickers?.[tk]]?.a;if(!a)return {};
  const anos=Object.keys(a).filter(y=>a[y]?.luc!=null).sort();if(anos.length<3)return {};
- const u=anos[anos.length-1],com=anos.filter(y=>a[y].luc>0).length,mudou=[1,2,3,4,5].some(k=>{const x=a[+u-k+1]?.rec,y=a[+u-k]?.rec;return x>0&&y>0&&(x/y>2.2||x/y<.45)}),b=mudou?null:a[+u-5],f=a[u],tx=(x,y)=>x>0&&y>0?+((Math.pow(x/y,1/5)-1)*100).toFixed(1):null;
- return {anosLucro:com,anosBal:anos.length,nuncaPrej:com===anos.length&&anos.length>=8,cagr5:b&&b.luc>=1e7?tx(f.luc,b.luc):null,cagr5r:b?tx(f.rec,b.rec):null,cresc5:b&&b.luc>=1e7&&f.luc>b.luc?tx(f.rec,b.rec):null};
+ const u=anos[anos.length-1],com=anos.filter(y=>a[y].luc>0).length;
+ return {anosLucro:com,anosBal:anos.length,nuncaPrej:com===anos.length&&anos.length>=8};
 }
 const PRESETS={
  lucro:{n:'Nunca deu prejuízo',d:'Lucro em todos os balanços anuais desde 2016 (no mínimo 8 anos de dados)',f:r=>r.nuncaPrej===true},
@@ -282,7 +284,7 @@ function enrich(raw,X,CVM){const CR=X?.crescimento||{};
    giro:cap>0&&liq!=null?liq/cap:null,...(()=>{const c=CR[tkU];const g1=recCvm?.saltou1?null:c?.g1??recCvm?.g1??null;const cagr3=recCvm?.saltou3?null:c?.cagr3??recCvm?.cagr3??null;
    const pegC=pl>0&&cagr3>0&&(!c||(!c.prejuizo4&&c.atualizado))?pl/cagr3:null;/* v1754: crescimento de 12 meses da ficha oficial; o anual só vale para quem não tem ficha. */
    return {g1:r.fiscal?.ate?N(r.cresc_lucro_12m):g1,cagr3,pegC}})(),
-   ...Object.fromEntries((w.DiarioFiscal?.NOVOS||[]).map(k=>[k,N(r[k])])),margem_ebitda:N(r.margem_ebitda),conversao_caixa:N(r.conversao_caixa),cresc_receita_12m:N(r.cresc_receita_12m),f_score_de:N(r.f_score_de),cnpj:r.emissor_cnpj||CVM?.tickers?.[tkU]||null};
+   ...Object.fromEntries((w.DiarioFiscal?.NOVOS||[]).map(k=>[k,N(r[k])])),margem_ebitda:N(r.margem_ebitda),conversao_caixa:N(r.conversao_caixa),cresc_receita_12m:N(r.cresc_receita_12m),f_score_de:N(r.f_score_de),cresc5:N(r.cagr5_lucro)>0?N(r.cagr5_receita):null,cnpj:r.emissor_cnpj||CVM?.tickers?.[tkU]||null};
  });
  const mg=median(rows.map(r=>r.giro));rows.forEach(r=>r.crowded=r.giro!=null&&mg?r.giro/mg*100:null);
  /* v1754: nota única do app. A nota, os pilares e o radar vêm da mesma conta (DiarioScreenersInteligencia), já gravada na linha certificada:
@@ -594,10 +596,11 @@ function cel(r,k){
   case 'pvp':return '<td class="ap-n">'+(r.pvp>0?fmt(r.pvp,1)+'x':'—')+'</td>';
   case 'ev_ebitda':case 'div_liq_ebitda':return '<td class="ap-n">'+(r.isBanco||r[k]==null?'—':fmt(r[k],1)+'x')+'</td>';
   case 'anosLucro':return '<td class="ap-n">'+(r.anosLucro!=null?'<b>'+r.anosLucro+'</b> de '+r.anosBal:'—')+'</td>';
-  case 'g1':case 'cagr5':case 'cagr5r':case 'cagr3':return '<td class="ap-n '+cor(r[k])+'">'+sinal(r[k])+'</td>';case 'pegC':return '<td class="ap-n">'+fmt(r.pegC,2)+'</td>';case 'dy':return '<td class="ap-n">'+pct(r.dy)+(r.dyPago!=null?'<small class="ap-mut" style="display:block">pago '+pct(r.dyPago)+'</small>':'')+'</td>';case 'payout':case 'roe':case 'margem_liquida':return '<td class="ap-n">'+pct(r[k])+'</td>';case 'roic':case 'fcf_yield':return '<td class="ap-n">'+(r.isBanco?'—':pct(r[k]))+'</td>';
+  case 'g1':case 'cagr3':return '<td class="ap-n '+cor(r[k])+'">'+sinal(r[k])+'</td>';case 'pegC':return '<td class="ap-n">'+fmt(r.pegC,2)+'</td>';case 'dy':return '<td class="ap-n">'+pct(r.dy)+(r.dyPago!=null?'<small class="ap-mut" style="display:block">pago '+pct(r.dyPago)+'</small>':'')+'</td>';case 'payout':case 'roe':case 'margem_liquida':return '<td class="ap-n">'+pct(r[k])+'</td>';case 'roic':case 'fcf_yield':return '<td class="ap-n">'+(r.isBanco?'—':pct(r[k]))+'</td>';
   case 'momentum':case 'mm200':return '<td class="ap-n '+cor(r[k])+'">'+sinal(r[k])+'</td>';case 'rsi':return '<td class="ap-n">'+fmt(r.rsi,0)+'</td>';
   case 'lpa':case 'vpa':case 'dpa':return '<td class="ap-n">'+fmt(r[k])+'</td>';case 'liquidez':return '<td class="ap-n">'+cmp(r.liquidez)+'</td>';
-  case 'cap':return '<td class="ap-n">'+cmp(r.cap)+'</td>';case 'balanco':return '<td>'+E(String(r.balanco).slice(0,10)||'—')+'</td>'}return '<td>—</td>'}
+  case 'cap':return '<td class="ap-n">'+cmp(r.cap)+'</td>';case 'balanco':return '<td>'+E(String(r.balanco).slice(0,10)||'—')+'</td>'}
+ const C=w.DiarioCatalogo,it=C?.item(k);return it?'<td class="ap-n">'+E(C.formata(it.u,r[k],r.f_score_de))+'</td>':'<td>—</td>'}
 function cardMob(r){
  const u=r.justo&&r.preco?(r.justo/r.preco-1)*100:null,p=r.nota!=null?Math.round(r.nota/4*100):0;
  const rkPill=st.f.sort==='cons'&&r.cons!=null?'<span class="ap-pill ap-rk-pill">Cons. #'+r.cons+' ('+Math.round((r.consPct||0)*100)+'%)</span>':st.f.sort==='plroe'&&r.plroe!=null?'<span class="ap-pill ap-rk-pill">P/L×ROE #'+r.plroe+'</span>':st.f.sort==='anosLucro'&&r.anosLucro!=null?'<span class="ap-pill ap-rk-pill">Lucro em '+r.anosLucro+' de '+r.anosBal+' anos</span>':st.f.sort==='cresc5'&&r.cresc5!=null?'<span class="ap-pill ap-rk-pill">Receita '+sinal(r.cresc5,0)+' ao ano</span>':st.f.sort==='rkMag'&&r.rkMag!=null?'<span class="ap-pill ap-rk-pill">F. Mágica #'+r.rkMag+'</span>':(r.cons!=null?'<span class="ap-pill ap-rk-pill">Cons. #'+r.cons+'</span>':'');

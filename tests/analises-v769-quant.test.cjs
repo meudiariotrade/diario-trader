@@ -45,7 +45,7 @@ test('P1: regras financeiras explícitas não confundem REIT/Finance com bancos'
  assert.equal(I.financialSubtype(bank),true);
  assert.equal(I.financialSubtype({...bank,empresa:'REAL ESTATE INVESTMENT TRUST'}),false);
  const s=I.calculate('BR',bank);
- assert.equal(s.length,5);assert.ok(s.every((x,i)=>x!==null||I.groupsFor('BR',bank)[i].opcional));
+ assert.equal(s.length,7);assert.ok(s.every((x,i)=>x!==null||I.groupsFor('BR',bank)[i].opcional));
  const withoutEv=I.calculate('BR',{...bank,ev_ebitda:null});
  assert.deepEqual(withoutEv,s);
  assert.deepEqual(I.groupsFor('BR',bank).map(x=>x.weight),[20,20,20,20,20]);
