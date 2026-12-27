@@ -1,0 +1,17 @@
+/* v1756 — painel do ativo não cobre a tabela na janela estreita; Investigação e Saúde Dados não somem quando o Research redesenha. */
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { withApp } = require('./helpers/app.cjs');
+const dado = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'dados-publicos', f), 'utf8'));
+async function abre(b, base, vp) {
+  const p = await (await b.newContext({ viewport: vp, serviceWorkers: 'block' })).newPage(), erros = []; p.on('pageerror', (e) => erros.push(e.message)); await p.route('https://**', (r) => r.abort());
+  await p.goto(base + '/index.html?demo=1'); await p.waitForFunction(() => window.DiarioRotas && window.DiarioMesasTecnico && window.DiarioAnalises); await p.waitForTimeout(1200); await p.evaluate((x) => DiarioMesasTecnico.alimentar(x), { d: dado('mesas-tecnicas.json'), t: dado('mesas-teste.json'), l: dado('livros-teste.json') }); await p.evaluate(() => DiarioRotas.navigate('analises')); await p.waitForSelector('[data-an-sub="tecnico-br"]'); return { p, erros };
+}
+for (const w of [905, 914, 1000, 1099, 1100, 1440]) test('Técnico em ' + w + ' px: o painel nunca fica por cima da mesa ao rolar', { timeout: 120000 }, async () => withApp(async (b, base) => {
+  const { p, erros } = await abre(b, base, { width: w, height: 700 }); await p.click('[data-an-sub="tecnico-br"]'); await p.click('[data-an-sub="tecnico-world"]'); await p.click('[data-tech-mesa="swing"]'); await p.waitForSelector('#mt1752'); await p.waitForTimeout(500);
+  const r = await p.evaluate(async () => { const main = document.querySelector('#an-root .an830-split>.ui-main'), as = document.querySelector('#an-root .an830-aside-tech'); main.style.minHeight = '2600px'; as.style.minHeight = '620px'; /* no app o painel traz a ficha do ativo */ const out = []; for (let y = 0; y <= 2600; y += 260) { scrollTo(0, y); await new Promise((k) => requestAnimationFrame(k)); const A = as.getBoundingClientRect(), M = main.getBoundingClientRect(); out.push(Math.max(0, Math.min(A.right, M.right) - Math.max(A.left, M.left)) * Math.max(0, Math.min(A.bottom, M.bottom) - Math.max(A.top, M.top))); } return { max: Math.max(...out), rolou: scrollY, larg: document.documentElement.scrollWidth <= innerWidth }; });
+  assert.ok(r.rolou > 500); assert.ok(r.max < 50, 'área coberta: ' + r.max); assert.ok(r.larg); assert.deepEqual(erros, []);
+}));
+for (const [botao, alvo] of [['[data-inv-abrir]', '#aurea-inv-v1407'], ['[data-dhc-abrir]', '#data-health-v1409']]) test('Conselho: ' + botao + ' não some quando o Research redesenha', { timeout: 120000 }, async () => withApp(async (b, base) => {
+  const { p, erros } = await abre(b, base, { width: 390, height: 844 }); await p.waitForSelector(botao, { state: 'attached' });
+  const r = await p.evaluate(async ([botao, alvo]) => { const q = (ms) => new Promise((k) => setTimeout(k, ms)); document.querySelector(botao).click(); await q(50); const abriu = !!document.querySelector(alvo); let sumiu = 0, n = 0; const t = performance.now(); let i = 0; while (performance.now() - t < 5000) { if (i++ % 25 === 0) { DiarioAnalises.refresh(); } await new Promise((k) => requestAnimationFrame(k)); n++; if (!document.querySelector(alvo)) sumiu++; } return { abriu, sumiu, n }; }, [botao, alvo]);
+  assert.equal(r.abriu, true); assert.ok(r.n > 50); assert.equal(r.sumiu, 0, r.sumiu + ' de ' + r.n + ' quadros sem a tela'); assert.deepEqual(erros, []);
+}));

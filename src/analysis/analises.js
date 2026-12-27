@@ -1328,7 +1328,7 @@ opts(m,s)+
 (s.data?coverage(m,s)+kpis(m,s)+topTen(m,s)+detail(m,s)+selections(m,s)+stats(m,s)+chart(m,s)+table(m,s)+(m==='br'?bt1518Html():''):'<section class="scr-panel scr-empty">'+(s.loading?'Carregando indicadores…':E(s.error||'Aguardando dados do catálogo.'))+'</section>')+'</div>';
 }
 function render(){try{if(typeof tab==='undefined'||tab!=='analises')return;const root=d.getElementById('an-root');if(!root)return;const active=d.activeElement,searchFocused=!!active?.matches?.('[data-scr-search]'),ss=searchFocused?{pos:active.selectionStart,end:active.selectionEnd}:null;
-w.DiarioScrollAbas?.capture(root);root.outerHTML=w.DiarioAnalises.view();w.DiarioScrollAbas?.restore(d.getElementById('an-root'));d.querySelectorAll('.scr847-sim').forEach(b=>{try{simula(b)}catch{}});if(searchFocused){const target=d.querySelector('[data-scr-search]');if(target){target.focus();if(ss?.pos!=null)try{target.setSelectionRange(ss.pos,ss.end)}catch{}}}}catch(e){console.warn('Screener render',e)}}
+w.DiarioScrollAbas?.capture(root);root.outerHTML=w.DiarioAnalises.view();w.DiarioScrollAbas?.restore(d.getElementById('an-root'));try{d.dispatchEvent(new CustomEvent('diario:analises-render'))}catch(_){}d.querySelectorAll('.scr847-sim').forEach(b=>{try{simula(b)}catch{}});if(searchFocused){const target=d.querySelector('[data-scr-search]');if(target){target.focus();if(ss?.pos!=null)try{target.setSelectionRange(ss.pos,ss.end)}catch{}}}}catch(e){console.warn('Screener render',e)}}
 
 /* Cache v753: snapshot público por mercado, persistido em IndexedDB (sem dados de custódia).
  * Filtros são calculados somente quando o universo elegível completo foi obtido. */
