@@ -58,6 +58,9 @@ export function simular({ hist, px, cdiMes, motor, nota, inicio = '2021-04', cus
   return { periodo: { de: meses[0].t, ate: meses.at(-1).t, meses: meses.length }, custo_por_troca_pct: custo * 100, carteira: metricas(s('cart'), s('cdi'), s('bova')), carteira_contra_media: metricas(s('cart'), null, s('uni')), sem_custo: metricas(s('bruto')), ibovespa: metricas(s('bova'), s('cdi')), media_das_acoes: metricas(s('uni'), s('cdi')), cdi: metricas(s('cdi')), por_ano: Object.entries(anos).map(([ano, a]) => ({ ano: +ano, meses: a.meses, ...Object.fromEntries(['cart', 'bova', 'uni', 'cdi'].map((k) => [k, r2((a[k] - 1) * 100, 1)])) })), quintos_ao_ano: [0, 1, 2, 3, 4].map((k) => metricas(quintos.map((q) => q[k])).ao_ano), poder: Object.fromEntries(fatores.map((k) => [k, ic(ics[k])])), giro_mensal_pct: r2(media(s('giro').slice(1)) * 50, 1), universo_medio: Math.round(media(s('universo'))), curva: { t: s('t'), cart: cresce('cart'), bova: cresce('bova'), cdi: cresce('cdi') }, ultima: meses.at(-1).tickers, sem_preco_na_saida: [...new Set(meses.flatMap((m) => m.semSaida))].length };
 }
 
+/** v1754: a nota e os pilares nascem juntos, como em DiarioDados.certificarLinha. */
+export const notaUnica = (r) => { const d = globalThis.DiarioScreenersInteligencia.diagnostics('BR', r, Date.now(), null); r.pilares = Object.fromEntries((d?.parts || []).map((p) => [p.id, p.score])); return d?.modelScore ?? null; };
+
 /** rf-series guarda [segundos, taxa ao ano] só quando a taxa muda. Devolve o CDI do mês pela média dos dias. */
 export function cdiPorMes(pontos) { const p = [...pontos].sort((a, b) => a[0] - b[0]); return (t) => { const i = Date.parse(t + '-01T12:00:00Z') / 1000, f = Date.parse(mais(t, 1) + '-01T12:00:00Z') / 1000, xs = []; for (let d = i; d < f; d += 86400) { let v = null; for (const [s, x] of p) { if (s > d) break; v = x; } if (v != null) xs.push(v); } return xs.length ? (1 + media(xs) / 100) ** (1 / 12) - 1 : null; }; }
 
@@ -68,7 +71,7 @@ async function main() {
   const tks = [...new Set(Object.keys(hist.tickers).filter((t) => !/11$/.test(t)).concat('BOVA11'))], { dados, sem } = await baixarVarios(tks); console.log(`[teste] ${Object.keys(dados).length} ações com preço, ${sem.length} sem`);
   if (Object.keys(dados).length < 150 || !dados.BOVA11) { console.warn('AVISO: poucos preços; arquivo anterior mantido.'); process.exitCode = 1; return; }
   const cdiMes = cdiPorMes(rf.cdi);
-  const res = simular({ hist, px: dados, motor, cdiMes, nota: (r) => SI.diagnostics('BR', r, Date.now(), null)?.modelScore ?? null, guarda: (s) => { globalThis.DiarioMacroFiscal = { brasil: { selic_meta: { valor: s } } }; } });
+  const res = simular({ hist, px: dados, motor, cdiMes, nota: notaUnica, guarda: (s) => { globalThis.DiarioMacroFiscal = { brasil: { selic_meta: { valor: s } } }; } });
   const out = { versao: 1695, gerado_em: new Date().toISOString(), ...res, limites: ['Empresas que saíram da bolsa não têm preço na fonte: isso melhora um pouco todos os números, menos o do Ibovespa.', 'Balanço anual, não trimestral; consenso, insiders, aluguel e tom do release ficaram de fora porque não existem no passado.', 'Units (final 11) ficam fora. Imposto não entra.', 'As regras da carteira foram escritas em 2026, conhecendo parte desse período: o resultado futuro tende a ser pior que o do teste.'], fontes: ['CVM (balanços anuais)', 'Yahoo Finance (preços mensais com proventos)', 'Banco Central (CDI)'] };
   fs.mkdirSync(path.dirname(SAIDA), { recursive: true }); fs.writeFileSync(SAIDA, JSON.stringify(out) + '\n'); const { curva, ...log } = out; console.log('[teste]', JSON.stringify(log));
 }

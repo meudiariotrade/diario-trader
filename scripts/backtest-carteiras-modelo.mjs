@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { baixarVarios } from './yahoo-mensal.mjs';
-import { simular, cdiPorMes } from './backtest-nota-carteira.mjs';
+import { simular, cdiPorMes, notaUnica } from './backtest-nota-carteira.mjs';
 const req = createRequire(import.meta.url), C = req('../src/shared/carteiras-modelo-v1703.js');
 /** Veste a regra com a mesma roupa do motor da Carteira Mensal. */
 export const comoMotor = (R, avaliar) => { let atual = []; return { avaliarQuantAcao: avaliar, rebalancearCarteiraMensal: (rows) => { const L = C.escolher(R, rows, atual); atual = L.map((x) => x.tk); return { posicoes: L.map((x) => ({ ticker: x.tk })) }; } }; };
@@ -16,7 +16,7 @@ async function main() {
   const tks = [...new Set(Object.keys(hist.tickers).filter((t) => !/11$/.test(t)).concat('BOVA11'))], { dados } = await baixarVarios(tks); if (Object.keys(dados).length < 150 || !dados.BOVA11) { console.warn('AVISO: poucos preços; arquivo anterior mantido.'); return; }
   const cdiMes = cdiPorMes(rf.cdi), out = {}; let base = null;
   for (const R of C.REGRAS.filter((r) => r.mk === 'BR')) {
-    const r = simular({ hist, px: dados, cdiMes, motor: comoMotor(R, motor.avaliarQuantAcao), nota: (x) => SI.diagnostics('BR', x, Date.now(), null)?.modelScore ?? null, guarda: (s) => { globalThis.DiarioMacroFiscal = { brasil: { selic_meta: { valor: s } } }; } });
+    const r = simular({ hist, px: dados, cdiMes, motor: comoMotor(R, motor.avaliarQuantAcao), nota: notaUnica, guarda: (s) => { globalThis.DiarioMacroFiscal = { brasil: { selic_meta: { valor: s } } }; } });
     base = base || { periodo: r.periodo, custo_por_troca_pct: r.custo_por_troca_pct, ibovespa: r.ibovespa, media_das_acoes: r.media_das_acoes, cdi: r.cdi };
     out[R.id] = { ...r.carteira, t_media: r.carteira_contra_media.t, meses_acima_media: r.carteira_contra_media.meses_acima, giro: r.giro_mensal_pct, por_ano: r.por_ano.map((a) => [a.ano, a.cart, a.bova, a.uni]) }; console.log(R.id, JSON.stringify(out[R.id]));
   }

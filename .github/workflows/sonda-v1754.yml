@@ -15,7 +15,8 @@ jobs:
         with: { node-version: '24' }
       - run: node --max-old-space-size=6000 scripts/cadastro-br.cjs
       - run: node scripts/atualizar-consenso-btc.mjs || true
-      - run: NOTAS_SAIDA=sonda/notas.json node scripts/comparar-notas.mjs
+      - run: node scripts/backtest-nota-carteira.mjs
+      - run: node scripts/backtest-carteiras-modelo.mjs
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

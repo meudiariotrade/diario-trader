@@ -173,7 +173,12 @@
   /** Linha de Ranking com os números conferidos. Brasil: ficha da CVM; EUA: contas da coleta entre si e com a SEC. */
   function certificarLinha(row, mk = 'BR') {
     const F = w.DiarioFiscal; if (!F || !row) return row;
-    try { if (mk === 'US') { const f = fichaFiscalUS(row.ticker), L = row.fiscal && !(f && !row.fiscal.of) ? row : F.aplicarUS(row, null, f); if (!f || L.margem_ebit !== undefined || !F.NOVOS) return L; const c = F.aplicarUS(L, null, f, { completa: true }), n = {}; for (const k of F.NOVOS) if (c[k] != null) n[k] = c[k]; return { ...L, ...n }; } /* v1754: ficha completa também nos EUA */ const f = fichaFiscal(row.ticker); return f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row; } catch { return row; }
+    try { if (mk === 'US') { const f = fichaFiscalUS(row.ticker), L = row.fiscal && !(f && !row.fiscal.of) ? row : F.aplicarUS(row, null, f); if (!f || L.margem_ebit !== undefined || !F.NOVOS) return L; const c = F.aplicarUS(L, null, f, { completa: true }), n = {}; for (const k of F.NOVOS) if (c[k] != null) n[k] = c[k]; return { ...L, ...n }; } /* v1754: ficha completa também nos EUA */ const f = fichaFiscal(row.ticker); return comNota(f || !row.fiscal?.ate ? F.aplicar(row, f, { preco: row.preco_referencia }) : row); } catch { return row; }
+  }
+  /** v1754: a nota nasce aqui, junto com a linha certificada. Quem lê a linha lê a mesma nota: ficha, Rankings, carteiras, PDF e Terminal. */
+  function comNota(row) {
+    const d = w.DiarioScreenersInteligencia?.diagnostics?.('BR', row); if (!d) return row;
+    return { ...row, score_quant_br: d.modelScore, score_model_version: d.expectedVersion, pilares: Object.fromEntries(d.parts.map((p) => [p.id, p.score])) };
   }
 
   let voo = null;

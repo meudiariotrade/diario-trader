@@ -549,6 +549,8 @@ const normNota100=r=>{
  if(n===null)return null;
  return n<=5?n*25:n;
 };
+/* v1754: pilares da nota única. Só existem na linha brasileira certificada (DiarioDados.certificarLinha). */
+const pilaresDaNota=r=>{const p=r?.raw?.pilares||(r?.pilares&&!Array.isArray(r.pilares)?r.pilares:null);return p&&p.qualidade!=null?p:null;};
 const ehBanco=r=>{if(root.DiarioScreenersInteligencia?.financialSubtype)return root.DiarioScreenersInteligencia.financialSubtype(r)===true;return /financ|banc|segur|bank|insur/i.test(String(r?.setor||r?.sector||'')+' '+String(r?.segmento||''));};
 const raizCodigo=tk=>{
  const s=String(tk||'').toUpperCase().trim();
@@ -1452,26 +1454,34 @@ function avaliarQuantAcao(rRaw,opts={}){
  const balancoDefasado=balancoDias!==null&&balancoDias>120;
  const rsIndicePct=N(r?.rs_ibov??r?.rsIndicePct)??(opts?.momIndice!=null&&mom!==null?R(mom-opts.momIndice,1):null);
 
- // 1. Piotroski Proxy / Qualidade Operacional (0 a 9)
- let fscore=0;
- if(pl!==null&&pl>0)fscore++;
- if(roe!==null&&roe>=12)fscore++;
- if((banco&&roe!==null&&roe>=15)||(roic!==null&&roic>=10))fscore++;
- if(fcf!==null&&fcf>=4&&qualidadeCaixa!=='baixa')fscore++;
- if(ml!==null&&ml>=8)fscore++;
- if(banco||(dl!==null&&dl<=2.5))fscore++;
- if((g1!==null&&g1>0)||(cagr3!==null&&cagr3>0))fscore++;
- if(pay===null||(pay>=15&&pay<=90))fscore++;
- if((mm200!==null&&mm200>0)||(mom!==null&&mom>0))fscore++;
-
- // 2. Saúde Financeira (0 a 5,0)
+ // 1. F-Score (0 a 9). v1754: o de Piotroski, com o balanço oficial da CVM. A conta aproximada só vale onde não há ficha (EUA).
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const pRent=roe!==null?clamp((roe-4)/20,0,1)*5:2.2;
- const pCaixa=fcf!==null?clamp(fcf/12,0,1)*5:(ml!==null?clamp(ml/20,0,1)*5:2.3);
- const pDiv=banco?3.6:(dl!==null?clamp((4.5-dl)/4.5,0,1)*5:2.8);
+ const pil=pilaresDaNota(r),fOficial=N(r?.f_score??r?.raw?.f_score),fDe=N(r?.f_score_de??r?.raw?.f_score_de);
+ let fscore=0;
+ if(pil)fscore=fOficial!==null&&fDe>=6?Math.round(fOficial/fDe*9):null;
+ else{
+  if(pl!==null&&pl>0)fscore++;
+  if(roe!==null&&roe>=12)fscore++;
+  if((banco&&roe!==null&&roe>=15)||(roic!==null&&roic>=10))fscore++;
+  if(fcf!==null&&fcf>=4&&qualidadeCaixa!=='baixa')fscore++;
+  if(ml!==null&&ml>=8)fscore++;
+  if(banco||(dl!==null&&dl<=2.5))fscore++;
+  if((g1!==null&&g1>0)||(cagr3!==null&&cagr3>0))fscore++;
+  if(pay===null||(pay>=15&&pay<=90))fscore++;
+  if((mm200!==null&&mm200>0)||(mom!==null&&mom>0))fscore++;
+ }
+
+ // 2. Saúde financeira (0 a 5). v1754: média dos pilares Qualidade, Caixa, Solidez e Crescimento da nota única.
  const pVal=pl!==null&&pl>0?clamp((22-pl)/16,0,1)*5:1.5;
- const pMom=mom!==null?clamp((mom+20)/60,0,1)*5:2.4;
- const saude5=R((pRent*0.28+pCaixa*0.24+pDiv*0.20+pVal*0.18+pMom*0.10),2);
+ let saude5;
+ if(pil){const v=[pil.qualidade,pil.caixa,pil.solidez,pil.crescimento].filter(x=>x!=null);saude5=R(v.reduce((a,b)=>a+b,0)/v.length/20,2);}
+ else{
+  const pRent=roe!==null?clamp((roe-4)/20,0,1)*5:2.2;
+  const pCaixa=fcf!==null?clamp(fcf/12,0,1)*5:(ml!==null?clamp(ml/20,0,1)*5:2.3);
+  const pDiv=banco?3.6:(dl!==null?clamp((4.5-dl)/4.5,0,1)*5:2.8);
+  const pMom=mom!==null?clamp((mom+20)/60,0,1)*5:2.4;
+  saude5=R((pRent*0.28+pCaixa*0.24+pDiv*0.20+pVal*0.18+pMom*0.10),2);
+ }
 
  // 3. Magic Formula (Greenblatt: Earnings Yield + ROIC)
  const ey=ev!==null&&ev>1?(100/ev):(pl!==null&&pl>1?(100/pl):0);
@@ -1516,12 +1526,15 @@ function avaliarQuantAcao(rRaw,opts={}){
  const ajEps=cons?.epsSurpresaPct!=null?(cons.epsSurpresaPct>=5?2:cons.epsSurpresaPct<=-5?-3:0):0;
  const ajRev=cons?.rev30dPct!=null?(cons.rev30dPct>=5?3:cons.rev30dPct<=-5?-3:0):0;
  const ajBtc=btcPctCap!=null?(btcPctCap>=6?-4:btcPctCap>=4?-2:0):0;
- const scoreMensal=R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom+ajCons+ajEps+ajRev+ajBtc,0,100),1);
+ /* v1754: no Brasil a carteira ordena pela nota única do app menos o risco (setor, armadilha de valor, balanço velho). Consenso, aluguel, tom e
+  * compras de diretores aparecem como sinais e não mexem na ordem. Nos EUA segue a composição anterior. */
+ const scoreMensal=pil?R(clamp(sBase+penSetor+penTrap+ajBal,0,100),1):R(clamp(sBase*0.25+(saude5*20)*0.30+magicScore*0.20+sVal*0.15+sMom*0.10+penSetor+penTrap+ajCaixa+ajRoicWacc+ajComps+ajBal+ajRs+ajIns+ajTom+ajCons+ajEps+ajRev+ajBtc,0,100),1);
 
  // 5. Justificativa objetiva em 1 linha (zero adjetivo sem número)
  const tags=[];
+ if(pil)tags.push('Nota '+fmt(sBase,0)+'/100');
  tags.push('Saúde '+fmt(saude5,2)+'/5');
- tags.push('F-Score '+fscore+'/9');
+ if(fscore!==null)tags.push('F-Score '+fscore+'/9');
  if(fcf!==null&&fcf>0)tags.push('FCF '+fmt(fcf,1)+'%');
  else if(roe!==null)tags.push('ROE '+fmt(roe,1)+'%');
  if(ev!==null&&ev>0)tags.push('EV/EBITDA '+fmt(ev,1)+'x');
@@ -1758,7 +1771,7 @@ function rebalancearCarteiraMensal(rows,opts={}){
   a.ticker&&a.preco>0&&a.liquidez>=1e6&&a.pl>0&&a.pl<=35&&
   a.vereditoReguaDura!=='reprovado'&&a.valueTrapRisco!=='alto'&&
   a.saude5>=Math.max(minSaude,a.minSaudeSetor||minSaude)&&
-  a.fscore>=(a.minFScoreSetor||5)&&
+  (a.fscore===null||a.fscore>=(a.minFScoreSetor||5))&&
   (!a.exigeFcfPositivo||a.fcf===null||a.fcf>0)&&
   (a.banco||a.limiteDivida===null||a.dl===null||a.dl<=a.limiteDivida)
  );
@@ -3229,7 +3242,7 @@ function rebalancearCarteiraUS(usRows,opts={}){
   &&a.vereditoReguaDura!=='reprovado'
   &&a.valueTrapRisco!=='alto'
   &&a.saude5>=Math.max(2.8,a.minSaudeSetor||2.8)
-  &&a.fscore>=(a.minFScoreSetor||5)
+  &&(a.fscore===null||a.fscore>=(a.minFScoreSetor||5))
   &&(!a.exigeFcfPositivo||a.fcf===null||a.fcf>0)
   &&(a.banco||a.limiteDivida===null||a.dl===null||a.dl<=a.limiteDivida)
  ).sort((a,b)=>b.scoreMensal-a.scoreMensal);
@@ -6050,7 +6063,7 @@ function renderCentralTeses(manualHtml,mesa=null){
       modalidade:'mensal',cardClass:'rtq-card-mensal',
       logoHtml:logoTk(p.ticker,36),rank:idx+1,ticker:p.ticker,
       company:(p.empresa||p.ticker)+(p.setor?' · '+p.setor:''),
-      subline:ap?(ap.qtd+' ações | R$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5 · F-Score '+p.fscore+'/9',
+      subline:ap?(ap.qtd+' ações | R$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5'+(p.fscore!=null?' · F-Score '+p.fscore+'/9':''),
       categoryHtml:'<span class="rtq-desk-tag rtq-tag-mensal">CARTEIRA BR</span>',
       badgesHtml:seloCarteiraReal(p.ticker,realMap,'R$'),
       priceHtml:'R$ '+fmt(pxAt),priceAttr:pu(p.ticker,'BR','px',{cur:'R$'}),
@@ -6067,7 +6080,7 @@ function renderCentralTeses(manualHtml,mesa=null){
        {label:'Valor investido',value:inv>0?'R$ '+fmt(inv,2):'—'},
        {label:'Valor mercado',value:vm>0?'R$ '+fmt(vm,2):'—'}
       ],
-      extraHtml:'<p class="rtq-meta">Valor Justo: <b>'+(p.justo?'R$ '+fmt(p.justo):'—')+'</b> · Saúde <b>'+fmt(p.saude5,2)+'/5</b> · F-Score <b>'+p.fscore+'/9</b> · Score <b>'+fmt(p.scoreMensal,1)+'</b></p>',
+      extraHtml:'<p class="rtq-meta">Valor Justo: <b>'+(p.justo?'R$ '+fmt(p.justo):'—')+'</b> · Saúde <b>'+fmt(p.saude5,2)+'/5</b> · F-Score <b>'+(p.fscore!=null?p.fscore+'/9':'—')+'</b> · Score <b>'+fmt(p.scoreMensal,1)+'</b></p>',
       whyText:p.explicacao||p.motivo,actionsHtml:actsM
      });
     }
@@ -6102,7 +6115,7 @@ function renderCentralTeses(manualHtml,mesa=null){
       modalidade:'us',cardClass:'rtq-card-us',
       logoHtml:logoTk(p.ticker,36),rank:idx+1,ticker:p.ticker,
       company:(p.empresa||p.ticker)+(p.setor?' · '+p.setor:''),
-      subline:ap?(fmtQtd(ap.qtd)+' ações | US$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5 · F-Score '+p.fscore+'/9',
+      subline:ap?(fmtQtd(ap.qtd)+' ações | US$ '+fmt(vm,2)):'Saúde '+fmt(p.saude5,2)+'/5'+(p.fscore!=null?' · F-Score '+p.fscore+'/9':''),
       categoryHtml:'<span class="rtq-desk-tag rtq-tag-us">CARTEIRA EUA</span>',
       badgesHtml:seloCarteiraReal(p.ticker,realMap,'US$'),
       priceHtml:'US$ '+fmt(pxAt),priceAttr:pu(p.ticker,'US','px',{cur:'US$'}),
@@ -6119,7 +6132,7 @@ function renderCentralTeses(manualHtml,mesa=null){
        {label:'Valor investido',value:inv>0?'US$ '+fmt(inv,2):'—'},
        {label:'Valor mercado',value:vm>0?'US$ '+fmt(vm,2):'—'}
       ],
-      extraHtml:'<p class="rtq-meta">Valor Justo: <b>'+(p.justo?'US$ '+fmt(p.justo):'—')+'</b> · Saúde <b>'+fmt(p.saude5,2)+'/5</b> · F-Score <b>'+p.fscore+'/9</b> · Score <b>'+fmt(p.scoreMensal,1)+'</b></p>',
+      extraHtml:'<p class="rtq-meta">Valor Justo: <b>'+(p.justo?'US$ '+fmt(p.justo):'—')+'</b> · Saúde <b>'+fmt(p.saude5,2)+'/5</b> · F-Score <b>'+(p.fscore!=null?p.fscore+'/9':'—')+'</b> · Score <b>'+fmt(p.scoreMensal,1)+'</b></p>',
       whyText:p.explicacao||p.motivo,actionsHtml:actsU
      });
     }
