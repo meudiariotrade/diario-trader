@@ -1,4 +1,4 @@
-# CLAUDE.md — Diário de Trader (v1760)
+# CLAUDE.md — Diário de Trader (v1761)
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.
