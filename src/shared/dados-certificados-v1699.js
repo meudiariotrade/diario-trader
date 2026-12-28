@@ -15,7 +15,7 @@
   if (root) root.DiarioFiscal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const FORMULAS_VERSAO = 'F1754.1';
+  const FORMULAS_VERSAO = 'F1758.1';
   const DIA = 864e5, IR = 0.34, IR_US = 0.21;
   const num = (x) => { if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
   const r = (x, d = 2) => (num(x) == null ? null : Number(Number(x).toFixed(d)));
@@ -37,7 +37,7 @@
     dividend_yield: 'proventos com data com nos últimos 12 meses ÷ cotação', payout: 'proventos de 12 meses ÷ lucro por ação de 12 meses',
     dividendo_pago: 'dividendos e juros sobre capital pagos em 12 meses, pelo fluxo de caixa ÷ número de ações ÷ preço',
     cresc_receita: 'receita dos 4 últimos trimestres ÷ 4 anteriores − 1', cresc_lucro: 'lucro dos 4 últimos trimestres ÷ 4 anteriores − 1',
-    graham: '√(22,5 × lucro por ação × patrimônio por ação)', bazin: 'proventos de 12 meses ÷ 6%',
+    graham: '√(22,5 × lucro por ação × patrimônio por ação)', bazin: 'proventos de 12 meses, na quantidade de ações de hoje, ÷ 6%',
     /* v1754: a ficha completa. Mesma regra: fluxo de 12 meses, saldo do último balanço, preço da própria classe. */
     margem_bruta: '(receita − custo das vendas) ÷ receita, 12 meses', margem_ebit: 'EBIT ÷ receita, 12 meses',
     roa: 'lucro do controlador em 12 meses ÷ ativo total', roce: 'EBIT de 12 meses ÷ (ativo total − passivo circulante)', giro_ativo: 'receita de 12 meses ÷ ativo total',
@@ -66,8 +66,17 @@
     const vistos = new Set();
     return L.filter((p) => { if (!p.pag) return true; const k = [p.tipo, p.com, p.pag, p.ap, p.v, p.ref].join('|'); if (vistos.has(k)) return false; vistos.add(k); return true; });
   }
-  function proventos12m(lista, tk, hoje) {
-    const de = new Date(Date.parse(hoje) - 365 * DIA).toISOString().slice(0, 10), L = proventosDoCodigo(lista, tk);
+  /** v1758: eventos que mudam a quantidade de ações: [{com, m}], sem repetição (a B3 repete a linha para cada papel).
+   * Grupamento vem como razão (0,1 = dez viraram uma); desdobramento e bonificação, como percentual de ações novas (400 = uma virou cinco). */
+  const multEvento = (s) => (/GRUPA/i.test(s.tipo) ? num(s.f) : /DESDOB|BONIF/i.test(s.tipo) ? 1 + num(s.f) / 100 : null);
+  function eventosAcoes(spl, tk) { const cl = (/^[A-Z0-9]{4}(\d{1,2})$/.exec(tk) || [])[1], v = new Set(); return (spl || []).filter((s) => s.com && multEvento(s) > 0 && (!s.cl || s.cl === cl)).filter((s) => { const k = s.tipo + s.com + s.f; if (v.has(k)) return false; v.add(k); return true; }).map((s) => ({ com: s.com, m: multEvento(s), tipo: s.tipo })); }
+  /** v1758: proventos do código com vj, o valor na quantidade de ações de hoje. A cotação já cai no desdobramento; o provento antigo tem de cair junto. */
+  function proventosCorrigidos(lista, tk, spl, hoje) {
+    const h = hoje || new Date().toISOString().slice(0, 10), ev = eventosAcoes(spl, tk);
+    return proventosDoCodigo(lista, tk).map((p) => ({ ...p, vj: num(p.v) / ev.filter((e) => e.com >= p.com && e.com < h).reduce((f, e) => f * e.m, 1) }));
+  }
+  function proventos12m(lista, tk, hoje, spl) {
+    const de = new Date(Date.parse(hoje) - 365 * DIA).toISOString().slice(0, 10), L = proventosCorrigidos(lista, tk, spl, hoje);
     return { itens: L.filter((p) => p.com > de && p.com <= hoje), total: L.length };
   }
   /** v1754: contas que a ficha completa usa. Só viajam quando a CVM traz. */
@@ -107,7 +116,7 @@
     F.rec_ant = t8 ? soma(tri, 4, 8, 'rec') : null; F.luc_ant = t8 ? soma(tri, 4, 8, 'luc') : null;
     /* v1704: total digitado errado pela companhia (Tenda, Santander): vale a soma das partes quando os quatro trimestres confirmam. */
     if (num(c?.alt?.luc) != null && num(c.alt.lucc) != null && F.luc_tri && F.luc != null) { const d = (v) => Math.abs(v / F.luc_tri - 1), n = d(c.alt.luc); if (n <= 0.01 && n < d(F.luc) / 3 && d(F.luc) > 0.02) { F.luc = c.alt.luc; F.lucc = c.alt.lucc; F.partes = 1; } }
-    if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje); F.prov12 = r(p.itens.reduce((s, q) => s + num(q.v), 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
+    if (Array.isArray(a.proventos ?? f.prov)) { const p = proventos12m(a.proventos ?? f.prov, tk, hoje, a.spl ?? f.spl); F.prov12 = r(p.itens.reduce((s, q) => s + q.vj, 0), 6); F.prov_n = p.itens.length; F.prov_hist = p.total; } else { F.prov12 = null; F.prov_n = 0; F.prov_hist = 0; }
     // Exercícios fechados, do mais antigo ao mais novo: só servem de histórico (mediana), nunca de 12 meses.
     F.anos = Object.keys(a.anual || {}).sort().slice(-5).map((y) => { const q = a.anual[y]; return { a: Number(y), rec: num(q.rec), luc: num(q.luc), fcl: num(q.fco) != null && num(q.capex) != null ? q.fco - q.capex : null }; });
     F.reap = c?.reap || null; if (c?.ret) F.ret = c.ret; if (a.cf || c?.cf) F.cf = a.cf || c.cf;
@@ -570,5 +579,5 @@
     }
     return null;
   }
-  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOVOS, PIO, cinco, piotroski, CAMPO, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, travar, TRAVA_RONDAS, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, provar, provarUS, aplicar, aplicarUS, dividendos, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
+  return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOVOS, PIO, cinco, piotroski, CAMPO, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, travar, TRAVA_RONDAS, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, proventosCorrigidos, eventosAcoes, provar, provarUS, aplicar, aplicarUS, dividendos, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
 });

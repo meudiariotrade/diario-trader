@@ -1,5 +1,5 @@
 'use strict';
-/* v1758 — Aula "Ações e tickers": toda conta falada refeita com o retrato congelado e com os pregões da B3. */
+/* v1759 — Aula "Ações e tickers": toda conta falada refeita com o retrato congelado e com os pregões da B3. */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const V = require('../src/studies/videoaula-v1718.js'), G = require('../scripts/gerar-videoaula.cjs'), le = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const A = JSON.parse(le('src/studies/videoaulas/mercado-ativos.json')), D = JSON.parse(le('cursos/videoaulas/dados/mercado-ativos-base.json')), B3 = JSON.parse(le('dados-publicos/curso-casos-b3.json')).ativos;

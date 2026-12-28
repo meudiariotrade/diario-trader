@@ -105,7 +105,7 @@
   /** Proventos da classe do ticker (B3). preco: para o DY dos últimos 12 meses. */
   function proventosBr(tk) {
     const e = empresaBr(tk); if (!e?.prov) return [];
-    if (w.DiarioFiscal?.proventosDoCodigo) return w.DiarioFiscal.proventosDoCodigo(e.prov, String(tk).toUpperCase()); // v1699: a mesma regra da ficha certificada
+    if (w.DiarioFiscal?.proventosCorrigidos) return w.DiarioFiscal.proventosCorrigidos(e.prov, String(tk).toUpperCase(), e.spl); // v1699: a mesma regra da ficha certificada; v1758: vj = na quantidade de ações de hoje
     const c = cls(tk);
     const daClasse = e.prov.filter((p) => !p.cl || p.cl === c);
     return daClasse.length ? daClasse : (c === '11' ? [] : e.prov.filter((p) => !p.cl));
@@ -133,8 +133,8 @@
     if (ps.length) {
       const h = hoje(), umAno = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
       const ult12 = ps.filter((p) => (p.com || p.ap || '') >= umAno && (p.com || '') <= h);
-      const soma = ult12.reduce((s, p) => s + p.v, 0), dy = preco > 0 ? (soma / preco) * 100 : null;
-      const jcp = ult12.filter((p) => p.tipo === 'JCP').reduce((s, p) => s + p.v, 0);
+      const soma = ult12.reduce((s, p) => s + (p.vj ?? p.v), 0), dy = preco > 0 ? (soma / preco) * 100 : null;
+      const jcp = ult12.filter((p) => p.tipo === 'JCP').reduce((s, p) => s + (p.vj ?? p.v), 0);
       const futuros = ps.filter((p) => (p.pag || '') > h || (p.com || '') >= h);
       const lin = ps.slice(0, 16).map((p) => [E(p.tipo) + ((p.pag || '') > h ? ' <span class="ap-tag st-ativa">A pagar</span>' : (p.pag || '') === h ? ' <span class="ap-tag st-ok">Pago hoje</span>' : '') /* v1674: no dia do pagamento já é pago */, data(p.com), p.pag ? data(p.pag) : 'a definir', 'R$ ' + nf(p.v, 4), E(p.ref || '')]);
       blocos.push(card('Proventos · ' + E(tk),

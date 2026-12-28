@@ -1,6 +1,6 @@
 'use strict';
 /* Videoaula "Ações e tickers: ON, PN, 11 e a fração": roteiro falado e o que aparece na tela em cada fala.
- * Texto próprio, sobre o capítulo 1 do curso Mercado e futuros. Contas e números reais refeitos por tests/v1758-aula-tickers.test.cjs, com o retrato de dados/mercado-ativos-base.json. */
+ * Texto próprio, sobre o capítulo 1 do curso Mercado e futuros. Contas e números reais refeitos por tests/v1759-aula-tickers.test.cjs, com o retrato de dados/mercado-ativos-base.json. */
 const T = (t, s) => ({ k: 'tit', t, s }), L = (t, i) => ({ k: 'lis', t, i }), I = (...i) => ({ i }), B = (t, ...i) => ({ k: 'bar', t, i });
 const G = (a, de, ate, x = {}) => ({ k: 'graf', a, de, ate, ...x }), top = (d, p, t) => ({ d, p, t, s: 1 }), fun = (d, p, t) => ({ d, p, t, s: -1 });
 

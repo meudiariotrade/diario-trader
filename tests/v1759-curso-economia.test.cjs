@@ -1,5 +1,5 @@
 'use strict';
-/* v1758 — Curso de Economia: aparece em Aulas, dados congelados e nenhum rótulo de barra cortado nas videoaulas. */
+/* v1759 — Curso de Economia: aparece em Aulas, dados congelados e nenhum rótulo de barra cortado nas videoaulas. */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), { withApp } = require('./helpers/app.cjs');
 test('as conferências do curso não leem arquivo que muda todo dia', () => { for (const f of fs.readdirSync('cursos/economia').filter((x) => /\.cjs$/.test(x))) assert.doesNotMatch(fs.readFileSync('cursos/economia/' + f, 'utf8'), /dados-publicos/); });
 for (const [w, h] of [[390, 844], [1440, 900]]) test(`cartão, mapa e gráficos do curso em ${w} px, sem rolagem lateral`, { timeout: 150000 }, () => withApp(async (b, base) => {
