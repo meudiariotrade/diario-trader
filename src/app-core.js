@@ -45940,7 +45940,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(id==="graham"&&!a){
         const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
         const chamarGraham=async()=>{
-          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub.slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
+          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:((refTxt?refTxt.trim()+"\n":"")+ctxPub).slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
           return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014,F1767.fotos):[]};
         };
         try{return await chamarGraham();}
