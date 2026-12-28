@@ -10,3 +10,4 @@ jobs:
       - run: node scripts/cuba-dados.cjs /tmp/cuba.json
       - run: |
           mkdir d; cp /tmp/cuba.json d; cd d; git init -qb dados-cuba; git add .; git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "dados: Cuba, última leitura"; git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dados-cuba
+# 2

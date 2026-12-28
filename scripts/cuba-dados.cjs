@@ -20,12 +20,14 @@ const TEMAS = [
   ['tropas', 'Tropas em solo ou invasão', /ground troops|invasion|\binva(de|são|sión|dir|dem)|tropas terrestres|desembar(que|co)|marines (land|desembar)/i],
   ['resposta', 'Resposta de Cuba', /retaliat|\brespond|\bretali|respond(er|erá|erão)|revid|repres[aá]li|contra-?ataqu/i],
   ['acordo', 'Negociação ou cessar-fogo', /ceasefire|truce|cessar-fogo|alto el fuego|negotiat|negocia|\btalks\b|di[aá]logo|\bacordo\b|\bacuerdo\b|\btr[eé]gua\b|tregua/i],
-  ['apagao', 'Falta de luz', /blackout|power (cut|outage|grid)|apag[aãó]|sin (corriente|electricidad)|sem (luz|energia)|\bSEN\b/],
+  ['apagao', 'Falta de luz', /blackout|power (cut|outage|grid)|apag[aãó]|sin (corriente|electricidad)|sem (luz|energia)/i],
   ['vitimas', 'Mortos e feridos', /\bkilled\b|\bdead\b|casualt|\bwounded\b|\binjured\b|\bmort[oe]s?\b|\bmuert|\bferid|\bherid/i],
-  ['ataque', 'Ataque dos EUA', /strikes?\b|\battack|airstrike|bomb(ing|ed|s)\b|\bataqu|\bataca|bombarde|\bexplos|m[ií]ssil|misil|missile/i],
+  ['ataque', 'Ataque dos EUA', /strikes?\b|\bstruck\b|\battack|airstrike|bomb(ing|ed|s)\b|\bataqu|\bataca|bombarde|\bexplos|m[ií]ssil|misil|missile/i],
   ['bloqueio', 'Bloqueio e sanções', /blockade|bloque(io|o)\b|sanction|san[cç][oõ]es|sanciones|embargo/i],
   ['saida', 'Saída de cubanos', /refugee|migra(nts?|tion|ção|ntes)|balser|exodus|[eê]xod/i]];
-const tema = (t) => TEMAS.find((x) => x[2].test(t))?.[0] || '';
+/** Ameaça, pergunta e negação não contam como fato: "ameaçam com novos ataques" e "não envolveu tropas" não são novo ataque nem invasão. */
+const TALVEZ = /amea[cç]|threat|\bwarn|adviert|advert|further|\bcould\b|\bmight\b|\bpode(m|ria|riam)?\b|podr[ií]a|n[aã]o envolveu|without|\bsem tropas|\bno ground|descarta|rules? out|\?/i;
+const tema = (t) => TEMAS.find((x) => x[2].test(t) && !(['novo', 'tropas'].includes(x[0]) && TALVEZ.test(t)))?.[0] || '';
 const limpa = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&(quot|apos|lt|gt|nbsp|amp);/g, (_, k) => ({ quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', amp: '&' })[k]).replace(/\s+/g, ' ').trim();
 function lerFeed(xml, j, ms) {
   const o = []; for (const m of String(xml).matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)) { const c = (n) => limpa(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`).exec(m[1])?.[1]), t = c('title'), l = c('link') || c('guid'), em = Date.parse(c('pubDate') || c('dc:date')); if (!t || !/^https?:\/\//.test(l) || !(em > ms - 72 * H) || em > ms + H || !CUBA.test(t)) continue; const k = tema(t); if (j[4] && !k) continue; o.push({ t: t.slice(0, 220), l, f: j[0], n: j[1], i: j[3], em: Math.min(em, ms), k }); } return o;
@@ -59,7 +61,7 @@ function lerGps(j, bons, ms) {
 }
 
 /* ---------- rodada ---------- */
-const pega = async (u, tipo = 'text', ms = 30000) => { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r[tipo](); };
+const pega = async (u, tipo = 'text', ms = 30000) => { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error('HTTP ' + r.status); if (tipo !== 'text') return r[tipo](); /* a Folha manda em Latin-1 */ const b = Buffer.from(await r.arrayBuffer()), cs = /charset=([\w-]+)/i.exec(r.headers.get('content-type') || '')?.[1] || /encoding=["']([\w-]+)/i.exec(b.subarray(0, 200).toString('latin1'))?.[1] || 'utf-8'; return new TextDecoder(/8859-1|1252/i.test(cs) ? 'windows-1252' : 'utf-8').decode(b); };
 async function coletar(ms = Date.now(), antes = null, ler = pega) {
   const o = { em: ms, fontes: { ...(antes?.fontes || {}) }, falhas: {} }, t = Math.floor(ms / 1000), F = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/', passo = async (k, f) => { try { o[k] = await f(); o.fontes[k] = ms; } catch (e) { o.falhas[k] = String(e?.message || e).slice(0, 80); if (antes?.[k]) o[k] = antes[k]; } };
   await Promise.all([
