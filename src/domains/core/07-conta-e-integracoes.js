@@ -3291,6 +3291,7 @@ document.addEventListener("click", (e) => {
   };
 }
 // v1004 — Áurea: conversa efêmera; nunca guardar prompts, imagens ou pareceres no armazenamento do app.
+// v1767: exceção única, em DiarioAureaFicha — o retrato do último relatório por ativo (só números e o veredito), para comparar.
 const ECO = {
     l: [],
     busy: 0,
@@ -3852,6 +3853,7 @@ function aureaRefPrecoJustoV1539(tickers) {
         metodos: {
           graham: Number.isFinite(pj?.graham) ? +pj.graham.toFixed(2) : null,
           bazin: Number.isFinite(pj?.bazin) ? +pj.bazin.toFixed(2) : null,
+          bazin_rendimento_minimo_pct: (() => { const r = window.DiarioAnalisesPlus?.rowsMap?.()?.get?.(tk); const y = Number(r?.valDin?.yieldBazinPct); return Number.isFinite(y) ? +y.toFixed(2) : null; })(), // v1767: o Bazin do app não usa 6% fixo
           gordon: Number.isFinite(pj?.gordon) ? +pj.gordon.toFixed(2) : null,
           proprio: Number.isFinite(pj?.proprio) ? +pj.proprio.toFixed(2) : null,
           pvp_justo: Number.isFinite(pj?.pvpJusto) ? +pj.pvpJusto.toFixed(2) : null,
@@ -4770,10 +4772,37 @@ async function aureaImagemCall(pergunta, imagem, signal, titular, livros=[],perg
   const resposta=await aureaValidarHistoricoV1012({...j.resposta,modelo:j.modelo||""},perguntaOriginal,signal);
   return await aureaValidarImagemV1021(resposta,imagens,signal);
 }
+/* v1767: a ficha do app (base única) de cada ativo da pergunta: texto para a IA, números para o servidor e a comparação
+ * com o último relatório guardado no aparelho (DiarioAureaFicha). Sem o módulo, tudo segue como antes. */
+async function aureaFichasV1767(tickers,q,signal){
+  const AF=window.DiarioAureaFicha,vazio={fotos:[],cmp:{},texto:"",servidor:[],pede:false};
+  if(!AF)return vazio;
+  const tks=[...new Set((tickers||[]).map(x=>String(x||"").toUpperCase()).filter(Boolean))].slice(0,3);
+  if(!tks.length)return {...vazio,pede:AF.pedeComparacao(q)};
+  const fotos=(await Promise.all(tks.map(tk=>AF.foto(tk,{timeoutMs:9000}).catch(()=>null)))).filter(Boolean);
+  if(signal?.aborted)return vazio;
+  const dono=syncOwner(),cmp={};
+  for(const f of fotos){const ant=AF.ultimo(f.ticker,dono);if(ant)cmp[f.ticker]=AF.comparar(ant,f);}
+  const pede=AF.pedeComparacao(q);
+  const semAnterior=pede?fotos.filter(f=>!cmp[f.ticker]).map(f=>"[SEM RELATÓRIO ANTERIOR GUARDADO · "+f.ticker+"] Este aparelho não tem relatório anterior deste ativo; diga isso e analise com a ficha de hoje. Este fica guardado para a próxima comparação.").join("\n"):"";
+  return {fotos,cmp,pede,servidor:fotos.map(f=>AF.servidor(f)).filter(Boolean),texto:[fotos.map(f=>AF.texto(f,cmp[f.ticker])).join("\n\n"),semAnterior].filter(Boolean).join("\n")};
+}
+function aureaFinalizarV1767(resposta,F,por){
+  const AF=window.DiarioAureaFicha;
+  if(!AF||!resposta||typeof resposta!=="object"||!F?.fotos?.length)return resposta;
+  resposta.ficha_v1767=F.fotos.map(f=>({ticker:f.ticker,empresa:f.empresa,setor:f.setor,moeda:f.moeda,preco:f.preco,precoFonte:f.precoFonte,balanco:f.balanco,nota:f.nota,precoJusto:f.precoJusto,itens:f.itens,amostra:f.amostra,documentos:f.documentos,colhido:f.colhido}));
+  resposta.mudancas_v1767=F.fotos.map(f=>({ticker:f.ticker,moeda:f.moeda,cmp:F.cmp[f.ticker]||null,pedida:!!F.pede})).filter(x=>x.cmp||x.pedida);
+  for(const f of F.fotos)AF.guardar(f,resposta,por,syncOwner());
+  return resposta;
+}
 // v1014 — reutiliza valuationBR existente sem alterar fórmula ou score.
-function aureaCalcularGrahamV1014(perfis){
+// v1767: com a ficha do app, o quadro usa os números e o preço justo dela (mesmo preço, mesmo Bazin, mesmo setor).
+function aureaCalcularGrahamV1014(perfis,fotos=[]){
   const median=a=>{const v=a.filter(Number.isFinite).sort((a,b)=>a-b);return v.length>=3?(v[Math.floor((v.length-1)/2)]+v[Math.floor(v.length/2)])/2:null;};
-  return perfis.slice(0,3).map(p=>{
+  return perfis.slice(0,3).map(p0=>{
+    /* v1767: servidor antigo (sem a ficha) → troca aqui os números do quadro pelos da ficha do app. */
+    const f0=p0?.market==="BR"&&!p0.fonte_app_v1767?(fotos||[]).find(f=>f?.ticker===String(p0.ticker||"").toUpperCase()):null,ind0=f0?window.DiarioAureaFicha?.servidor?.(f0)?.indicadores:null;
+    const p=ind0?{...p0,metricas:{...p0.metricas,...ind0},dados:(p0.dados||[]).filter(d=>!Object.hasOwn(ind0,d.id)).concat(Object.entries(ind0).map(([id,valor])=>({id,valor,data:f0.balanco||null,fonte:"Ficha do app",aplicavel:true,utilizavel:true}))),defasado:false}:p0;
     const comparacao={};
     for(const k of Object.keys(p.metricas||{})){
       const a=(p.pares||[]).map(x=>x.metricas?.[k]).filter(Number.isFinite);
@@ -4782,9 +4811,15 @@ function aureaCalcularGrahamV1014(perfis){
     // v1652: preço do snapshot trocado pelo preço único (DiarioDados.px) e P/L, P/VP e DY refeitos por ele antes do Graham/Bazin.
     const input=(()=>{const i0=p.valuationInput||{},D=window.DiarioDados,tk=String(p.ticker||p.tk||i0.ticker||"").toUpperCase();try{if(p.market!=="BR"||!tk||!D?.px||!(Number(i0.preco_referencia)>0))return i0;const px=D.px(tk,"BR",i0.preco_referencia);if(!(px>0)||px===Number(i0.preco_referencia))return i0;const c={...i0};D.reprecificar?.(c,px);c.preco_referencia=px;return c;}catch{return i0;}})(),api=window.DiarioScreenersInteligencia;
     let valuation=null;
-    if(p.market==="BR"&&!["banco","seguradora","imobiliario","financeiro_indefinido","software","tecnologia","semicondutores","fii"].includes(p.modelo?.tipo)&&!p.defasado&&p.referencia_indicadores&&Number.isFinite(input.preco_referencia)&&input.preco_referencia>0&&api?.valuationBR){
+    const ficha1767=p.market==="BR"?(fotos||[]).find(f=>f?.ticker===String(p.ticker||"").toUpperCase())||null:null;
+    if(ficha1767?.precoJusto){
+      const pj=ficha1767.precoJusto,mg=v=>Number.isFinite(v)&&v>0&&ficha1767.preco>0?(v-ficha1767.preco)/v*100:null;
+      const methods=[["graham",pj.graham],["bazin",pj.bazin],["gordon",pj.gordon],["pvp_justificado",pj.pvpJustificado]].flatMap(([id,v])=>Number.isFinite(v)&&v>0?[{id,valor:v,margem:mg(v),inferido:false,...(id==="bazin"&&Number.isFinite(pj.yieldBazin)?{yield:pj.yieldBazin}:{}),...(id==="gordon"&&Number.isFinite(pj.ke)?{ke:pj.ke}:{})}]:[]);
+      valuation={preco:ficha1767.preco,methods,justo:pj.justo,margemJusto:pj.margem,metodo:pj.metodo,fonte1767:true,nota:"Mesmo preço justo da ficha e dos Rankings (motor único do app). Não é preço-alvo."};
+    }
+    else if(p.market==="BR"&&!["banco","seguradora","imobiliario","financeiro_indefinido","software","tecnologia","semicondutores","fii"].includes(p.modelo?.tipo)&&!p.defasado&&p.referencia_indicadores&&Number.isFinite(input.preco_referencia)&&input.preco_referencia>0&&api?.valuationBR){
       const r=api.valuationBR(input);
-      const methods=["graham","bazin"].flatMap(id=>Number.isFinite(r.methods?.[id])?[{id,valor:r.methods[id],margem:r.margins[id],inferido:!!r.estimados?.[id]}]:[]);
+      const methods=["graham","bazin"].flatMap(id=>Number.isFinite(r.methods?.[id])?[{id,valor:r.methods[id],margem:r.margins[id],inferido:!!r.estimados?.[id],...(id==="bazin"&&r.config?.yieldBazin?{yield:Math.round(r.config.yieldBazin*10000)/100}:{})}]:[]);
       if(methods.length)valuation={preco:input.preco_referencia,methods,nota:"Triagem matemática exploratória; insumos do snapshot não são certificação documental. Não é preço-alvo."};
     }
     const m=p.metricas||{},relative=[],derived=[];
@@ -4803,7 +4838,8 @@ function aureaCalcularGrahamV1014(perfis){
       if(positive("preco_referencia"))derived.push({id:"vp_implicito",valor:m.preco_referencia/m.pvp,formula:"VP por cota implícito (preço ÷ P/VP); BRL, não preço justo"});
       for(const k of ["pvp","dividend_yield","ffo_yield"]){const c=comparacao[k];if(positive(k)&&c?.n>=3&&c.mediana>0)relative.push({id:k,valor:m[k],mediana:c.mediana,n:c.n,diferenca_pct:(m[k]/c.mediana-1)*100});}
     }
-    return {...p,comparacao,valuation,relative,derived};
+    if(ficha1767)for(const [k,a] of Object.entries(window.DiarioAureaFicha?.servidor?.(ficha1767)?.amostra||{}))comparacao[k]=a; // v1767: mesma amostra da ficha
+    return {...p,comparacao,valuation,relative,derived,...(ficha1767?{ficha_v1767:ficha1767,setor:ficha1767.setor||p.setor}:{})};
   });
 }
 
@@ -4929,9 +4965,11 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(macro)pts.push("Nível 3 ("+(baixa?"topo":"fundo")+" macro de 52 semanas): "+macro);
       return pts.length?"\n[HIERARQUIA TÉCNICA DE REVERSÃO · "+dossie.ticker+": "+pts.join(" | ")+". Preserve esta classificação em todas as etapas.]":"";
     })();
-    const dossieTxt=aureaDossieTextoV1048(dossie)+hierarquiaTxt1550+refTxt;
+    const F1767=await aureaFichasV1767(rotaBase.tickers||[],q,controller.signal); // v1767: a mesma ficha para todos os especialistas
+    const dossieTxt=(F1767.texto?F1767.texto+"\n":"")+aureaDossieTextoV1048(dossie)+hierarquiaTxt1550+refTxt;
     if(!ativo())return;
-    const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,q,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
+    const qWeb1767=F1767.fotos[0]?.empresa?(F1767.fotos[0].empresa+" "+F1767.fotos[0].ticker+" notícias "+q).slice(0,600):q;
+    const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,qWeb1767,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
     if(!ativo())return;
     const ctxPub=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+(web1435.texto||"")).trim();
     const rodarUm=async(id)=>{
@@ -4941,8 +4979,8 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(id==="graham"&&!a){
         const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
         const chamarGraham=async()=>{
-          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub.slice(0,4000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{})},sinal,titular);
-          return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014):[]};
+          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:((refTxt?refTxt.trim()+"\n":"")+ctxPub).slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
+          return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014,F1767.fotos):[]};
         };
         try{return await chamarGraham();}
         catch(eg){
@@ -4955,7 +4993,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       const nomeEsp1545=MV.NOMES[rota.id]||rota.id;
       const macroEsp1545=aureaBlocoMacroV1548(q,rota);
       const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números."+macroEsp1545+"\n\n"+seg1534.texto;
-      const o=await anxCall({modo:"economista",especialista:rota.id,texto:textoEsp1545,contexto:ctx1539,link:a,hist:[]},{signal:sinal});
+      const o=await anxCall({modo:"economista",especialista:rota.id,texto:textoEsp1545,contexto:ctx1539,link:a,...(F1767.servidor.length?{ficha_app:F1767.servidor}:{}),hist:[]},{signal:sinal});
       if(seg1534.truncada&&o?.resposta)o.resposta.aviso_truncamento=seg1534.aviso;
       if(!o?.resposta)throw new Error(o?.erro||"Sem resposta.");
       return o.resposta;
@@ -5029,6 +5067,8 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao,referencia:ref1531}};
     if(val1531)resposta.validacao_v1531=val1531;
     if(dossie)resposta.dossie_v1048=dossie;
+    if(web1435.fontes?.length)resposta.web_v1435={total:web1435.total,consultado_em:web1435.consultado_em,fontes:web1435.fontes};
+    aureaFinalizarV1767(resposta,F1767,"conselho");
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:"conselho",
       modo:modoCons1544,motivo:"debate com "+ids.length+" especialistas",tickers:rotaBase.tickers,privado:false,livros:false});
     ECO.l=ECO.l.slice(-20);
@@ -5064,6 +5104,8 @@ async function ecoPergunta(e, opt) {
     const dossie=tk1048?await aureaDossieV1048(tk1048,controller.signal):null;
     if(dossie)try{window.DiarioPlacarAurea?.avaliar?.(tk1048,window.TRM?.TR?.dados?.["cd|"+tk1048+"|1d"]?.v?.candles);}catch{}
     const dossieTxt=aureaDossieTextoV1048(dossie);
+    // v1767: a mesma ficha que o app mostra (preço único, CVM, preço justo) e o que mudou desde o último relatório.
+    const F1767=opt.imagem||opt.dadosPrivados?{fotos:[],cmp:{},texto:"",servidor:[],pede:false}:await aureaFichasV1767(rota.tickers||[],q,controller.signal);
     // v1332: injeta universo real da Mesa Quant (localStorage, zero rede/Supabase) quando Markowitz/seleção de carteira é acionado.
     let quantCtx1332="";
     if(rota.id==="markowitz"||/\b(selecion\w*|mont\w*|escolh\w*|sugir\w*|melhores?\s+\d*\s*a[çc][oõ]es|carteira inicial|iniciar uma carteira)\b/i.test(q)){
@@ -5080,12 +5122,13 @@ async function ecoPergunta(e, opt) {
         if(bl.length)quantCtx1332="\n\nDADOS REAIS DA MESA QUANT DO APP (use estes ativos para responder seleções/carteiras modelo sem inventar tickers ou preços):\n"+bl.join("\n");
       }catch{}
     }
-    const ctxPub0=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+quantCtx1332).trim();
+    const ctxPub0=((F1767.texto?F1767.texto+"\n":"")+(e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+quantCtx1332).trim();
     if(!ativo())return;
     // v1435: pesquisa na hora (no máximo 9 s); sem dado privado, sem imagem e sem link colado.
     const livTec1531=rota.id==="livermore"&&!!tk1048&&!rota.tema&&!opt.dadosPrivados&&!a&&!opt.imagem&&!debate;
     if(livTec1531)rota.semWeb=true;/* v1531: Livermore técnico não recebe notícias */
-    const web1435=!opt.imagem&&!opt.dadosPrivados&&!a&&aureaPrecisaWebV1435(q,rota)?await aureaWebV1435(rota,q,tk1048||rota.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
+    const qWeb1767=F1767.fotos[0]?.empresa?(F1767.fotos[0].empresa+" "+F1767.fotos[0].ticker+" notícias "+q).slice(0,600):q; // v1767: busca pelo nome da empresa, não só pela frase
+    const web1435=!opt.imagem&&!opt.dadosPrivados&&!a&&aureaPrecisaWebV1435(q,rota)?await aureaWebV1435(rota,qWeb1767,tk1048||rota.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
     if(!ativo())return;
     const ctxPub=(ctxPub0+(web1435.texto||"")).trim();
     if(opt.livros===true){
@@ -5110,7 +5153,7 @@ async function ecoPergunta(e, opt) {
     }
     else if(rota.id==="graham"&&!opt.dadosPrivados&&!a){
       const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
-      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{})},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
+      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
       resposta={...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014||[]};
     }
     else if(livTec1531){
@@ -5133,9 +5176,9 @@ async function ecoPergunta(e, opt) {
         const webGil1421=web1435.texto||((typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'');
         const extra1247=agregado+bloco+aoVivo1247+webGil1421;
         const seg1534=aureaMontarTextoSeguroV1534(e,"","",4200);
-        const ctx1539=aureaMontarContextoV1539(dossieTxt,extra1247,12000);
+        const ctx1539=aureaMontarContextoV1539((F1767.texto?F1767.texto+"\n":"")+dossieTxt,extra1247,12000);
         const histFiltrado=aureaFiltrarHistV1534(ECO.l,rota.tickers,opt).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}));
-        const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,
+        const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,...(F1767.servidor.length?{ficha_app:F1767.servidor}:{}),
           hist:histFiltrado
         },{signal:controller.signal});
         if(!o?.resposta)throw new Error(o?.erro||"A Áurea está temporariamente indisponível.");
@@ -5149,7 +5192,7 @@ async function ecoPergunta(e, opt) {
     if(!ativo())return;
     if(debate&&opt.imagem)resposta=await aureaDeliberarV1013(resposta,q,e===q?"":e.slice(q.length),livros,controller.signal,titular,gradeAutorizada);
     if(!ativo())return;
-    if(resposta.fundamentos_v1014?.length)resposta.fundamentos_v1014=aureaCalcularGrahamV1014(resposta.fundamentos_v1014);
+    if(resposta.fundamentos_v1014?.length)resposta.fundamentos_v1014=aureaCalcularGrahamV1014(resposta.fundamentos_v1014,F1767.fotos);
     if(aureaTemaOpcoesV1017(q))resposta.opcoes_v1017={...aureaOpcoesLocalV1017(q),grade:gradeOpcoes};
     // v1049: no print, o raio-x usa o ativo reconhecido na imagem (histórico já carregado pelo Terminal).
     const tkImg=opt.imagem&&!dossie?(resposta.identificacao_visual||resposta.graficos?.[0]?.identificacao_visual)?.ticker:null;
@@ -5168,11 +5211,13 @@ async function ecoPergunta(e, opt) {
     if(web1435.fontes?.length&&resposta&&typeof resposta==="object"){
       // v1435: mostra o que foi lido na internet, com fonte e data.
       const dt=d=>d?String(d).slice(8,10)+"/"+String(d).slice(5,7):"";
-      const lw="Pesquisado na internet agora: "+web1435.fontes.slice(0,4).map(f=>f.fonte+(f.data?" ("+dt(f.data)+")":"")+": "+f.titulo).join(" · ");
+      const lw="Pesquisado na internet agora: "+web1435.fontes.length+(web1435.fontes.length===1?" notícia · ":" notícias · ")+web1435.fontes.slice(0,6).map(f=>f.fonte+(f.data?" ("+dt(f.data)+")":"")+": "+f.titulo).join(" · "); // v1767: mostra quantas achou
       resposta.web_v1435={total:web1435.total,consultado_em:web1435.consultado_em,fontes:web1435.fontes};
       resposta.explicacao=[...(Array.isArray(resposta.explicacao)?resposta.explicacao:resposta.explicacao?[resposta.explicacao]:[]),lw];
     }
+    else if(web1435.aviso_sem_noticia&&resposta&&typeof resposta==="object")resposta.explicacao=[...(Array.isArray(resposta.explicacao)?resposta.explicacao:resposta.explicacao?[resposta.explicacao]:[]),"Pesquisa na internet agora: "+web1435.aviso_sem_noticia]; // v1767: diz quando não achou nada
     // v1663: "Ver conhecimento utilizado" — trechos da biblioteca que entraram nesta resposta (só na conversa aberta).
+    resposta=aureaFinalizarV1767(resposta,F1767,rota.id); // v1767: mostra a ficha usada e guarda o retrato para a próxima comparação
     if(opt.livros===true&&resposta&&typeof resposta==="object")resposta.conhecimento_v1663=(livros||[]).slice(0,6).map(t=>({obra:String(t?.obra||"").slice(0,90),trecho:String(t?.trecho||"").slice(0,320)})).filter(t=>t.obra);
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:rota.id,
       modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",
