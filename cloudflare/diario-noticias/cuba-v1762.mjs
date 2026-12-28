@@ -1,6 +1,6 @@
 /* v1762 — CUBA: lê o arquivo que o GitHub grava no ramo dados-cuba (scripts/cuba-dados.cjs), decide os alarmes e traduz as manchetes.
  * Navios do governo: Open Waters AIS, só para o alarme. A posição NÃO sai por esta rota (a licença da AISHub não deixa republicar);
- * a tela busca os navios direto na fonte. Pizzarias do Pentágono (v1767): PizzINT, que anuncia acesso por API, a cada 20 min;
+ * a tela busca os navios direto na fonte. Pizzarias do Pentágono (v1768): PizzINT, que anuncia acesso por API, a cada 20 min;
  * fora do ar, a rodada só anota desde quando e volta sozinha quando ele responder. BestTime fica de reserva, só com o segredo BESTTIME_KEY (fonte paga).
  * Roda a cada 10 min (minuto 8). Usa as tabelas da v1732 no D1. Sem Supabase. */
 import { prepara, noTg } from './avioes-v1732.mjs';
@@ -19,7 +19,7 @@ export const PIZZAS = [['Extreme Pizza', '1419 S Fern St, Arlington, VA 22202, U
 export const cheia = (x) => x.aberta && x.fresco !== false && x.previsto > 0 && x.agora >= x.previsto * 1.5 && x.agora - x.previsto >= 25;
 export function lerPizza(j, nome) { const a = j?.analysis || {}; if (j?.status !== 'OK' || !a.venue_live_busyness_available || !a.venue_forecast_busyness_available && a.venue_forecasted_busyness == null) return { nome, agora: null }; return { nome, agora: +a.venue_live_busyness, previsto: +a.venue_forecasted_busyness, aberta: j.venue_info?.venue_open !== 'Closed' }; }
 export const PIZZINT = 'https://www.pizzint.watch/api/dashboard-data';
-/** PizzINT (v1767): percentage_of_usual 100 = o normal da hora. O "costume" sai dele; sem base, fica vazio. Lista parada (stale) não vale como leitura. */
+/** PizzINT (v1768): percentage_of_usual 100 = o normal da hora. O "costume" sai dele; sem base, fica vazio. Lista parada (stale) não vale como leitura. */
 export function lerPizzint(j) {
   if (!j?.success || !Array.isArray(j.data) || !j.data.length) throw new Error('formato');
   const l = j.data.slice(0, 20).map((x) => { const agora = !x.no_live_signal && Number.isFinite(+x.current_popularity) && x.current_popularity !== null ? +x.current_popularity : null, pct = +x.percentage_of_usual > 0 ? +x.percentage_of_usual : null; return { nome: String(x.name || '').slice(0, 40), agora, previsto: agora != null && pct ? Math.round((agora * 100) / pct) : null, aberta: !x.is_closed_now, fresco: x.data_freshness !== 'stale' }; }).filter((x) => x.nome);
@@ -59,7 +59,7 @@ export async function cronCuba(ms, env, deps = {}) {
   const db = env?.HISTORICO; if (!db?.prepare) return { status: 'sem_d1' }; await prepara(db); const buscar = deps.buscar || fetch, g = await db.prepare("SELECT json FROM avioes_foto WHERE k = 'cuba'").first(), e = g ? JSON.parse(g.json) : { ids: {}, vistos: null, pt: {}, pizza: null }, falhas = {};
   let d = e.d || null, navios = null, pizzas = null; const passo = async (k, f) => { try { return await f(); } catch (x) { falhas[k] = String(x?.message || x).slice(0, 60); return null; } };
   const [nd, nv] = await Promise.all([passo('arquivo', async () => { const j = await pega(buscar, ARQUIVO + '?t=' + Math.floor(ms / 3e5)); if (!(j.em > 0) || !j.fontes) throw new Error('formato'); return j; }), passo('navios', async () => lerNavios(await pega(buscar, NAVIOS)))]); if (nd && !(d?.em > nd.em)) { d = nd; delete d.gps?.bons; } navios = nv;
-  /* v1767: PizzINT primeiro. Fora do ar, guarda desde quando e tenta de novo na próxima vez; a BestTime só entra com a chave. */
+  /* v1768: PizzINT primeiro. Fora do ar, guarda desde quando e tenta de novo na próxima vez; a BestTime só entra com a chave. */
   let pizzaFora = e.pizzaFora || null; if (deps.pizza || horaPizzint(ms)) { try { pizzas = lerPizzint(await pega(buscar, PIZZINT)); pizzas.fonte = 'PizzINT'; pizzaFora = null; } catch (x) { falhas.pizzint = String(x?.message || x).slice(0, 60); pizzaFora = { desde: pizzaFora?.desde || ms, tentou: ms, motivo: falhas.pizzint }; } }
   const chave = String(env.BESTTIME_KEY || '').trim(); if (!pizzas && chave && (deps.pizza || horaPizza(ms))) { const r = await Promise.all(PIZZAS.map(([n, a]) => passo('pizza', async () => lerPizza(await pega(buscar, 'https://besttime.app/api/v1/forecasts/live?' + new URLSearchParams({ api_key_private: chave, venue_name: n, venue_address: a }), { method: 'POST' }), n)))); if (r.some(Boolean)) { pizzas = r.filter(Boolean); pizzas.fonte = 'BestTime'; } }
   const pt = d ? await traduz(d, e.pt || {}, env, deps) : {}, prim = !e.vistos, vistos = Object.fromEntries(Object.entries(e.vistos || {}).filter((x) => ms - x[1] < 72 * H)), as = alarmesCuba({ d, navios: prim ? null : navios, vistos, pizzas, antesPizza: e.pizza && ms - e.pizza.em < 1.5 * H ? e.pizza.l : [] }, e.ids || {}, ms); for (const x of navios || []) vistos[x.mmsi] = ms;

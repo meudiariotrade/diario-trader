@@ -1,5 +1,5 @@
 'use strict';
-/* v1767 — Pizzarias pelo PizzINT: fora do ar anota desde quando, volta sozinho, duas leituras seguidas para alarmar e a tela avisa. */
+/* v1768 — Pizzarias pelo PizzINT: fora do ar anota desde quando, volta sozinho, duas leituras seguidas para alarmar e a tela avisa. */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const M = () => import('../cloudflare/diario-noticias/cuba-v1762.mjs'), H = 36e5;
 function d1() { const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'); const st = (q) => { const s = db.prepare(q); let a = []; return { bind(...x) { a = x; return this; }, first: async () => s.get(...a) ?? null, all: async () => ({ results: s.all(...a) }), run: async () => s.run(...a), _r: () => s.run(...a) }; }; return { prepare: st, exec: async (q) => db.exec(q), batch: async (l) => l.map((x) => x._r()) }; }
