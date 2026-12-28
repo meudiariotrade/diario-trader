@@ -51,10 +51,10 @@ async function main() {
     const ps = a.blocos.map((b) => V.texto(b)).map((t) => ({ t, m: V.marca(t) })); if (ps.every((p) => medidas[id]?.[p.m])) continue; if (Date.now() > limite) { console.log('reserva', id, 'fica para a próxima rodada'); continue; }
     try {
       const pede = ps.filter((p) => !(reservas[id]?.[p.m] && fs.existsSync(path.join(pasta, id, 'r-' + p.m + '.mp3'))));
-      for (let q = 0; q < pede.length; q += 4) await Promise.all(pede.slice(q, q + 4).map(async (p, n) => { // 4 por vez: uma aula levava 11 minutos
+      for (let q = 0; q < pede.length; q += 4) { const r = await Promise.allSettled(pede.slice(q, q + 4).map(async (p, n) => { // 4 por vez: uma aula levava 11 minutos
         const [txt, mp3, wav] = ['.txt', '.mp3', '.wav'].map((x) => path.join(pasta, 'x' + n + x));
         try { fs.writeFileSync(txt, p.t); await roda('edge-tts', ['--voice', RESERVA, '-f', txt, '--write-media', mp3], { timeout: 180000 }); await roda('ffmpeg', ['-loglevel', 'error', '-y', '-i', mp3, '-ac', '1', '-ar', '24000', wav]); salva(id, p.m, p.t.length, fs.readFileSync(wav), reservas, 'r-'); } finally { for (const f of [txt, mp3, wav]) fs.rmSync(f, { force: true }); }
-      }));
+      })); const ruim = r.find((x) => x.reason); if (ruim) throw ruim.reason; }
       console.log('reserva', id, 'completa'); if (novas > guardadas) fecha(); } catch (e) { console.log('reserva', id, String(e.stderr || e.message).slice(-200)); }
   }
   const ind = fecha();
