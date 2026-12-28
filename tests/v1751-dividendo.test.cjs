@@ -23,7 +23,7 @@ test('a nota do Brasil usa o pago; sem ele, o anunciado; os EUA não mudam', () 
   assert.equal(div({ ...b, dividendo_pago: 6, dividend_yield: 1 }), 60); assert.equal(div({ ...b, dividendo_pago: null, dividend_yield: 3 }), 30);
   assert.ok(!I.weights.US.some((g) => g.fields.includes('dividendo_pago'))); assert.match(ler('scripts/backtest-nota-carteira.mjs'), /dividend_yield: Number\.isFinite\(e\.dvd\) \? div\(e\.dvd, cap\)/);
 });
-test('regras das escolhas e fórmulas com versão nova', () => { assert.equal(CM.REGRAS_VERSAO, 'C1754.1'); assert.equal(F.FORMULAS_VERSAO, 'F1754.1'); });
+test('regras das escolhas e fórmulas com versão nova', () => { assert.equal(CM.REGRAS_VERSAO, 'C1754.1'); assert.equal(F.FORMULAS_VERSAO, 'F1758.1'); });
 test('toda ação líquida da B3 tem ficha oficial', () => { const sem = LX.filter((r) => +r.liquidez_diaria_brl >= 1e6 && !FX[r.ticker]).map((r) => r.ticker); assert.deepEqual(sem, []); for (const t of ['SAPR4', 'LOGG3', 'SMFT3', 'KLBN3', 'KLBN4']) assert.ok(FX[t], t); });
 test('a ronda diária cobre as ações que só existem no Terminal', async () => {
   const M = await import('../scripts/fiscal-dados.mjs'); assert.equal(typeof M.fichasExtras, 'function'); const f = M.lerFontes(), e = M.fichasExtras({ WEGE3: {} }, [{ ticker: 'WEGE3' }, { ticker: 'SAPR4' }], f, dia); assert.deepEqual(Object.keys(e), ['SAPR4']); assert.ok(e.SAPR4.dvd > 0);

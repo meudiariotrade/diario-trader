@@ -29,9 +29,8 @@
   const espera = (o) => '<p class="ap-mut fc-carregando" role="status">Carregando ' + E(o) + '…</p>';
 
   /* ---------- contas por ano: mesma fórmula do motor, com o balanço anual ---------- */
-  const mult = (s) => (/GRUPA/i.test(s.tipo) ? num(s.f) : /DESDOB|BONIF/i.test(s.tipo) ? 1 + num(s.f) / 100 : null);
   /** Eventos que mudam a quantidade de ações: [{com, m}], sem repetição. A B3 repete a linha para cada papel. */
-  function eventosAcoes(spl, tk) { const cl = (/(\d+)$/.exec(tk) || [])[1], v = new Set(); return (spl || []).filter((s) => s.com && mult(s) > 0 && (!s.cl || s.cl === cl)).filter((s) => { const k = s.tipo + s.com + s.f; if (v.has(k)) return false; v.add(k); return true; }).map((s) => ({ com: s.com, m: mult(s), tipo: s.tipo })); }
+  const eventosAcoes = (spl, tk) => w.DiarioFiscal?.eventosAcoes?.(spl, tk) || []; // v1758: a regra mora com as outras contas, em DiarioFiscal
   function anuais(tk, emp, o = {}) {
     const A = emp?.a || {}, fin = !!o.fin, un = o.unit || 1, hoje = num(o.acoes), fim = new Map(); for (const [t, c] of o.px?.meses || []) fim.set(new Date(t * 1000).getUTCFullYear(), c);
     const ev = eventosAcoes(o.spl, tk), so = (v) => (fin ? null : v);
@@ -133,8 +132,8 @@
   const TP = { D: 'Dividendo', J: 'Juros sobre capital', R: 'Rendimento', O: 'Outro' };
   /** Proventos do código, com o valor corrigido por desdobramento, grupamento e bonificação que vieram depois. */
   function proventos(tk, spl) {
-    const L = empresa('prov', tk); if (!L) return []; const F = w.DiarioFiscal, M = L.map(([com, t, cl, v]) => ({ com, tipo: t, cl, v })), P = F?.proventosDoCodigo ? F.proventosDoCodigo(M, tk) : M, ev = eventosAcoes(spl, tk), hoje = new Date().toISOString().slice(0, 10);
-    return P.map((p) => ({ ...p, vj: p.v / ev.filter((e) => e.com >= p.com && e.com < hoje).reduce((f, e) => f * e.m, 1) })).sort((a, b) => b.com.localeCompare(a.com));
+    const L = empresa('prov', tk), F = w.DiarioFiscal; if (!L || !F?.proventosCorrigidos) return [];
+    return F.proventosCorrigidos(L.map(([com, t, cl, v]) => ({ com, tipo: t, cl, v })), tk, spl).sort((a, b) => b.com.localeCompare(a.com));
   }
   function htmlProventos(tk, preco, spl) {
     if (!pronto('prov')) return espera('histórico de proventos'); const P = proventos(tk, spl); if (P.length < 2) return ''; const ano = new Date().getFullYear(), por = new Map(); for (const p of P) { const y = +p.com.slice(0, 4); por.set(y, (por.get(y) || 0) + p.vj); }

@@ -783,7 +783,7 @@
         const sel = proventosDaClasse(fc?.prov, cl);
         if (sel.semUnit) semProv = 'a B3 não informa os proventos da unit (só os das ações ON e PN)';
         else if (!(fc?.prov || []).length) semProv = 'a base da B3 não trouxe proventos deste papel';
-        else { provs = fc.prov; provDesde = c.provDesdeFc || null; }
+        else { provs = root.DiarioFiscal?.proventosCorrigidos ? root.DiarioFiscal.proventosCorrigidos(fc.prov, tk, fc.spl).map((p) => ({ ...p, v: p.vj })) : fc.prov; /* v1758: a vela já vem corrigida por desdobramento; o provento tem de vir também */ provDesde = c.provDesdeFc || null; }
       } else if (fii) {
         if (c.provDesdeFii === undefined && c.fii) c.provDesdeFii = primeiraData(Object.values(c.fii.fundos || {}).map((f) => f.rend));
         // Rendimentos e amortizações: as duas são dinheiro pago ao cotista e a cota cai no dia ex nas duas.

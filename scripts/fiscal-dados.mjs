@@ -41,6 +41,8 @@ export function ronda(rowsBR, rowsUS, f, agora = Date.now()) {
 }
 /* v1751: a coleta dos Rankings tem 174 ações; a do Terminal, umas 380. As que só existem lá também precisam da ficha oficial. */
 export function fichasExtras(br, linhas, f, hoje) { const o = {}; for (const row of linhas || []) if (row?.ticker && !br[row.ticker] && !o[row.ticker]) { const F = fichaDe(row, f, hoje); if (F) o[row.ticker] = F; } return o; }
+/** v1758: quem ficou sem o lucro do controlador. Sem ele o app usa a segunda fonte, que já deu um número para cada código da mesma empresa (Klabin). */
+export const semControlador = (br) => Object.entries(br).filter(([, F]) => F.luc != null && F.lucc == null).map(([t]) => t);
 /* Só o que o app precisa: tira o que é nulo para o arquivo ficar leve. */
 export const enxuta = (F) => Object.fromEntries(Object.entries(F).filter(([k, v]) => v !== null && k !== 'fontes' && k !== 'link'));
 
@@ -51,7 +53,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   for (const [k, p] of Object.entries(R.resumo.provas)) console.log(k, p.nome, 'ok', p.ok, 'falha', p.falha, 'não testada', p.nt);
   for (const t of Object.values(R.taxas)) console.log('taxa', t.id, t.v, t.data, t.st, t.motivo);
   if (R.resumo.com_ficha < R.resumo.br * 0.7) throw Error('Menos de 70% das ações com ficha oficial');
-  const ext = fichasExtras(R.br, ler('fundamentos-complemento-br.json')?.rows, f, new Date().toISOString().slice(0, 10)); Object.assign(R.br, ext); R.resumo.extras = Object.keys(ext).length; console.log('fichas só do Terminal', R.resumo.extras);
+  const ext = fichasExtras(R.br, ler('fundamentos-complemento-br.json')?.rows, f, new Date().toISOString().slice(0, 10)); Object.assign(R.br, ext); R.resumo.extras = Object.keys(ext).length; R.resumo.sem_controlador = semControlador(R.br); if (R.resumo.sem_controlador.length) console.warn('AVISO: falta o lucro do controlador em', R.resumo.sem_controlador.join(' ')); console.log('fichas só do Terminal', R.resumo.extras);
   R.br = Object.fromEntries(Object.entries(R.br).map(([k, v]) => [k, enxuta(v)]));
   fs.writeFileSync(path.join(RAIZ, 'dados-publicos', 'fiscal-dados.json'), JSON.stringify(R) + '\n');
 }
