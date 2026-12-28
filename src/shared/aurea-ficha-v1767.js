@@ -89,7 +89,7 @@
       else if (pj.motivo) L.push('Preço justo do app: indisponível (' + pj.motivo + ').');
     }
     if (f.documentos?.length) L.push('Últimos documentos da empresa na CVM: ' + f.documentos.map((d) => dt(d.data) + ' ' + d.titulo).join(' | ') + '.');
-    if (cmp) L.push(textoComparacao(cmp, f));
+    if (cmp) L.push(cmp.base ? textoBase(cmp, f) : textoComparacao(cmp, f));
     return L.join('\n');
   }
 
@@ -153,11 +153,49 @@
     L.push('Explique o que essas mudanças significam e se o veredito muda. Não invente mudança que não está nesta lista.');
     return L.join('\n');
   }
+  /* v1772: sem relatório guardado neste aparelho, compara com o que o app já tem: o trimestre anterior, o mesmo trimestre do ano passado e o preço de antes. */
+  async function historico(tk, o = {}) {
+    const t = String(tk || '').toUpperCase(); if (!ehBR(t)) return null;
+    const ms = o.timeoutMs || 6000, FCs = w.DiarioFichasCompletas, H = w.DiarioHistoricoFundamentos;
+    const [, px] = await Promise.all([tempo(FCs?.carregar?.('br'), ms), tempo(H?.precos?.(t, 'BR'), ms)]);
+    const T = FCs?.empresaBr?.(t)?.tri || [];
+    const tri = (x) => (x && x.t ? { t: x.t, rec: num(x.rec), luc: num(x.luc), ebit: num(x.ebit), div: num(x.div), cx: num(x.cx), pl: num(x.pl) } : null);
+    const meses = (px?.meses || []).filter((x) => Array.isArray(x) && num(x[0]) != null && num(x[1]) > 0).map((x) => ({ data: new Date(x[0] * 1000).toISOString().slice(0, 10), preco: r2(x[1]) }));
+    return { ticker: t, atual: tri(T[0]), anterior: tri(T[1]), anoAntes: tri(T[4]), meses };
+  }
+  /** O fechamento do mês da data (o histórico mensal marca cada mês pelo dia 1; vale o último ponto daquele mês). */
+  const precoAte = (meses, data) => { const mes = String(data || '').slice(0, 7); let p = null; for (const x of meses || []) if (x.data.slice(0, 7) === mes) p = x; if (!p) return null; const d = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).toISOString().slice(0, 10); return { data: d, preco: p.preco }; };
+  function compararBase(h, f) {
+    if (!h || !f || !h.atual) return null;
+    const bi = (v) => (num(v) == null ? null : r2(v / 1e9)), ml = (q) => (q?.rec > 0 && q?.luc != null ? r2((q.luc / q.rec) * 100) : null);
+    const linhas = (q0, q1) => {
+      if (!q0 || !q1) return [];
+      const L = [['Receita do trimestre', bi(q1.rec), bi(q0.rec), 'b'], ['Lucro do trimestre', bi(q1.luc), bi(q0.luc), 'b'], ['EBIT do trimestre', bi(q1.ebit), bi(q0.ebit), 'b'], ['Margem líquida do trimestre', ml(q1), ml(q0), '%'], ['Dívida bruta', bi(q1.div), bi(q0.div), 'b'], ['Caixa', bi(q1.cx), bi(q0.cx), 'b'], ['Patrimônio', bi(q1.pl), bi(q0.pl), 'b']];
+      return L.filter((x) => x[1] != null && x[2] != null).map(([nome, antes, agora, u]) => ({ nome, antes, agora, u, dif: r2(agora - antes), pct: u !== '%' && antes !== 0 ? r2(((agora - antes) / Math.abs(antes)) * 100) : null }));
+    };
+    const hoje = f.colhido ? String(f.colhido).slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const mesPassado = (() => { const d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(0); return d.toISOString().slice(0, 10); })();
+    const pTri = precoAte(h.meses, h.atual.t), pMes = precoAte(h.meses, mesPassado);
+    const precos = [pTri && { rotulo: 'Fim do trimestre do balanço', ...pTri }, pMes && pMes.data !== pTri?.data && { rotulo: 'Fim do mês passado', ...pMes }].filter(Boolean).map((x) => ({ ...x, agora: f.preco, pct: f.preco && x.preco ? r2((f.preco / x.preco - 1) * 100) : null }));
+    return { base: true, tri: h.atual.t, triAnterior: h.anterior?.t || null, triAnoAntes: h.anoAntes?.t || null, contraAnterior: linhas(h.atual, h.anterior), contraAno: linhas(h.atual, h.anoAntes), precos };
+  }
+  const fmtB = (u, v, m) => (v == null ? '—' : u === 'b' ? m + nf(v, 1) + ' bi' : u === '%' ? nf(v, 2) + '%' : m + nf(v, 2));
+  function textoBase(c, f) {
+    if (!c?.base) return '';
+    const m = f?.moeda === 'USD' ? 'US$ ' : 'R$ ', dt = (s) => String(s || '').slice(8, 10) + '/' + String(s || '').slice(5, 7) + '/' + String(s || '').slice(0, 4);
+    const lin = (L) => L.map((x) => x.nome + ' ' + fmtB(x.u, x.antes, m) + ' → ' + fmtB(x.u, x.agora, m) + (x.pct != null ? ' (' + (x.pct > 0 ? '+' : '') + nf(x.pct, 1) + '%)' : x.u === '%' ? ' (' + (x.dif > 0 ? '+' : '') + nf(x.dif, 2) + ' p.p.)' : '')).join('; ');
+    const L = ['[SEM RELATÓRIO ANTERIOR NESTE APARELHO · ' + f.ticker + ' · comparação do app com o que já existe, não recalcule]',
+      'Não responda "inconclusivo" por falta de relatório: faça a análise completa com a ficha de hoje e use esta comparação. Diga em uma linha que a partir desta resposta passa a haver relatório guardado para comparar.'];
+    if (c.contraAnterior.length) L.push('Trimestre até ' + dt(c.tri) + ' contra o trimestre até ' + dt(c.triAnterior) + ': ' + lin(c.contraAnterior) + '.');
+    if (c.contraAno.length) L.push('Mesmo trimestre do ano anterior (até ' + dt(c.triAnoAntes) + '): ' + lin(c.contraAno) + '.');
+    if (c.precos.length) L.push('Preço de fechamento, sem ajuste por dividendos: ' + c.precos.map((p) => p.rotulo.toLowerCase() + ' (' + dt(p.data) + ') ' + m + nf(p.preco) + ' → agora ' + m + nf(p.agora) + (p.pct != null ? ' (' + (p.pct > 0 ? '+' : '') + nf(p.pct, 1) + '%)' : '')).join('; ') + '.');
+    return L.join('\n');
+  }
   /** A pergunta pede comparação com o relatório anterior? */
   function pedeComparacao(q) {
     const n = String(q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return /\b(o que|oque|que)\s+(mudou|muda|mudaram|ha de novo|tem de novo)\b|\bmudou\b|\bmudanc\w*\b|\b(em relacao|comparad\w*|frente)\s+ao\s+(seu\s+|teu\s+|meu\s+|o\s+)?(ultimo|anterior)\b|\bdesde\s+o\s+(seu\s+|ultimo|relatorio)\b|\bultimo\s+relatorio\b|\brelatorio\s+anterior\b/.test(n);
+    return /\b(o que|oque|que)\s+(mudou|muda|mudaram|ha de novo|tem de novo)\b|\bmudou\b|\bmudanc\w*\b|\b(em relacao|comparad\w*|frente)\s+ao\s+(seu\s+|teu\s+|meu\s+|o\s+)?(ultimo|anterior)\b|\bdesde\s+o\s+(seu\s+|ultimo|relatorio)\b|\bultimo\s+relatorio\b|\brelatorio\s+anterior\b/.test(n) || /\b(diferenc\w*|compar\w*|evoluiu|evolucao)\b[^.?!]*\b(anterior|ultimo|passad\w*|antes)\b/.test(n); // v1772: \"qual a diferença do relatório anterior para o atual\"
   }
 
-  return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, comparar, textoComparacao, pedeComparacao, _retrato: retrato });
+  return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
 });
