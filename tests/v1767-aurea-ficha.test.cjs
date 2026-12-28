@@ -144,8 +144,14 @@ test('fiação: Áurea, Conselho em grupo, Investigação e economista mandam a 
 
 test('v1771: "Rodada indisponível" no Graham e na consolidação leva a uma nova tentativa com a ficha curta', () => {
   const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
-  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|502\|503\|504\|incompat\/i\.test\(String\(eg\?\.message\|\|eg\)\)\)return chamarGraham\(true\)/);
-  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|abort\|502\|503\|504\/i\.test\(msg1\)/);
+  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|timed out\|502\|503\|504\|incompat\/i\.test\(String\(eg\?\.message\|\|eg\)\)\)return chamarGraham\(true\)/);
+  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|timed out\|abort\|502\|503\|504\/i\.test\(msg1\)/);
   assert.match(core, /j=await aureaDebateCallV1013\(corpoGraham1771\(F1767\.curto\|\|ctxGraham1769\)/);
   assert.match(core, /leve&&F1767\.curto\?F1767\.curto:/);
+});
+
+test('v1772: o prazo esgotado do navegador ("signal timed out") também leva à nova tentativa', () => {
+  assert.ok(/timeout|timed out/i.test('signal timed out'));
+  const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
+  assert.equal((core.match(/timeout\|timed out\|/g) || []).length, 3);
 });
