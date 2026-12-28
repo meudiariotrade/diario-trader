@@ -26,7 +26,7 @@ concurrency:
 jobs:
   vozes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,9 +43,12 @@ jobs:
         run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
       - name: Voz reserva
         run: pip install -q --break-system-packages edge-tts || true
-      - name: Gerar e guardar
+      - name: Gerar e guardar aos poucos
+        env:
+          ENVIAR: '1'
         run: |
           node scripts/vozes-aulas.mjs ../aulas-voz
           cd ../aulas-voz
           git add -A
-          git diff --cached --quiet || (git commit -qm "voz: partes das videoaulas" && git push origin HEAD:refs/heads/aulas-voz)
+          git diff --cached --quiet || git commit -qm "voz: partes das videoaulas"
+          git push origin HEAD:refs/heads/aulas-voz
