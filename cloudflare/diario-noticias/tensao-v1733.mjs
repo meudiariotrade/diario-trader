@@ -3,6 +3,7 @@
  * Navios (FMI) e o catálogo das apostas vêm prontos de dados-publicos/tensao-servidor.json (scripts/tensao-dados.cjs).
  * Roda a cada 10 min; a FAA, a cada 30. Fonte que cai não apaga a última leitura boa. Usa as tabelas da v1732 no D1. Sem Supabase. */
 import { prepara, noTg } from './avioes-v1732.mjs';
+import { sinaisGuardados } from './cuba-v1762.mjs';
 
 const H = 36e5, UA = { 'User-Agent': 'DiarioTrader/1.0 (uso pessoal)', Accept: 'application/json, text/html' }, BASE = 'https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/tensao-servidor.json';
 /** [chave, nome, regiões dos aviões (v1732)]. 'russia' junta as apostas que não apontam um país só; ela olha as cinco vizinhas. */
@@ -36,11 +37,11 @@ export const lerTfr = (j) => (Array.isArray(j) ? j : []).filter((x) => x.type ==
 export const marcaCeu = (l, visto, primeira, ms) => l.map((x) => ({ ...x, em: visto[x.k] ?? (primeira ? 0 : ms) }));
 
 /* ---------- sinais e alarmes ---------- */
-const TIPO = { avioes: 'aviões', aposta: 'apostas', ceu: 'espaço aéreo', navios: 'navios' };
+const TIPO = { avioes: 'aviões', aposta: 'apostas', ceu: 'espaço aéreo', navios: 'navios', noticias: 'notícias', internet: 'internet' };
 /** al: alarmes fortes de avião das últimas 24 h [{zona, titulo}]. */
-export function sinais({ apostas = [], ceu = [], navios = [], al = [] }, ms) {
+export function sinais({ apostas = [], ceu = [], navios = [], al = [], extra = {} }, ms) {
   return REGIOES.map(([k, nome, z0]) => { const o = {}, b = apostas.filter((x) => x.reg === k && x.liga).sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0], geral = k === 'russia' && b, zs = geral ? VIZINHOS : z0, a = al.find((x) => zs.includes(x.zona)), c = ceu.find((x) => (x.reg === k || (geral && VIZINHOS.includes(x.reg))) && x.em > ms - 24 * H), n = navios.find((x) => x.reg === k && x.liga);
-    if (a) o.avioes = a.titulo.replace(/^[^\p{L}\d]+/u, ''); if (b) o.aposta = `${b.nome}: ${pct(b.p)} nas apostas, ${b.d > 0 ? '+' : '−'}${Math.round(Math.abs(b.d))} pontos em 24 h`; if (c) o.ceu = c.nome + ' (' + c.k + ')'; if (n) o.navios = `${n.nome}: ${Math.round(n.m7)} navios por dia, contra ${Math.round(n.m28)} nas 4 semanas antes`; return { k, nome, sinais: o, n: Object.keys(o).length }; });
+    if (a) o.avioes = a.titulo.replace(/^[^\p{L}\d]+/u, ''); if (b) o.aposta = `${b.nome}: ${pct(b.p)} nas apostas, ${b.d > 0 ? '+' : '−'}${Math.round(Math.abs(b.d))} pontos em 24 h`; if (c) o.ceu = c.nome + ' (' + c.k + ')'; if (n) o.navios = `${n.nome}: ${Math.round(n.m7)} navios por dia, contra ${Math.round(n.m28)} nas 4 semanas antes`; /* v1762: internet e notícias só existem para Cuba */ Object.assign(o, extra[k]); return { k, nome, sinais: o, n: Object.keys(o).length }; });
 }
 /** ids: {prefixo do alarme: último envio em ms}. Dois ou mais sinais viram um aviso só, e os avulsos da mesma região não saem junto. */
 export function alarmesTensao(regs, apostas, ceu, ids, ms) {
@@ -62,7 +63,7 @@ export async function cronTensao(ms, env, deps = {}) {
   let apostas = e.apostas || [], hist = e.hist || {}; if (base?.apostas?.length) try { const j = await pega(buscar, 'https://gamma-api.polymarket.com/markets?limit=60&' + base.apostas.map((x) => 'id=' + encodeURIComponent(x.id)).join('&'), 'json'); if (!Array.isArray(j)) throw new Error('formato'); ({ apostas, hist } = lerApostas(base.apostas, j, hist, ms)); fontes.apostas = ms; } catch (x) { fontes.erroApostas = String(x?.message || x).slice(0, 60); }
   let ceu = e.ceu || [], visto = e.visto; if (!visto || min % 30 === 6) { const [a, b] = await Promise.allSettled([pega(buscar, 'https://www.faa.gov/air_traffic/publications/us_restrictions', 'text').then(lerFaa), pega(buscar, 'https://tfr.faa.gov/tfrapi/getTfrList', 'json').then(lerTfr)]), v = visto || {};
     const usa = (x, t, chave) => { if (x.status !== 'fulfilled' || (chave === 'faa' && !x.value.length)) return ceu.filter(t); const prim = v['ok-' + chave] == null, l = marcaCeu(x.value, v, prim, ms); fontes[chave] = ms; v['ok-' + chave] = ms; for (const y of l) v[y.k] = y.em; return l; }; ceu = [...usa(a, (y) => !y.k.startsWith('TFR'), 'faa'), ...usa(b, (y) => y.k.startsWith('TFR'), 'tfr')]; visto = v; }
-  const al = await todas(db.prepare("SELECT zona, titulo FROM avioes_alerta WHERE em >= ?1 AND nivel = 'forte' AND id NOT LIKE 'tensao-%' ORDER BY em DESC").bind(ms - 24 * H)), regioes = sinais({ apostas, ceu, navios: base?.navios || [], al }, ms), as = alarmesTensao(regioes, apostas, ceu, e.ids || {}, ms), ids = Object.fromEntries(Object.entries(e.ids || {}).filter((x) => ms - x[1] < 96 * H));
+  const al = await todas(db.prepare("SELECT zona, titulo FROM avioes_alerta WHERE em >= ?1 AND nivel = 'forte' AND id NOT LIKE 'tensao-%' ORDER BY em DESC").bind(ms - 24 * H)), regioes = sinais({ apostas, ceu, navios: base?.navios || [], al, extra: { cuba: await sinaisGuardados(db, ms) } }, ms), as = alarmesTensao(regioes, apostas, ceu, e.ids || {}, ms), ids = Object.fromEntries(Object.entries(e.ids || {}).filter((x) => ms - x[1] < 96 * H));
   const w = []; for (const a of as) { ids[a.id.split('@')[0]] = ms; for (const c of a.cobre || []) ids[c] = ms; w.push(db.prepare('INSERT OR IGNORE INTO avioes_alerta (id, em, zona, nivel, titulo, corpo, avioes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(a.id, ms, a.zona, a.nivel, a.titulo, a.corpo, '[]')); }
   w.push(db.prepare("INSERT INTO avioes_foto (k, em, json) VALUES ('tensao', ?1, ?2) ON CONFLICT(k) DO UPDATE SET em = ?1, json = ?2").bind(ms, JSON.stringify({ base, apostas, hist, ceu, visto, ids, fontes, regioes }))); await db.batch(w);
   const tg = []; for (const a of as) tg.push(await noTg(a, env, ms, deps).catch(() => 'erro')); return { status: 'ok', regioes, alarmes: as, tg, fontes };
