@@ -68,7 +68,7 @@
   const valorDe = (f, k) => f?.itens?.find((x) => x.k === k)?.v ?? null;
 
   /** Bloco para a IA. */
-  function texto(f, cmp) {
+  function texto(f, cmp, o = {}) {
     if (!f) return '';
     const m = f.moeda === 'USD' ? 'US$ ' : 'R$ ', dt = (s) => (s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : 'N/D');
     const L = ['[FICHA DO APP · ' + f.ticker + (f.empresa ? ' (' + f.empresa + ')' : '') + ' · ' + (f.setor || 'setor N/D') + (f.segmento ? ' / ' + f.segmento : '') + ' · consultada agora, ' + f.colhido.slice(0, 16).replace('T', ' ') + ' UTC]',
@@ -76,7 +76,8 @@
       'Preço único: ' + m + nf(f.preco) + ' (' + f.precoFonte + (f.precoEm ? ', ' + String(f.precoEm).slice(0, 16).replace('T', ' ') : '') + '). Balanço mais recente: 12 meses até ' + dt(f.balanco) + '.' + (f.nota != null ? ' Nota do app: ' + f.nota + ' de 100.' : '')];
     const grupos = {};
     for (const x of f.itens) (grupos[x.grupo] ||= []).push(x.nome + ' ' + x.texto + (f.amostra?.[x.k] ? ' (mediana de ' + f.amostra[x.k].n + ' empresas do mesmo segmento: ' + nf(f.amostra[x.k].mediana) + ')' : ''));
-    for (const [g, l] of Object.entries(grupos)) L.push(g + ': ' + l.join('; ') + '.');
+    if (!o.curto) for (const [g, l] of Object.entries(grupos)) L.push(g + ': ' + l.join('; ') + '.');
+    else L.push('Os indicadores desta ficha estão no perfil do ativo (fonte_app_v1767), com os mesmos números.'); // Graham já recebe os números no perfil: sem repetir, a IA não passa do tempo
     const pj = f.precoJusto;
     if (pj) {
       const met = [];

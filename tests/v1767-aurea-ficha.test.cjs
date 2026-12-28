@@ -36,6 +36,9 @@ test('foto: mesmo preço em tudo, setor em português, Bazin com o rendimento qu
   assert.doesNotMatch(t, /41,04/, 'o preço da coleta não aparece');
   assert.doesNotMatch(t, /yield de 6%/);
   assert.match(t, /Desempenho 3T26/);
+  const curto = AF.texto(f, null, { curto: true });
+  assert.doesNotMatch(curto, /ROIC 16,5/, 'Graham: sem repetir a tabela que já vai no perfil');
+  assert.match(curto, /Bazin R\$ 58,00/);
   const sv = AF.servidor(f);
   assert.equal(sv.indicadores.preco_referencia, 41.16);
   assert.equal(sv.indicadores.payout_implicito, 46.9);
@@ -130,6 +133,7 @@ test('fiação: Áurea, Conselho em grupo, Investigação e economista mandam a 
   assert.ok((core.match(/ficha_app:F1767\.servidor/g) || []).length >= 4, 'Graham e economista, sozinhos e em grupo');
   assert.ok((core.match(/aureaFinalizarV1767\(/g) || []).length >= 2);
   assert.match(inv, /ficha_app: fichaApp1767/);
+  assert.equal((core.match(/ctxPub\.replace\(F1767\.texto,F1767\.curto\)/g) || []).length, 2, 'Graham sozinho e em grupo recebem o texto curto');
   assert.match(eco, /aplicarFichaAppV1767\(perfis,b\.ficha_app\)/);
   assert.doesNotMatch(ui, /Bazin \(yield de 6%\)/);
   assert.match(ui, /mudancasAureaV1767\(E\)/);
