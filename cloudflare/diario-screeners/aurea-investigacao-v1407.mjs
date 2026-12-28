@@ -1,7 +1,7 @@
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {generate} from './aurea-resumao-v904.mjs';
 import {LENTES} from './aurea-debate-v1013.mjs';
-import {carregarGrahamV1014,PROTOCOLO_GRAHAM_V1014} from './graham-fundamentos-v1014.mjs';
+import {carregarGrahamV1014,PROTOCOLO_GRAHAM_V1014,aplicarFichaAppV1767,PROTOCOLO_FICHA_APP_V1767} from './graham-fundamentos-v1014.mjs';
 import {PROTOCOLO_EDITORIAL_V1057} from './aurea-qualidade-v1048.mjs';
 import {semOrdemV1439} from './aurea-tese-v1439.mjs';
 
@@ -792,7 +792,7 @@ const SYS_INVESTIGACAO='Você é Áurea, estrategista-chefe do Conselho do Diár
  +'8) RELATÓRIO GESTORA (16 seções): redação editorial profunda, objetiva e rastreável. Em veredito_evidencia use EXATAMENTE uma das 4 chaves: "sustentada", "parcialmente_sustentada", "inconclusiva" ou "enfraquecida". '
  +'9) NUNCA recomende compra, venda, aumento ou redução de posição nem prometa retorno. '
  +'10) Nas perguntas_sugeridas, sugira 3 a 4 próximos passos coerentes com os filtros JÁ aplicados — NUNCA repita filtros ativos. '
- +PROTOCOLO_INVESTIGACAO_V1517+' '+PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_EDITORIAL_V1057;
+ +PROTOCOLO_INVESTIGACAO_V1517+' '+PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_FICHA_APP_V1767+' '+PROTOCOLO_EDITORIAL_V1057;
 
 export async function investigacaoAureaV1407(request,env,deps={}){
  if(request.headers.get('Origin')!==ORIGIN)return json({erro:'Origem não autorizada'},403);
@@ -848,7 +848,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   try{
    const loader=deps.carregarGraham||carregarGrahamV1014;
    const carregados=await loader(env,deps.ctx,consulta,deps.snapshot,deps.fiis);
-   if(Array.isArray(carregados))perfisGraham=carregados.slice(0,3);
+   if(Array.isArray(carregados))perfisGraham=aplicarFichaAppV1767(carregados.slice(0,3),body?.ficha_app); // v1767: ficha do app
   }catch{perfisGraham=[];}
  }
 
@@ -858,7 +858,8 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   metricas:p.metricas,documento:p.documento,
   ...(p.historico_cvm?{historico_cvm:p.historico_cvm}:{}),
   ...(p.serie_receita_sec?{serie_receita_sec:p.serie_receita_sec,cagr_receita_3a_sec:p.cagr_receita_3a_sec}:{}),
-  pares:(p.pares||[]).slice(0,5),amostra:p.amostra,lacunas:p.lacunas
+  pares:(p.pares||[]).slice(0,5),amostra:p.amostra,lacunas:p.lacunas,
+  ...(p.fonte_app_v1767?{fonte_app_v1767:true,preco_justo_app:p.preco_justo_app||null,amostra_app:p.amostra_app||null,nota_app:p.nota_app??null}:{})
  }));
 
  const payload={

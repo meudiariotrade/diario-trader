@@ -31,6 +31,8 @@ export function resumoFactualParaEspecialistaV1542(perfis){
    return rot+'='+val+' ['+(d.periodo||'N/D')+', '+(d.data||'s/data')+', '+(d.fonte||'N/D')+']';
   }).join(' ; ');
   if(dadosStr)linhas.push('Indicadores: '+dadosStr);
+  if(p.preco_justo_app){const j=p.preco_justo_app;linhas.push('Preço justo do app (conta oficial, não recalcule): '+[j.justo!=null?'médio '+sym+f(j.justo,2):'',j.graham!=null?'Graham '+sym+f(j.graham,2):'',j.bazin!=null?'Bazin '+sym+f(j.bazin,2)+(j.yield_bazin_pct!=null?' (rendimento mínimo '+f(j.yield_bazin_pct,2)+'%)':''):'',j.gordon!=null?'Gordon '+sym+f(j.gordon,2):'',j.margem_pct!=null?'margem de segurança '+f(j.margem_pct,1)+'%':''].filter(Boolean).join(', '));}
+  if(p.amostra_app)linhas.push('Mediana do mesmo segmento (ficha do app): '+Object.entries(p.amostra_app).map(([k,a])=>k+'='+f(a.mediana,2)+' (n='+a.n+')').join(' ; '));
   if(p.historico_sec){
    const hs=p.historico_sec;
    if(hs.serie_receita?.length)linhas.push('SEC 10-K Série Receita ('+hs.fonte+'): '+hs.serie_receita.slice(0,5).map(x=>x.fim+': '+bi(x.valor,mo)).join(' | ')+(hs.cagr_receita_3a!=null?' · CAGR 3a '+f(hs.cagr_receita_3a,2)+'%':''));
@@ -439,3 +441,40 @@ export async function carregarGrahamV1014(env,ctx,q,load=servePublicSnapshot,loa
  }))).filter(Boolean);
 }
 export const PROTOCOLO_GRAHAM_V1014='Graham deve formar tese própria e condicional sobre qualidade, vantagem competitiva, margens, rentabilidade, caixa, dívida e valuation. Use SOMENTE indicadores dos perfis fornecidos, distinguindo data do snapshot, referência do indicador e competência documental; não associe documento CVM a métrica sem linhagem comprovada. Não invente histórico, preço atual, múltiplo, preço justo, WACC, margem de segurança ou projeção. Não trate múltiplo projetado como realizado. Indicadores de bancos/seguradoras exigem ROE, capital e qualidade de crédito; não aplicar EV/EBITDA como regra universal. Para EUA use USD, Fed/Treasuries, crescimento, FCF e retorno total ao acionista; Brasil BRL, Selic/DI. Compare apenas mesmo mercado/setor e base; pares são amostra não representativa. Descreva números apenas quando presentes e sem cálculos de valuation: o cliente calcula com fórmulas existentes. Se dados faltarem, declare quais; informe catalisador, risco e invalidação. Não dê ordem de compra ou venda. Use o modelo setorial de cada perfil: bancos (CET1, crédito, ROE/P/VP), seguradoras (índice combinado, solvência), REITs (FFO/AFFO, cobertura e ocupação), software (receita recorrente, retenção, SBC e diluição), semicondutores (estoques, capex e ciclo), cíclicas (lucro/caixa normalizado). Nos EUA priorize crescimento sustentável, ROIC, FCF, Forward P/E, PEG e EV/FCF quando aplicáveis; remuneração em ações, dividendos e recompras líquidas, nunca penalize automaticamente DY baixo. FCF/EV não é FCF yield sobre capital próprio. Diferencie desconto relativo de margem intrínseca, preço em USD de retorno convertido em BRL; não use Bazin ou número de Graham automaticamente nos EUA. Nunca suponha WACC, taxa Treasury, crescimento ou diluição. Em empresa sem lucro/FCF positivo não use múltiplos negativos como sinal de oportunidade. Para FIIs brasileiros identificados na base própria, diferencie tijolo, papel, híbridos e FOF. Não use P/L, ROIC ou número de Graham como critério padrão de FII. Não atribua vacância zero a fundo de papel, não invente WAULT, LTV, crédito ou cobertura. DY alto pode ser não recorrente; P/VP baixo não é margem intrínseca; não subtraia DY nominal de juro real NTN-B. Para cada ativo: tese, evidências, qualidade, riscos, valuation, cenário alternativo, catalisador e invalidação. Quando houver historico_cvm (DFP oficial: LPA, VPA, dividendos por ação de 5 anos, payout médio, crescimento de receita e lucro em 3 anos, dívida líquida/patrimônio e série anual) ou serie_receita_sec, use-os para julgar tendência, consistência de dividendos e ciclo, citando o exercício. Diga claramente se a ação parece cara, justa ou barata frente ao próprio histórico e à amostra comparável.';
+/* v1767 — Ficha do app (base única: a mesma da ficha, dos Rankings, do PDF e do Terminal), enviada pelo aparelho.
+ * Os números dela substituem os do arquivo público da coleta no perfil do ativo, para Graham e todo o Conselho lerem
+ * o que o app mostra agora (preço único, 12 meses do balanço da CVM, preço justo do motor único). Só números,
+ * conferidos aqui: campo conhecido, finito e dentro de limites largos; o resto é ignorado. */
+const FICHA_CAMPOS_V1767=['preco_referencia','pl','pvp','ev_ebitda','roe','roic','margem_ebitda','margem_liquida','div_liq_ebitda','fcf_yield','dividend_yield','dividendo_pago','payout_implicito','revenue_growth_yoy','eps_growth_yoy','lpa','vpa','valor_mercado_brl'];
+const FICHA_PJ_V1767=['justo','graham','bazin','gordon','yield_bazin_pct','margem_pct'];
+const okNum1767=(v,lim=1e14)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<lim?v:null;
+export function normalizarFichaAppV1767(arr){
+ const out=new Map();
+ for(const x of (Array.isArray(arr)?arr:[]).slice(0,3)){
+  const tk=txt(x?.ticker,12).toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(tk)||x?.mercado!=='BR')continue;
+  const ind={};for(const k of FICHA_CAMPOS_V1767){const v=okNum1767(x?.indicadores?.[k]);if(v!==null)ind[k]=v;}
+  if(!(ind.preco_referencia>0))continue;
+  const pj={};for(const k of FICHA_PJ_V1767){const v=okNum1767(x?.preco_justo?.[k],1e7);if(v!==null)pj[k]=v;}
+  const amostra={};for(const [k,a] of Object.entries(obj1767(x?.amostra)?x.amostra:{}))if(FICHA_CAMPOS_V1767.includes(k)&&okNum1767(a?.mediana)!==null&&Number.isInteger(a?.n)&&a.n>=3&&a.n<=400)amostra[k]={mediana:a.mediana,n:a.n};
+  out.set(tk,{ticker:tk,setor:txt(x?.setor,80),balanco:date(x?.balanco),nota:okNum1767(x?.nota,101),colhido_em:txt(x?.colhido_em,40),indicadores:ind,preco_justo:Object.keys(pj).length?pj:null,amostra});
+ }
+ return out;
+}
+function obj1767(x){return x&&typeof x==='object'&&!Array.isArray(x);}
+export function aplicarFichaAppV1767(perfis,fichaApp){
+ const F=fichaApp instanceof Map?fichaApp:normalizarFichaAppV1767(fichaApp);
+ if(!F.size||!Array.isArray(perfis))return perfis;
+ return perfis.map(p=>{
+  const f=p&&p.market==='BR'&&p.classe!=='FII'?F.get(p.ticker):null;if(!f)return p;
+  const fonte='Ficha do app · base única (CVM, 12 meses'+(f.balanco?' até '+f.balanco:'')+'; preço único)';
+  const metricas={...p.metricas,...f.indicadores};
+  const ids=new Set(Object.keys(f.indicadores));
+  const dados=(p.dados||[]).filter(d=>!ids.has(d.id)).concat(Object.entries(f.indicadores).map(([id,valor])=>({id,valor,data:f.balanco||null,fonte,periodo:id==='preco_referencia'?'agora':id==='valor_mercado_brl'?'preço único':'12 meses',aplicavel:true,utilizavel:!multiples.has(id)||valor>0})));
+  const valuationInput={...p.valuationInput};for(const k of ['preco_referencia','lpa','vpa','pl','pvp','dividend_yield'])if(Object.hasOwn(f.indicadores,k))valuationInput[k]=f.indicadores[k];
+  const lacunas=(p.lacunas||[]).filter(l=>!(Object.keys(f.amostra).length&&/^Amostra comparável insuficiente|^Setor com poucas empresas/.test(l))&&!/^Data dos indicadores do provedor/.test(l));
+  const novo={...p,setor:f.setor||p.setor,metricas,dados,valuationInput,lacunas,defasado:false,fonte_app_v1767:true,snapshot_atualizado_em:f.colhido_em||p.snapshot_atualizado_em||p.data,referencia_indicadores:f.balanco||p.referencia_indicadores,...(f.preco_justo?{preco_justo_app:f.preco_justo}:{}),...(Object.keys(f.amostra).length?{amostra_app:f.amostra}:{}),...(f.nota!==null?{nota_app:f.nota}:{})};
+  const vc=calcularValuationCenariosV1549(novo);if(vc)novo.valuation_cenarios=vc;else delete novo.valuation_cenarios;
+  return novo;
+ });
+}
+export const PROTOCOLO_FICHA_APP_V1767='Perfil com fonte_app_v1767=true traz os números da ficha do app (a mesma que o usuário vê): valem acima de qualquer outro número do mesmo indicador. Preço justo do app (preco_justo_app) é a conta oficial: cite-o como está, com o rendimento do Bazin informado (yield_bazin_pct), sem recalcular nem trocar por 6%. Compare com amostra_app (mediana do mesmo segmento, com n). Se o contexto trouxer [O QUE MUDOU DESDE O ÚLTIMO RELATÓRIO], responda primeiro o que mudou, item por item, e diga se o veredito muda; sem esse bloco e com pergunta de comparação, diga que não há relatório anterior guardado.';

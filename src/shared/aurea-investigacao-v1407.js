@@ -1778,6 +1778,13 @@
 
     if (!token || typeof fetch !== 'function') return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
 
+    /* v1767: as finalistas da B3 vão com os números da ficha do app (a mesma base da ficha e dos Rankings). */
+    let fichaApp1767 = [];
+    try {
+      const AF = w.DiarioAureaFicha;
+      const tks = [...new Set([...(Array.isArray(opts.ativos) ? opts.ativos.map((a) => a?.ticker) : []), ...finalistasPayload.map((f) => f?.ticker)].map((t) => String(t || '').toUpperCase()).filter((t) => /^[A-Z]{4}\d{1,2}$/.test(t)))].slice(0, 3);
+      if (AF && tks.length) fichaApp1767 = (await Promise.all(tks.map((t) => AF.foto(t, { timeoutMs: 8000 }).catch(() => null)))).filter(Boolean).map((f) => AF.servidor(f)).filter(Boolean);
+    } catch { fichaApp1767 = []; }
     try {
       const r = await fetch(SCREENERS_BASE + '/v1/aurea-investigacao', {
         method: 'POST',
@@ -1795,6 +1802,7 @@
           total_eliminadas: dossie.eliminadas.length,
           finalistas: finalistasPayload,
           ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
+          ...(fichaApp1767.length ? { ficha_app: fichaApp1767 } : {}),
           ...(lerResumoCarteira() ? { carteira: lerResumoCarteira() } : {}),
           ...(opts.contexto_macro || coletarContextoMacroLocal() ? { contexto_macro: opts.contexto_macro || coletarContextoMacroLocal() } : {}),
           ...(opts.revisao && dossie.tese_original
