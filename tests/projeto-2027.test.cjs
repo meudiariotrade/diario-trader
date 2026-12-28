@@ -5,7 +5,7 @@ const {withApp}=require('./helpers/app.cjs');
 const image={name:'operacao.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=','base64')};
 test('Projeto 2027: checklist por setup, troca sem herdar marcações e persistência na operação',{timeout:120000},async()=>withApp(async(browser,base)=>{
  const p=await browser.newPage({viewport:{width:390,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto(base+'/?demo=1');await p.locator('#splash').waitFor({state:'hidden'});
+ await p.goto(base+'/?demo=1');await p.locator('#splash').waitFor({state:'hidden'});await p.waitForFunction(()=>window.DIARIO_PRONTO===true); // sem isto o app ainda abre o estado salvo e apaga o que o teste gravou
  await p.evaluate(()=>{S.ax.planoOp=1;Projeto2027.ensure()}); // v554: setups do plano modelo
  await p.evaluate(()=>document.querySelector('#fabm [data-a="new"][data-tp="D"]').click());
  await expect(p.getByText(/Antes de registrar trade novo, coloque as fotos/)).toBeVisible();
