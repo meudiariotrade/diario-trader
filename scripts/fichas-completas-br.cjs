@@ -10,7 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('./fichas-lib.cjs');
-const { membro } = require('./cvm-historico.cjs');
+const { membro } = require('./cvm-historico.cjs'), { separadaDepois } = require('./cvm-12m.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DADOS = path.join(ROOT, 'dados-publicos');
@@ -41,6 +41,7 @@ function contaDre(r) {
   const cd = r.CD_CONTA, ds = norm(r.DS_CONTA);
   if (cd === '3.01') return 'rec';
   if (cd === '3.02' && /^custo/.test(ds)) return 'cpv'; // v1754
+  if (cd === '3.10' && /operacoes descontinuadas/.test(ds)) return 'desc'; // v1758
   if (cd === '3.11') return 'luc';
   if (cd === '3.05' && /^resultado antes do resultado financeiro/.test(ds)) return 'ebit';
   if (/^3\.\d{2}$/.test(cd) && /^lucro.{0,25}(liquido|prejuizo).{0,40}periodo/.test(ds)) return 'luc2';
@@ -90,10 +91,19 @@ function balancoTrimestres(texto, v, lado, saida, grupos) {
     saida.set(c, e);
   }
 }
-/** Junta trimestres isolados, 4º trimestre pelo DFP, balanços; últimos 12, do mais novo para o mais velho. */
-function montarTrimestres(dre, bal, anual) {
+/** v1758: o DFP separou negócio à venda? saida: Map cnpj+grupo → {ano: valor da linha 3.10}. */
+function separadoNoAnual(texto, v, grupo, saida) {
+  for (const r of linhas(texto)) {
+    if (!docOk(r, v) || ordem(r) !== 'ULTIMO' || contaDre(r) !== 'desc') continue; const n = numero(r.VL_CONTA); if (n == null) continue;
+    const k = cnpj(r.CNPJ_CIA) + grupo; saida.set(k, { ...saida.get(k), [r.DT_REFER.slice(0, 4)]: n * escala(r) });
+  }
+}
+/** Junta trimestres isolados, 4º trimestre pelo DFP, balanços; últimos 12, do mais novo para o mais velho.
+ *  v1758: negócio separado depois do DFP: o 4º trimestre desconta os 9 meses como foram entregues na época (regra em cvm-12m.cjs). */
+function montarTrimestres(dre, bal, anual, sep) {
   const q = { ...(dre?.q || {}) };
-  for (const [ano, nove] of Object.entries(dre?.nove || {})) {
+  for (const [ano, refeito] of Object.entries(dre?.nove || {})) {
+    const orig = dre.orig?.[ano], cs = (x) => ({ ...x, sep: x.desc || 0 }), nove = orig && separadaDepois(cs(refeito), cs(orig), { sep: sep?.[ano] }) ? orig : refeito;
     const a = anual?.[ano]; const fim = ano + '-12-31';
     if (!a || q[fim]) continue;
     const t = {};
@@ -330,19 +340,8 @@ function segmentoB3(det) {
 
 /** v1699: códigos que o cadastro da CVM ainda não liga à companhia. */
 const CNPJ_EXTRA = { CSNA3: '33042730000104', CMIN3: '08902291000115', MBRF3: '03853896000140', KLBN3: '89637490000145', KLBN4: '89637490000145' };
-async function main() {
-  const agora = new Date(), hoje = agora.toISOString().slice(0, 10), ano = agora.getUTCFullYear(), advert = [];
-  const um = new Date(agora); um.setUTCFullYear(ano - 1); const haUmAno = um.toISOString().slice(0, 10);
-  const dois = new Date(agora); dois.setUTCFullYear(ano - 2); const haDoisAnos = dois.toISOString().slice(0, 10);
-  const hist = JSON.parse(fs.readFileSync(path.join(DADOS, 'cvm-historico.json'), 'utf8'));
-  const tickers = hist.tickers || {}, empresas = hist.empresas || {};
-  for (const [t, c] of Object.entries(CNPJ_EXTRA)) if (!tickers[t]) tickers[t] = c;
-  const listados = new Set(Object.values(tickers));
-  let anterior = null; try { anterior = JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { /* primeira rodada */ }
-  const out = {}; const em = (c) => (out[c] = out[c] || {});
-
-  // 1) Trimestres: ITR de 4 anos (o PENULTIMO de cada ITR cobre o ano anterior) + DFP para o 4º trimestre.
-  const dre = new Map(), bal = new Map();
+async function coletarTrimestres(ano, advert) {
+  const dre = new Map(), bal = new Map(), sep = new Map();
   for (const a of [ano, ano - 1, ano - 2, ano - 3]) {
     const url = DOC + '/ITR/DADOS/itr_cia_aberta_' + a + '.zip', arq = (p) => 'itr_cia_aberta_' + (p ? p + '_' : '') + a + '.csv';
     let v; try { v = versoesDoc(await membro(url, arq(''))); } catch (e) { advert.push('ITR ' + a + ' índice: ' + e.message); continue; }
@@ -354,7 +353,7 @@ async function main() {
         if (cur && cur.grupo !== g) continue; // consolidado primeiro
         if (!cur) { dre.set(c, x); continue; }
         for (const [k, q] of Object.entries(x.q)) if (!cur.q[k]) cur.q[k] = q;
-        for (const [k, q] of Object.entries(x.nove)) if (!cur.nove[k]) cur.nove[k] = q;
+        for (const [k, q] of Object.entries(x.nove)) if (!cur.nove[k]) cur.nove[k] = q; else if (k === String(a)) (cur.orig = cur.orig || {})[k] = q; // como foi entregue na época
       }
     }
     for (const [lado, g] of [['A', 'BPA_con'], ['P', 'BPP_con'], ['A', 'BPA_ind'], ['P', 'BPP_ind']]) {
@@ -368,8 +367,27 @@ async function main() {
     }
     console.log('ITR', a, 'documentos:', v.size, 'companhias com DRE até aqui:', dre.size);
   }
+  for (const a of [ano - 1, ano - 2, ano - 3]) { // v1758
+    const url = DOC + '/DFP/DADOS/dfp_cia_aberta_' + a + '.zip', arq = (p) => 'dfp_cia_aberta_' + (p ? p + '_' : '') + a + '.csv';
+    try { const v = versoesDoc(await membro(url, arq(''))); for (const g of ['con', 'ind']) separadoNoAnual(await membro(url, arq('DRE_' + g)), v, g, sep); } catch (e) { advert.push('DFP ' + a + ': ' + e.message); }
+  }
+  return { dre, bal, sep };
+}
+async function main() {
+  const agora = new Date(), hoje = agora.toISOString().slice(0, 10), ano = agora.getUTCFullYear(), advert = [];
+  const um = new Date(agora); um.setUTCFullYear(ano - 1); const haUmAno = um.toISOString().slice(0, 10);
+  const dois = new Date(agora); dois.setUTCFullYear(ano - 2); const haDoisAnos = dois.toISOString().slice(0, 10);
+  const hist = JSON.parse(fs.readFileSync(path.join(DADOS, 'cvm-historico.json'), 'utf8'));
+  const tickers = hist.tickers || {}, empresas = hist.empresas || {};
+  for (const [t, c] of Object.entries(CNPJ_EXTRA)) if (!tickers[t]) tickers[t] = c;
+  const listados = new Set(Object.values(tickers));
+  let anterior = null; try { anterior = JSON.parse(fs.readFileSync(SAIDA, 'utf8')); } catch { /* primeira rodada */ }
+  const out = {}; const em = (c) => (out[c] = out[c] || {});
+
+  // 1) Trimestres: ITR de 4 anos (o PENULTIMO de cada ITR cobre o ano anterior) + DFP para o 4º trimestre.
+  const { dre, bal, sep } = await coletarTrimestres(ano, advert);
   for (const c of listados) {
-    const tri = montarTrimestres(dre.get(c), bal.get(c), empresas[c]?.a);
+    const tri = montarTrimestres(dre.get(c), bal.get(c), empresas[c]?.a, sep.get(c + dre.get(c)?.grupo));
     if (tri.length >= 2) em(c).tri = tri;
   }
 
@@ -471,4 +489,4 @@ async function main() {
   if (AMOSTRA) for (const t of ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'TAEE11', 'BBSE3']) { const c = tickers[t]; console.log(t, JSON.stringify(out[c] || null).slice(0, 1800)); }
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { nivelRating, NAO_MA, versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, proventosListaB3, cnpjB3, CNPJ_EXTRA, segmentoB3, debentures, ofertasAcoes, ofertasSaida };
+module.exports = { coletarTrimestres, separadoNoAnual, nivelRating, NAO_MA, versoesDoc, dreTrimestres, balancoTrimestres, montarTrimestres, vlmo, vlmoSaida, grupoCargo, eventosIpe, eventosSaida, tipoEvento, proventosB3, proventosListaB3, cnpjB3, CNPJ_EXTRA, segmentoB3, debentures, ofertasAcoes, ofertasSaida };
