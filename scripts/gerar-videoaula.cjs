@@ -9,7 +9,8 @@ const B3 = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/curso-caso
 const EUA = require('../src/shared/painel-eua-v1707.js'), MACRO = JSON.parse(fs.readFileSync(path.join(RAIZ, 'dados-publicos/macro-eua-90.json'), 'utf8')).series, CONGELA = path.join(RAIZ, 'cursos/videoaulas/dados');
 /** O que a voz lê quando a sigla soaria errado. A legenda mostra o texto original. */
 const FALA = [[/\bTENSAO\b/g, 'Tensão'], [/\bAVIOES\b/g, 'Aviões'], [/\bWIRP\b/g, 'Uírpi'], [/\bCOT\b/g, 'Cóti'], [/\bGC\b/g, 'gê cê'], [/\bTEIA\b/g, 'Teia'], [/Lockheed/g, 'Lóquid'], [/BOVA11/g, 'Bova onze'], [/\bWIN\b/g, 'mini-índice'], [/\bWDO\b/g, 'mini-dólar'], [/\bWEG\b/g, 'Végui'], [/Dow Jones/g, 'Dáu Djônes'], [/\bDow\b/g, 'Dáu'], [/Wall Street Journal/g, 'Uól Strít Djôrnal'], [/Pring/g, 'Príng'], [/Rhea/g, 'Rêi'], [/\bR([12])\b/g, 'érre $1'], [/\bS([12])\b/g, 'ésse $1'], [/\bGann\b/g, 'Guén'], [/Coulling/g, 'Cúlin'], [/Osler/g, 'Ósler'], [/\bMIT\b/g, 'ême i tê'], [/Jegadeesh/g, 'Djegadíxi'], [/\bSahm\b/g, 'Sam'], [/\bpayroll\b/g, 'pêi-rôl'], [/\bCPI\b/g, 'cê-pê-í'], [/\bPCE\b/g, 'pê-cê-é'], [/\bTreasuries\b/g, 'Tréjuris'], [/\bS&P 500\b/g, 'ésse e pê quinhentos']];
-const falar = (t) => FALA.reduce((s, [a, b]) => s.replace(a, b), t);
+/** `fala` da própria aula vale só nela: mudar a lista geral obriga a gravar de novo as aulas prontas. */
+const falar = (t, so = []) => [...so, ...FALA].reduce((s, [a, b]) => s.replace(a, b), t);
 /** Série de demonstração, em base 100: com semente 0 é o ativo de verdade; com outra, os mesmos dias em ordem sorteada. */
 function serie({ origem, semente }) {
   const L = B3[origem], b = L.slice(1).map((x, i) => [1, 2, 3, 4].map((j) => x[j] / L[i][4])); let s = semente >>> 0; const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -42,7 +43,7 @@ function montar(id) {
         for (const q of t.m || []) { const x = linha(S, tela.g[q.j || 0])[EUA.idxDe(q.d)]; if (x == null || Math.abs(x - q.p) > 0.5 / 10 ** (tela.c || 0)) throw Error(`${onde(i)}: ${tela.g[q.j || 0][1]} em ${q.d} é ${x}, não ${q.p}`); }
       }
       if (tela.k === 'duo') { marcas(tela.a, t.ma); marcas(tela.b, t.mb); junta(tela.a, tela.de, tela.ate); junta(tela.b, tela.de, tela.ate); }
-      const f = falar(d); return f === d ? { d, t } : { d, f, t };
+      const f = falar(d, v.fala); return f === d ? { d, t } : { d, f, t };
     }), n1 = falas.reduce((s, f) => s + (f.f || f.d).length + 1, 0);
     if (n1 > LIMITE) throw Error(`${id}: o bloco "${b.t}" tem ${n1} letras; o limite por áudio é ${LIMITE}`);
     if (b.q && (b.q.o.length < 2 || !b.q.o[b.q.c] || !b.q.e)) throw Error(id + ': pergunta incompleta em ' + b.t);

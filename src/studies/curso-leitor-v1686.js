@@ -54,7 +54,10 @@
       caps: 'setups-limpo setups-zonas setups-reteste setups-reversao setups-rejeicao setups-abertura setups-media200 setups-saidas setups-teste setups-rotina'.split(' ') },
     evidencia: { nome: 'Indicadores e evidência', arq: './src/studies/cursos/evidencia.json', pdf: './src/studies/cursos/indicadores-e-evidencia.pdf', sub: 'usar o indicador e provar que ele ajuda', mods: ['Osciladores além do 70 e 30', 'Ciclos, projeções e divergências', 'Regra objetiva e estatística', 'Mineração, validação e uso'],
       trilhas: ['evidencia'],
-      caps: 'evidencia-faixas evidencia-periodo evidencia-divergencia evidencia-projecoes evidencia-objetiva evidencia-ilusao evidencia-hipotese evidencia-mineracao evidencia-validacao evidencia-uso'.split(' ') }
+      caps: 'evidencia-faixas evidencia-periodo evidencia-divergencia evidencia-projecoes evidencia-objetiva evidencia-ilusao evidencia-hipotese evidencia-mineracao evidencia-validacao evidencia-uso'.split(' ') },
+    economia: { nome: 'Economia', arq: './src/studies/cursos/economia.json', pdf: './src/studies/cursos/economia.pdf', sub: 'do preço do pão ao preço do dólar', mods: ['Escolhas e preços', 'Empresas, trabalho e renda do país', 'Dinheiro, juros e câmbio', 'Ciclos, escolas e leitura do mercado'],
+      trilhas: ['economia'],
+      caps: 'economia-escolhas economia-oferta-demanda economia-controles economia-empresas economia-trabalho economia-pib economia-moeda economia-juros economia-cambio economia-keynes economia-austriacos economia-ciclo'.split(' ') }
   }, MINIMO = 70, CACHE = 'diario-cursos-v1686';
   const DA_TRILHA = {}, DO_CAP = {}; for (const [c, o] of Object.entries(CURSOS)) { o.trilhas.forEach((t) => { DA_TRILHA[t] = c; }); o.caps.forEach((x) => { DO_CAP[x] = c; }); }
   const fimMod = (n, j) => Math.round((n / 4) * (j + 1)), modDe = (c, i) => [0, 1, 2, 3].find((j) => i < fimMod(c.caps.length, j));

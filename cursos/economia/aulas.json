@@ -1,0 +1,110 @@
+[
+ [
+  "escolhas",
+  "Escassez, escolha e incentivo",
+  "Como os recursos são limitados, cada escolha abandona outra, e esse é o custo de oportunidade. Decide-se pela margem, sem pesar o que já foi gasto. Incentivos mudam o comportamento e a troca pode melhorar os dois lados.",
+  "Ganho de R$ 500 em 40 horas, com alternativa de R$ 200 para o dinheiro: sobram R$ 7,50 por hora.",
+  "Insistir numa escolha ruim só porque já se gastou dinheiro ou tempo com ela.",
+  "Cada hora extra custa R$ 50. A terceira traz R$ 60 e a quarta R$ 35. Quantas vale fazer?",
+  "Três: a terceira traz mais que o custo e a quarta traz menos."
+ ],
+ [
+  "oferta-demanda",
+  "Oferta, demanda e preço",
+  "A demanda cai e a oferta sobe com o preço, e onde se cruzam está o equilíbrio. O preço próprio move o ponto e os outros fatores movem a curva. A elasticidade mede a reação e o preço informa a escassez.",
+  "Preço vai de 10 para 11 e a venda cai de 100 para 80: a receita cai de R$ 1.000 para R$ 880.",
+  "Dizer que a demanda caiu quando apenas o preço subiu e a quantidade comprada diminuiu.",
+  "Com Qd = 200 − 5 × P e Qo = 5 × P, qual o preço de equilíbrio?",
+  "200 = 10 × P, então o preço é 20 e a quantidade é 100."
+ ],
+ [
+  "controles",
+  "Preço tabelado, salário mínimo e imposto",
+  "Teto abaixo do mercado gera falta e piso acima gera sobra. O salário mínimo tem efeito em debate, que depende do tamanho e da concorrência. O imposto se divide pelas elasticidades e deixa um peso morto.",
+  "Imposto de R$ 5: o comprador passa de 15 para 18 e a cozinha de 15 para 13.",
+  "Achar que paga o imposto quem a lei manda recolher, sem olhar a reação de cada lado.",
+  "Um imposto de R$ 10 elimina 60 vendas. Qual o peso morto, com curvas retas?",
+  "10 vezes 60 dividido por 2 dá R$ 300."
+ ],
+ [
+  "empresas",
+  "Custo, lucro e concorrência",
+  "A empresa compara o que a venda a mais traz com o que ela custa. O lucro econômico desconta a alternativa abandonada. Concorrência aperta o preço, e margem vezes giro mostra o retorno sobre o capital.",
+  "Preço de R$ 18: vale produzir a leva que custa R$ 14 por unidade, e não a que custa R$ 22.",
+  "Decidir uma venda extra pelo custo médio, que inclui um fixo que não vai mudar.",
+  "Margem de 6% e giro de 3 vezes. Qual o retorno sobre o capital investido?",
+  "6% vezes 3 dá 18%."
+ ],
+ [
+  "trabalho",
+  "Trabalho, salário e desemprego",
+  "A empresa contrata enquanto o valor produzido a mais paga o custo. A produtividade sustenta o salário no longo prazo. A taxa de desemprego conta só quem trabalha ou procura, por isso precisa ser lida com a participação.",
+  "Com 48 desocupados em 600, a taxa é 8%; se 20 desistem de procurar, cai para 4,8%.",
+  "Ler a queda da taxa de desemprego como melhora sem olhar ocupação e participação.",
+  "Há 450 ocupados e 50 desocupados. Qual a taxa de desemprego?",
+  "50 dividido por 500 dá 10%."
+ ],
+ [
+  "pib",
+  "PIB, inflação medida e crescimento",
+  "O PIB soma a produção final e pode ser medido pela produção, pela despesa ou pela renda. O real tira o efeito dos preços. IPCA, IGP-M e núcleo medem coisas diferentes, e o crescimento se acumula de forma composta.",
+  "PIB nominal de 660 e real de 550: o deflator é 120, ou preços 20% maiores.",
+  "Somar as inflações de cada mês em vez de multiplicar os fatores.",
+  "Os preços sobem 2% num mês e 3% no outro. Qual o acumulado?",
+  "1,02 vezes 1,03 dá 1,0506: alta de 5,06%."
+ ],
+ [
+  "moeda",
+  "Dinheiro, bancos e inflação",
+  "A moeda serve para trocar, medir e guardar valor. Bancos criam depósitos ao emprestar e o banco central regula o processo. No longo prazo, moeda muito acima da produção vira inflação. A URV deu ao Brasil uma régua estável antes do real.",
+  "Com reserva de 10%, um depósito de R$ 1.000 pode sustentar até R$ 10.000 em depósitos.",
+  "Achar que imprimir dinheiro cria riqueza, quando a produção de bens é a mesma.",
+  "Com reserva de 25%, quanto um depósito de R$ 2.000 sustenta no máximo?",
+  "1 dividido por 0,25 dá 4: até R$ 8.000 em depósitos."
+ ],
+ [
+  "juros",
+  "Poupança, investimento e juros",
+  "O juro é o preço do tempo e define quanto vale hoje o dinheiro futuro. O real desconta a inflação. O Copom usa a Selic para buscar a meta, com efeito demorado. Juro maior derruba o preço de prefixados e pesa no valor das ações.",
+  "R$ 1.000 que chegam em dez anos valem hoje R$ 385,54 com juro de 10% ao ano.",
+  "Comparar rendimentos sem descontar a inflação de cada período.",
+  "Uma aplicação rende 9% e a inflação foi 6%. Qual o juro real?",
+  "1,09 dividido por 1,06 menos 1 dá 2,83%."
+ ],
+ [
+  "cambio",
+  "Comércio, dólar e contas externas",
+  "Trocar entre países gera ganho no conjunto, com vencedores e perdedores. Tarifa protege o produtor e cobra do consumidor. O dólar responde a juros, risco, preços de exportação e inflação, e o câmbio real compara o custo das cestas.",
+  "Dólar de R$ 4,00 para R$ 5,00 sobe 25%, mas o real perde 20% do valor em dólar.",
+  "Contar o juro alto como ganho certo e esquecer o câmbio na hora de sair.",
+  "Dólar a 5,00, inflação de 6% aqui e 2% lá. Qual dólar mantém o câmbio real?",
+  "5,00 vezes 1,06 dividido por 1,02 dá cerca de R$ 5,20."
+ ],
+ [
+  "keynes",
+  "Keynes: demanda, expectativa e multiplicador",
+  "O que se espera vender define a produção e o emprego. O gasto de um é renda de outro, e isso cria o multiplicador, reduzido por imposto, poupança e importação. Investimento e bolsa balançam com a expectativa.",
+  "Obra de R$ 100 milhões com propensão a consumir de 0,8: a renda total pode subir R$ 500 milhões.",
+  "Usar o multiplicador simples como se não houvesse imposto, importação nem reação do juro.",
+  "Com propensão a consumir de 0,6, quanto um gasto novo de R$ 50 milhões gera de renda?",
+  "O multiplicador é 1 dividido por 0,4, ou 2,5. A renda sobe R$ 125 milhões."
+ ],
+ [
+  "austriacos",
+  "Mises, os austríacos e as outras escolas",
+  "Preço, lucro e prejuízo levam informação. Para os austríacos, controle de preços e crédito sem poupança distorcem decisões. Keynes, austríacos e monetaristas explicam partes diferentes e todos têm pontos fracos.",
+  "Um projeto que paga 1.500 em 5 anos vale 1.121 com juro de 6% e só 851 com juro de 12%.",
+  "Esperar que a teoria do ciclo de crédito diga o dia em que a alta vai virar queda.",
+  "R$ 3.000 ficam parados um ano com inflação de 20%. Quanto compram, em dinheiro de antes?",
+  "3.000 dividido por 1,20 dá R$ 2.500."
+ ],
+ [
+  "ciclo",
+  "Do dado ao preço: ciclo, Phillips e notícia",
+  "A economia anda em ondas sem prazo fixo. Inflação e desemprego trocam de lugar só no curto prazo. Juro, dívida e dados mexem no preço pela surpresa, por isso se lê o esperado antes do número.",
+  "Com esperado de 0,50% e IPCA de 0,70%, a surpresa é de 0,20 ponto para cima.",
+  "Chamar o número de bom ou ruim sem saber o que o mercado esperava.",
+  "Esperavam 200 mil vagas e saíram 260 mil. Qual a surpresa em percentual do esperado?",
+  "60 mil sobre 200 mil: 30% acima do esperado."
+ ]
+]

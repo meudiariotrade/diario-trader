@@ -2400,11 +2400,12 @@ try {
         derivativos: ["#231942", "#6d28d9", "DV"],
         crises: ["#3f1212", "#b91c1c", "BC"],
         evidencia: ["#1a2e35", "#0e7490", "IE"],
+        economia: ["#1c2541", "#3a6ea5", "EC"],
       };
       /* v1689: um cartão por curso (o curso pode cobrir duas trilhas); sobra só a trilha que ainda não é curso. */
       const GRUPOS = [
         ["Gráfico e leitura de mercado", ["tecnica", "candles", "price_action", "vpa", "wyckoff", "setups"]],
-        ["Empresas, economia e investimentos", ["fundamentos", "setores", "investimentos", "mercado", "crises", "universidade_commodities"]],
+        ["Empresas, economia e investimentos", ["fundamentos", "setores", "economia", "investimentos", "mercado", "crises", "universidade_commodities"]],
         ["Risco, derivativos e números", ["risco", "opcoes", "derivativos", "quant", "evidencia"]],
       ];
       const owner = tenta598(() => (typeof SESS !== "undefined" && SESS?.uid) || "local", "local");

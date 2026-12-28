@@ -1,0 +1,13 @@
+'use strict';
+/* v1759 — Curso de Economia: aparece em Aulas, dados congelados e nenhum rótulo de barra cortado nas videoaulas. */
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), { withApp } = require('./helpers/app.cjs');
+test('as conferências do curso não leem arquivo que muda todo dia', () => { for (const f of fs.readdirSync('cursos/economia').filter((x) => /\.cjs$/.test(x))) assert.doesNotMatch(fs.readFileSync('cursos/economia/' + f, 'utf8'), /dados-publicos/); });
+for (const [w, h] of [[390, 844], [1440, 900]]) test(`cartão, mapa e gráficos do curso em ${w} px, sem rolagem lateral`, { timeout: 150000 }, () => withApp(async (b, base) => {
+  const p = await b.newPage({ viewport: { width: w, height: h }, serviceWorkers: 'block' }), erros = []; p.on('pageerror', (e) => erros.push(e.message));
+  await p.goto(base + '/?demo=1'); await p.waitForFunction(() => window.DIARIO_PRONTO === true); await p.evaluate(() => DiarioRotas.navigate('estudos')); await p.locator('.dt397-category button', { hasText: 'Aulas' }).click();
+  await p.locator('[data-fa-abrir-trilha="economia"]').click(); await p.locator('.cu .cu-mod').first().waitFor(); assert.equal(await p.locator('.cu-linha:not(.cu-pv)').count(), 12); if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/eco-indice-${w}.png` });
+  for (const c of ['economia-oferta-demanda', 'economia-moeda']) { await p.locator(`.cu-linha[data-ac-aula="${c}"]`).click(); await p.locator('.cg-cap').waitFor(); assert.ok(await p.locator('.cg-cap svg').count() >= 3); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/${c}-${w}.png`, fullPage: true }); await p.locator('.cu-volta').first().click(); }
+  if (w < 600) { const ruim = await p.evaluate(async () => { const V = DiarioVideoaula, pal = { bg: '#000', tx: '#fff', mut: '#999', gr: '#333', up: '#0f0', dn: '#f00', az: '#00f', am: '#fa0', veu: '#111' }, out = [];
+    for (const id of Object.keys(V.AULAS)) { const A = await (await fetch('./src/studies/videoaulas/' + id + '.json')).json(); for (const [W, H] of [[390, 420], [900, 506]]) for (const t of V.telas(A).flat().filter((x) => x.k === 'bar')) { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), de = g.fillText.bind(g); g.fillText = (s, x, y) => { if (g.textAlign === 'left' && x + g.measureText(s).width > W + 1) out.push(id + ' ' + W + ': ' + s); de(s, x, y); }; V.quadro(g, W, H, t, 99, 12, A.velas, pal); } } return [...new Set(out)]; }); assert.deepEqual(ruim, []); }
+  assert.deepEqual(erros, []);
+}));
