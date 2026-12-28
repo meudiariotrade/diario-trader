@@ -45941,13 +45941,14 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(id==="livermore"&&tk1048&&!rotaBase.tema&&!a)return aureaLivermoreV1531(tk1048,dossie,q,sinal,titular);
       if(id==="graham"&&!a){
         const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
-        const chamarGraham=async()=>{
-          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:((refTxt?refTxt.trim()+"\n":"")+(F1767.texto?ctxPub.replace(F1767.texto,F1767.curto):ctxPub)).slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
+        const chamarGraham=async(leve)=>{
+          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:(leve&&F1767.curto?F1767.curto:((refTxt?refTxt.trim()+"\n":"")+(F1767.texto?ctxPub.replace(F1767.texto,F1767.curto):ctxPub))).slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
           return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014,F1767.fotos):[]};
         };
         try{return await chamarGraham();}
         catch(eg){
-          if(!controller.signal.aborted&&/load failed|failed to fetch|network|timeout|502|503|504|incompat/i.test(String(eg?.message||eg)))return chamarGraham();
+          /* v1771: o servidor responde "Rodada indisponível" quando a IA passa do tempo; tenta de novo com a ficha curta. */
+          if(!controller.signal.aborted&&/indispon|load failed|failed to fetch|network|timeout|502|503|504|incompat/i.test(String(eg?.message||eg)))return chamarGraham(true);
           throw eg;
         }
       }
@@ -45976,7 +45977,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         consolidacao=await chamarConsolidacao(3000,80000);
       }catch(x1){
         const msg1=String(x1?.message||x1);
-        if(!controller.signal.aborted&&/load failed|failed to fetch|network|timeout|abort|502|503|504/i.test(msg1)){
+        if(!controller.signal.aborted&&/indispon|load failed|failed to fetch|network|timeout|abort|502|503|504/i.test(msg1)){
           try{consolidacao=await chamarConsolidacao(1500,80000);}
           catch(x2){consolidacao={status:"falhou",motivo:"A consolidação da Áurea não foi concluída ("+String(x2?.message||x2).slice(0,160)+"). Os pareceres individuais completos estão preservados abaixo."};}
         }else{
@@ -46117,7 +46118,14 @@ async function ecoPergunta(e, opt) {
     else if(rota.id==="graham"&&!opt.dadosPrivados&&!a){
       const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
       const ctxGraham1769=F1767.texto?ctxPub.replace(F1767.texto,F1767.curto):ctxPub;
-      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxGraham1769,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
+      const corpoGraham1771=c=>({fase:"graham",pergunta:q,contexto_publico:c,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})});
+      let j;
+      try{j=await aureaDebateCallV1013(corpoGraham1771(ctxGraham1769),AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);}
+      catch(eg1771){
+        /* v1771: a IA gratuita às vezes passa do tempo ("Rodada indisponível"); uma nova tentativa com a ficha curta. */
+        if(controller.signal.aborted||!/indispon|load failed|failed to fetch|network|timeout|502|503|504|incompat/i.test(String(eg1771?.message||eg1771)))throw eg1771;
+        j=await aureaDebateCallV1013(corpoGraham1771(F1767.curto||ctxGraham1769),AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
+      }
       resposta={...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014||[]};
     }
     else if(livTec1531){
