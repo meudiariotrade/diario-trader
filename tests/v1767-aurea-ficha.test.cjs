@@ -141,3 +141,11 @@ test('fiação: Áurea, Conselho em grupo, Investigação e economista mandam a 
   assert.match(html, /src\/shared\/aurea-ficha-v1767\.js/);
   assert.match(sw, /"src\/shared\/aurea-ficha-v1767\.js"/);
 });
+
+test('v1771: "Rodada indisponível" no Graham e na consolidação leva a uma nova tentativa com a ficha curta', () => {
+  const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
+  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|502\|503\|504\|incompat\/i\.test\(String\(eg\?\.message\|\|eg\)\)\)return chamarGraham\(true\)/);
+  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|abort\|502\|503\|504\/i\.test\(msg1\)/);
+  assert.match(core, /j=await aureaDebateCallV1013\(corpoGraham1771\(F1767\.curto\|\|ctxGraham1769\)/);
+  assert.match(core, /leve&&F1767\.curto\?F1767\.curto:/);
+});
