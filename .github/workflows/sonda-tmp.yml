@@ -1,5 +1,5 @@
 name: sonda-tmp
-on: { push: { branches: [v1762-cuba], paths: ['scripts/tmp/sonda.cjs'] } }
+on: { push: { branches: [v1762-cuba], paths: ['scripts/cuba-dados.cjs', '.github/workflows/sonda-tmp.yml'] } }
 permissions: { contents: write }
 jobs:
   s:
@@ -7,7 +7,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: node scripts/tmp/sonda.cjs
+      - run: node scripts/cuba-dados.cjs /tmp/cuba.json
       - run: |
-          git config user.name sonda; git config user.email sonda@users.noreply.github.com
-          git add scripts/tmp/r; git commit -m "sonda: resultado"; git push
+          mkdir d; cp /tmp/cuba.json d; cd d; git init -qb dados-cuba; git add .; git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "dados: Cuba, última leitura"; git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dados-cuba
