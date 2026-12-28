@@ -4785,7 +4785,9 @@ async function aureaFichasV1767(tickers,q,signal){
   for(const f of fotos){const ant=AF.ultimo(f.ticker,dono);if(ant)cmp[f.ticker]=AF.comparar(ant,f);}
   const pede=AF.pedeComparacao(q);
   const semAnterior=pede?fotos.filter(f=>!cmp[f.ticker]).map(f=>"[SEM RELATÓRIO ANTERIOR GUARDADO · "+f.ticker+"] Este aparelho não tem relatório anterior deste ativo; diga isso e analise com a ficha de hoje. Este fica guardado para a próxima comparação.").join("\n"):"";
-  return {fotos,cmp,pede,servidor:fotos.map(f=>AF.servidor(f)).filter(Boolean),texto:[fotos.map(f=>AF.texto(f,cmp[f.ticker])).join("\n\n"),semAnterior].filter(Boolean).join("\n")};
+  return {fotos,cmp,pede,servidor:fotos.map(f=>AF.servidor(f)).filter(Boolean),texto:[fotos.map(f=>AF.texto(f,cmp[f.ticker])).join("\n\n"),semAnterior].filter(Boolean).join("\n"),
+    /* v1769: para o Graham, que já recebe os números no perfil (ficha_app): só preço, preço justo, documentos e o que mudou. */
+    curto:[fotos.map(f=>AF.texto(f,cmp[f.ticker],{curto:true})).join("\n\n"),semAnterior].filter(Boolean).join("\n")};
 }
 function aureaFinalizarV1767(resposta,F,por){
   const AF=window.DiarioAureaFicha;
@@ -4979,7 +4981,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       if(id==="graham"&&!a){
         const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
         const chamarGraham=async()=>{
-          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:((refTxt?refTxt.trim()+"\n":"")+ctxPub).slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
+          const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:((refTxt?refTxt.trim()+"\n":"")+(F1767.texto?ctxPub.replace(F1767.texto,F1767.curto):ctxPub)).slice(0,5000),biblioteca:[],...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},sinal,titular);
           return {...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014?.length?aureaCalcularGrahamV1014(j.fundamentos_v1014,F1767.fotos):[]};
         };
         try{return await chamarGraham();}
@@ -5153,7 +5155,8 @@ async function ecoPergunta(e, opt) {
     }
     else if(rota.id==="graham"&&!opt.dadosPrivados&&!a){
       const refPJ=aureaRefPrecoJustoV1539(rota.tickers);
-      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxPub,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
+      const ctxGraham1769=F1767.texto?ctxPub.replace(F1767.texto,F1767.curto):ctxPub;
+      const j=await aureaDebateCallV1013({fase:"graham",pergunta:q,contexto_publico:ctxGraham1769,biblioteca:livros,...(refPJ.length?{referencia_preco_justo:refPJ}:{}),...(F1767.servidor.length?{ficha_app:F1767.servidor}:{})},AbortSignal.any([controller.signal,AbortSignal.timeout(38000)]),titular);
       resposta={...j.resultado,modelo:j.modelo||"",fundamentos_v1014:j.fundamentos_v1014||[]};
     }
     else if(livTec1531){
