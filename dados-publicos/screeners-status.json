@@ -1,14 +1,14 @@
 {
   "coberturaTesesUS": 558,
-  "processedAt": "2026-12-27T20:21:13.302Z",
+  "processedAt": "2026-12-28T07:01:56.032Z",
   "mode": "rotina",
   "records": {
     "BR": 174,
     "US": 624
   },
   "changed": {
-    "BR": 144,
-    "US": 833
+    "BR": 313,
+    "US": 1215
   },
   "metrics": {
     "universo_novos_BR": 0,
@@ -19,7 +19,7 @@
         "blocked": false
       },
       "US": {
-        "updates": 294,
+        "updates": 328,
         "errors": [],
         "blocked": false
       }
@@ -27,12 +27,12 @@
     "momentum_yahoo": {
       "BR": {
         "alvo": 174,
-        "updates": 0,
+        "updates": 169,
         "falhas": 5
       },
       "US": {
-        "alvo": 296,
-        "updates": 1,
+        "alvo": 340,
+        "updates": 328,
         "falhas": 12
       }
     },
@@ -46,7 +46,7 @@
     "cvm_recuperacao": {
       "updates": 144,
       "companies": 488,
-      "asOf": "2026-12-27T18:18:51.682Z"
+      "asOf": "2026-12-27T20:21:02.577Z"
     },
     "cik": {
       "updates": 0,
@@ -54,7 +54,7 @@
       "source": "SEC company_tickers"
     },
     "sec": {
-      "updates": 538,
+      "updates": 547,
       "companies": 613,
       "asOf": "2026-12-26T13:44:12.816Z"
     },
@@ -64,7 +64,7 @@
       "checked": 12
     },
     "finnhub": {
-      "updates": 0,
+      "updates": 12,
       "blocked": false,
       "attempted": 12,
       "enabled": true
