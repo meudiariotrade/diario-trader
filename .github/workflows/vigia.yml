@@ -6,6 +6,7 @@ on:
     paths:
       - scripts/vigia.cjs
       - scripts/avioes-reserva.cjs
+      - scripts/cuba-dados.cjs
       - scripts/tv-canais.cjs
       - .github/workflows/vigia.yml
   schedule:

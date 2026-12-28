@@ -5,6 +5,7 @@ on:
     paths:
       - 'cloudflare/diario-noticias/avioes-v1732.mjs'
       - 'cloudflare/diario-noticias/tensao-v1733.mjs'
+      - 'cloudflare/diario-noticias/cuba-v1762.mjs'
       - 'cloudflare/diario-noticias/macro-gerado.mjs'
       - 'cloudflare/diario-noticias/bom-dia-editorial-v1413.mjs'
       - 'src/shared/estado-mercado.js'
