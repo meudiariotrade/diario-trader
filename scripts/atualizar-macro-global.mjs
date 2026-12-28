@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 
 const OUT = path.resolve('dados-publicos/macro-global.json');
 const UA = { 'User-Agent': 'DiarioTrader/1.0 (dados públicos)', Accept: '*/*' };
@@ -94,6 +95,43 @@ export function leEurostatGeo(j) {
   for (const k of Object.keys(out)) out[k].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   return out;
 }
+/** ZIP com um arquivo só (pacote completo do BIS) → texto do CSV. */
+export function abreZip(b) {
+  let p = b.length - 22; while (p >= 0 && b.readUInt32LE(p) !== 0x06054b50) p--;
+  if (p < 0) throw new Error('ZIP inválido');
+  const d = b.readUInt32LE(p + 16), comp = b.readUInt32LE(d + 20), l = b.readUInt32LE(d + 42), ini = l + 30 + b.readUInt16LE(l + 26) + b.readUInt16LE(l + 28), dados = b.subarray(ini, ini + comp);
+  return (b.readUInt16LE(d + 10) === 8 ? inflateRawSync(dados) : dados).toString('utf8');
+}
+/** CSV largo do pacote do BIS (uma coluna por período) → { REF_AREA: [[AAAA-MM, valor]] }, só séries mensais e a unidade pedida. */
+export function leBisLargo(csv, ini, unidade = null) {
+  const linhas = [[]]; let campo = '', asp = false;
+  for (let i = 0; i < csv.length; i++) {
+    const c = csv[i];
+    if (asp) { if (c !== '"') campo += c; else if (csv[i + 1] === '"') { campo += '"'; i++; } else asp = false; continue; }
+    if (c === '"') asp = true; else if (c === ',') { linhas.at(-1).push(campo); campo = ''; } else if (c === '\n') { linhas.at(-1).push(campo); campo = ''; linhas.push([]); } else if (c !== '\r') campo += c;
+  }
+  linhas.at(-1).push(campo);
+  const h = linhas[0], f = h.indexOf('FREQ'), a = h.indexOf('REF_AREA'), u = h.indexOf('UNIT_MEASURE'), out = {};
+  if (f < 0 || a < 0 || (unidade && u < 0)) return {};
+  const cols = h.map((x, i) => [x, i]).filter(([x]) => /^\d{4}-\d{2}$/.test(x) && x >= ini);
+  for (const l of linhas.slice(1)) {
+    if (l[f] !== 'M' || (unidade && l[u] !== unidade)) continue;
+    const pts = cols.map(([x, i]) => [x, num(l[i])]).filter(([, v]) => v != null);
+    if (pts.length) out[l[a]] = pts;
+  }
+  return out;
+}
+/** Último arquivo bom: se o BIS inteiro falhar, os valores anteriores ficam, com o mês deles. A idade continua sendo conferida em montarMacroGlobal. */
+export function doArquivoAnterior(ant) {
+  const juros = {}, infl = {};
+  for (const p of PAISES_V1315) {
+    const o = ant?.paises?.[p.num];
+    if (!p.euro && o?.juros?.serie?.length) juros[p.iso2] = o.juros.serie;
+    if (o?.infl?.fonte === 'BIS' && o.infl.v != null) infl[p.iso2] = [...(o.infl.ant != null ? [['', o.infl.ant]] : []), [o.infl.per, o.infl.v]];
+  }
+  return { juros, infl };
+}
+
 /** Datamapper do FMI → { ISO3: [[ano, valor]] } só com anos já fechados (sem projeções). */
 export function leImf(j, cod, anoMax) {
   const vals = j?.values?.[cod] || {}, out = {};
@@ -251,11 +289,14 @@ async function coletar() {
   const ini = `${new Date().getUTCFullYear() - 3}-01`;
   const tarefa = async (nome, fn) => { try { const v = await fn(); status[nome] = Object.keys(v || {}).length ? 'ok' : 'vazio'; return v; } catch (e) { status[nome] = 'erro: ' + String(e?.message || e).slice(0, 120); return {}; } };
   const bis = async (flow, key) => leSdmxCsv(await (await pega(`https://stats.bis.org/api/v2/data/dataflow/BIS/${flow}/1.0/${key}?startPeriod=${ini}&format=csv`, 'text/csv')).text());
+  // A API do BIS caiu em 23/12/2026 e o mapa ficou sem juros. O pacote completo do próprio BIS, em outro endereço, é a segunda porta.
+  const bisPacote = async (flow, unidade) => leBisLargo(abreZip(Buffer.from(await (await pega(`https://data.bis.org/static/bulk/${flow}_csv_col.zip`, '*/*', 60000)).arrayBuffer())), ini, unidade);
+  const duasPortas = async (flow, key, unidade) => { try { const v = await bis(flow, key); if (Object.keys(v).length) return v; } catch (e) { console.warn(`BIS ${flow}: ${e?.message || e}; usando o pacote completo.`); } return bisPacote(flow, unidade); };
   const oecd = async (flow, key, n) => leOecd(await (await pega(`https://sdmx.oecd.org/public/rest/data/${flow}/${key}?lastNObservations=${n}&dimensionAtObservation=AllDimensions&format=jsondata`)).json());
   const imf = async (cod) => leImf(await (await pega(`https://www.imf.org/external/datamapper/api/v1/${cod}`)).json(), cod, anoMax);
   const [juros, infl, oecdDes, oecdPib, eurostatDes, eurostatPib, imfInfl, imfDes, imfPib, imfDiv, wbDes] = await Promise.all([
-    tarefa('bis_juros', () => bis('WS_CBPOL', 'M.')),
-    tarefa('bis_inflacao', () => bis('WS_LONG_CPI', 'M..771')),
+    tarefa('bis_juros', () => duasPortas('WS_CBPOL', 'M.', null)),
+    tarefa('bis_inflacao', () => duasPortas('WS_LONG_CPI', 'M..771', '771')),
     tarefa('ocde_desemprego', () => oecd('OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0', '..._Z.Y._T.Y_GE15..M', 3)),
     tarefa('ocde_pib', () => oecd('OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD,1.1', 'Q...S1..B1GQ......GY.', 3)),
     tarefa('eurostat_desemprego', async () => leEurostatGeo(await (await pega('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m?s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&lastTimePeriod=3')).json())),
@@ -272,11 +313,15 @@ async function coletar() {
 
 async function main() {
   const src = await coletar(), lerJson = (f) => { try { return JSON.parse(fs.readFileSync(path.resolve('dados-publicos', f), 'utf8')); } catch { return null; } };
+  const velho = doArquivoAnterior(lerJson('macro-global.json'));
+  for (const [k, nome] of [['juros', 'bis_juros'], ['infl', 'bis_inflacao']]) if (!Object.keys(src[k] || {}).length && Object.keys(velho[k]).length) { src[k] = velho[k]; src.status[nome] += ' (mantido o último arquivo bom)'; console.warn(`AVISO: ${nome} sem resposta; mantido o último arquivo bom.`); }
   const c = completarJuros(src.juros, { fred: lerJson('fred-eua.json')?.series, taxas: lerJson('bancos-centrais-scorecard.json')?.taxas_hoje }); src.juros = c.juros; src.jurosFonte = c.fontes; console.log('Juros mais novos que o BIS:', JSON.stringify(c.fontes));
   const out = montarMacroGlobal(src);
   const n = Object.values(out.paises).filter((p) => p.juros || p.infl || p.des || p.pib).length;
   console.log('Fontes:', JSON.stringify(out.fontes));
   console.log(`Países com dados: ${n}/${PAISES_V1315.length}`);
+  const nj = Object.values(out.paises).filter((p) => p.juros).length;
+  if (nj < 10) { console.error(`Só ${nj} países com juros; arquivo anterior mantido.`); process.exitCode = 1; return; }
   if (n < 10) { console.error('Poucos países com dados; arquivo anterior mantido.'); process.exitCode = 1; return; }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out));
