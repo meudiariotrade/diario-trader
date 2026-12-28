@@ -144,8 +144,46 @@ test('fiação: Áurea, Conselho em grupo, Investigação e economista mandam a 
 
 test('v1771: "Rodada indisponível" no Graham e na consolidação leva a uma nova tentativa com a ficha curta', () => {
   const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
-  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|502\|503\|504\|incompat\/i\.test\(String\(eg\?\.message\|\|eg\)\)\)return chamarGraham\(true\)/);
-  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|abort\|502\|503\|504\/i\.test\(msg1\)/);
+  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|timed out\|502\|503\|504\|incompat\/i\.test\(String\(eg\?\.message\|\|eg\)\)\)return chamarGraham\(true\)/);
+  assert.match(core, /\/indispon\|load failed\|failed to fetch\|network\|timeout\|timed out\|abort\|502\|503\|504\/i\.test\(msg1\)/);
   assert.match(core, /j=await aureaDebateCallV1013\(corpoGraham1771\(F1767\.curto\|\|ctxGraham1769\)/);
   assert.match(core, /leve&&F1767\.curto\?F1767\.curto:/);
+});
+
+test('v1773: o prazo esgotado do navegador ("signal timed out") também leva à nova tentativa', () => {
+  assert.ok(/timeout|timed out/i.test('signal timed out'));
+  const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
+  assert.equal((core.match(/timeout\|timed out\|/g) || []).length, 3);
+});
+
+test('v1773: sem relatório guardado, compara com o trimestre anterior, o do ano passado e o preço de antes', () => {
+  const AF = require(path.join(R, 'src/shared/aurea-ficha-v1767.js'));
+  const q = (t, rec, luc) => ({ t, rec: rec * 1e9, luc: luc * 1e9, ebit: luc * 1.5e9, div: 360e9, cx: 60e9, pl: 500e9 });
+  const ts = (d) => Date.parse(d + 'T03:00:00Z') / 1000;
+  const h = { ticker: 'PETR4', atual: q('2026-09-30', 169.35, 39.78), anterior: q('2026-06-30', 169.53, 52.5), anoAntes: q('2025-09-30', 127.91, 32.85),
+    meses: [['2026-09-01', 49.12], ['2026-10-01', 52.71], ['2026-11-01', 41.83], ['2026-12-01', 41.04]].map(([d, p]) => ({ data: new Date(ts(d) * 1000).toISOString().slice(0, 10), preco: p })) };
+  const f = { ticker: 'PETR4', moeda: 'BRL', preco: 41.4, colhido: '2026-12-28T17:47:32Z' };
+  const c = AF.compararBase(h, f);
+  assert.equal(c.base, true);
+  assert.equal(c.contraAnterior.find((x) => x.nome === 'Lucro do trimestre').pct, -24.23);
+  assert.equal(c.contraAno.find((x) => x.nome === 'Receita do trimestre').pct, 32.4);
+  assert.deepEqual(c.precos.map((p) => [p.data, p.preco]), [['2026-09-30', 49.12], ['2026-11-30', 41.83]]);
+  const t = AF.textoBase(c, f);
+  assert.match(t, /Não responda "inconclusivo"/);
+  assert.match(t, /passa a haver relatório guardado/);
+  assert.match(t, /R\$ 52,5 bi → R\$ 39,8 bi \(-24,2%\)/);
+  assert.match(AF.texto({ ...f, empresa: 'Petrobras', setor: 'Petróleo e gás', itens: [], precoFonte: 'Profit', colhido: f.colhido }, c, { curto: true }), /SEM RELATÓRIO ANTERIOR NESTE APARELHO/);
+  const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
+  const ui = fs.readFileSync(path.join(R, 'src/domains/layers/01-navegacao-e-fluxos.js'), 'utf8');
+  assert.match(core, /AF\.compararBase\(h,f\)/);
+  assert.doesNotMatch(core, /diga isso e analise com a ficha de hoje/);
+  assert.match(ui, /data-aurea-base="1"/);
+});
+
+test('v1773: "qual a diferença do relatório anterior para o atual" pede comparação; diferença entre dois ativos não', () => {
+  const AF = require(path.join(R, 'src/shared/aurea-ficha-v1767.js'));
+  assert.equal(AF.pedeComparacao('Qual a diferença no relatório de petr do anterior para esse atual ?'), true);
+  assert.equal(AF.pedeComparacao('compare a PETR4 com o trimestre passado'), true);
+  assert.equal(AF.pedeComparacao('qual a diferença entre PETR4 e PRIO3'), false);
+  assert.equal(AF.pedeComparacao('Graham, analise a PETR4'), false);
 });

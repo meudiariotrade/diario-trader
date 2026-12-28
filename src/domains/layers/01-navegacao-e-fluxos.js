@@ -3349,6 +3349,16 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         return L.map(m=>{
           const c=m.cmp,mo=m.moeda==="USD"?"US$ ":"R$ ",val=(x,v)=>v==null?"—":x.u==="%"?nf(v)+"%":x.u==="r"?mo+nf(v):x.u==="n"?nf(v,0):nf(v)+"x";
           if(!c)return '<section class="wf-chat-parecer" data-aurea-mudancas="'+s(m.ticker)+'"><b>O que mudou · '+s(m.ticker)+'</b><p>Este aparelho ainda não tinha relatório deste ativo para comparar. O de agora ficou guardado: na próxima pergunta, a comparação sai daqui.</p></section>';
+          /* v1773: sem relatório guardado, compara com o trimestre anterior, o mesmo trimestre do ano passado e o preço de antes. */
+          if(c.base){
+            const vb=(u,v)=>v==null?"—":u==="b"?mo+nf(v,1)+" bi":u==="%"?nf(v)+"%":mo+nf(v),pc=x=>x.pct!=null?' <small>('+(x.pct>0?'+':'')+nf(x.pct,1)+'%)</small>':x.u==="%"&&x.dif!=null?' <small>('+(x.dif>0?'+':'')+nf(x.dif)+' p.p.)</small>':'';
+            const tab=(tit,L,a,b)=>L.length?'<p><b>'+s(tit)+'</b></p><div style="overflow-x:auto" tabindex="0" role="region" aria-label="'+s(tit)+'"><table style="width:100%;font-variant-numeric:tabular-nums;font-size:12px"><thead><tr><th scope="col">Item</th><th scope="col" style="text-align:right">'+s(a)+'</th><th scope="col" style="text-align:right">'+s(b)+'</th></tr></thead><tbody>'+L.map(x=>'<tr><td>'+s(x.nome)+'</td><td style="text-align:right">'+s(vb(x.u,x.antes))+'</td><td style="text-align:right">'+s(vb(x.u,x.agora))+pc(x)+'</td></tr>').join("")+'</tbody></table></div>':'';
+            return '<section class="wf-chat-parecer" data-aurea-mudancas="'+s(m.ticker)+'" data-aurea-base="1"><b>O que mudou · '+s(m.ticker)+'</b><p>Este aparelho ainda não tinha relatório deste ativo. A comparação abaixo usa o balanço anterior e o preço de antes; o relatório de agora ficou guardado para a próxima.</p>'+
+              tab('Trimestre até '+dt1767(c.tri)+' contra o anterior',c.contraAnterior||[],dt1767(c.triAnterior),dt1767(c.tri))+
+              tab('Contra o mesmo trimestre do ano passado',c.contraAno||[],dt1767(c.triAnoAntes),dt1767(c.tri))+
+              ((c.precos||[]).length?'<p><b>Preço</b> <small>(fechamento, sem ajuste por dividendos)</small></p><ul>'+c.precos.map(p=>'<li>'+s(p.rotulo)+' ('+s(dt1767(p.data))+'): '+s(mo+nf(p.preco))+' → agora '+s(mo+nf(p.agora))+(p.pct!=null?' ('+(p.pct>0?'+':'')+s(nf(p.pct,1))+'%)':'')+'</li>').join("")+'</ul>':'')+
+              '<small>Comparação feita pelo app com os balanços da CVM e o histórico de preços; não é texto da IA.</small></section>';
+          }
           const dif=x=>x.pct!=null?' <small>('+(x.pct>0?'+':'')+nf(x.pct,1)+'%)</small>':x.dif!=null&&x.u==="%"?' <small>('+(x.dif>0?'+':'')+nf(x.dif)+' p.p.)</small>':'';
           return '<section class="wf-chat-parecer" data-aurea-mudancas="'+s(m.ticker)+'"><b>O que mudou · '+s(m.ticker)+' desde '+s(dt1767(c.desde))+' ('+c.dias+(c.dias===1?' dia':' dias')+')</b>'+
             '<p>'+(c.balancoNovo?'Saiu balanço novo: 12 meses até '+s(dt1767(c.balancoAgora))+' (antes, até '+s(dt1767(c.balancoAntes))+').':'Mesmo balanço do relatório anterior (12 meses até '+s(dt1767(c.balancoAgora||c.balancoAntes))+').')+(c.vereditoAntes?' Veredito anterior: '+s(VD[c.vereditoAntes]||c.vereditoAntes)+'.':'')+'</p>'+
