@@ -1,0 +1,221 @@
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"
+	>
+	<channel>
+		<atom:link href="https://www.aljazeera.com/xml/rss/all.xml" rel="self" type="application/rss+xml"/>
+		<title>Al Jazeera &#8211; Breaking News, World News and Video from Al Jazeera</title>
+		<link>https://www.aljazeera.com</link>
+		<managingEditor>apps.support@aljazeera.net (Apps Support)</managingEditor>
+		<webMaster>apps.support@aljazeera.net (Apps Support)</webMaster>
+		<description>Breaking News, World News and Video from Al Jazeera</description>
+		<copyright>© 2026 Al Jazeera Media Network</copyright>
+		<lastBuildDate>Mon, 28 Dec 2026 13:20:45 +0000</lastBuildDate>
+		<language>en</language>
+		<image>
+			<url>https://www.aljazeera.com/images/logo_aje.png</url>
+			<title>Al Jazeera &#8211; Breaking News, World News and Video from Al Jazeera</title>
+			<link>https://www.aljazeera.com</link>
+			<description>Breaking News, World News and Video from Al Jazeera</description>
+		</image>
+		<generator>https://wordpress.org/?v=7.0.9</generator>
+<site xmlns="com-wordpress:feed-additions:1">213497099</site>			<item>
+				<link>https://www.aljazeera.com/sports/2026/12/28/tribeca-loyal-wins-line-honours-in-the-sydney-hobart-yacht-race-in-australia?traffic_source=rss</link>
+				<title>Tribeca Loyal wins line honours in the Sydney-Hobart yacht race in Australia</title>
+				<description><![CDATA[Olympic champion Tom Slingsby helps Tribeca Loyal take line honours in one of the world&#039;s toughest ocean races.]]></description>
+				<pubDate>Mon, 28 Dec 2026 13:12:47 +0000</pubDate>
+				<category>Sport</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798455012</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/china-warns-of-countermeasures-over-proposed-us-ai-chip-restrictions?traffic_source=rss</link>
+				<title>China warns of countermeasures over proposed US AI chip restrictions</title>
+				<description><![CDATA[China has warned of ‘resolute countermeasures’ if the US implements proposed restrictions on AI chip exports. ]]></description>
+				<pubDate>Mon, 28 Dec 2026 13:11:35 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798463335</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/cuba-warns-it-will-respond-forcefully-to-any-further-us-attacks?traffic_source=rss</link>
+				<title>Cuba warns it will respond forcefully to any further US attacks</title>
+				<description><![CDATA[Cuba&#039;s President Miguel Diaz-Canel says &#039;completely unjustified&#039; US attack on Havana injured one person.]]></description>
+				<pubDate>Mon, 28 Dec 2026 13:03:58 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798457150</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/opinions/2026/12/28/the-slow-death-of-media-freedom-in-pakistan?traffic_source=rss</link>
+				<title>The slow death of media freedom in Pakistan</title>
+				<description><![CDATA[Growing censorship is stifling Pakistan’s media and hurting its democracy.]]></description>
+				<pubDate>Mon, 28 Dec 2026 13:01:22 +0000</pubDate>
+				<category>Opinions</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798460241</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/us-strikes-cuba-what-we-know-so-far?traffic_source=rss</link>
+				<title>US strikes Cuba: What we know so far</title>
+				<description><![CDATA[US strikes Cuba: What we know so far]]></description>
+				<pubDate>Mon, 28 Dec 2026 12:30:11 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798460945</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/israeli-attacks-on-gaza-kill-one-person-as-hospital-generators-fail?traffic_source=rss</link>
+				<title>Israeli attacks on Gaza kill one person as hospital generators fail</title>
+				<description><![CDATA[Lack of fuel shuts off generators at two of enclave&#039;s main hospitals, putting patients at risk.]]></description>
+				<pubDate>Mon, 28 Dec 2026 11:53:44 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798441750</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/world-reacts-to-us-military-attack-on-cuba?traffic_source=rss</link>
+				<title>World reacts to US military attack on Cuba</title>
+				<description><![CDATA[Several officials condemn US strikes as a violation of international law and an attack on Cuba&#039;s sovereignty.]]></description>
+				<pubDate>Mon, 28 Dec 2026 11:43:04 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798450410</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/who-is-radomir-saicic-serbias-new-president?traffic_source=rss</link>
+				<title>Who is Radomir Saicic, Serbia’s new president?</title>
+				<description><![CDATA[Chemistry professor&#039;s decisive first-round victory caps change of power in Serbia.]]></description>
+				<pubDate>Mon, 28 Dec 2026 11:40:55 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798452791</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/bernie-sanders-calls-for-urgent-guardrails-on-ai?traffic_source=rss</link>
+				<title>Bernie Sanders calls for urgent guardrails on AI</title>
+				<description><![CDATA[Senator Bernie Sanders has renewed his calls for the US Congress to pass an immediate AI ‘guardrail regulation’ bill. ]]></description>
+				<pubDate>Mon, 28 Dec 2026 11:24:12 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798456818</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/kremlin-condemns-us-strike-on-cuba-calling-it?traffic_source=rss</link>
+				<title>Kremlin condemns US strike on Cuba, calling it ‘unprovoked’</title>
+				<description><![CDATA[Kremlin aide Yuri Ushakov has called the US strikes on Cuba ‘unprecedented’.]]></description>
+				<pubDate>Mon, 28 Dec 2026 11:00:17 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798455521</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/from-the-bay-of-pigs-to-havana-air-strikes-a-timeline-of-us-cuba-tensions?traffic_source=rss</link>
+				<title>From the Bay of Pigs to Havana air strikes: A timeline of US-Cuba tensions</title>
+				<description><![CDATA[US-Cuba ties were snapped after Fidel Castro led Cuba&#039;s 1959 Communist revolution that toppled US-backed dictator.]]></description>
+				<pubDate>Mon, 28 Dec 2026 10:44:34 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798445574</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/sports/2026/12/28/patrick-mahomes-inspires-kansas-city-chiefs-win-over-san-francisco-49ers?traffic_source=rss</link>
+				<title>Patrick Mahomes inspires Kansas City Chiefs’ win over San Francisco 49ers</title>
+				<description><![CDATA[For the first time in NFL history, the league has games on five consecutive days over the Christmas period.]]></description>
+				<pubDate>Mon, 28 Dec 2026 10:29:51 +0000</pubDate>
+				<category>Sport</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798446840</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/cubas-ambassador-to-qatar-strongly-condemns-us-attack-on-cuba?traffic_source=rss</link>
+				<title>Cuba’s ambassador to Qatar strongly condemns US attack on Cuba</title>
+				<description><![CDATA[Cuba’s ambassador to Qatar tells Al Jazeera he strongly condemns US military strikes on Cuba as a ‘crime&#039;.]]></description>
+				<pubDate>Mon, 28 Dec 2026 10:29:32 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798453560</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/features/2026/12/28/as-yemens-war-escalates-consumers-cut-spending-and-businesses-suffer?traffic_source=rss</link>
+				<title>As Yemen’s war escalates, consumers cut spending and businesses suffer</title>
+				<description><![CDATA[Yemen&#039;s purchasing power collapses as war and economic challenges push basic goods and services out of reach for many.]]></description>
+				<pubDate>Mon, 28 Dec 2026 10:15:52 +0000</pubDate>
+				<category>Features</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798437975</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/us-strikes-cuba-the-caribbean-island-explained-in-maps-and-charts?traffic_source=rss</link>
+				<title>US strikes Cuba: The Caribbean island explained in maps and charts</title>
+				<description><![CDATA[After US strikes on Havana, we break down the island&#039;s people, economy, leadership and long feud with Washington.]]></description>
+				<pubDate>Mon, 28 Dec 2026 09:50:18 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798443962</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/basketball-court-set-on-fire-by-flares-during-turkish-womens-cup-final?traffic_source=rss</link>
+				<title>Basketball court set on fire by flares during Turkish women’s cup final</title>
+				<description><![CDATA[Women’s basketball cup final in Kocaeli province descended into chaos on Sunday after flares were thrown onto the court.]]></description>
+				<pubDate>Mon, 28 Dec 2026 09:41:47 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798450341</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/taiwan-rejects-erroneous-remarks-after-trump-post-calls-it-part-of-china?traffic_source=rss</link>
+				<title>Taiwan rejects ‘erroneous remarks’ after Trump calls it part of China</title>
+				<description><![CDATA[Foreign Ministry insists Taiwan&#039;s identity is separate to China, emphasising &#039;made in Taiwan means made in Taiwan.&#039;]]></description>
+				<pubDate>Mon, 28 Dec 2026 09:06:26 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798442196</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/sudan-recalls-ambassador-to-ethiopia-as-border-tensions-escalate?traffic_source=rss</link>
+				<title>Sudan recalls ambassador to Ethiopia as border tensions escalate</title>
+				<description><![CDATA[Sudan’s foreign minister has announced plans to shut the Gallabat-Metema border crossing over security concerns.]]></description>
+				<pubDate>Mon, 28 Dec 2026 08:55:21 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798447906</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/smoke-rises-and-explosions-heard-above-cuba-after-us-strikes?traffic_source=rss</link>
+				<title>Smoke rises and explosions heard above Cuba after US strikes</title>
+				<description><![CDATA[Smoke rises and explosions heard above Cuba after US strikes]]></description>
+				<pubDate>Mon, 28 Dec 2026 08:35:44 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798446880</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/political-earthquake-serbia-elects-student-backed-professor-as-president?traffic_source=rss</link>
+				<title>Political earthquake: Serbia elects student-backed professor as president</title>
+				<description><![CDATA[Anticorruption candidate Radomir Saicic elected Serbia&#039;s president, ending Aleksandar Vucic’s long grip on power.]]></description>
+				<pubDate>Mon, 28 Dec 2026 07:51:47 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798410133</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/opinions/2026/12/28/why-netanyahu-needs-chaos?traffic_source=rss</link>
+				<title>Why Netanyahu needs chaos</title>
+				<description><![CDATA[The goal is to bring down the new government but not hold new elections.]]></description>
+				<pubDate>Mon, 28 Dec 2026 07:21:08 +0000</pubDate>
+				<category>Opinions</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798386772</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/hezbollah-mp-says-beirut-shoe-factory-blast-was-caused-by-chemical-fire?traffic_source=rss</link>
+				<title>Hezbollah MP says Beirut shoe factory blast was caused by chemical fire</title>
+				<description><![CDATA[Hezbollah MP says a chemical reaction at a shoe factory caused three explosions in Beirut’s Dahiyeh. ]]></description>
+				<pubDate>Mon, 28 Dec 2026 07:20:59 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798442286</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/liveblog/2026/12/28/live-trump-says-us-launched-strike-against-cuba?traffic_source=rss</link>
+				<title>US strikes Cuba live: Trump hails Havana port attack as criticism rolls in</title>
+				<description><![CDATA[US fighter jets pound Havana port and military site with 32 strikes as condemnation pours in from around the world.]]></description>
+				<pubDate>Mon, 28 Dec 2026 07:15:58 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798441916</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/news/2026/12/28/trump-says-us-launched-strike-against-cuba?traffic_source=rss</link>
+				<title>US launches strike against Cuba, Trump says</title>
+				<description><![CDATA[Cuban President Miguel Diaz-Canel says assault wounds one person as gov&#039;t says &#039;aggression violates international law&#039;.]]></description>
+				<pubDate>Mon, 28 Dec 2026 07:14:26 +0000</pubDate>
+				<category>News</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798441841</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+					<item>
+				<link>https://www.aljazeera.com/video/newsfeed/2026/12/28/israeli-air-strike-interrupts-live-report-in-eastern-lebanon?traffic_source=rss</link>
+				<title>Israeli air strike interrupts live report in eastern Lebanon</title>
+				<description><![CDATA[An Israeli air strike hit a building in Nabi Sheet, eastern Lebanon, interrupting a live television report.]]></description>
+				<pubDate>Mon, 28 Dec 2026 07:12:14 +0000</pubDate>
+				<category>Show Types</category>
+				<guid isPermaLink="false">https://www.aljazeera.com/?t=1798441470</guid>
+				<post-id xmlns="com-wordpress:feed-additions:1">5283934</post-id>			</item>
+			</channel>
+</rss>

@@ -1,0 +1,551 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title>Cuba | The Guardian</title>
+    <link>https://www.theguardian.com/world/cuba</link>
+    <description>Latest news and features from theguardian.com, the world's leading liberal voice</description>
+    <language>en-gb</language>
+    <copyright>Guardian News &amp;amp; Media Limited or its affiliated companies. All rights reserved. 2027</copyright>
+    <pubDate>Mon, 28 Dec 2026 13:34:04 GMT</pubDate>
+    <dc:date>2026-12-28T13:34:04Z</dc:date>
+    <dc:language>en-gb</dc:language>
+    <dc:rights>Guardian News &amp;amp; Media Limited or its affiliated companies. All rights reserved. 2027</dc:rights>
+    <image>
+      <title>The Guardian</title>
+      <url>https://assets.guim.co.uk/images/guardian-logo-rss.c45beb1bafa34b347ac333af2e6fe23f.png</url>
+      <link>https://www.theguardian.com</link>
+    </image>
+    <item>
+      <title>Why has the US attacked Cuba, and what might happen next?</title>
+      <link>https://www.theguardian.com/world/2026/dec/28/why-has-the-us-attacked-cuba-and-what-might-happen-next</link>
+      <description>&lt;p&gt;US strike on a military facility in Havana follows year-long pressure campaign by Trump administration&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;US attacks Cuba - live updates&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Donald Trump has said the US military launched a &lt;a href="https://www.theguardian.com/world/2026/dec/28/cuba-attack-trump-administration"&gt;“precision strike” against Cuba&lt;/a&gt;, marking the most dramatic escalation between Washington and Havana in many decades. Here is what happened and why, and what could come next.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/28/why-has-the-us-attacked-cuba-and-what-might-happen-next"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Mon, 28 Dec 2026 12:15:53 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/28/why-has-the-us-attacked-cuba-and-what-might-happen-next</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/ec07b0852fe6360c042fc61bbd9008345b0ddc11/0_0_5000_4000/master/5000.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=0f0d35b187edc8538ef9865871a015bd">
+        <media:credit scheme="urn:ebu">Composite: Joe Raedle/Getty Images; Adalberto Roque/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/ec07b0852fe6360c042fc61bbd9008345b0ddc11/0_0_5000_4000/master/5000.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=c304b4921a834d217fb1c38b18ad8afd">
+        <media:credit scheme="urn:ebu">Composite: Joe Raedle/Getty Images; Adalberto Roque/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/ec07b0852fe6360c042fc61bbd9008345b0ddc11/0_0_5000_4000/master/5000.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=0c1e65165046fe3ac28a0ab571b745f0">
+        <media:credit scheme="urn:ebu">Composite: Joe Raedle/Getty Images; Adalberto Roque/AFP/Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Jon Henley</dc:creator>
+      <dc:date>2026-12-28T12:15:53Z</dc:date>
+    </item>
+    <item>
+      <title>US attack carried out under ‘false’ pretext and Cuba has no ‘offensive weapons’, says country’s president – live updates</title>
+      <link>https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates</link>
+      <description>&lt;p&gt;US president says military facility and naval shipyard in Port of Havana were targeted as Miguel Díaz-Canel warns Americans against ‘another war that will cause massive loss of life’&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/world/2026/dec/28/cuba-attack-trump-administration"&gt;US launches ‘precision strike’ against Cuba, Trump says&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Congresswoman Pramila Jayapal, who visited Cuba in April, has spoken out against Trump’s strike on the Communist nation.&lt;/p&gt;&lt;p&gt;&lt;a href="https://x.com/RepJayapal/status/2137464359983165451?s=20"&gt;Posting on X&lt;/a&gt;, she’s written:&lt;/p&gt;&lt;p&gt;Cuba poses absolutely no threat to the US, but Trump and Rubio are insistent on pulling us into another illegal war with potentially massive consequences for Cuban civilians, our troops and the American people.&lt;/p&gt;&lt;p&gt;This illegal, dangerous escalation took place despite bipartisan warnings from Congress that Trump has no authority to undertake strikes against Cuba without authorization from Congress.&lt;/p&gt;&lt;p&gt;Until a case has been made that Cuba directly threatens the safety of Americans, military action should not occur (without Congressional authorization).&lt;/p&gt; &lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/us-news/marco-rubio">Marco Rubio</category>
+      <category domain="https://www.theguardian.com/us-news/pete-hegseth">Pete Hegseth</category>
+      <category domain="https://www.theguardian.com/us-news/us-military">US military</category>
+      <pubDate>Mon, 28 Dec 2026 13:33:43 GMT</pubDate>
+      <guid>https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/4c207ef6e1346f2106b3ef1c112a4db37fae4a62/380_0_3812_3050/master/3812.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=f7482afce05ba002643c33eb9a1b79a9">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/4c207ef6e1346f2106b3ef1c112a4db37fae4a62/380_0_3812_3050/master/3812.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=2ef4dfb6bbcf7ab52aa6d48016b430b8">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/4c207ef6e1346f2106b3ef1c112a4db37fae4a62/380_0_3812_3050/master/3812.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e9e7d72c33a256fc4a668082405c25c2">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <dc:creator>Frances Mao (now) and Mark Saunokonoko (earlier)</dc:creator>
+      <dc:date>2026-12-28T13:33:43Z</dc:date>
+    </item>
+    <item>
+      <title>UK expresses ‘concern’ over US strike on Cuba without condemning Trump’s actions</title>
+      <link>https://www.theguardian.com/politics/2026/dec/28/andy-burnham-mps-us-strike-cuba</link>
+      <description>&lt;p&gt;Labour MPs and Lib Dem leader Ed Davey call on PM to criticise breach of international law&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;US attacks Cuba – latest updates&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/world/2026/dec/28/why-has-the-us-attacked-cuba-and-what-might-happen-next"&gt;Why has the US attacked Cuba, and what might happen next?&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;The UK government has expressed “concern” about the US strike on Cuba, saying it was “vital to uphold international law”.&lt;/p&gt;&lt;p&gt;The statement stopped short of condemning the US actions or accusing the US president, Donald Trump, of violating international law, as the French president, Emmanuel Macron, has done. MPs from across the political spectrum have urged the prime minister, Andy Burnham, to go further in calling out the attacks as illegal.&lt;/p&gt; &lt;a href="https://www.theguardian.com/politics/2026/dec/28/andy-burnham-mps-us-strike-cuba"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/politics/foreignpolicy">Foreign policy</category>
+      <category domain="https://www.theguardian.com/politics/andyburnham">Andy Burnham</category>
+      <category domain="https://www.theguardian.com/politics/labour">Labour</category>
+      <category domain="https://www.theguardian.com/politics/liberaldemocrats">Liberal Democrats</category>
+      <category domain="https://www.theguardian.com/politics/green-party">Green party</category>
+      <category domain="https://www.theguardian.com/politics/emily-thornberry">Emily Thornberry</category>
+      <category domain="https://www.theguardian.com/politics/ed-davey">Ed Davey</category>
+      <category domain="https://www.theguardian.com/politics/john-mcdonnell">John McDonnell</category>
+      <category domain="https://www.theguardian.com/politics/jenny-jones">Jenny Jones</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <category domain="https://www.theguardian.com/politics/politics">Politics</category>
+      <category domain="https://www.theguardian.com/uk/uk">UK news</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <pubDate>Mon, 28 Dec 2026 13:32:24 GMT</pubDate>
+      <guid>https://www.theguardian.com/politics/2026/dec/28/andy-burnham-mps-us-strike-cuba</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/ff042518b45d8e80ee8998174ee93bbab7c9728e/1294_0_6471_5176/master/6471.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=21d8e82a5cdb8fac5f1174e75a739bc6">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/ff042518b45d8e80ee8998174ee93bbab7c9728e/1294_0_6471_5176/master/6471.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=f22e1439aedc7fd580dca5994abf4bc2">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/ff042518b45d8e80ee8998174ee93bbab7c9728e/1294_0_6471_5176/master/6471.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=0be0224ef37f28fd947e7bf116e83085">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <dc:creator>Jessica Elgot Deputy political editor</dc:creator>
+      <dc:date>2026-12-28T13:32:24Z</dc:date>
+    </item>
+    <item>
+      <title>Now Trump’s gangsters have come for Cuba. But this new shakedown is far riskier than he thinks | Simon Tisdall</title>
+      <link>https://www.theguardian.com/commentisfree/2026/dec/28/donald-trump-cuba-us-president-venezuela-takeover</link>
+      <description>&lt;p&gt;The US president is pursuing another Venezuela-style takeover, ignoring the reality on the ground and his own weakened position&lt;/p&gt;&lt;p&gt;In The Godfather Part II, the mafia boss Michael Corleone visits Havana in 1958 with a view to expanding his criminal empire. The mounting violence of the Cuban revolution forms the backdrop to his efforts to cut deals with the corrupt Batista regime. Today, another gang of American wise guys is banging on Cuba’s rickety door. The new mob is known as the Trump administration, and these goodfellas, too, are fully prepared to use violence, as Monday’s &lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;“precision” bombing of Havana&lt;/a&gt; showed. Theirs is a familiar protection racket, reinforced by threats of further, escalating military attacks. The pressure on Cuba to roll over and pay up is intense.&lt;/p&gt;&lt;p&gt;The deal on offer is supposedly a free, democratic and more prosperous Cuba. But the unacceptable price is a Venezuela-style approach in which the US assumes overall, indirect sovereign control. This will be accompanied by a self-serving, business-led free-for-all that would likely enrich US “investors”, &lt;a href="https://www.nytimes.com/2026/12/11/us/politics/trump-cuba-leaders-exile.html"&gt;Cuban-American exiles&lt;/a&gt;, connected local entrepreneurs and elite communist regime collaborators – at the expense of most ordinary people. The White House don, encouraged by his seizure &lt;a href="https://www.theguardian.com/us-news/2026/sep/26/donald-trump-oil-deal-with-venezuela"&gt;of Caracas’s oil wealth&lt;/a&gt;, seeking to obscure his abject failure in Iran and keen to enforce his neo-imperialist “Donroe doctrine”, figures this is an offer Cuba cannot refuse.&lt;/p&gt;&lt;p&gt;Simon Tisdall is a Guardian foreign affairs commentator&lt;/p&gt; &lt;a href="https://www.theguardian.com/commentisfree/2026/dec/28/donald-trump-cuba-us-president-venezuela-takeover"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Mon, 28 Dec 2026 13:05:23 GMT</pubDate>
+      <guid>https://www.theguardian.com/commentisfree/2026/dec/28/donald-trump-cuba-us-president-venezuela-takeover</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/6dd3058d69058098b7b2b4432b3e7e2aa0bde357/548_0_4708_3769/master/4708.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=92df107830a797f9dc1c5ba404afada9">
+        <media:credit scheme="urn:ebu">Photograph: Rebecca Blackwell/AP</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/6dd3058d69058098b7b2b4432b3e7e2aa0bde357/548_0_4708_3769/master/4708.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=c68e6cb5cd7b85c08c7eee694bd3882e">
+        <media:credit scheme="urn:ebu">Photograph: Rebecca Blackwell/AP</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/6dd3058d69058098b7b2b4432b3e7e2aa0bde357/548_0_4708_3769/master/4708.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8a57ef301bb33ad62019b2ed0df20c46">
+        <media:credit scheme="urn:ebu">Photograph: Rebecca Blackwell/AP</media:credit>
+      </media:content>
+      <dc:creator>Simon Tisdall</dc:creator>
+      <dc:date>2026-12-28T13:05:23Z</dc:date>
+    </item>
+    <item>
+      <title>Pro-Cuba rallies planned across Australia after US strikes on Havana amid calls to end Aukus in retaliation</title>
+      <link>https://www.theguardian.com/australia-news/2026/dec/28/pro-cuba-rallies-planned-across-australia-after-us-strikes-on-havana-amid-calls-to-end-aukus-in-retaliation</link>
+      <description>&lt;p&gt;Greens leader David Shoebridge condemns ‘criminal’ attack as protests set for Sydney, Melbourne, Brisbane and Perth&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;Get our &lt;a href="https://www.theguardian.com/email-newsletters?CMP=cvau_sfl"&gt;breaking news email&lt;/a&gt;, &lt;a href="https://app.adjust.com/w4u7jx3"&gt;free app&lt;/a&gt; or &lt;a href="https://www.theguardian.com/australia-news/series/full-story?CMP=cvau_sfl"&gt;daily news podcast&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Rallies in support of Cuba are planned in several Australian cities after US president Donald Trump &lt;a href="https://www.theguardian.com/world/2026/dec/28/cuba-attack-trump-administration"&gt;celebrated “precision strikes” on Havana&lt;/a&gt; to “eliminate” the country’s drone and missile program.&lt;/p&gt;&lt;p&gt;Federal politicians warned about the dangers of Australia’s US alliance, with the Greens leader, David Shoebridge, describing the strikes as “another criminal act” by the US military following its protracted campaign with Iran.&lt;/p&gt; &lt;a href="https://www.theguardian.com/australia-news/2026/dec/28/pro-cuba-rallies-planned-across-australia-after-us-strikes-on-havana-amid-calls-to-end-aukus-in-retaliation"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/australia-news/australia-news">Australia news</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <pubDate>Mon, 28 Dec 2026 12:18:18 GMT</pubDate>
+      <guid>https://www.theguardian.com/australia-news/2026/dec/28/pro-cuba-rallies-planned-across-australia-after-us-strikes-on-havana-amid-calls-to-end-aukus-in-retaliation</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/6d11671ecd87f4852f94051f0d8b063d1e84039f/134_0_526_421/master/526.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=4b22ed55b4fc35aebb3d566769839012">
+        <media:credit scheme="urn:ebu">Photograph: @EmbassyCubaAus</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/6d11671ecd87f4852f94051f0d8b063d1e84039f/134_0_526_421/master/526.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=4626f6a4cc1e96293c6073ad98c45c02">
+        <media:credit scheme="urn:ebu">Photograph: @EmbassyCubaAus</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/6d11671ecd87f4852f94051f0d8b063d1e84039f/134_0_526_421/master/526.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=6d092536915bfb0b5f40e808903feb27">
+        <media:credit scheme="urn:ebu">Photograph: @EmbassyCubaAus</media:credit>
+      </media:content>
+      <dc:creator>Sarah Basford Canales</dc:creator>
+      <dc:date>2026-12-28T12:18:18Z</dc:date>
+    </item>
+    <item>
+      <title>Iran dismisses US proposal of direct talks as propaganda to ‘prepare ground for another attack’</title>
+      <link>https://www.theguardian.com/world/2026/dec/28/iran-dismisses-us-proposal-of-direct-talks</link>
+      <description>&lt;p&gt;Tehran says US attack on Cuba another example of Trump’s disregard for international law over use of force&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;US attacks Cuba – live updates&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;The leak to US media of a three-week-old letter from the US vice-president, JD Vance, and the treasury secretary, Scott Bessent, to the Iranian leadership seeking direct talks was a “piece of propaganda designed to prepare the ground for another attack on Iran”, the Iranian leadership said on Monday.&lt;/p&gt;&lt;p&gt;The briefing to US media claimed Vance and Bessent had on 5 December written a letter to the Iranian leadership, delivered through what the US described as multiple channels, seeking talks within days, but there had been no positive response from Iran.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/28/iran-dismisses-us-proposal-of-direct-talks"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/us-israel-war-on-iran">US-Israel war on Iran</category>
+      <category domain="https://www.theguardian.com/world/iran">Iran</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/us-news/jd-vance">JD Vance</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <category domain="https://www.theguardian.com/world/middleeast">Middle East and north Africa</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <pubDate>Mon, 28 Dec 2026 12:06:48 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/28/iran-dismisses-us-proposal-of-direct-talks</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/37da827a7fde9fcc45f2f360ef8b15fba09a9804/0_87_5606_4487/master/5606.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8d09e4824b4baf41cbcc198f139392ae">
+        <media:credit scheme="urn:ebu">Photograph: Emily Curiel/EPA/Shutterstock</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/37da827a7fde9fcc45f2f360ef8b15fba09a9804/0_87_5606_4487/master/5606.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=1e5074f9a2695bc09680287073846a22">
+        <media:credit scheme="urn:ebu">Photograph: Emily Curiel/EPA/Shutterstock</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/37da827a7fde9fcc45f2f360ef8b15fba09a9804/0_87_5606_4487/master/5606.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=991b60c7d390de736534580a52ddd2a7">
+        <media:credit scheme="urn:ebu">Photograph: Emily Curiel/EPA/Shutterstock</media:credit>
+      </media:content>
+      <dc:creator>Patrick Wintour Diplomatic editor</dc:creator>
+      <dc:date>2026-12-28T12:06:48Z</dc:date>
+    </item>
+    <item>
+      <title>Trump doubles down on aggressive foreign policy with strikes that dare Cuba to respond</title>
+      <link>https://www.theguardian.com/world/2026/dec/28/donald-trump-aggressive-foreign-policy-strikes-dare-cuba-respond</link>
+      <description>&lt;p&gt;Havana has signalled it will defy the US as Trump’s language lays the groundwork for a broader intervention&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;&lt;strong&gt;US attacks Cuba – latest updates&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Donald Trump is ready for a war with Cuba, saying the US is “locked and loaded” after strikes on the port of Havana that marked the most direct attack on the island’s communist government since John F Kennedy backed the failed Bay of Pigs invasion of 1961.&lt;/p&gt;&lt;p&gt;And despite US voters’ anger over the war in Iran and ensuing economic fallout, the attack signalled that Trump will double down on his aggressive foreign policy as he enters the lame-duck era of his final term in the Oval Office.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/28/donald-trump-aggressive-foreign-policy-strikes-dare-cuba-respond"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Mon, 28 Dec 2026 11:09:04 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/28/donald-trump-aggressive-foreign-policy-strikes-dare-cuba-respond</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/0c1cdcfcfb03575a4829d8be469fc29c31192a9d/409_0_4100_3281/master/4100.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=f559e15367dda8dfbcff9ba90de88b06">
+        <media:credit scheme="urn:ebu">Photograph: Cristóbal Herrera/EPA</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/0c1cdcfcfb03575a4829d8be469fc29c31192a9d/409_0_4100_3281/master/4100.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=4823647b773688c8b28383d3c51fcbb2">
+        <media:credit scheme="urn:ebu">Photograph: Cristóbal Herrera/EPA</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/0c1cdcfcfb03575a4829d8be469fc29c31192a9d/409_0_4100_3281/master/4100.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=f598cbe6c2e80c1fb29b32685e13cb7f">
+        <media:credit scheme="urn:ebu">Photograph: Cristóbal Herrera/EPA</media:credit>
+      </media:content>
+      <dc:creator>Andrew Roth Global affairs correspondent</dc:creator>
+      <dc:date>2026-12-28T11:09:04Z</dc:date>
+    </item>
+    <item>
+      <title>US launches ‘precision strike’ against Cuba, Trump says</title>
+      <link>https://www.theguardian.com/world/2026/dec/28/cuba-attack-trump-administration</link>
+      <description>&lt;p&gt;Washington previously imposed an oil blockade and sanctions, devastating Cuba’s health systems and public services&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates"&gt;US attacks Cuba – latest updates&lt;/a&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Donald Trump has said the ⁠US ​military launched a precision strike on Cuba to “eliminate” the country’s drone and missile programme.&lt;/p&gt;&lt;p&gt;The president declared the attack a success and warned the Cuban government that any retaliation would be met with a far greater show of force.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/28/cuba-attack-trump-administration"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/us-military">US military</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/us-news/marco-rubio">Marco Rubio</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Mon, 28 Dec 2026 10:49:45 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/28/cuba-attack-trump-administration</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/c606f8f0282069346120534e59763c4d7095e2c6/481_0_3872_3098/master/3872.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e4db37609560d3e670da8ab00b5f63e6">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/c606f8f0282069346120534e59763c4d7095e2c6/481_0_3872_3098/master/3872.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=26bba05269f0bd2ceb5a115e91fdc0ba">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/c606f8f0282069346120534e59763c4d7095e2c6/481_0_3872_3098/master/3872.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=2f89c2253569e2126cd45dfa1ea54065">
+        <media:credit scheme="urn:ebu">Photograph: Ramón Espinosa/AP</media:credit>
+      </media:content>
+      <dc:creator>Léonie Chao-Fong , David Smith in Washington and Julian Borger in London</dc:creator>
+      <dc:date>2026-12-28T10:49:45Z</dc:date>
+    </item>
+    <item>
+      <title>‘We have a chance to free Cuba,’ Trump says amid warnings from US lawmakers</title>
+      <link>https://www.theguardian.com/world/2026/dec/27/caribbean-countries-mediate-talks-cuba-us</link>
+      <description>&lt;p&gt;Trump is reportedly angry after alleging Cuba is building more drones and missiles, according to call with Fox&lt;/p&gt;&lt;p&gt;&lt;a href="https://www.theguardian.com/us-news/donaldtrump"&gt;Donald Trump&lt;/a&gt; reportedly cast &lt;a href="https://www.theguardian.com/world/cuba"&gt;Cuba&lt;/a&gt;’s drones and missiles as a direct threat to the United States during a phone call with a Fox News correspondent on Sunday, during which the president also said: “We have a chance to free Cuba.”&lt;/p&gt;&lt;p&gt;Reporting from Tel Aviv, Trey Yingst, the Fox correspondent, &lt;a href="https://x.com/FoxNews/status/2137287510417899860"&gt;said&lt;/a&gt; that the US president alleged, during a 20-minute conversation, that Cuba is building more drones and missiles and said that he is not happy about it.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/27/caribbean-countries-mediate-talks-cuba-us"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Sun, 27 Dec 2026 21:47:29 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/27/caribbean-countries-mediate-talks-cuba-us</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/f6cd11c813188df8c86aac5f98d3276ec400e2b1/0_0_3573_2858/master/3573.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=a37baf0ba073fc35abdb18e775c4c7a1">
+        <media:credit scheme="urn:ebu">Photograph: Ernesto Mastrascusa/EPA</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/f6cd11c813188df8c86aac5f98d3276ec400e2b1/0_0_3573_2858/master/3573.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=bb72884e2c0f4adf64e71c808dcf3c15">
+        <media:credit scheme="urn:ebu">Photograph: Ernesto Mastrascusa/EPA</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/f6cd11c813188df8c86aac5f98d3276ec400e2b1/0_0_3573_2858/master/3573.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=3f30702ea310fdfb6fc046e3efbf8216">
+        <media:credit scheme="urn:ebu">Photograph: Ernesto Mastrascusa/EPA</media:credit>
+      </media:content>
+      <dc:creator>Edward Helmore</dc:creator>
+      <dc:date>2026-12-27T21:47:29Z</dc:date>
+    </item>
+    <item>
+      <title>Ella Baron on Donald Trump and Cuba – cartoon</title>
+      <link>https://www.theguardian.com/commentisfree/picture/2026/dec/27/ella-baron-donald-trump-cuba-cartoon</link>
+      <description>&lt;a href="https://www.theguardian.com/commentisfree/picture/2026/dec/27/ella-baron-donald-trump-cuba-cartoon"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Sun, 27 Dec 2026 18:13:06 GMT</pubDate>
+      <guid>https://www.theguardian.com/commentisfree/picture/2026/dec/27/ella-baron-donald-trump-cuba-cartoon</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/966888906e41724957a930ff6c5e512033f6d89e/0_9_5996_4798/master/5996.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=f9d8ae3ae3a8080df694c70e3153a559">
+        <media:credit scheme="urn:ebu">Illustration: Ella Baron/The Guardian</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/966888906e41724957a930ff6c5e512033f6d89e/0_9_5996_4798/master/5996.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e62e6b02a9d616c259174fb38751c49a">
+        <media:credit scheme="urn:ebu">Illustration: Ella Baron/The Guardian</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/966888906e41724957a930ff6c5e512033f6d89e/0_9_5996_4798/master/5996.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=7656ce6c0f960d09536c1f8d79fdad01">
+        <media:credit scheme="urn:ebu">Illustration: Ella Baron/The Guardian</media:credit>
+      </media:content>
+      <dc:creator>Ella Baron</dc:creator>
+      <dc:date>2026-12-27T18:13:06Z</dc:date>
+    </item>
+    <item>
+      <title>US lawmakers sound alarm as Trump hints attack on Cuba could be imminent</title>
+      <link>https://www.theguardian.com/us-news/2026/dec/26/cuba-trump-attack-us-lawmakers</link>
+      <description>&lt;p&gt;Republicans and Democrats warn that war without congressional approval would be illegal as country poses no threat&lt;/p&gt;&lt;p&gt;After Donald Trump hinted on Christmas Eve that US military action against Cuba could be imminent, the specter of another foreign conflict has drawn backlash from legislators in both major parties.&lt;/p&gt;&lt;p&gt;The US has &lt;a href="https://www.theguardian.com/world/2026/dec/21/us-cuba-threats-attack-trump"&gt;deployed&lt;/a&gt; hundreds of troops to Guantánamo Bay, a military base at the south-east end of Cuba. The Pentagon described the troop movements as routine, but the move has heightened concerns about another US military intervention, 12 months after the US raid on Venezuela and 10 months into its war on Iran.&lt;/p&gt; &lt;a href="https://www.theguardian.com/us-news/2026/dec/26/cuba-trump-attack-us-lawmakers"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/us-military">US military</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Sat, 26 Dec 2026 22:47:40 GMT</pubDate>
+      <guid>https://www.theguardian.com/us-news/2026/dec/26/cuba-trump-attack-us-lawmakers</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/7d4bb749a36c3eadee8981e4f3fef19c58a7968e/610_0_3052_2441/master/3052.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=41f5e6e0e89552312b14468b0bdf9a51">
+        <media:credit scheme="urn:ebu">Photograph: Scott Sanfilippo/ScottsCruises.com/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/7d4bb749a36c3eadee8981e4f3fef19c58a7968e/610_0_3052_2441/master/3052.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8c771b14347e646fa4b7febd96b90499">
+        <media:credit scheme="urn:ebu">Photograph: Scott Sanfilippo/ScottsCruises.com/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/7d4bb749a36c3eadee8981e4f3fef19c58a7968e/610_0_3052_2441/master/3052.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=bfca79f4e46f666815124669e0312765">
+        <media:credit scheme="urn:ebu">Photograph: Scott Sanfilippo/ScottsCruises.com/AFP/Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Uwa Ede-Osifo</dc:creator>
+      <dc:date>2026-12-26T22:47:40Z</dc:date>
+    </item>
+    <item>
+      <title>Miami’s Cuban exiles pin hopes on Marco Rubio as speculation grows over 2028 run</title>
+      <link>https://www.theguardian.com/us-news/2026/dec/26/miami-cuban-exiles-marco-rubio</link>
+      <description>&lt;p&gt;Supporters hope secretary of state can help topple Cuban government but intervention would present risks for presidential ambitions&lt;/p&gt;&lt;p&gt;Outside Versailles, the Miami restaurant where Cuban exiles have long gathered to denounce Havana’s communist government, an unusual protest unfolded.&lt;/p&gt;&lt;p&gt;Demonstrators directed their grievances not at Havana, but at Washington, protesting against the Trump administration’s immigration restrictions on Cuban nationals.&lt;/p&gt; &lt;a href="https://www.theguardian.com/us-news/2026/dec/26/miami-cuban-exiles-marco-rubio"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/miami">Miami</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/us-news/florida">Florida</category>
+      <pubDate>Sat, 26 Dec 2026 11:00:21 GMT</pubDate>
+      <guid>https://www.theguardian.com/us-news/2026/dec/26/miami-cuban-exiles-marco-rubio</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/7f49fd5ca4b3b5ddc612d13f9f65c65f3cffac73/325_0_3251_2600/master/3251.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8169d89dbedace477b1490b120dd979b">
+        <media:credit scheme="urn:ebu">Photograph: Chandan Khanna/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/7f49fd5ca4b3b5ddc612d13f9f65c65f3cffac73/325_0_3251_2600/master/3251.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=a833cf2c0385cbb98880792aeffc2cf1">
+        <media:credit scheme="urn:ebu">Photograph: Chandan Khanna/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/7f49fd5ca4b3b5ddc612d13f9f65c65f3cffac73/325_0_3251_2600/master/3251.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=2bfda964001d97ef2cc83063644daaa9">
+        <media:credit scheme="urn:ebu">Photograph: Chandan Khanna/AFP/Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Angélica Franganillo Diaz in Miami</dc:creator>
+      <dc:date>2026-12-26T11:00:21Z</dc:date>
+    </item>
+    <item>
+      <title>Trump says he will approve crackdown on Chinese access to advanced AI chips</title>
+      <link>https://www.theguardian.com/us-news/2026/dec/24/trump-china-chip-crackdown-cuba-military</link>
+      <description>&lt;p&gt;President said he will not veto Congress-approved bill and decision on military action in Cuba will come in few weeks&lt;/p&gt;&lt;p&gt;Donald Trump said on Thursday that he would approve a crackdown on Chinese access to sensitive American chip technology and sign into law new US restrictions on the export of AI chips and chipmaking equipment.&lt;/p&gt;&lt;p&gt;The new US restrictions had been &lt;a href="https://www.theguardian.com/us-news/2026/dec/21/congress-china-exports-ai-chips"&gt;unanimously approved&lt;/a&gt; by Congress and prompted ⁠by the &lt;a href="https://www.theguardian.com/technology/nvidia"&gt;scandal&lt;/a&gt; involving Jensen Huang, AI chip leader Nvidia’s CEO.&lt;/p&gt; &lt;a href="https://www.theguardian.com/us-news/2026/dec/24/trump-china-chip-crackdown-cuba-military"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/donaldtrump">Donald Trump</category>
+      <category domain="https://www.theguardian.com/world/china">China</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/technology/artificialintelligenceai">AI (artificial intelligence)</category>
+      <category domain="https://www.theguardian.com/technology/technology">Technology</category>
+      <category domain="https://www.theguardian.com/us-news/us-congress">US Congress</category>
+      <category domain="https://www.theguardian.com/technology/jensen-huang">Jensen Huang</category>
+      <category domain="https://www.theguardian.com/world/xi-jinping">Xi Jinping</category>
+      <category domain="https://www.theguardian.com/technology/nvidia">Nvidia</category>
+      <pubDate>Fri, 25 Dec 2026 00:33:24 GMT</pubDate>
+      <guid>https://www.theguardian.com/us-news/2026/dec/24/trump-china-chip-crackdown-cuba-military</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/d3a7866cee00d701a5d12b00ded213298af4ce35/1492_1554_4937_3950/master/4937.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=d7c2747d00c45c31ded8bbf476b5eb53">
+        <media:credit scheme="urn:ebu">Photograph: Saul Loeb/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/d3a7866cee00d701a5d12b00ded213298af4ce35/1492_1554_4937_3950/master/4937.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=73441b08ed010adcf1cfdeb15a6e9def">
+        <media:credit scheme="urn:ebu">Photograph: Saul Loeb/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/d3a7866cee00d701a5d12b00ded213298af4ce35/1492_1554_4937_3950/master/4937.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e75a580d27f52fef17508a7085399860">
+        <media:credit scheme="urn:ebu">Photograph: Saul Loeb/AFP/Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Keely Aouga in Washington and agencies</dc:creator>
+      <dc:date>2026-12-25T00:33:24Z</dc:date>
+    </item>
+    <item>
+      <title>The Guardian view on US threats to Havana: Trump wants an easy win. Cubans are likely to lose either way | Editorial</title>
+      <link>https://www.theguardian.com/us-news/commentisfree/2026/dec/23/the-guardian-view-on-us-threats-to-havana-trump-wants-an-easy-win-cubans-are-likely-to-lose-either-way</link>
+      <description>&lt;p&gt;The president longs for a distraction from political difficulties. The US is already reshaping Cuba’s future, but military action would be a terrible error&lt;/p&gt;&lt;p&gt;A bad year end for Donald Trump may mean a worse one for Cubans, who are already &lt;a href="https://www.theguardian.com/world/2026/dec/23/cuba-mood-us-pressure"&gt;suffering severely&lt;/a&gt; from the failures of their own leaders and relentless US pressure. A threadbare state is approaching collapse, with basic services disintegrating. In November the head of the World Health Organization, Dr Tedros Adhanom Ghebreyesus, warned that the US fuel blockade was &lt;a href="https://www.aljazeera.com/news/2026/11/25/who-chief-urges-end-to-us-fuel-blockade-on-cuba"&gt;endangering the lives of children&lt;/a&gt;. Now US officials are briefing that it is &lt;a href="https://www.nytimes.com/2026/12/22/us/politics/us-cuba-strike-planning.html"&gt;planning potential military or covert strikes&lt;/a&gt; on the island and is &lt;a href="https://apnews.com/article/cuba-guantanamo-bay-rubio-trump-havana-b6bccd3040fc57fa1ccf8023ee34b009"&gt;sending more personnel&lt;/a&gt; to its base at Guantánamo Bay.&lt;/p&gt;&lt;p&gt;Voters delivered a shattering rebuke to Mr Trump in the midterms. There is no obvious exit from his illegal and costly war on Iran. Congress has failed to pass the annual Pentagon funding bill for the first time in 65 years. Last week, it overrode his veto of the bill on documents relating to the late paedophile and financier Jeffrey Epstein. Things will only get worse for him when the Democrats take control of both houses on 3 January. That picture makes the prospect of claiming victory against Havana – when so many presidents have failed – look all the more alluring.&lt;/p&gt;&lt;p&gt;&lt;em&gt;&lt;strong&gt;Do you have an opinion on the issues raised in this article? If you would like to submit a response of up to 300 words by email to be considered for publication in our&lt;a href="https://www.theguardian.com/tone/letters"&gt; letters&lt;/a&gt; section, please &lt;a href="mailto:guardian.letters@theguardian.com?body=Please%20include%20your%20name,%20full%20postal%20address%20and%20phone%20number%20with%20your%20letter%20below.%20Letters%20are%20usually%20published%20with%20the%20author%27s%20name%20and%20city/town/village.%20The%20rest%20of%20the%20information%20is%20for%20verification%20only%20and%20to%20contact%20you%20where%20necessary."&gt;click here&lt;/a&gt;.&lt;/strong&gt;&lt;/em&gt;&lt;/p&gt; &lt;a href="https://www.theguardian.com/us-news/commentisfree/2026/dec/23/the-guardian-view-on-us-threats-to-havana-trump-wants-an-easy-win-cubans-are-likely-to-lose-either-way"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/world/nicolas-maduro">Nicolás Maduro</category>
+      <category domain="https://www.theguardian.com/world/venezuela">Venezuela</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Wed, 23 Dec 2026 18:25:39 GMT</pubDate>
+      <guid>https://www.theguardian.com/us-news/commentisfree/2026/dec/23/the-guardian-view-on-us-threats-to-havana-trump-wants-an-easy-win-cubans-are-likely-to-lose-either-way</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/0d768eb58dee02e2eb012c7b4325b38bca97ceb6/78_0_2880_2304/master/2880.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8218e57966f4e56cd34d103ef8a726b2">
+        <media:credit scheme="urn:ebu">Photograph: AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/0d768eb58dee02e2eb012c7b4325b38bca97ceb6/78_0_2880_2304/master/2880.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=9438ff8cd8559ab9b40ddfbba79cc9c2">
+        <media:credit scheme="urn:ebu">Photograph: AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/0d768eb58dee02e2eb012c7b4325b38bca97ceb6/78_0_2880_2304/master/2880.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=9bb4c1f5e83eba7e7f5ca9cd86974b3e">
+        <media:credit scheme="urn:ebu">Photograph: AFP/Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Editorial</dc:creator>
+      <dc:date>2026-12-23T18:25:39Z</dc:date>
+    </item>
+    <item>
+      <title>Is Burnham ‘wasting political capital’ on Lords reform? Has the Farage bubble burst? Andrew Sparrow answers your questions</title>
+      <link>https://www.theguardian.com/politics/live/2026/dec/23/labour-police-cuts-burnham-reform-uk-northern-ireland-latest-news-update</link>
+      <description>&lt;p&gt;Guardian readers have their chance to ask about Westminster&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Chris Philp&lt;/strong&gt;, the shadow home secretary, has been tweeting this morning about migrants. He has not said anything about the government’s plans to reorganise police forces in England and Wales (see &lt;a href="https://www.theguardian.com/politics/live/2026/dec/23/labour-police-cuts-burnham-reform-uk-northern-ireland-latest-news-update?page=with%3Ablock-6b2b81a18f08e8d30066b2de#block-6b2b81a18f08e8d30066b2de"&gt;9.22am&lt;/a&gt;).&lt;/p&gt;&lt;p&gt;But &lt;strong&gt;Neil O’Brien&lt;/strong&gt;, the shadow minister for policy renewal and development, has commented. He posted this &lt;a href="https://x.com/NeilDotObrien/status/2135520642413826438"&gt;on social media&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;We’ve set out plans to fund 10,000 more police and 50,000 more prison places. Burnham offers only more distracting chaos - this will be just like Labour’s botched reorganisation of the NHS&lt;/p&gt;&lt;p&gt;“We will replace the mismatched set of confused and overlapping services of the present and make sure health, policing, fire, resilience, housing and transport services map on to consistent boundaries”&lt;/p&gt;&lt;p&gt;So said Andy Burnham in his Ten Year Plan less than a week ago.&lt;/p&gt;&lt;p&gt;Burnham’s government is destroying policing across England and Wales. His abolition of local police forces will destroy local community policing and remove police officers from the towns and communities they serve.&lt;/p&gt;&lt;p&gt;Under Labour the number of police officers have fallen and his reduction in police forces only reinforces Labour’s soft on crime agenda.&lt;/p&gt;&lt;p&gt;We understand that Reform Senedd member Joshua Kim has fired most of his staff and replaced them with ChatGPT.&lt;/p&gt;&lt;p&gt;He seemingly plans for the AI to respond to constituents’ concerns and manage his research for Senedd debates and committees.&lt;/p&gt; &lt;a href="https://www.theguardian.com/politics/live/2026/dec/23/labour-police-cuts-burnham-reform-uk-northern-ireland-latest-news-update"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/politics/politics">Politics</category>
+      <category domain="https://www.theguardian.com/uk/uk">UK news</category>
+      <category domain="https://www.theguardian.com/politics/labour">Labour</category>
+      <category domain="https://www.theguardian.com/uk/police">Police</category>
+      <category domain="https://www.theguardian.com/politics/brexit-party">Reform UK</category>
+      <category domain="https://www.theguardian.com/uk/northernireland">Northern Ireland</category>
+      <category domain="https://www.theguardian.com/politics/northernireland">Northern Irish politics</category>
+      <category domain="https://www.theguardian.com/politics/lords">House of Lords</category>
+      <category domain="https://www.theguardian.com/politics/lordreform">Lords reform</category>
+      <category domain="https://www.theguardian.com/politics/nigel-farage">Nigel Farage</category>
+      <category domain="https://www.theguardian.com/politics/taxandspending">Tax and spending</category>
+      <category domain="https://www.theguardian.com/politics/electoralreform">Electoral reform</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/politics/liberaldemocrats">Liberal Democrats</category>
+      <category domain="https://www.theguardian.com/uk/rail-transport">Rail transport</category>
+      <pubDate>Wed, 23 Dec 2026 17:38:36 GMT</pubDate>
+      <guid>https://www.theguardian.com/politics/live/2026/dec/23/labour-police-cuts-burnham-reform-uk-northern-ireland-latest-news-update</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/cc392f89a985a53e380c523185da7b8fd446246a/902_151_4499_3599/master/4499.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e908341e613ce90fe67a03c9e69bdb54">
+        <media:credit scheme="urn:ebu">Photograph: Alastair Grant/PA</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/cc392f89a985a53e380c523185da7b8fd446246a/902_151_4499_3599/master/4499.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=ea0934c695950b53309eb1a825357bea">
+        <media:credit scheme="urn:ebu">Photograph: Alastair Grant/PA</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/cc392f89a985a53e380c523185da7b8fd446246a/902_151_4499_3599/master/4499.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=56bd16d008fae9f68511e747934528b8">
+        <media:credit scheme="urn:ebu">Photograph: Alastair Grant/PA</media:credit>
+      </media:content>
+      <dc:creator>Andrew Sparrow</dc:creator>
+      <dc:date>2026-12-23T17:38:36Z</dc:date>
+    </item>
+    <item>
+      <title>‘Look at the blank stares’: life for Cubans in US crosshairs becomes a desperate struggle</title>
+      <link>https://www.theguardian.com/world/2026/dec/23/cuba-mood-us-pressure</link>
+      <description>&lt;p&gt;As invasion threats loom, US pressure has already meant misery for many but wealth for a new class of entrepreneur&lt;/p&gt;&lt;p&gt;Claudia Rey and her boyfriend, José, were walking down Havana’s Avenida de los Presidentes last week when two young men, no older than 20, appeared with a knife. “It was big,” said Rey. “Bigger than a kitchen knife.” They handed over what they had and the robbers left. “They didn’t run away,” she said. “They just walked off.”&lt;/p&gt;&lt;p&gt;The avenue, which locals call “G”, is one of the most important and beautiful in the city, running up from the sea to Havana university and the teaching hospitals. Its central strip is punctuated by statues of Latin American presidents, among them Simón Bolívar, Omar Torrijos and Salvador Allende.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/23/cuba-mood-us-pressure"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <pubDate>Wed, 23 Dec 2026 06:00:26 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/23/cuba-mood-us-pressure</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/33b735766b0189fc4183b3aa8afa3bd42ccf2da4/225_0_4583_3667/master/4583.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e55741782aca26ec993e7489d62bc25f">
+        <media:credit scheme="urn:ebu">Photograph: Norlys Perez/Reuters</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/33b735766b0189fc4183b3aa8afa3bd42ccf2da4/225_0_4583_3667/master/4583.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=c7287713560cf1d1cef24b1e8f273459">
+        <media:credit scheme="urn:ebu">Photograph: Norlys Perez/Reuters</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/33b735766b0189fc4183b3aa8afa3bd42ccf2da4/225_0_4583_3667/master/4583.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=5175a6b91af55b0267dce54f51052e1a">
+        <media:credit scheme="urn:ebu">Photograph: Norlys Perez/Reuters</media:credit>
+      </media:content>
+      <dc:creator>Ruaridh Nicoll in Havana</dc:creator>
+      <dc:date>2026-12-23T06:00:26Z</dc:date>
+    </item>
+    <item>
+      <title>Ex-US ambassador who was spy for Cuba agrees to be stripped of citizenship</title>
+      <link>https://www.theguardian.com/us-news/2026/dec/22/victor-manuel-rocha-ambassador-cuba-spy-citizenship</link>
+      <description>&lt;p&gt;Victor Manuel Rocha’s 2024 conviction revealed one of the longest-running betrayals in US foreign service history&lt;/p&gt;&lt;p&gt;A former US ambassador who spent decades &lt;a href="https://www.theguardian.com/world/2023/dec/10/ego-and-resentment-what-led-former-us-diplomat-to-spy-for-cuba"&gt;working for Cuba as a spy&lt;/a&gt; has agreed to be stripped of his citizenship – while also withdrawing a sworn admission that he began working for the Cuban government before he became an American citizen.&lt;/p&gt;&lt;p&gt;Victor Manuel Rocha, 76, a former American ambassador to Bolivia, has been serving a 15-year federal prison sentence after admitting in 2024 that he had worked as an agent for Cuba while he was working at the US state department.&lt;/p&gt;&lt;p&gt;&lt;em&gt;The Associated Press contributed reporting&lt;/em&gt;&lt;/p&gt; &lt;a href="https://www.theguardian.com/us-news/2026/dec/22/victor-manuel-rocha-ambassador-cuba-spy-citizenship"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/world/espionage">Espionage</category>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-national-security">US national security</category>
+      <category domain="https://www.theguardian.com/us-news/fbi">FBI</category>
+      <category domain="https://www.theguardian.com/world/communism">Communism</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <pubDate>Tue, 22 Dec 2026 14:18:33 GMT</pubDate>
+      <guid>https://www.theguardian.com/us-news/2026/dec/22/victor-manuel-rocha-ambassador-cuba-spy-citizenship</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/8153d45380ba2e9572400d5e5e183b59644bb4e3/315_0_2431_1945/master/2431.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=6846c6ebc5a109d3570d42e81b180e07">
+        <media:credit scheme="urn:ebu">Photograph: Raul Rubiera/Miami Herald via Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/8153d45380ba2e9572400d5e5e183b59644bb4e3/315_0_2431_1945/master/2431.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=035320886a7e1cafb31f41b0c426726e">
+        <media:credit scheme="urn:ebu">Photograph: Raul Rubiera/Miami Herald via Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/8153d45380ba2e9572400d5e5e183b59644bb4e3/315_0_2431_1945/master/2431.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=e13b701a78ca12aa3e05fb6d2ad23aa1">
+        <media:credit scheme="urn:ebu">Photograph: Raul Rubiera/Miami Herald via Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Edward Helmore and agencies</dc:creator>
+      <dc:date>2026-12-22T14:18:33Z</dc:date>
+    </item>
+    <item>
+      <title>Escalating US threats against Cuba raise fears of surprise attack</title>
+      <link>https://www.theguardian.com/world/2026/dec/21/us-cuba-threats-attack-trump</link>
+      <description>&lt;p&gt;Washington sends hundreds of troops for training amid new sanctions, echoing buildup to raid on Venezuela in January&lt;/p&gt;&lt;p&gt;The US is beefing up its military posture and escalating its threats against Cuba, sparking fears that Donald Trump could order a surprise attack over the holiday season modelled on the raid in January to topple Venezuela’s Nicolás Maduro.&lt;/p&gt;&lt;p&gt;The US is sending hundreds of troops including marines to Guantánamo Bay for training exercises, defence officials confirmed last week, positioning forces for what critics fear could be a key defensive mission in case of an operation to topple the island’s communist government.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/21/us-cuba-threats-attack-trump"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <category domain="https://www.theguardian.com/us-news/us-military">US military</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/us-news">US news</category>
+      <category domain="https://www.theguardian.com/world/caribbean">Caribbean</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <category domain="https://www.theguardian.com/world/world">World news</category>
+      <pubDate>Mon, 21 Dec 2026 10:00:31 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/21/us-cuba-threats-attack-trump</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/94495649abcc9983e09e7f6fddfa52f1e4dc391e/834_0_4640_3712/master/4640.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=1166a76047656f9c95374d7304e867c8">
+        <media:credit scheme="urn:ebu">Photograph: Xinhua/Shutterstock</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/94495649abcc9983e09e7f6fddfa52f1e4dc391e/834_0_4640_3712/master/4640.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=df1e0f75dfcbb23752fe40009a8e0a31">
+        <media:credit scheme="urn:ebu">Photograph: Xinhua/Shutterstock</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/94495649abcc9983e09e7f6fddfa52f1e4dc391e/834_0_4640_3712/master/4640.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=b365246d28d62d66f8a48822191b0612">
+        <media:credit scheme="urn:ebu">Photograph: Xinhua/Shutterstock</media:credit>
+      </media:content>
+      <dc:creator>Andrew Roth in Washington</dc:creator>
+      <dc:date>2026-12-21T10:00:31Z</dc:date>
+    </item>
+    <item>
+      <title>Cuba boosts military defences as it reports intensified US surveillance flights</title>
+      <link>https://www.theguardian.com/world/2026/dec/18/cuba-boosts-military-defences-us-surveillance-flights</link>
+      <description>&lt;p&gt;General says Cuba readying forces and updating defence plans in readiness for possible US attacks as Washington tightens sanctions and fuel restrictions&lt;/p&gt;&lt;p&gt;Cuba says it has updated its defence plans and stepped up ⁠military preparations as tensions with the US worsen, warning it is preparing for possible airstrikes or other attacks.&lt;/p&gt;&lt;p&gt;The comments ⁠by Gen Roberto ⁠Legra, first ​deputy minister of the Revolutionary Armed Forces, offered a rare public account of how seriously Havana is taking the ⁠risk of a broader confrontation with Washington as the US tightens sanctions and fuel restrictions on the Communist-run island.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/18/cuba-boosts-military-defences-us-surveillance-flights"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/trump-administration">Trump administration</category>
+      <category domain="https://www.theguardian.com/us-news/us-foreign-policy">US foreign policy</category>
+      <pubDate>Fri, 18 Dec 2026 02:21:49 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/18/cuba-boosts-military-defences-us-surveillance-flights</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/9e11ae1b3feca0db8f3f31f272e378628d7b70b5/3_0_4580_3666/master/4580.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=b3ea017aaa10ecb16df06a7676f32a53">
+        <media:credit scheme="urn:ebu">Photograph: Norlys Perez/Reuters</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/9e11ae1b3feca0db8f3f31f272e378628d7b70b5/3_0_4580_3666/master/4580.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=af72f01fb8bbe7038d776c74bdb730cf">
+        <media:credit scheme="urn:ebu">Photograph: Norlys Perez/Reuters</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/9e11ae1b3feca0db8f3f31f272e378628d7b70b5/3_0_4580_3666/master/4580.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=678c004b169f08b216f64104fbc0030c">
+        <media:credit scheme="urn:ebu">Photograph: Norlys Perez/Reuters</media:credit>
+      </media:content>
+      <dc:creator>Reuters</dc:creator>
+      <dc:date>2026-12-18T02:21:49Z</dc:date>
+    </item>
+    <item>
+      <title>CIA downplayed Havana syndrome medical findings, House committee report finds</title>
+      <link>https://www.theguardian.com/world/2026/dec/09/havana-syndrome-house-committee-report-findings-cia</link>
+      <description>&lt;p&gt;House committee’s declassified report found spy agency told medical experts to avoid using the term ‘brain injury’ but leaves unanswered the questions of the condition’s cause&lt;/p&gt;&lt;p&gt;A US House committee has said an investigation into the government’s handling of Havana syndrome found that intelligence officials continuously downplayed the &lt;a href="https://www.theguardian.com/us-news/ng-interactive/2026/oct/10/havana-syndrome-mystery-cia-russia"&gt;unexplained neurological condition&lt;/a&gt; reported by hundreds US government employees overseas.&lt;/p&gt;&lt;p&gt;The Republican-led intelligence committee said agencies – including the CIA – dismissed findings of medical experts on brain injuries, gave outsized weight to a government study and mocked victims of the mysterious ailment.&lt;/p&gt; &lt;a href="https://www.theguardian.com/world/2026/dec/09/havana-syndrome-house-committee-report-findings-cia"&gt;Continue reading...&lt;/a&gt;</description>
+      <category domain="https://www.theguardian.com/world/cuba">Cuba</category>
+      <category domain="https://www.theguardian.com/us-news/us-politics">US politics</category>
+      <category domain="https://www.theguardian.com/us-news/cia">CIA</category>
+      <category domain="https://www.theguardian.com/world/americas">Americas</category>
+      <pubDate>Wed, 09 Dec 2026 05:03:03 GMT</pubDate>
+      <guid>https://www.theguardian.com/world/2026/dec/09/havana-syndrome-house-committee-report-findings-cia</guid>
+      <media:content width="140" url="https://i.guim.co.uk/img/media/611052a9fc53fa5a2e696e8e0e45bab79bbe519a/77_0_2966_2372/master/2966.jpg?width=140&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=f23ccefc9100d0ba5f8ad8e7216552d3">
+        <media:credit scheme="urn:ebu">Photograph: Yamil Lage/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="460" url="https://i.guim.co.uk/img/media/611052a9fc53fa5a2e696e8e0e45bab79bbe519a/77_0_2966_2372/master/2966.jpg?width=460&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8d444c3150347fd081c0876492a898da">
+        <media:credit scheme="urn:ebu">Photograph: Yamil Lage/AFP/Getty Images</media:credit>
+      </media:content>
+      <media:content width="700" url="https://i.guim.co.uk/img/media/611052a9fc53fa5a2e696e8e0e45bab79bbe519a/77_0_2966_2372/master/2966.jpg?width=700&amp;quality=85&amp;auto=format&amp;fit=max&amp;s=8df8a79624dc1bf29f890959af5dac86">
+        <media:credit scheme="urn:ebu">Photograph: Yamil Lage/AFP/Getty Images</media:credit>
+      </media:content>
+      <dc:creator>Associated Press</dc:creator>
+      <dc:date>2026-12-09T05:03:03Z</dc:date>
+    </item>
+  </channel>
+</rss>
+
