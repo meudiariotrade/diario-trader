@@ -3349,7 +3349,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         return L.map(m=>{
           const c=m.cmp,mo=m.moeda==="USD"?"US$ ":"R$ ",val=(x,v)=>v==null?"—":x.u==="%"?nf(v)+"%":x.u==="r"?mo+nf(v):x.u==="n"?nf(v,0):nf(v)+"x";
           if(!c)return '<section class="wf-chat-parecer" data-aurea-mudancas="'+s(m.ticker)+'"><b>O que mudou · '+s(m.ticker)+'</b><p>Este aparelho ainda não tinha relatório deste ativo para comparar. O de agora ficou guardado: na próxima pergunta, a comparação sai daqui.</p></section>';
-          /* v1772: sem relatório guardado, compara com o trimestre anterior, o mesmo trimestre do ano passado e o preço de antes. */
+          /* v1773: sem relatório guardado, compara com o trimestre anterior, o mesmo trimestre do ano passado e o preço de antes. */
           if(c.base){
             const vb=(u,v)=>v==null?"—":u==="b"?mo+nf(v,1)+" bi":u==="%"?nf(v)+"%":mo+nf(v),pc=x=>x.pct!=null?' <small>('+(x.pct>0?'+':'')+nf(x.pct,1)+'%)</small>':x.u==="%"&&x.dif!=null?' <small>('+(x.dif>0?'+':'')+nf(x.dif)+' p.p.)</small>':'';
             const tab=(tit,L,a,b)=>L.length?'<p><b>'+s(tit)+'</b></p><div style="overflow-x:auto" tabindex="0" role="region" aria-label="'+s(tit)+'"><table style="width:100%;font-variant-numeric:tabular-nums;font-size:12px"><thead><tr><th scope="col">Item</th><th scope="col" style="text-align:right">'+s(a)+'</th><th scope="col" style="text-align:right">'+s(b)+'</th></tr></thead><tbody>'+L.map(x=>'<tr><td>'+s(x.nome)+'</td><td style="text-align:right">'+s(vb(x.u,x.antes))+'</td><td style="text-align:right">'+s(vb(x.u,x.agora))+pc(x)+'</td></tr>').join("")+'</tbody></table></div>':'';

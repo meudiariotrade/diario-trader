@@ -150,13 +150,13 @@ test('v1771: "Rodada indisponível" no Graham e na consolidação leva a uma nov
   assert.match(core, /leve&&F1767\.curto\?F1767\.curto:/);
 });
 
-test('v1772: o prazo esgotado do navegador ("signal timed out") também leva à nova tentativa', () => {
+test('v1773: o prazo esgotado do navegador ("signal timed out") também leva à nova tentativa', () => {
   assert.ok(/timeout|timed out/i.test('signal timed out'));
   const core = fs.readFileSync(path.join(R, 'src/domains/core/07-conta-e-integracoes.js'), 'utf8');
   assert.equal((core.match(/timeout\|timed out\|/g) || []).length, 3);
 });
 
-test('v1772: sem relatório guardado, compara com o trimestre anterior, o do ano passado e o preço de antes', () => {
+test('v1773: sem relatório guardado, compara com o trimestre anterior, o do ano passado e o preço de antes', () => {
   const AF = require(path.join(R, 'src/shared/aurea-ficha-v1767.js'));
   const q = (t, rec, luc) => ({ t, rec: rec * 1e9, luc: luc * 1e9, ebit: luc * 1.5e9, div: 360e9, cx: 60e9, pl: 500e9 });
   const ts = (d) => Date.parse(d + 'T03:00:00Z') / 1000;
@@ -180,7 +180,7 @@ test('v1772: sem relatório guardado, compara com o trimestre anterior, o do ano
   assert.match(ui, /data-aurea-base="1"/);
 });
 
-test('v1772: "qual a diferença do relatório anterior para o atual" pede comparação; diferença entre dois ativos não', () => {
+test('v1773: "qual a diferença do relatório anterior para o atual" pede comparação; diferença entre dois ativos não', () => {
   const AF = require(path.join(R, 'src/shared/aurea-ficha-v1767.js'));
   assert.equal(AF.pedeComparacao('Qual a diferença no relatório de petr do anterior para esse atual ?'), true);
   assert.equal(AF.pedeComparacao('compare a PETR4 com o trimestre passado'), true);

@@ -4784,7 +4784,7 @@ async function aureaFichasV1767(tickers,q,signal){
   const dono=syncOwner(),cmp={};
   for(const f of fotos){const ant=AF.ultimo(f.ticker,dono);if(ant)cmp[f.ticker]=AF.comparar(ant,f);}
   const pede=AF.pedeComparacao(q);
-  /* v1772: sem relatório guardado neste aparelho, a comparação sai do trimestre anterior, do mesmo trimestre do ano passado e do preço de antes. */
+  /* v1773: sem relatório guardado neste aparelho, a comparação sai do trimestre anterior, do mesmo trimestre do ano passado e do preço de antes. */
   if(pede&&AF.historico)await Promise.all(fotos.filter(f=>!cmp[f.ticker]&&f.mercado!=="US").map(async f=>{const h=await AF.historico(f.ticker,{timeoutMs:6000}).catch(()=>null);const c=AF.compararBase(h,f);if(c)cmp[f.ticker]=c;}));
   if(signal?.aborted)return vazio;
   const semAnterior=pede?fotos.filter(f=>!cmp[f.ticker]).map(f=>"[SEM RELATÓRIO ANTERIOR NESTE APARELHO · "+f.ticker+"] Não responda \"inconclusivo\" por falta de relatório: faça a análise completa com a ficha de hoje e diga em uma linha que a partir desta resposta passa a haver relatório guardado para comparar.").join("\n"):"";

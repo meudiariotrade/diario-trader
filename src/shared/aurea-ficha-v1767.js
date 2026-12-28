@@ -153,7 +153,7 @@
     L.push('Explique o que essas mudanças significam e se o veredito muda. Não invente mudança que não está nesta lista.');
     return L.join('\n');
   }
-  /* v1772: sem relatório guardado neste aparelho, compara com o que o app já tem: o trimestre anterior, o mesmo trimestre do ano passado e o preço de antes. */
+  /* v1773: sem relatório guardado neste aparelho, compara com o que o app já tem: o trimestre anterior, o mesmo trimestre do ano passado e o preço de antes. */
   async function historico(tk, o = {}) {
     const t = String(tk || '').toUpperCase(); if (!ehBR(t)) return null;
     const ms = o.timeoutMs || 6000, FCs = w.DiarioFichasCompletas, H = w.DiarioHistoricoFundamentos;
@@ -194,7 +194,7 @@
   /** A pergunta pede comparação com o relatório anterior? */
   function pedeComparacao(q) {
     const n = String(q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return /\b(o que|oque|que)\s+(mudou|muda|mudaram|ha de novo|tem de novo)\b|\bmudou\b|\bmudanc\w*\b|\b(em relacao|comparad\w*|frente)\s+ao\s+(seu\s+|teu\s+|meu\s+|o\s+)?(ultimo|anterior)\b|\bdesde\s+o\s+(seu\s+|ultimo|relatorio)\b|\bultimo\s+relatorio\b|\brelatorio\s+anterior\b/.test(n) || /\b(diferenc\w*|compar\w*|evoluiu|evolucao)\b[^.?!]*\b(anterior|ultimo|passad\w*|antes)\b/.test(n); // v1772: \"qual a diferença do relatório anterior para o atual\"
+    return /\b(o que|oque|que)\s+(mudou|muda|mudaram|ha de novo|tem de novo)\b|\bmudou\b|\bmudanc\w*\b|\b(em relacao|comparad\w*|frente)\s+ao\s+(seu\s+|teu\s+|meu\s+|o\s+)?(ultimo|anterior)\b|\bdesde\s+o\s+(seu\s+|ultimo|relatorio)\b|\bultimo\s+relatorio\b|\brelatorio\s+anterior\b/.test(n) || /\b(diferenc\w*|compar\w*|evoluiu|evolucao)\b[^.?!]*\b(anterior|ultimo|passad\w*|antes)\b/.test(n); // v1773: \"qual a diferença do relatório anterior para o atual\"
   }
 
   return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
