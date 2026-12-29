@@ -150,7 +150,7 @@
   };
 
   /* ---------- MENU ---------- */
-  const GRUPOS = [['Mercado agora', 'VIVO GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO CUBA AVIOES TV ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'TEIA EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
+  const GRUPOS = [['Mercado agora', 'VIVO GIP LAUNCHPAD GMM MOST IMAP PULSO FLUXO WEI CMDS WCRS WB CRIPTO W NEWS QR BTMM'], ['Uma empresa', 'FICHA BQ CN FA GF ANR WACC RV DVD CACS EVTS HDS MGMT CRPR ESG SI TRA HP VAP BETA SEAG BTST'], ['Estados Unidos', 'EUA HOJE ESTUDAR FORCA DIR 13F ETF REDDIT PREVIA CARO ADR'], ['Economia, juros e mundo', 'TENSAO CUBA AVIOES TV ECO ECST ECFC WIRP COPOM GC MAPA RELOGIO TOPO PRING WPE CEN HIST'], ['Opções, moedas e futuros', 'OMON OVME HVT GEX COT FXC'], ['Comparar e escolher', 'TEIA EQS FII MEMB RRG REL HS PESQ ESCOLHAS BIBLIOTECA'], ['Seu dinheiro e avisos', 'PORT ALRT APP'], ['Montar e consultar', 'MONTAR MENU CDR MA ECDR']];
   const CF = 'dt-favoritas-v1730'; let fav = le(CF, []); if (!Array.isArray(fav)) fav = []; let filtro = '';
   function comandos(api) { const m = new Map(); d.querySelectorAll('#bbg-fn-bar [data-fn]').forEach((b) => m.set(b.dataset.fn, b.title)); for (const [k, t] of api.comandos()) if (k !== 'TOP') m.set(k, t); return m; }
   function corpoMenu(api) {

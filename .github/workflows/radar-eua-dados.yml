@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - scripts/radar-eua.cjs
+      - scripts/bolha.cjs
       - .github/workflows/radar-eua-dados.yml
   schedule:
     # A prévia do Fed de Cleveland sai por volta das 10h de Nova York; o Reddit muda o dia todo.
@@ -25,9 +26,13 @@ jobs:
           node-version: 22
       - name: Coletar dados públicos, sem Supabase
         run: node scripts/radar-eua.cjs
+      - name: Sinais de topo e calendário de Benner (v1775)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/bolha.cjs
       - name: Versionar somente o dado público
         run: |
-          git add dados-publicos/radar-eua.json
+          git add dados-publicos/radar-eua.json dados-publicos/bolha.json
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
