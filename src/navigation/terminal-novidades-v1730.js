@@ -58,6 +58,11 @@
     load: (api) => { RC.pintarCom(() => { if (api.state.fn === 'RELOGIO') api.renderWorkspace(); }); },
     render: () => casca('RELÓGIO · Ciclo do mercado', 'Lucro das empresas × condições financeiras, mês a mês', RC.html()) });
 
+  /* ---------- é topo? (v1775) ---------- */
+  const TP = w.DiarioTopo; if (TP) fns.push({ fn: 'TOPO', aliases: ['BOLHA', 'BENNER'], titulo: 'É topo? Sinais de exagero nos EUA e o calendário de Benner testado',
+    load: (api) => { TP.pintarCom(() => { if (api.state.fn === 'TOPO') api.renderWorkspace(); }); TP.carregar(); },
+    render: () => casca('TOPO · A bolsa está no topo?', 'Oito sinais, calendário de Benner e o que confere na tese', TP.html()) });
+
   /* ---------- FXC: força das moedas, tabela cruzada e lote ---------- */
   const Q = { per: 'd1', par: 'EURUSD', ent: '', stop: '', risco: 100, alav: 100 };
   try { const g = JSON.parse(w.localStorage?.getItem('dt-fxc') || 'null'); if (/^[A-Z]{6}$/.test(g?.par || '')) Q.par = g.par; if (g?.risco > 0) Q.risco = +g.risco; if (g?.alav > 0) Q.alav = +g.alav; } catch { /* sem armazenamento */ }
