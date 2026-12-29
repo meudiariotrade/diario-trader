@@ -173,12 +173,13 @@ async function jornalAgendado(dia:string){
     const pr:Record<string,any>={},erros:string[]=[];
     await Promise.all(partes.map(async(n:string)=>{
       try{
-        const x=await chamar({modo:'jornal_parte',snapshot_id:j.snapshot_id,parte:n,force:!!j.atualizar},125000);
+        const x=await chamar({modo:'jornal_parte',snapshot_id:j.snapshot_id,parte:n,force:!!j.atualizar,...(j.prep?{prep:j.prep}:{})},125000);
         if(x.j?.erro)erros.push(n+': '+x.j.erro);else if(x.j?.r)pr[n]=x.j.r;
       }catch(e){erros.push(n+': '+String(e).slice(0,80));}
     }));
     if(!Object.keys(pr).length)return fim(false,erros[0]||'Nenhuma parte da edição ficou pronta.',r.status);
-    const s=await chamar({modo:'jornal_junta',snapshot_id:j.snapshot_id,partes_prontas:pr},60000);
+    // v1765: o preparo vai junto, porque a cópia guardada pode faltar.
+    const s=await chamar({modo:'jornal_junta',snapshot_id:j.snapshot_id,partes_prontas:pr,...(j.prep?{prep:j.prep}:{})},60000);
     const ok=s.r.ok&&!s.j.erro&&!s.j.antiga&&!!s.j.manchete;
     return fim(ok,s.j.erro||s.j.motivo||erros[0],s.r.status,{antiga:!!s.j.antiga});
   }catch(e){
