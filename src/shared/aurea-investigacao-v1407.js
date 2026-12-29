@@ -2642,11 +2642,16 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
    * ========================================================================= */
 
   /** Decide se uma pergunta digitada no Chat da Áurea deve acionar o Modo Investigação. */
+  function sazonalComJanela(q) {
+    try { const s = w.DiarioAureaDadosApp?.interpretar?.(q)?.saz; return !!s && s.tipo !== 'geral'; } catch { return false; }
+  }
   function ehPerguntaInvestigacaoChat(texto, opt) {
     if (opt && (opt.imagem || opt.debate || opt.dadosPrivados)) return false;
     const q = String(texto || '').trim();
     if (q.length < 4) return false;
     const low = q.toLowerCase();
+    // v1797: pergunta de sazonalidade com janela (últimos pregões do ano, um mês, Copom, eleição) é dos dados do app, não triagem de empresas.
+    if (sazonalComJanela(q)) return false;
 
     // v1543: Não intercepta ticker B3 explícito em qualquer caixa (ex.: PETR4, bbas3) ou "ticker: AAPL"
     if (/\b[a-z]{4}(?:3|4|5|6|7|8|11b?)\b/i.test(q) || /\bticker\s*:/i.test(q)) return false;
