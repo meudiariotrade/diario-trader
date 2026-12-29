@@ -34,7 +34,7 @@ except ImportError:
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
 # v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
-PONTE_VERSAO = 1741
+PONTE_VERSAO = 1778
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -62,6 +62,8 @@ TZ_BRT = timezone(timedelta(hours=-3))
 INTERVALO_QUOTES_S = 2.5
 INTERVALO_QUOTES_FECHADO_S = 30.0  # v1681: fora do pregão, 1 envio a cada 30 s (limite diário de pedidos da Cloudflare)
 INTERVALO_CSV_S = 10.0
+CSV_ESTADO_FILE = BASE_DIR / "trades_enviados.json"  # v1778: ligar a ponte de novo não manda os mesmos trades
+CSV_DIAS = 7  # em Downloads e Documentos, só arquivo salvo nos últimos dias
 INTERVALO_PRINTS_S = 10.0
 INTERVALO_PEDIDOS_S = 12.0
 INTERVALO_PEDIDOS_FECHADO_S = 60.0  # v1681
@@ -1484,16 +1486,154 @@ def enviar_records_d1(auth: AuthSession, colecao: str, registros: list[dict[str,
     return False, f"HTTP {r.status_code}: {r.text[:120]}"
 
 
+def pastas_do_usuario() -> list[Path]:
+    """v1778: onde o Profit costuma salvar o CSV: Downloads, Documentos e Área de Trabalho (com ou sem OneDrive)."""
+    achadas: list[Path] = []
+    try:
+        import winreg  # type: ignore
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            for nome in ("{374DE290-123F-4565-9164-39C4925E467B}", "Personal", "Desktop"):
+                try:
+                    achadas.append(Path(os.path.expandvars(str(winreg.QueryValueEx(k, nome)[0]))))
+                except OSError:
+                    continue
+    except Exception:
+        pass
+    casa = Path.home()
+    achadas += [casa / n for n in ("Downloads", "Documents", "Desktop")]
+    unicas: list[Path] = []
+    for x in achadas:
+        if x.is_dir() and x not in unicas:
+            unicas.append(x)
+    return unicas
+
+
+def _base36(n: int) -> str:
+    d, out = "0123456789abcdefghijklmnopqrstuvwxyz", ""
+    while n:
+        n, r = divmod(n, 36)
+        out = d[r] + out
+    return out or "0"
+
+
+def _hash_app(t: str) -> str:
+    """O mesmo número que o app calcula em Importar relatório: assim o trade trazido dos dois jeitos não duplica."""
+    h = 5381
+    for c in t:
+        h = (h * 33 + ord(c)) & 0xFFFFFFFF
+    return _base36(h)
+
+
+_FUTURO = re.compile(r"^(WIN|WDO|IND|DOL)[FGHJKMNQUVXZ]\d{2}$")
+
+
+def operacoes_do_historico(texto: str) -> tuple[list[dict[str, Any]], list[str]] | None:
+    """v1778: Histórico de Ordens do Profit -> operações encerradas. Mesma leitura do app (impParse e impTrips).
+
+    None = o arquivo é outro. O segundo item são os ativos que ficaram de fora por terem posição sem par no arquivo.
+    """
+    linhas = texto.replace("\r", "").lstrip("\ufeff").split("\n")
+    cab = linhas[1].split(";") if len(linhas) > 2 else []
+    if len(cab) < 14 or "Ativo" not in cab[4] or "Lado" not in cab[5]:
+        return None
+
+    def quando(v: str) -> datetime | None:
+        m = re.search(r"(\d{2}/\d{2}/\d{4})\s+(\d{2}:\d{2}:\d{2})", v or "")
+        return datetime.strptime(m.group(1) + " " + m.group(2), "%d/%m/%Y %H:%M:%S").replace(tzinfo=TZ_BRT) if m else None
+
+    def num(v: str) -> float | None:
+        try:
+            return float((v or "").strip().replace(".", "").replace(",", "."))
+        except ValueError:
+            return None
+
+    ordens: list[dict[str, Any]] = []
+    fills: list[dict[str, Any]] = []
+    for linha in linhas[2:]:
+        c = linha.split(";")
+        if not linha.strip() or len(c) < 14:
+            continue
+        if c[0] != "":
+            ordens.append({"a": c[4].strip(), "lado": c[5].strip(), "em": quando(c[7]), "stop": num(c[10]), "tipo": c[22] if len(c) > 22 else ""})
+        elif ordens and c[6] == "Trade":
+            t, px, q = quando(c[7]), num(c[12]), num(c[13])
+            if t and px is not None and q and ordens[-1]["lado"] in ("C", "V"):
+                fills.append({"t": t, "a": ordens[-1]["a"], "s": ordens[-1]["lado"], "p": px, "q": q})
+    fills.sort(key=lambda f: f["t"])
+    por_ativo: dict[str, list[dict[str, Any]]] = {}
+    for f in fills:
+        por_ativo.setdefault(f["a"], []).append(f)
+    agora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ops: list[dict[str, Any]] = []
+    fora: list[str] = []
+    for ativo, fs in por_ativo.items():
+        pos, viagem, fechadas = 0.0, None, []
+        for f in fs:
+            d, q = (1 if f["s"] == "C" else -1), f["q"]
+            while q > 1e-9:
+                if abs(pos) < 1e-9:
+                    viagem = {"side": f["s"], "t0": f["t"], "op": [(f["p"], q)], "cl": []}
+                    pos, q = d * q, 0.0
+                elif (pos > 0) == (d > 0):
+                    pos += d * q
+                    viagem["op"].append((f["p"], q))
+                    q = 0.0
+                else:
+                    p = min(q, abs(pos))
+                    viagem["cl"].append((f["p"], p))
+                    pos += d * p
+                    q -= p
+                    if abs(pos) < 1e-9:
+                        fechadas.append({**viagem, "t1": f["t"]})
+                        viagem = None
+        # Ação ou opção com sobra: pode ser a venda de algo comprado antes do período. Não dá para saber, então não envia.
+        if viagem and not _FUTURO.match(ativo):
+            fora.append(ativo)
+            continue
+        for v in fechadas:
+            qtd = sum(q for _, q in v["op"])
+            ent = sum(p * q for p, q in v["op"]) / qtd
+            sai = sum(p * q for p, q in v["cl"]) / sum(q for _, q in v["cl"])
+            contra, sinal = ("V", 1) if v["side"] == "C" else ("C", -1)
+            stops = sorted(
+                (o["em"], o["stop"]) for o in ordens
+                if o["a"] == ativo and o["lado"] == contra and o["tipo"].startswith("Stop") and o["stop"] and o["em"]
+                and v["t0"] - timedelta(seconds=120) <= o["em"] <= v["t1"] + timedelta(seconds=5)
+            )
+            stop = stops[0][1] if stops and (ent - stops[0][1]) * sinal > 0 else None
+            txt_q = str(int(qtd)) if qtd == int(qtd) else str(qtd)
+            chave = f"{ativo}{v['side']}{v['t0'].strftime('%Y-%m-%dT%H:%M')}{txt_q}{ent:.4f}"
+            iso_utc = lambda t: t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ext = "imp" + _hash_app(chave)
+            op = {"id": ext, "id_externo": ext, "ativo": ativo, "lado": v["side"], "qtd": qtd, "preco_entrada": round(ent, 4),
+                  "preco_saida": round(sai, 4), "abertura": iso_utc(v["t0"]), "fechamento": iso_utc(v["t1"]), "importado": False, "criado": agora}
+            if stop is not None:
+                op["stop"] = round(stop, 4)
+                op["stops"] = [[t.strftime("%Y-%m-%dT%H:%M"), round(x, 4)] for t, x in stops[:20]]  # fiscal do stop
+            ops.append(op)
+    return ops, fora
+
+
 class ProfitCsvWatcher:
-    """Monitora CSVs do Profit (Relatório de Performance / Operações) em relatorios_profit/
-    e envia automaticamente para a aba Trades via Cloudflare D1 (/v1/records/operacoes_profit).
+    """Acha os CSVs do Profit e envia as operações para a aba Trades (/v1/records/operacoes_profit).
+
+    relatorios_profit/: Histórico de Ordens ou Relatório de Performance.
+    Downloads, Documentos e Área de Trabalho (v1778): só o Histórico de Ordens, salvo nos últimos 7 dias.
     """
 
-    def __init__(self, pasta: Path) -> None:
+    def __init__(self, pasta: Path, extras: list[Path] | None = None, estado: Path | None = None) -> None:
         self.pasta = pasta
         self.pasta.mkdir(parents=True, exist_ok=True)
+        self.extras = [x for x in (extras or []) if x.resolve() != pasta.resolve()]
+        self.estado = estado
         self.vistos: dict[str, float] = {}
         self.enviados: set[str] = set()
+        try:
+            if estado and estado.exists():
+                self.enviados = set(json.loads(estado.read_text(encoding="utf-8")))
+        except Exception:
+            pass
 
     @staticmethod
     def _norm(s: str) -> str:
@@ -1531,6 +1671,16 @@ class ProfitCsvWatcher:
                 continue
         if not texto:
             return []
+        hist = operacoes_do_historico(texto)
+        if hist is not None:
+            ops, fora = hist
+            novas = [o for o in ops if o["id_externo"] not in self.enviados]
+            log(f"Histórico de ordens lido ({arq.name}): {len(ops)} operação(ões) encerrada(s), {len(novas)} nova(s).")
+            if fora:
+                log(f"Ficaram de fora, por posição sem par no arquivo: {', '.join(sorted(fora))}. Traga pelo app em Importar relatório.")
+            return novas
+        if arq.parent.resolve() != self.pasta.resolve():
+            return []  # nas pastas do usuário há CSV de todo tipo
         linhas = [l for l in texto.splitlines() if l.strip()]
         sep = ";" if any(";" in l for l in linhas[:10]) else ","
         header_idx = -1
@@ -1616,9 +1766,18 @@ class ProfitCsvWatcher:
             ops.append(rec)
         return ops
 
+    def _arquivos(self) -> list[Path]:
+        limite, lista = time.time() - CSV_DIAS * 86400, list(self.pasta.glob("*.csv"))
+        for pasta in self.extras:
+            try:
+                lista += [a for a in pasta.glob("*.csv") if a.stat().st_mtime >= limite and a.stat().st_size <= 5_000_000]
+            except OSError:
+                continue
+        return sorted(lista)
+
     def verificar(self) -> list[dict[str, Any]]:
-        novos: list[dict[str, Any]] = []
-        for arq in sorted(self.pasta.glob("*.csv")):
+        novos: dict[str, dict[str, Any]] = {}
+        for arq in self._arquivos():
             try:
                 mtime = arq.stat().st_mtime
             except OSError:
@@ -1627,12 +1786,41 @@ class ProfitCsvWatcher:
             if self.vistos.get(key) == mtime:
                 continue
             self.vistos[key] = mtime
-            novos.extend(self._ler_arquivo(arq))
-        return novos
+            for op in self._ler_arquivo(arq):
+                novos[op["id_externo"]] = op
+        return list(novos.values())
+
+    def falhou(self) -> None:
+        """v1778: a nuvem recusou ou a internet caiu. Lê os arquivos de novo na próxima volta, em vez de perder os trades."""
+        self.vistos.clear()
 
     def marcar_enviados(self, ops: list[dict[str, Any]]) -> None:
         for op in ops:
             self.enviados.add(str(op["id_externo"]))
+        if self.estado:
+            try:
+                self.estado.write_text(json.dumps(sorted(self.enviados)), encoding="utf-8")
+            except OSError:
+                pass
+
+
+def enviar_trades_csv(auth: "AuthSession", watcher: ProfitCsvWatcher) -> int:
+    """Lê os CSVs e envia o que é novo. Devolve quantas operações foram aceitas."""
+    novas, aceitas = watcher.verificar(), 0
+    for i in range(0, len(novas), 50):
+        bloco = novas[i : i + 50]
+        try:
+            ok, info = enviar_records_d1(auth, "operacoes_profit", bloco)
+        except Exception as err:
+            ok, info = False, str(err)[:120]
+        if not ok:
+            watcher.falhou()
+            log(f"Trades do Profit não subiram ({info}). Tento de novo.")
+            break
+        watcher.marcar_enviados(bloco)
+        aceitas += len(bloco)
+        log(f"{len(bloco)} trade(s) do Profit enviados ao diário.")
+    return aceitas
 
 
 def _garantir_instancia_unica() -> None:
@@ -1690,8 +1878,13 @@ def main() -> None:
         if obj and obj not in ativos:
             ativos.append(obj)
 
+    # v1778: os trades sobem mesmo com o Profit fechado ou sem RTD.
+    csv_watcher = ProfitCsvWatcher(RELATORIOS_DIR, pastas_do_usuario(), CSV_ESTADO_FILE)
+    log("Procurando o Histórico de Ordens (CSV) em: " + " | ".join(str(x) for x in [RELATORIOS_DIR, *csv_watcher.extras]))
+
     leitor = None
     while leitor is None:
+        enviar_trades_csv(auth, csv_watcher)
         try:
             leitor = ProfitRTDReader(ativos, opcoes)
         except KeyboardInterrupt:
@@ -1705,9 +1898,7 @@ def main() -> None:
         leitor.descobrir_opcoes_via_rtd()
     agregador = CandleAggregator1m()
     fluxo = FluxoTracker()
-    csv_watcher = ProfitCsvWatcher(RELATORIOS_DIR)
     print_watcher = ProfitPrintWatcher(PRINTS_DIR)
-    log(f"Monitorando CSVs do Profit para aba Trades em: {RELATORIOS_DIR}")
     log(f"Monitorando Prints do Profit (Cloudflare R2) em: {PRINTS_DIR}")
 
     ultimo_sent_at = 0
@@ -1768,16 +1959,7 @@ def main() -> None:
                 ultimo_flush_pedidos = agora
 
             if agora - ultimo_flush_csv >= INTERVALO_CSV_S:
-                novas_ops = csv_watcher.verificar()
-                if novas_ops:
-                    for i in range(0, len(novas_ops), 50):
-                        bloco = novas_ops[i : i + 50]
-                        ok_t, info_t = enviar_records_d1(auth, "operacoes_profit", bloco)
-                        if ok_t:
-                            csv_watcher.marcar_enviados(bloco)
-                            log(f"Trades CSV -> Cloudflare D1: {info_t}")
-                        else:
-                            log(f"Trades CSV aviso: {info_t}")
+                enviar_trades_csv(auth, csv_watcher)
                 ultimo_flush_csv = agora
 
             if agora - ultimo_flush_prints >= INTERVALO_PRINTS_S:

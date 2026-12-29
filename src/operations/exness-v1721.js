@@ -9,7 +9,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
   const LS_FILA = 'diario-exness-fila', LS_TEM = 'diario-exness-tem', ID = 'exn-cartao';
-  const E = { contas: null, pend: {}, busy: 0, lido: 0, err: '', html: '' };
+  const E = { avisou: 0, contas: null, pend: {}, busy: 0, lido: 0, err: '', html: '' };
   const h = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (v, max = 5) => v == null || !Number.isFinite(+v) ? '–' : (+v).toLocaleString('pt-BR', { maximumFractionDigits: max });
   const din = (v, m) => { try { return (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: m || 'USD' }); } catch { return num(v, 2) + ' ' + m; } };
@@ -116,6 +116,11 @@
     E.err = ruins ? `${ruins} operação(ões) da Exness vieram incompletas e ficaram de fora.` : '';
     return novas.length > 0;
   }
+  /** v1778: sem a escolha em Trades › Forex nenhuma operação entra, e fora daquela tela nada dizia isso. */
+  function avisaPendente(n) {
+    if (E.avisou || w.document.getElementById(ID)) return;
+    E.avisou = 1; w.toast?.(`${n} operação(ões) da Exness esperando você. Abra Trades › Forex e escolha se quer trazer.`, 9000);
+  }
   const digitando = () => /^(INPUT|TEXTAREA|SELECT)$/.test(w.document.activeElement?.tagName || '');
   async function ler() {
     if (E.busy || !logado()) return;
@@ -134,7 +139,7 @@
         if (fila[chave] === x.fila || (E.pend[x.conta] && E.pend[x.conta].fila === x.fila)) continue;
         const l = await pendentes(x.conta);
         if (SESS?.uid !== dono) return;
-        if (!modo(x.conta) && l.length && ((S.ops || []).some((o) => o.st === 'closed') || S.lanc?.length)) { l.fila = x.fila; E.pend[x.conta] = l; continue; }
+        if (!modo(x.conta) && l.length && ((S.ops || []).some((o) => o.st === 'closed') || S.lanc?.length)) { l.fila = x.fila; E.pend[x.conta] = l; avisaPendente(l.length); continue; }
         if (!modo(x.conta)) { escolher(x.conta, 'todas'); save(); }
         delete E.pend[x.conta];
         if (l.length) redesenha = (await trazer(x.conta, l)) || redesenha;
