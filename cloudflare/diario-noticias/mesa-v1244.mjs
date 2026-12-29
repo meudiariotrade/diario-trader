@@ -3,6 +3,7 @@
  * título em português). Nada no Supabase. Guarda em KV (diario:mesa:v1) e serve em /v1/mesa.
  * A nota nunca vem da IA; sem IA o card mostra só fatos e fontes. */
 
+import { gravarQuente, lerQuente } from './kv-quente-v1791.mjs';
 export const MESA_KV = 'diario:mesa:v1';
 /** Corte padrão para notificação (o app permite mudar). */
 export const CORTE_PUSH = 60;
@@ -157,7 +158,7 @@ async function ogImageV1656(fetcher, url) {
 /** Roda no cron depois que o snapshot de notícias é gravado. */
 export async function mesaCronV1244(env, snap, agora = Date.now(), fetcher = globalThis.fetch) {
   if (!env?.NEWS_CACHE || !Array.isArray(snap?.eventos)) return null;
-  const antes = await env.NEWS_CACHE.get(MESA_KV, 'json').catch(() => null);
+  const antes = await lerQuente(env, MESA_KV).catch(() => null);
   const velhos = new Map((antes?.itens || []).map(x => [x.id, x]));
   const porLink = new Map((Array.isArray(snap?.itens) ? snap.itens : []).filter(x => x?.l && x?.img).map(x => [x.l, x.img]));
   const itens = [];
@@ -201,13 +202,13 @@ export async function mesaCronV1244(env, snap, agora = Date.now(), fetcher = glo
     feitas++; it.ia = { ...(await interpretar(env, it) || { titulo_pt: null, falhou: true, em: new Date(agora).toISOString() }), tentativas: tent, v: PROMPT_V };
   }
   const saida = { versao: 1244, corte_push: CORTE_PUSH, atualizadoEm: new Date(agora).toISOString(), regras: REGRAS.map(r => ({ peso: r.p, motivo: r.motivo })), itens: itens.slice(0, MAX_ITENS) };
-  await env.NEWS_CACHE.put(MESA_KV, JSON.stringify(saida), { expirationTtl: 3 * 86400 });
+  await gravarQuente(env, MESA_KV, JSON.stringify(saida), { expirationTtl: 3 * 86400 }); // v1791: D1, não KV
   return saida;
 }
 
 /** GET /v1/mesa?min=0..100 — leitura pública, sem dado privado. */
 export async function mesaRotaV1244(req, env, resp) {
-  const d = await env.NEWS_CACHE.get(MESA_KV, 'json').catch(() => null);
+  const d = await lerQuente(env, MESA_KV).catch(() => null);
   if (!d) return resp({ erro: 'aguardando_mesa' }, req, env, 503);
   const min = Math.max(0, Math.min(100, Number(new URL(req.url).searchParams.get('min')) || 0));
   return resp({ ...d, itens: d.itens.filter(x => x.nota >= min) }, req, env, 200, 'public, max-age=60');
