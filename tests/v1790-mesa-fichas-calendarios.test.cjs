@@ -141,3 +141,11 @@ test('v1791: o calendário abre no mês da temporada e a pessoa navega livre dep
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/market/calendario-empresas-v1790.js'), 'utf8');
   assert.match(css, /html:root:root:root body #app#app \.ce90/); assert.match(css, /appearance:none!important/);
 });
+
+test('v1791: o Sobre pede os resumos em lote e segue os redirecionamentos', async () => {
+  const S = await import('../scripts/empresas-sobre.mjs');
+  assert.strictEqual(S.tituloDe('https://pt.wikipedia.org/wiki/Vale_(empresa)'), 'Vale (empresa)');
+  const j = { query: { redirects: [{ from: 'Vale S.A', to: 'Vale (empresa)' }], pages: [{ title: 'Vale (empresa)', extract: 'A Vale é uma mineradora.' }, { title: 'Gerdau', missing: true }] } };
+  const o = S.doLote(j, ['Vale S.A', 'Gerdau']);
+  assert.deepStrictEqual(Object.keys(o), ['Vale S.A']); assert.match(o['Vale S.A'].link, /Vale_\(empresa\)/);
+});
