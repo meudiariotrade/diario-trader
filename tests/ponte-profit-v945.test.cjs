@@ -62,7 +62,7 @@ test('v945: nenhuma consulta automática em segundos; atualização humana pode 
  assert.equal(requests(),2,'automático segue limitado a 15 minutos');
 });
 test('v945: a tela Live busca snapshot na entrada e tem atualizar manual sem polling extra',()=>{
- assert.match(live,/if \(tab === "live" && SESS\?\.uid && window\.CLOUD_OK && typeof cqPonte === "function"\)\s*await cqPonte\(\)/);
+ assert.match(live,/if \(SESS\?\.uid && window\.CLOUD_OK && typeof cqPonte === "function"\)\s*await cqPonte\(false, tab !== "live"\)/);
  assert.match(live,/document\.addEventListener\("diario:tela"/);
  assert.match(live,/data-lvpf-refresh/);
  assert.match(live,/cqPonte\(true\)/);
