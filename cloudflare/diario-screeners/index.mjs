@@ -425,7 +425,7 @@ const screenersWorker={
     const r=await fetch('https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/dados-publicos/macro-fiscal.json',{signal:AbortSignal.timeout(15000)});
     if(!r.ok)return json({error:'Arquivo Macro-Fiscal indisponível'},503);
     const txt=await r.text();if(txt.length>500000)return json({error:'Arquivo Macro-Fiscal acima do limite'},502);
-    const d=JSON.parse(txt);if(d?.versao!==1||!d.brasil)return json({error:'Esquema Macro-Fiscal inválido'},502);
+    const d=JSON.parse(txt);if(!(Number(d?.versao)>=1)||!d.brasil)return json({error:'Esquema Macro-Fiscal inválido'},502);/* v1791: o coletor grava versao 2 desde 02/12; aceitar só 1 deixava a rota em 502 */
     const res=new Response(txt,{headers:{...CORS,'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=21600, s-maxage=21600','X-Snapshot-Source':'macro-fiscal-bcb-github'}});
     ctx.waitUntil(cache.put(key,res.clone()));return conditional(request,res,false);
    }catch{return json({error:'Falha ao ler Macro-Fiscal'},502)}

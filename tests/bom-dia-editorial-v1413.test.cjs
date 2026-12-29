@@ -80,7 +80,13 @@ test('v1413: Superquarta (Fed + Copom no mesmo dia) gera abertura dinâmica, age
     ],
   });
 
-  const html = montarTelegramV1314('bomdia', d, dia, agora);
+  // v1791: o Telegram manda o Bom Dia curto; o formato longo continua em formatarBomDiaEditorialHtml.
+  const curto = montarTelegramV1314('bomdia', d, dia, agora);
+  assert.match(curto, /Superquarta/i);
+  assert.match(curto, /<code>16:00<\/code> 🇺🇸 Decisão de juros do Fed <b>\[Destaque\]<\/b>/);
+  assert.ok(curto.length <= 3900, 'Bom Dia curto cabe numa mensagem');
+  const { gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } = await modEd();
+  const html = formatarBomDiaEditorialHtml(gerarBriefingEditorialBomDia(d, dia, agora), dia, agora);
   assert.match(html, /Superquarta/i, 'Deve identificar Superquarta na abertura editorial');
   assert.match(html, /<code>16:00<\/code> 🇺🇸 Decisão de juros do Fed <b>\[Destaque\]<\/b>/);
   assert.match(html, /<code>18:30<\/code> 🇧🇷 Decisão do Copom \(Selic\) <b>\[Destaque\]<\/b>/);

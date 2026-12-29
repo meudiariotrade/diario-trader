@@ -505,7 +505,11 @@ async function enviarFotoTelegram(pngBuffer, caption, nomeArquivo) {
   if (!TOKEN || !CHAT) throw new Error('TELEGRAM_BOT_TOKEN ou TELEGRAM_CHAT_ID ausentes.');
   const fd = new FormData();
   fd.append('chat_id', CHAT);
-  fd.append('caption', caption.slice(0, 1024));
+  // v1791: cortar no meio de uma tag (<i>) fazia o Telegram recusar a foto; corta por linha inteira.
+  let leg = String(caption || '');
+  while (leg.length > 1024 && leg.includes('\n')) leg = leg.slice(0, leg.lastIndexOf('\n'));
+  if (leg.length > 1024) leg = leg.replace(/<[^>]+>/g, '').slice(0, 1024);
+  fd.append('caption', leg);
   fd.append('parse_mode', 'HTML');
   fd.append('photo', new Blob([pngBuffer], { type: 'image/png' }), nomeArquivo);
   const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendPhoto`, { method: 'POST', body: fd });

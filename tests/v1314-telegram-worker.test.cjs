@@ -94,8 +94,12 @@ test('v1347: deduplica manchetes repetidas, escolhe capa cinematográfica e incl
   assert.match(capa.url, /\/assets\/capas\/tg\/juros\.jpg$/);
   assert.match(capa.caption, /2022-10 \(87%\)/);
 
+  // v1791: no Bom Dia curto a Máquina do Tempo vai só na legenda da capa (acima); o texto não repete.
   const html = montarTelegramV1314('bomdia', { ...D, mesa: mesaDup, extremos: extMock }, '2026-12-07', agora);
-  assert.match(html, /<b>⏳ Máquina do Tempo<\/b>/);
-  assert.match(html, /Hoje × Passado.*2022-10.*87%/);
+  assert.doesNotMatch(html, /Máquina do Tempo/);
+  assert.ok(html.length <= 3900);
+  const fech = montarTelegramV1314('fechamento', { ...D, mesa: mesaDup, extremos: extMock }, '2026-12-07', agora);
+  assert.match(fech, /<b>⏳ Máquina do Tempo<\/b>/);
+  assert.match(fech, /Hoje × Passado.*2022-10.*87%/);
 });
 

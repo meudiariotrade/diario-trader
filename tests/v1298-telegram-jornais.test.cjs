@@ -120,7 +120,7 @@ test('v1314: cron monta pelo Worker (sem Supabase), envia, trava no KV e não re
   assert.deepEqual(await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), { ...env, TELEGRAM_BOT_TOKEN: '' }, f, local), []);
   assert.deepEqual(await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), env, f), [], 'Sem acesso às rotas do Worker: não faz nada');
   const kv2 = new Map();
-  const env2 = { ...env, NEWS_CACHE: { get: async (k) => kv2.get(k) || null, put: async (k, v) => { kv2.set(k, v); } } };
+  const env2 = { ...env, NEWS_CACHE: { get: async (k) => kv2.get(k) || null, put: async (k, v) => { kv2.set(k, v); }, delete: async (k) => { kv2.delete(k); } } }; // v1791: a reserva sem D1 é liberada quando nada saiu
   const falha = async () => new Response(JSON.stringify({ ok: false, description: 'Bad Request' }), { status: 400 });
   const r3 = await cronTelegramJornal(ms('2026-12-07T21:40:00Z'), env2, falha, local);
   assert.equal(r3[0].status, 'erro');

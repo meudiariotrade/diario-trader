@@ -113,7 +113,7 @@ test('v1448: Worker de produção usa a nova coleta, uma gravação KV por ciclo
   const w = fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs', 'utf8');
   assert.match(w, /import \{coletarNoticiasV1448\} from '\.\/noticias-fontes-v1448\.mjs'/);
   assert.match(w, /await coletarNoticiasV1448\(fetch,e\.scheduledTime,a,Ye,void 0,\{ai:t\.AI\}\)/);
-  assert.equal((w.match(/NEWS_CACHE\.put\(yt/g) || []).length, 1);
+  assert.equal((w.match(/gravarQuente\(t,yt/g) || []).length, 1); // v1791: gravação no D1
   const y = fs.readFileSync('.github/workflows/cloudflare-noticias.yml', 'utf8');
   assert.match(y, /noticias-fontes-v1448\.mjs/);
   assert.match(y, /v1448-mais-fontes-noticias\.test\.cjs/);
