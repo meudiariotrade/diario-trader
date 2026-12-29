@@ -79,13 +79,16 @@ test('resposta direta sai pronta do código, com o ano corrente em andamento', a
   const r = A.sazBr({ fim_ano: fim, gerado: '2026-12-29T12:00:00Z', fontes: 'teste' }, A.interpretar('Quais são as médias dos últimos 5 pregões do ano no Ibov'));
   assert.match(r.direta, /^Ibovespa nos 5 últimos pregões do ano \(2019–2025, 7 anos\): média [+−]\d/);
   assert.match(r.direta, /subiu em \d de 7 anos/);
-  assert.match(r.direta, /Média de cada pregão: 5º antes do fim/);
+  assert.match(r.direta, /Média de cada pregão:\n• 5º antes do fim: [+−]?\d+,\d\d% \(subiu em \d+% dos anos\)/);
+  assert.match(r.direta, /Subiu com mais frequência: .+ \(\d+% dos anos/);
+  assert.match(r.direta, /Maior média: /);
   assert.match(r.direta, /Em 2026 a janela vai até 30\/12; do fechamento de \d\d\/12 até 29\/12 o Ibovespa fez [+−]?\d+,\d\d% e falta 1 pregão\./);
   assert.match(r.texto, /^\[SAZONALIDADE DO BRASIL/);
   assert.match(r.texto, /Ano a ano: 2025 /);
   const resp = A.aplicar({ titulo: 'x', explicacao: ['a'] }, { direta: r.direta, fontes: ['Sazonalidade do Brasil'], temas: ['saz_br'] });
   assert.equal(resp.resposta_direta, r.direta);
-  assert.equal(resp.explicacao.at(-1), 'Dados do app usados: Sazonalidade do Brasil.');
+  assert.deepEqual(resp.explicacao, ['a']);
+  assert.deepEqual(resp.dados_app_v1796.fontes, ['Sazonalidade do Brasil']);
   assert.equal(A.respostaSemIA({ direta: r.direta, fontes: [] }, 'x').resposta_direta, r.direta);
   assert.equal(A.respostaSemIA({ direta: '' }), null);
 });

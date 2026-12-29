@@ -59,6 +59,8 @@ export function conferirNumerosV1048(texto,fonte){
   const n=lerNumero(m);if(!Number.isFinite(n))return m;
   const antes=full.slice(Math.max(0,off-4),off);
   if(/(?:MM|IFR|RSI|ATR|EMA|SMA)\s?$/i.test(antes))return m; // MM200, IFR14
+  /* v1800: número do nome do índice ("S&P 500", "Nasdaq 100", "Russell 2000", "IBrX 100") não é valor a conferir. */
+  if([500,100,2000,50,30,40,225].includes(n)&&/(?:S&P|S&amp;P|Nasdaq|Russell|IBrX|Dow|DAX|CAC|FTSE|Nikkei|Stoxx|SMLL)\s?$/i.test(full.slice(Math.max(0,off-12),off)))return m;
   if(Number.isInteger(n)&&n>=1990&&n<=2100)return m; // ano
   // v1425: contagem curta só fica isenta quando não é variação ("2%", "+2 p.p.", "3 bps" precisam de lastro).
  if(Number.isInteger(n)&&Math.abs(n)<=12&&!/^\s?(?:%|p\.\s?p\.?|pp\b|bps?\b|pontos?[- ]base)/i.test(full.slice(off+m.length,off+m.length+12)))return m; // contagens curtas
