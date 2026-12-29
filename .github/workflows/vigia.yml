@@ -38,6 +38,7 @@ on:
       - 'Fiscal dos Dados (12 meses da CVM e da SEC, taxas e provas)'
       - 'Complemento de fundamentos BR (Research v1423)'
       - 'Carteira dos grandes fundos dos EUA (v1725)'
+      - 'Calendário de balanços e Sobre a empresa (v1790)'
       - 'Atualizar Fundos CVM (CDA)'
       - 'Guia por setor (CVM, Bacen, SUSEP e SEC)'
       - 'Históricos Evolutivos e Marcos B3'

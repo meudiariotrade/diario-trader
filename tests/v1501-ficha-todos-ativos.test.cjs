@@ -164,7 +164,7 @@ test('prepararBusca949("geral") e corpo(): ficha geral antes de esperar o Screen
   assert.equal(ctx.prepararBusca949('geral', 'WINZ26'), true);
   assert.equal(ctx.st.tk, 'WINZ26'); assert.equal(ctx.st.tab, 'rankpro'); assert.equal(ctx.st.rankTipo, 'acoes');
   assert.equal(ctx.prepararBusca949('geral', '<script>'), false);
-  assert.match(AP, /function corpo\(\)\{\n if\(st\.tk&&st\.tab!=='guia'\)\{/); assert.match(AP, /if\(cl\)return viewFichaOutros\(st\.tk,cl\);/);
+  assert.match(AP, /function corpo0\(\)\{\n if\(st\.tk&&st\.tab!=='guia'\)\{/); assert.match(AP, /if\(cl\)return viewFichaOutros\(st\.tk,cl\);/);
 });
 
 test('acessibilidade: foco no título ao chegar de outra tela e Esc volta para a origem sem fechar duas coisas', () => {

@@ -5742,7 +5742,7 @@ const IC = (e) =>
       });
       return;
     }
-    const conteudo = disponiveis.map((item) => `<div class="ti" data-s="${item[0]}">${i(item)}</div>`).join("");
+    const conteudo = disponiveis.map((item) => `<div class="ti" data-s="${item[0]}" data-hc-rot="${item[1]}">${i(item)}</div>`).join(""); /* v1790: a caixinha do PC mostra o mesmo nome da fita */
     const faixa = document.createElement("div");
     faixa.className = "mq";
     faixa.innerHTML = `<div class="tr" style="--d:${Math.max(30, disponiveis.length * 4)}s">${conteudo}${conteudo}</div>`;
