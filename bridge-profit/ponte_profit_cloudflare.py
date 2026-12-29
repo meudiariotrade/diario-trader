@@ -34,7 +34,7 @@ except ImportError:
 
 # v1501: versão desta ponte. Vai junto com as cotações; o app compara com a versão atual e avisa quando estiver antiga.
 # v1651: aviso claro quando o Python da Microsoft Store não acha o RTD do Profit.
-PONTE_VERSAO = 1778
+PONTE_VERSAO = 1779
 
 BASE_DIR = Path(__file__).resolve().parent
 SESSAO_FILE = BASE_DIR / "sessao_ponte.json"
@@ -62,7 +62,7 @@ TZ_BRT = timezone(timedelta(hours=-3))
 INTERVALO_QUOTES_S = 2.5
 INTERVALO_QUOTES_FECHADO_S = 30.0  # v1681: fora do pregão, 1 envio a cada 30 s (limite diário de pedidos da Cloudflare)
 INTERVALO_CSV_S = 10.0
-CSV_ESTADO_FILE = BASE_DIR / "trades_enviados.json"  # v1778: ligar a ponte de novo não manda os mesmos trades
+CSV_ESTADO_FILE = BASE_DIR / "trades_enviados.json"  # v1779: ligar a ponte de novo não manda os mesmos trades
 CSV_DIAS = 7  # em Downloads e Documentos, só arquivo salvo nos últimos dias
 INTERVALO_PRINTS_S = 10.0
 INTERVALO_PEDIDOS_S = 12.0
@@ -1487,7 +1487,7 @@ def enviar_records_d1(auth: AuthSession, colecao: str, registros: list[dict[str,
 
 
 def pastas_do_usuario() -> list[Path]:
-    """v1778: onde o Profit costuma salvar o CSV: Downloads, Documentos e Área de Trabalho (com ou sem OneDrive)."""
+    """v1779: onde o Profit costuma salvar o CSV: Downloads, Documentos e Área de Trabalho (com ou sem OneDrive)."""
     achadas: list[Path] = []
     try:
         import winreg  # type: ignore
@@ -1529,7 +1529,7 @@ _FUTURO = re.compile(r"^(WIN|WDO|IND|DOL)[FGHJKMNQUVXZ]\d{2}$")
 
 
 def operacoes_do_historico(texto: str) -> tuple[list[dict[str, Any]], list[str]] | None:
-    """v1778: Histórico de Ordens do Profit -> operações encerradas. Mesma leitura do app (impParse e impTrips).
+    """v1779: Histórico de Ordens do Profit -> operações encerradas. Mesma leitura do app (impParse e impTrips).
 
     None = o arquivo é outro. O segundo item são os ativos que ficaram de fora por terem posição sem par no arquivo.
     """
@@ -1619,7 +1619,7 @@ class ProfitCsvWatcher:
     """Acha os CSVs do Profit e envia as operações para a aba Trades (/v1/records/operacoes_profit).
 
     relatorios_profit/: Histórico de Ordens ou Relatório de Performance.
-    Downloads, Documentos e Área de Trabalho (v1778): só o Histórico de Ordens, salvo nos últimos 7 dias.
+    Downloads, Documentos e Área de Trabalho (v1779): só o Histórico de Ordens, salvo nos últimos 7 dias.
     """
 
     def __init__(self, pasta: Path, extras: list[Path] | None = None, estado: Path | None = None) -> None:
@@ -1791,7 +1791,7 @@ class ProfitCsvWatcher:
         return list(novos.values())
 
     def falhou(self) -> None:
-        """v1778: a nuvem recusou ou a internet caiu. Lê os arquivos de novo na próxima volta, em vez de perder os trades."""
+        """v1779: a nuvem recusou ou a internet caiu. Lê os arquivos de novo na próxima volta, em vez de perder os trades."""
         self.vistos.clear()
 
     def marcar_enviados(self, ops: list[dict[str, Any]]) -> None:
@@ -1878,7 +1878,7 @@ def main() -> None:
         if obj and obj not in ativos:
             ativos.append(obj)
 
-    # v1778: os trades sobem mesmo com o Profit fechado ou sem RTD.
+    # v1779: os trades sobem mesmo com o Profit fechado ou sem RTD.
     csv_watcher = ProfitCsvWatcher(RELATORIOS_DIR, pastas_do_usuario(), CSV_ESTADO_FILE)
     log("Procurando o Histórico de Ordens (CSV) em: " + " | ".join(str(x) for x in [RELATORIOS_DIR, *csv_watcher.extras]))
 

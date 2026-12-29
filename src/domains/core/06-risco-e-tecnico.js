@@ -1954,7 +1954,7 @@ function pfTrade(e) {
       u: Date.now(),
     };
   {
-    // v1778: a sequência das ordens de stop vem da ponte e alimenta o fiscal do stop
+    // v1779: a sequência das ordens de stop vem da ponte e alimenta o fiscal do stop
     const sv = Array.isArray(e.stops) ? window.DiarioFiscalStop?.doProfit(t, c.side, e.stops.map(([em, stop]) => ({ em, stop }))) : null;
     sv && c.stop && (c.sv = sv);
   }
@@ -2028,7 +2028,7 @@ async function profitImporta(e) {
         if (
           a.has(i) ||
           a.has(r.id_externo) ||
-          estado.del?.[r.id_externo] || // v1778: trade que você apagou não volta
+          estado.del?.[r.id_externo] || // v1779: trade que você apagou não volta
           !r.ativo ||
           !isFinite(+r.preco_entrada)
         )

@@ -116,7 +116,7 @@
     E.err = ruins ? `${ruins} operação(ões) da Exness vieram incompletas e ficaram de fora.` : '';
     return novas.length > 0;
   }
-  /** v1778: sem a escolha em Trades › Forex nenhuma operação entra, e fora daquela tela nada dizia isso. */
+  /** v1779: sem a escolha em Trades › Forex nenhuma operação entra, e fora daquela tela nada dizia isso. */
   function avisaPendente(n) {
     if (E.avisou || w.document.getElementById(ID)) return;
     E.avisou = 1; w.toast?.(`${n} operação(ões) da Exness esperando você. Abra Trades › Forex e escolha se quer trazer.`, 9000);

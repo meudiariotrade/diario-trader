@@ -1,9 +1,9 @@
-"""v1778: Histórico de Ordens do Profit -> diário. Uso: python v1778_trades.py arquivo.csv (imprime as operações) ou sem argumento (testes)."""
+"""v1779: Histórico de Ordens do Profit -> diário. Uso: python v1779_trades.py arquivo.csv (imprime as operações) ou sem argumento (testes)."""
 import importlib.util, json, os, pathlib, sys, tempfile, time, types, unittest
 sys.modules.setdefault("requests", types.ModuleType("requests"))
 sp = importlib.util.spec_from_file_location("ponte_pf", pathlib.Path(__file__).parents[1] / "bridge-profit/ponte_profit_cloudflare.py")
 p = importlib.util.module_from_spec(sp); sp.loader.exec_module(p); p.log = lambda m: None
-FIX = pathlib.Path(__file__).parent / "fixtures/profit-historico-ordens-v1778.csv"
+FIX = pathlib.Path(__file__).parent / "fixtures/profit-historico-ordens-v1779.csv"
 if len(sys.argv) > 1:
     print(json.dumps(p.operacoes_do_historico(FIX.read_text(encoding="cp1252")))); sys.exit(0)
 

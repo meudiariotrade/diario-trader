@@ -11,7 +11,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
   /** Versão atual da ponte (igual a PONTE_VERSAO em bridge-profit/ponte_profit_cloudflare.py). */
-  const PONTE_ATUAL = 1778; // v1778: lê o Histórico de Ordens em Downloads e Documentos; v1741: opções de todos os ativos (lista da B3) e as que você tem abertas; v1681: envia menos fora do pregão (limite diário da nuvem); v1673: índices da B3 (IBOV, IBXX, SMLL, IFIX, IDIV) e IND/DOL/DI atuais
+  const PONTE_ATUAL = 1779; // v1779: lê o Histórico de Ordens em Downloads e Documentos; v1741: opções de todos os ativos (lista da B3) e as que você tem abertas; v1681: envia menos fora do pregão (limite diário da nuvem); v1673: índices da B3 (IBOV, IBXX, SMLL, IFIX, IDIV) e IND/DOL/DI atuais
   let info = null;
 
   /** Situação da ponte. info: {versao:number|null} vindo do canal; sem info (canal antigo ou ponte desligada): nada a dizer. */
