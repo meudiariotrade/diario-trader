@@ -126,6 +126,16 @@
     return r == null ? '' : `Em ${a.ano} a janela vai até ${dm(ult)}; do fechamento de ${dm(a.d[i0])} até ${dm(a.ate)} o ${NOME_ATIVO[ativo] || ativo} fez ${pct(r)}${futuros.length ? (futuros.length > 1 ? ` e faltam ${futuros.length} pregões` : ' e falta 1 pregão') : ''}.`;
   }
 
+  /** v1800: o código diz qual pregão se destaca, com empates (a IA errava o empate). */
+  function lista(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1]; }
+  function destaqueDias(dias, lab) {
+    if (dias.length < 2) return '';
+    const maxPos = Math.max(...dias.map((x) => x.st.pos)), maxMed = Math.max(...dias.map((x) => x.st.media));
+    const fr = dias.filter((x) => x.st.pos === maxPos).map(lab), md = dias.filter((x) => Math.abs(x.st.media - maxMed) < 0.005).map(lab);
+    const tFr = fr.length === dias.length ? `Todos os pregões subiram na mesma frequência (${maxPos}% dos anos).` : `Subiu com mais frequência: ${lista(fr)} (${maxPos}% dos anos${fr.length > 1 ? ', empatados' : ''}).`;
+    return `${tFr} Maior média: ${lista(md)} (${pct(maxMed)}).`;
+  }
+
   /* ---------- textos por tema ---------- */
   function sazBr(d, it) {
     if (!d?.fim_ano && !d?.mes) return { texto: '', direta: '' };
@@ -138,11 +148,11 @@
       const rot = s.tipo === 'ult' ? `${alvo} nos ${s.n} últimos pregões do ano` : `${alvo} nos ${s.n} primeiros pregões de janeiro`;
       if (c.st) {
         const l10 = ultimos10(c.linhas);
-        const diaTxt = c.porDia.filter((x) => x.st).map((x) => {
-          const lab = s.tipo === 'ult' ? (x.dia === s.n ? 'último pregão' : `${s.n - x.dia + 1}º antes do fim`) : `${x.dia}º de jan`;
-          return `${lab} ${pct(x.st.media)} (subiu ${x.st.pos}%)`;
-        });
-        direta = [fraseStats(c.st, rot), l10 && l10.qtd < c.st.qtd ? `Últimos ${l10.qtd} anos: média ${pct(l10.media)}, subiu em ${l10.sobe} de ${l10.qtd}.` : '', diaTxt.length > 1 ? `Média de cada pregão: ${diaTxt.join(' · ')}.` : '', s.tipo === 'ult' ? parcialAtual(fim, ativo === 'dolar' ? 'dolar' : 'ibov', s.n) : ''].filter(Boolean).join(' ');
+        const lab = (x) => (s.tipo === 'ult' ? (x.dia === s.n ? 'último pregão' : `${s.n - x.dia + 1}º antes do fim`) : `${x.dia}º de jan`);
+        const dias = c.porDia.filter((x) => x.st);
+        /* v1800: uma linha por pregão, com a frequência dita como frequência (não probabilidade). */
+        const diaTxt = dias.map((x) => `• ${lab(x)}: ${pct(x.st.media)} (subiu em ${x.st.pos}% dos anos)`);
+        direta = [fraseStats(c.st, rot), l10 && l10.qtd < c.st.qtd ? `Últimos ${l10.qtd} anos: média ${pct(l10.media)}, subiu em ${l10.sobe} de ${l10.qtd}.` : '', diaTxt.length > 1 ? `Média de cada pregão:\n${diaTxt.join('\n')}` : '', diaTxt.length > 1 ? destaqueDias(dias, lab) : '', s.tipo === 'ult' ? parcialAtual(fim, ativo === 'dolar' ? 'dolar' : 'ibov', s.n) : ''].filter(Boolean).join('\n');
         linhas.push(direta, 'Ano a ano: ' + [...c.linhas].sort((a, b) => b.ano - a.ano).map((x) => `${x.ano} ${pct(x.v)}`).join('; ') + '.');
       } else linhas.push(`${rot}: a sazonalidade do app ainda não trouxe os fechamentos da virada (atualiza a cada 12 h).`);
     } else if (['natal', 'jan', 'quinzena', 'fim'].includes(s.tipo) && fim) {
@@ -264,18 +274,34 @@
     await Promise.all(tarefas.map((p) => p.catch(() => {})));
     if (it.temas.includes('terminal')) { const t = terminal(); if (t) { partes.push(t); fontes.push('Cotações do Terminal'); } }
     if (!partes.length) return { texto: '', direta: '', temas: it.temas, fontes };
-    const texto = ('[DADOS DO PRÓPRIO APP · use estes números como fatos; não troque por outros. Frequência do passado não é probabilidade garantida.]\n' + partes.join('\n')).slice(0, 5200);
+    const texto = ('[DADOS DO PRÓPRIO APP · use estes números como fatos; não troque por outros. Comece a resposta pelos números. Frequência do passado é "subiu em X% dos anos", nunca "probabilidade". Quando houver empate, cite todos os empatados.]\n' + partes.join('\n')).slice(0, 5200);
     return { texto, direta, temas: it.temas, fontes };
+  }
+  /* v1800: limpeza do texto da IA quando a conta é do app. */
+  const INDICES = { 'S&P': 'S&P 500', 'Nasdaq': 'Nasdaq 100', 'Russell': 'Russell 2000', 'IBrX': 'IBrX 100' };
+  function limparTexto(t) {
+    if (typeof t !== 'string' || !t) return t;
+    return t
+      .replace(/\b(S&P|Nasdaq|Russell|IBrX)\s*\(nº não conferido\)/g, (m, k) => INDICES[k] || k)
+      .replace(/(\d+(?:,\d+)?\s?%)\s+de\s+probabilidade(?:\s+(?:de\s+)?(?:alta|subir|subida|fechar em alta))?/gi, 'alta em $1 dos anos')
+      .replace(/probabilidade\s+(?:histórica\s+)?(?:de\s+)?(?:alta|subir|subida)\s+(?:de\s+)?(\d+(?:,\d+)?\s?%)/gi, 'alta em $1 dos anos')
+      .replace(/\b(maior|mais alta|alta)\s+probabilidade\b/gi, '$1 frequência')
+      .replace(/([^.])\.\.(?!\.)/g, '$1.')
+      .replace(/\s+\./g, '.');
+  }
+  function limparResposta(r) {
+    for (const k of ['titulo', 'resumo', 'contraponto']) if (typeof r[k] === 'string') r[k] = limparTexto(r[k]);
+    if (typeof r.explicacao === 'string') r.explicacao = limparTexto(r.explicacao);
+    for (const k of ['explicacao', 'fatos', 'o_que_observar', 'lacunas']) if (Array.isArray(r[k])) r[k] = r[k].map((x) => (typeof x === 'string' ? limparTexto(x) : x));
+    for (const k of ['impactos', 'cenarios', 'visoes']) if (Array.isArray(r[k])) r[k] = r[k].map((x) => { if (!x || typeof x !== 'object') return typeof x === 'string' ? limparTexto(x) : x; const y = { ...x }; for (const f of ['porque', 'descricao', 'gatilhos', 'argumento', 'direcao']) if (typeof y[f] === 'string') y[f] = limparTexto(y[f]); return y; });
+    return r;
   }
   /** Coloca a conta do app na resposta (a IA interpreta, o número é do código). */
   function aplicar(resposta, app) {
     if (!resposta || typeof resposta !== 'object' || !app) return resposta;
     if (app.direta) resposta.resposta_direta = app.direta;
-    if (app.fontes?.length) {
-      const lw = 'Dados do app usados: ' + app.fontes.join(', ') + '.';
-      resposta.explicacao = [...(Array.isArray(resposta.explicacao) ? resposta.explicacao : resposta.explicacao ? [resposta.explicacao] : []), lw];
-      resposta.dados_app_v1796 = { fontes: app.fontes, temas: app.temas };
-    }
+    if (app.fontes?.length) resposta.dados_app_v1796 = { fontes: app.fontes, temas: app.temas };
+    limparResposta(resposta);
     return resposta;
   }
   /** Sem a IA (fora do ar ou passou do tempo), a conta do app ainda responde. */
@@ -284,5 +310,5 @@
     return aplicar({ titulo: 'Sazonalidade do app', confianca: 'média', resumo: 'A Áurea não respondeu agora; esta é a conta do próprio app, sem interpretação da IA.', explicacao: erro ? ['IA indisponível: ' + String(erro).slice(0, 140)] : [] }, app);
   }
 
-  return Object.freeze({ VERSAO, interpretar, calcVirada, calcJanela, stats, sazBr, sazUs, pulso, fluxo, tempo, terminal, contexto, aplicar, respostaSemIA, _parcialAtual: parcialAtual });
+  return Object.freeze({ VERSAO, interpretar, limparTexto, destaqueDias, calcVirada, calcJanela, stats, sazBr, sazUs, pulso, fluxo, tempo, terminal, contexto, aplicar, respostaSemIA, _parcialAtual: parcialAtual });
 });

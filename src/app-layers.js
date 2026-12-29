@@ -3266,9 +3266,9 @@ try {
 Não foram anexados saldos, posições, plano ou textos do diário.`
         );
       }
-      function N(M, E) {
+      function N(M, E, aberto) {
         return Array.isArray(E) && E.length
-          ? `<details><summary>${s(M)}</summary><ul>${E.map((u) => `<li>${s(typeof u == "string" ? u : JSON.stringify(u))}</li>`).join("")}</ul></details>`
+          ? `<details${aberto ? " open" : ""}><summary>${s(M)}</summary><ul>${E.map((u) => `<li>${s(typeof u == "string" ? u : JSON.stringify(u))}</li>`).join("")}</ul></details>`
           : "";
       }
       function aureaAcao(M) {
@@ -3289,7 +3289,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
           btn = `<button type="button" data-aurea-go="carteira:ia" style="border:1px solid rgba(201,166,107,.45);background:transparent;color:inherit;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer">Abrir Markowitz na Carteira →</button>`;
         else if (por === "dow")
           btn = `<button type="button" data-aurea-go="conselho:dow:${s("EXPLIQUE " + String(M.q || "").replace(/^\s*@\w+\s*/, "").slice(0, 60))}" style="border:1px solid rgba(201,166,107,.45);background:transparent;color:inherit;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer">Estudar com Dow →</button>`;
-        else if (por === "schwartz")
+        else if (por === "schwartz" && !(M.r?.dados_app_v1796 && !(M.r.dados_app_v1796.temas || []).includes("agenda")))
           btn = `<button type="button" data-aurea-go="conselho:schwartz:AGENDA" style="border:1px solid rgba(201,166,107,.45);background:transparent;color:inherit;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer">Ver Agenda com Schwartz →</button>`;
         else if (por === "helmer")
           btn = `<button type="button" data-aurea-go="conselho:helmer:${s(tk ? "@helmer Analise os 7 Powers de " + tk : "@helmer Analise os 7 Powers de WEGE3")}" style="border:1px solid rgba(201,166,107,.45);background:transparent;color:inherit;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer">7 Powers com Helmer →</button>`;
@@ -3504,6 +3504,12 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         try{return window.DiarioLivermoreGraficos.renderHtmlPanel({ticker:d.ticker,candles:d._candles,tf:"1d",theme:"dark"});}
         catch{return "";}
       }
+      /* v1800: a conta do app abre a resposta, em destaque e linha por linha. */
+      function diretaAureaV1800(E) {
+        const t = typeof E?.resposta_direta === "string" ? E.resposta_direta.trim() : "";
+        if (!t) return "";
+        return `<div class="wf-chat-direta" role="note" style="margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:rgba(201,166,107,.10);border:1px solid rgba(201,166,107,.35);white-space:pre-line;line-height:1.5"><b style="display:block;margin-bottom:4px">Resposta direta</b>${s(t)}</div>`;
+      }
       function txtAureaV1421(v, depth) {
         const d = depth || 0;
         if (v == null) return "";
@@ -3530,25 +3536,27 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         const resumoLimpo = txtAureaV1421(E.resumo);
         const expLimpa = (Array.isArray(E.explicacao) ? E.explicacao : E.explicacao ? [E.explicacao] : []).map((u) => txtAureaV1421(u)).filter(Boolean);
         const resumoFinal = resumoLimpo || (!expLimpa.length && (String(E.resumo||"").trim()==="[object Object]" || (Array.isArray(E.explicacao)&&E.explicacao.some((u)=>String(u||"").trim()==="[object Object]"))) ? "A resposta estruturada voltou em formato incompatível do servidor. Reenvie a pergunta ou especifique um critério/ticker (ex.: empresas com receita crescente ou VALE3)." : "");
-        return `<article class="wf-chat-message" data-aurea-message="${s(String(M.id||""))}"><p class="wf-chat-question">${s(M.q)}</p>${graficosAureaV1011(M,E)}${aureaAcao(M)}${mudancasAureaV1767(E)}${vereditoAureaV1048(E,M)}${revisaoAureaV1050(E)}${dossieAureaV1048(E)}${E.revisao_v1050?'<details class="wf-chat-parecer"><summary>Leitura visual inicial</summary>':''}<h3>${s(tituloLimpo)}</h3>${resumoFinal?`<p>${s(resumoFinal)}</p>`:""}${expLimpa.map((u) => `<p>${s(u)}</p>`).join("")}${estruturaAureaV1007(E)}${M.por === "conselho"&&E.revisao_v1050 ? (E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("")+'</details>' : ""}${comparacaoAureaV1011(E)}${graficosAutomaticosLivermoreV1061(M,E)}
-      ${N("Fatos relevantes", E.fatos)}
+        return `<article class="wf-chat-message" data-aurea-message="${s(String(M.id||""))}"><p class="wf-chat-question">${s(M.q)}</p>${graficosAureaV1011(M,E)}${aureaAcao(M)}${mudancasAureaV1767(E)}${vereditoAureaV1048(E,M)}${revisaoAureaV1050(E)}${dossieAureaV1048(E)}${E.revisao_v1050?'<details class="wf-chat-parecer"><summary>Leitura visual inicial</summary>':''}<h3>${s(tituloLimpo)}</h3>${diretaAureaV1800(E)}${resumoFinal?`<p>${s(resumoFinal)}</p>`:""}${expLimpa.map((u) => `<p>${s(u)}</p>`).join("")}${estruturaAureaV1007(E)}${M.por === "conselho"&&E.revisao_v1050 ? (E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("")+'</details>' : ""}${comparacaoAureaV1011(E)}${graficosAutomaticosLivermoreV1061(M,E)}
+      ${N("Fatos relevantes", E.fatos, true)}
       ${N(
         "Impactos descritos",
-        E.impactos?.map((u) => `${u.mercado}: ${u.direcao}. ${u.porque || ""}`),
+        E.impactos?.map((u) => `${u.mercado}: ${String(u.direcao || "").replace(/\.+$/, "")}. ${u.porque || ""}`),
+        true,
       )}
       ${N(
         "Cenários condicionais",
         E.cenarios?.map(
           (u) =>
-            `${u.nome}: ${u.descricao || ""} Condições: ${u.gatilhos || "não informadas"}.`,
+            `${u.nome}: ${String(u.descricao || "").replace(/\.+$/, "")}. Condições: ${String(u.gatilhos || "não informadas").replace(/\.+$/, "")}.`,
         ),
+        true,
       )}
-      ${N("O que observar", E.o_que_observar)}${E.contraponto ? `<p><b>Contraponto:</b> ${s(E.contraponto)}</p>` : ""}
+      ${N("O que observar", E.o_que_observar, true)}${E.contraponto ? `<p><b>Contraponto:</b> ${s(E.contraponto)}</p>` : ""}
       ${M.por === "conselho" ? (E.revisao_v1050?[]:E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("") : N("Visões", E.visoes?.map((u) => `${u.escola}: ${u.argumento}`))}${N(
         "Glossário",
         E.glossario?.map((u) => `${u.termo}: ${u.significado}`),
       )}
-      ${opcoesAureaV1017(E)}${rendaFixaAureaV1016(E)}${commoditiesAureaV1015(E)}${fundamentosAureaV1014(E)}${fichaUsadaAureaV1767(E)}${debateAureaV1013(E)}${conhecimentoAureaV1663(E)}${N("Lacunas da análise",E.lacunas)}<small>${s(new Date(M.em).toLocaleString("pt-BR"))}</small></article>`;
+      ${opcoesAureaV1017(E)}${rendaFixaAureaV1016(E)}${commoditiesAureaV1015(E)}${fundamentosAureaV1014(E)}${fichaUsadaAureaV1767(E)}${debateAureaV1013(E)}${conhecimentoAureaV1663(E)}${N("Lacunas da análise",E.lacunas)}${E.dados_app_v1796?.fontes?.length?`<small class="wf-chat-fontes-app">Dados do app usados: ${s(E.dados_app_v1796.fontes.join(", "))}.</small><br>`:""}<small>${s(new Date(M.em).toLocaleString("pt-BR"))}</small></article>`;
       }
       function i() {
         if (!O) return;
