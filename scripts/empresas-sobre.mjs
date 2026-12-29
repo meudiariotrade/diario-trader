@@ -65,14 +65,24 @@ async function sparqlCnpj(valores) {
   ?item wdt:P6204 ?cnpj .${OPCIONAIS}
 }`);
 }
+const CONTA = { artigo: 0, ok: 0, rest: {}, api: 0 };
+/** Resumo da Wikipédia: primeiro a API REST; se falhar, a API clássica (prop=extracts). Conta os motivos para o log. */
 async function resumo(artigo) {
-  const t = decodeURIComponent(String(artigo).split('/wiki/')[1] || ''); if (!t) return null;
+  const t = decodeURIComponent(String(artigo).split('/wiki/')[1] || ''); if (!t) return null; CONTA.artigo++;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t) + '?redirect=true', { headers: { 'User-Agent': UA, 'Api-User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+      if (r.ok) { const j = await r.json(); if (j?.extract && j.type !== 'disambiguation') { CONTA.ok++; return { texto: corta(j.extract), link: j.content_urls?.desktop?.page || artigo, titulo: j.title || t }; } CONTA.rest[j?.type || 'sem texto'] = (CONTA.rest[j?.type || 'sem texto'] || 0) + 1; break; }
+      CONTA.rest[r.status] = (CONTA.rest[r.status] || 0) + 1; if (r.status !== 429 && r.status < 500) break; await pausa(3000 * (i + 1));
+    } catch (e) { CONTA.rest.erro = (CONTA.rest.erro || 0) + 1; }
+  }
   try {
-    const r = await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t), { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
-    if (!r.ok) return null; const j = await r.json();
-    if (j?.type === 'disambiguation' || !j?.extract) return null;
-    return { texto: corta(j.extract), link: j.content_urls?.desktop?.page || artigo, titulo: j.title || t };
-  } catch { return null; }
+    const u = 'https://pt.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts&exintro=1&explaintext=1&titles=' + encodeURIComponent(t);
+    const r = await fetch(u, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+    const pg = r.ok ? (await r.json())?.query?.pages?.[0] : null;
+    if (pg?.extract && !pg.missing) { CONTA.api++; CONTA.ok++; return { texto: corta(pg.extract), link: 'https://pt.wikipedia.org/wiki/' + encodeURIComponent(String(pg.title || t).replace(/ /g, '_')), titulo: pg.title || t }; }
+  } catch {}
+  return null;
 }
 async function main() {
   const cad = JSON.parse(fs.readFileSync(path.join(ROOT, 'dados-publicos', 'cadastro-br.json'), 'utf8'));
@@ -88,13 +98,13 @@ async function main() {
   if (Object.keys(achou).length < 40) { console.warn('[sobre] só ' + Object.keys(achou).length + ' empresas no Wikidata; arquivo anterior mantido.'); process.exitCode = 1; return; }
   const empresas = {};
   for (const [c, x] of Object.entries(achou)) {
-    const w = x.artigo ? await resumo(x.artigo) : null; if (x.artigo) await pausa(250);
+    const w = x.artigo ? await resumo(x.artigo) : null; if (x.artigo) await pausa(400);
     const o = {}; if (w) { o.resumo = w.texto; o.link = w.link; o.titulo = w.titulo; } if (x.desc) o.desc = x.desc; if (x.sede) o.sede = x.sede; if (x.ceo.length) o.ceo = x.ceo; if (x.fund.length) o.fund = x.fund; if (x.item) o.wd = x.item.split('/').pop();
     if (Object.keys(o).length > 1) empresas[c] = o;
   }
   const tickers = {}; for (const [tk, c] of Object.entries(cad.tickers || {})) if (empresas[digitos(c)]) tickers[tk] = digitos(c);
   const out = { versao: 1790, gerado_em: new Date().toISOString(), fonte: 'Wikipédia em português (resumo) e Wikidata (sede, presidente, fundadores), pela busca do CNPJ', licenca: 'Texto da Wikipédia: CC BY-SA 4.0. Dados do Wikidata: CC0.', resumo: { empresas: Object.keys(empresas).length, com_texto: Object.values(empresas).filter((e) => e.resumo).length, cnpjs: cnpjs.length }, tickers, empresas };
   fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out) + '\n');
-  console.log('[sobre]', JSON.stringify(out.resumo));
+  console.log('[sobre]', JSON.stringify(out.resumo), 'Wikipédia:', JSON.stringify(CONTA), 'sem artigo em português:', Object.values(achou).filter((x) => !x.artigo).length);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main().catch((e) => { console.error('Falha no Sobre a empresa:', e); process.exitCode = 1; });

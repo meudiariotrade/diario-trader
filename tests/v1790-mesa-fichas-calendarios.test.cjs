@@ -112,3 +112,17 @@ test('ligações: scripts na página e no offline, calendário na Agenda, proven
   assert.ok(com[0].meu && /você: R\$ 50,00/.test(com[0].val));
   assert.match(ler('.github/workflows/vigia.yml'), /Calendário de balanços e Sobre a empresa \(v1790\)/);
 });
+
+test('v1791: juros dos governos, Xangai e ETFs da B3 ganham ficha; o ETF sai da coleta nova', async () => {
+  assert.strictEqual(SB.achar('BR10A', {}).tipo, 'juro'); assert.strictEqual(SB.achar('TVC:US10Y', {}).tipo, 'juro');
+  assert.strictEqual(SB.achar('SSE:000001', {}).tipo, 'indice'); assert.strictEqual(SB.achar('SHCOMP', {}).tipo, 'indice');
+  assert.strictEqual(SB.achar('BOVA11', {}).tipo, 'etfb3', 'ETF conhecido abre a ficha mesmo antes da coleta');
+  assert.strictEqual(SB.achar('ZZZZ11', { etfb3: { etfs: { ZZZZ11: { px: 10 } } } }).tipo, 'etfb3');
+  assert.strictEqual(SB.achar('ABCD11', {}), null);
+  const h = SB.html('US10A'); assert.match(h, /Juros de 10 anos · Estados Unidos/); assert.match(h, /pontos-base/);
+  assert.match(SB.html('SHCOMP'), /Bolsa de Xangai/);
+  const E3 = await import('../scripts/etfs-b3.mjs'), cols = ['name', 'description', 'close', 'change', 'volume', 'Perf.YTD', 'Perf.Y', 'Perf.3Y', 'Perf.5Y'];
+  assert.deepStrictEqual(E3.linha({ s: 'BMFBOVESPA:BOVA11', d: ['BOVA11', 'ISHARES BOVA', 150.5, 0.42, 1000, 10.04, 12.36, null, 40] }, cols), ['BOVA11', { nome: 'ISHARES BOVA', px: 150.5, d1: 0.4, ano: 10, a1: 12.4, a5: 40, vf: 150500 }]);
+  assert.strictEqual(E3.linha({ s: 'BMFBOVESPA:PETR4', d: ['PETR4', 'x', 30] }, cols), null, 'só código de fundo (11)');
+  assert.ok(E3.LISTA.includes('IVVB11'));
+});
