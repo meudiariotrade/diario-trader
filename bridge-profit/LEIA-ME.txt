@@ -22,7 +22,8 @@ RECURSOS COMPLETOS (100% CLOUDFLARE — ZERO SUPABASE):
 - ANALISAR OPÇÃO AVULSA: digite qualquer código no app ("🔎 Analisar uma opção")
   e a ponte responde ao vivo em segundos.
 - AUTO-RECONEXÃO: se o Profit fechar/reabrir ou o PC hibernar, reconecta sozinha!
-- TRADES CSV: monitora "relatorios_profit\" + CSVs novos do Profit em Downloads/Documentos.
+- TRADES: exporte o "Histórico de Ordens" (CSV) no Profit. A ponte acha o arquivo em Downloads,
+  Documentos, Área de Trabalho ou "relatorios_profit\" (últimos 7 dias) e manda as operações encerradas.
 - PRINTS DO PROFIT (Cloudflare R2): use "TIRAR_PRINT_PROFIT.bat", Win+PrintScreen
   ou salve em "prints_profit\" — sobe pro R2 e cola automaticamente no trade!
 - INÍCIO AUTOMÁTICO: rode "ATIVAR_INICIO_AUTOMATICO.bat" (ou DESATIVAR).

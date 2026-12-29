@@ -1953,6 +1953,11 @@ function pfTrade(e) {
       orig: "profit",
       u: Date.now(),
     };
+  {
+    // v1779: a sequência das ordens de stop vem da ponte e alimenta o fiscal do stop
+    const sv = Array.isArray(e.stops) ? window.DiarioFiscalStop?.doProfit(t, c.side, e.stops.map(([em, stop]) => ({ em, stop }))) : null;
+    sv && c.stop && (c.sv = sv);
+  }
   if (d)
     try {
       Object.assign(c, optInfo(l, new Date(r + ":00")));
@@ -2023,6 +2028,7 @@ async function profitImporta(e) {
         if (
           a.has(i) ||
           a.has(r.id_externo) ||
+          estado.del?.[r.id_externo] || // v1779: trade que você apagou não volta
           !r.ativo ||
           !isFinite(+r.preco_entrada)
         )
@@ -2096,8 +2102,8 @@ async function profitImporta(e) {
     const t = e();
     return (
       `<div class="card" style="padding:14px"><div class="top"><b style="font-size:16px">${ic2("bolt")} Importação automática do Profit</b><span class="chip" style="color:${PFX.err ? "var(--am)" : "var(--g)"};border-color:${PFX.err ? "var(--am)" : "var(--g)"}">${PFX.err ? "atenção" : SESS ? "ligada" : "entre na conta"}</span></div>
-<div class="sm mut" style="margin:6px 0">Exporte no Profit o Histórico de ordens (CSV) para a pasta Downloads do computador: a ponte envia as operações encerradas, com o stop, e o app traz para o diário sozinho (ao abrir e a cada 2 minutos). Depois é só completar setup e erros na ficha.</div>
-${PFX.err ? `<div class="warn">${esc(PFX.err)}</div>` : ""}<div class="sm">${PFX.ult ? "Última busca: " + new Date(PFX.ult).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Ainda não buscou."}${PFX.n ? " · " + PFX.n + " importada(s) nesta sessão" : ""}</div>
+<div class="sm mut" style="margin:6px 0">Exporte no Profit o Histórico de ordens (CSV) para Downloads, Documentos ou Área de Trabalho. Com a ponte aberta no computador, as operações encerradas chegam aqui sozinhas, com o stop (ao abrir o app e a cada 2 minutos). Sem exportar o arquivo, o trade não vem: o Profit não manda as ordens de outro jeito. Depois é só completar setup e erros na ficha.</div>
+${PFX.err ? `<div class="warn">${esc(PFX.err)}</div>` : ""}${window.DiarioPonteVersao?.status?.().desatualizada ? `<div class="warn">${esc(window.DiarioPonteVersao.status().texto)} A versão antiga não lê a pasta Downloads.</div>` : ""}<div class="sm">${PFX.ult ? "Última busca: " + new Date(PFX.ult).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Ainda não buscou."}${PFX.n ? " · " + PFX.n + " importada(s) nesta sessão" : ""}</div>
 <button class="btn s" style="width:100%;margin-top:10px" data-pfnow="1"${SESS ? "" : " disabled"}>Buscar agora</button></div>` +
       t
     );
