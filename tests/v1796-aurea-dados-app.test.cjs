@@ -114,3 +114,16 @@ test('o chat da Áurea usa o módulo no caminho normal e no Conselho, e o app ca
   // o cache de borda da sazonalidade troca com o formato novo
   assert.match(fs.readFileSync(path.join(raiz, 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'), 'utf8'), /c\.modo==="sazonal"\?"1796"/);
 });
+
+test('v1798: a triagem do Research e a memória histórica não tomam a pergunta de sazonalidade', () => {
+  const inv = fs.readFileSync(path.join(raiz, 'src/shared/aurea-investigacao-v1407.js'), 'utf8');
+  assert.match(inv, /if \(sazonalComJanela\(q\)\) return false;/);
+  const hist = fs.readFileSync(path.join(raiz, 'src/intelligence/historico-ui.js'), 'utf8');
+  assert.match(hist, /DiarioAureaDadosApp\?\.interpretar\?\.\(s\)\?\.saz/);
+  globalThis.DiarioAureaDadosApp = A;
+  require('../src/shared/aurea-investigacao-v1407.js');
+  require('../src/intelligence/historico-ui.js');
+  const H = globalThis.DiarioHistoricoUI;
+  assert.equal(H.ehPerguntaHistorica('Rally do papai noel no ibovespa historicamente', {}), false);
+  assert.equal(H.ehPerguntaHistorica('Isso já aconteceu antes com a bolsa?', {}), true);
+});
