@@ -758,8 +758,28 @@ const LV = { px: {}, dl: {}, td: 0, ts: 0, err: "", ed: "", hit: {}, busy: 0 },
       .toUpperCase();
 // v1652: ativos da B3 e dos EUA (sem futuros e opções) que o preço único (DiarioPreco) cobre.
 const lvUnico = (e) => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(e) && !/^(WIN|WDO|IND|DOL|BGI|CCM|ICF|WSP|DI1)/.test(e) ? "BR" : /^[A-Z]{1,5}(\.[A-Z])?$/.test(e) ? "US" : "";
+/* v1780: a ponte manda o contínuo (WINFUT); o trade pode estar como WIN, WINFUT ou no contrato vigente (WING27).
+ * Contrato que não é o vigente fica sem preço: o do contínuo seria outro. */
+function lvRaiz(e) {
+  const m = /^(WIN|WDO|IND|DOL)(FUT|[FGHJKMNQUVXZ]\d\d)?$/.exec(e);
+  if (!m) return e;
+  try { return !m[2] || m[2] === "FUT" || codFut(m[1]) === e ? m[1] : e; } catch { return e; }
+}
+function lvMapa(rows) {
+  const next = {};
+  rows.forEach((r) => {
+    const tk = String(r.ticker || "").toUpperCase(), up = Date.parse(r.updated_at) || 0;
+    if (!tk || !(+r.ult > 0)) return;
+    next[tk] = { ult: +r.ult, hor: r.hor, up };
+    const k = lvRaiz(tk);
+    if (k !== tk && (!next[k] || next[k].up < up)) next[k] = next[tk];
+  });
+  return next;
+}
+const lvAbertos = () => S.trades.filter((t) => isOpen(t) && lvKey(t));
+const lvNaTela = () => [...LVT, "home", "dia", "ops"].includes(tab) && lvAbertos().length > 0;
 function lvQ(e) {
-  const t = LV.px[e];
+  const x = LV.px[e], y = LV.px[lvRaiz(e)], t = !x || (y && y.up > x.up) ? y : x;
   if (t && t.ult > 0 && Date.now() - t.up < 3e4) return { ...t, d: 0 };
   // v1652: sem leitura da ponte nos últimos 30 s, o preço único do app (o mesmo das outras telas).
   try {
@@ -801,13 +821,14 @@ function lvCalc(e) {
   };
 }
 async function lvPoll() {
-  if (LV.busy || document.hidden || !(LVT.includes(tab) || tab === "live")) return;
+  if (LV.busy || document.hidden || !(lvNaTela() || tab === "live")) return;
   LV.busy = 1;
   try {
     // v945: a tela Live deve solicitar a ponte uma vez ao entrar,
     // sem depender da aba Mercado e sem polling extra (cqPonte controla o intervalo).
-    if (tab === "live" && SESS?.uid && window.CLOUD_OK && typeof cqPonte === "function")
-      await cqPonte();
+    // v1780: tela com posição aberta também pede (só o canal rápido; cqPonte controla o intervalo).
+    if (SESS?.uid && window.CLOUD_OK && typeof cqPonte === "function")
+      await cqPonte(false, tab !== "live");
     const rows = new Map();
     const add = (ticker, price, em, other = {}) => {
       const tk = String(ticker || "").toUpperCase().replace(/^.*:/, "");
@@ -826,14 +847,8 @@ async function lvPoll() {
     const trData = window.TRM?.TR?.dados || {};
     Object.values(trData).forEach(item => (item?.v?.itens || []).forEach(r =>
       add(r?.ticker || r?.c || r?.s, r?.px, r?.horarioPreco || item.v.em, { var: r?.d1 })));
-    const next = {};
-    rows.forEach((r, ticker) => {
-      next[ticker] = { ult: r.ult, hor: r.hor, up: Date.parse(r.updated_at) };
-      const root = /^(WIN|WDO|IND|DOL)/.exec(ticker)?.[1];
-      if (root && (!next[root] || next[root].up < next[ticker].up)) next[root] = next[ticker];
-    });
     LV.all = [...rows.values()];
-    LV.px = next;
+    LV.px = lvMapa(LV.all);
     LV.ts = Date.now();
     LV.err = rows.size ? "" : "Este aparelho ainda não recebeu cotações da ponte; confira a sessão ou toque em Atualizar Profit.";
     await lvDelayed();
@@ -981,6 +996,10 @@ function lvPaint() {
   }
 }
 setInterval(() => { if (!document.hidden && tab === "live") lvPoll(); }, 15000);
+// v1780: no Início, na Rotina e em Trades, com posição aberta, o valor acompanha o Profit; sem posição aberta, nenhuma consulta.
+const lvTrades = () => { if (!document.hidden && lvNaTela()) lvPoll(); };
+setInterval(lvTrades, 3000);
+document.addEventListener("diario:tela", lvTrades);
 document.addEventListener("diario:tela", () => { if (tab === "live") lvPoll(); });
 document.addEventListener("click", event => {
   const button = event.target?.closest?.("[data-lvpf-refresh]");

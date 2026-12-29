@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 test('Início consome a ponte existente sem usar fallback Supabase',()=>{
  const s=fs.readFileSync('profit-cotacoes-v552.js','utf8');
- assert.match(s,/await cqPonte\(false,home\(\)\)/);
+ assert.match(s,/await cqPonte\(false,home\(\)\|\|trades\(\)\)/);
  assert.match(s,/if\(edgeOnly\)return;\s*if \(Date\.now/);
  assert.match(s,/if\(edgeOnly&&!edge&&!configured\)return/);
  assert.match(s,/home\(\)\|\|market\(\)/);

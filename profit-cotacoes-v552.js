@@ -158,12 +158,14 @@
   let tickerTimer=null,tickBusy=false;
   const market=()=>g(()=>tab,'')==='mercado'&&g(()=>MKT.tab,'')==='cq';
   const home=()=>g(()=>tab,'')==='home';
-  const active=()=>!doc.hidden&&!!g(()=>SESS?.uid&&SESS?.at,null)&&(home()||market()||g(()=>tab,'')==='live'||g(()=>tab,'')==='terminal'||g(()=>tab,'')==='term'||!!doc.getElementById?.('ap-root'));
+  // v1780: Rotina e Trades com posição aberta; sem posição aberta, essas telas não consultam.
+  const trades=()=>g(()=>lvNaTela(),false);
+  const active=()=>!doc.hidden&&!!g(()=>SESS?.uid&&SESS?.at,null)&&(home()||market()||trades()||g(()=>tab,'')==='live'||g(()=>tab,'')==='terminal'||g(()=>tab,'')==='term'||!!doc.getElementById?.('ap-root'));
   async function tick(){
     if(tickBusy||!active())return;
     tickBusy=true;
     try{
-      const antes=g(()=>CQ.profitRevision1022,0);await cqPonte(false,home());
+      const antes=g(()=>CQ.profitRevision1022,0);await cqPonte(false,home()||trades());
       if(!active()||!market()||g(()=>CQ.profitRevision1022,0)===antes||doc.activeElement?.matches?.('#cotbox input, #cqbox input'))return;
       if(typeof cqMorph==='function')cqMorph();else cqPinta();
     }catch{}finally{tickBusy=false}

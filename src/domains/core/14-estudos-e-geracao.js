@@ -203,110 +203,53 @@ document.addEventListener(
   const e = TraderStyles.slot("legacy-060");
   ((e.textContent = TraderStyles.css("legacy-060")), TraderStyles.mount(e));
 }
-const HLV = { busy: 0, ts: 0 };
-function hojeAberto() {
-  let e = 0,
-    t = 0,
-    a = 0;
-  const o = [];
-  return (
-    S.trades
-      .filter((s) => isOpen(s))
-      .forEach((s) => {
-        let n = null;
-        try {
-          n = lvKey(s) ? lvCalc(s) : null;
-        } catch {}
-        n && isFinite(n.pl)
-          ? ((e += emBRL(n.pl, moedaT(s))), t++, o.push(s.ativo))
-          : a++;
-      }),
-    { pl: e, n: t, sem: a, nomes: o }
-  );
+/* v1780: trade aberto com o valor ao vivo. No Início e em Trades › Hoje é um cartão próprio (só existe com trade aberto); na Rotina e na
+ * tabela de posições, as células com data-vivo mudam no lugar, sem redesenhar a tela. Quem busca o preço é lvPoll. */
+const vivoTexto = (t, v) => (v && v.pl != null && isFinite(v.pl) ? (v.pl > 0 ? "+" : "") + mT(t, v.pl) : "sem preço agora");
+const vivoPreco = (x) => {
+  const n = typeof x === "number" ? x : numN(x);
+  return n == null || !isFinite(n) ? "–" : n.toLocaleString("pt-BR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: Math.abs(n) < 10 ? 5 : 2 });
+};
+const vivoSitua = (v) => (v?.st === "stop" ? "Passou do stop" : v?.st === "alvo" ? "Chegou no alvo" : "");
+function vivoCalc(t) {
+  try { return lvKey(t) ? lvCalc(t) : null; } catch { return null; }
 }
-async function hojeVivoPoll() {
-  if (
-    !(
-      HLV.busy ||
-      tab !== "home" ||
-      document.hidden ||
-      typeof SESS > "u" ||
-      !SESS ||
-      !window.CLOUD_OK
-    ) &&
-    S.trades.some((e) => isOpen(e) && lvKey(e))
-  ) {
-    HLV.busy = 1;
-    try {
-      const owner = syncOwner(),
-        e = await window.ProfitCotacoes552?.ler(true),
-       t = {};
-      if (!e?.length || owner !== syncOwner()) return;
-      (e.forEach(
-        (a) =>
-          (t[String(a.ticker).toUpperCase()] = {
-            ult: +a.ult,
-            hor: a.hor,
-            up: Date.parse(a.updated_at) || 0,
-          }),
-      ),
-        (LV.px = { ...LV.px, ...t }),
-        (LV.all = e),
-        (LV.ts = Date.now()),
-        (HLV.ts = Date.now()));
-    } catch {} finally {
-      HLV.busy = 0;
-      hojeVivoPinta();
-    }
-  }
+function vivoCartaoHtml(abertos) {
+  const L = abertos.slice(-4).reverse().map((t) => ({ t, v: vivoCalc(t) })), vivo = L.some((x) => x.v && !x.v.d);
+  return `<div class="top"><b>${abertos.length > 1 ? "Trades abertos" : "Trade aberto"}</b><span class="chip ${vivo ? "g" : ""}">${vivo ? "AO VIVO" : L.some((x) => x.v) ? "COM ATRASO" : "SEM PREÇO"}</span></div>${L.map(({ t, v }) => {
+    const s = vivoSitua(v);
+    return `<button type="button" class="va1780-l" data-a="edit" data-id="${esc(t.id)}"><span><b>${esc(t.ativo)}</b> · ${t.side === "V" ? "Venda" : "Compra"} ${esc(String(t.qty ?? ""))}<small>${vivoPreco(t.entry)} → ${v ? vivoPreco(v.px) : "–"}${s ? ` · <b class="${v.st === "stop" ? "r" : "g"}">${s}</b>` : ""}</small></span><b class="va1780-v ${v ? cls(v.pl) : ""}">${vivoTexto(t, v)}</b></button>`;
+  }).join("")}${abertos.length > 4 ? `<div class="sm mut">Mais ${abertos.length - 4} em Trades.</div>` : ""}${vivo || L.some((x) => x.v) ? "" : '<div class="sm mut">O valor aparece quando a ponte do Profit está ligada no PC.</div>'}`;
 }
-function hojeVivoPinta() {
-  if (tab !== "home") return;
-  const e = document.querySelector(".hero2");
-  if (!e) return;
-  const t = hojeAberto(),
-    a = e.querySelector("#h2live");
-  if (!a) return;
-  if (!t.n) {
-    a.innerHTML = t.sem
-      ? `<span class="sm mut">${t.sem} posição(ões) aberta(s) sem preço ao vivo: ligue a ponte do Profit.</span>`
-      : "";
-    return;
+function vivoPinta() {
+  const app = document.querySelector("#app:not(.v503-fantasma)");
+  if (!app) return;
+  const abertos = lvAbertos();
+  let c = app.querySelector("#va1780");
+  const ref = abertos.length && app.querySelector(tab === "home" ? ".v810-home .v810-modebar" : tab === "ops" ? ".dt975-ops-hero" : "#va1780-nao");
+  if (!ref) c && c.remove();
+  else {
+    const h = vivoCartaoHtml(abertos);
+    if (!c || c.previousElementSibling !== ref) c && c.remove(), (c = null);
+    if (!c) { c = document.createElement("section"); c.id = "va1780"; c.className = "card"; c.setAttribute("aria-label", "Trade aberto"); ref.after(c); }
+    if (c && c.__h !== h) { c.__h = h; c.innerHTML = h; }
   }
-  const o = loc().slice(0, 10),
-    s = dayPL(dayFech(o)),
-    n = s + t.pl,
-    r = e.querySelector(".big");
-  r &&
-    (r.removeAttribute("data-count"),
-    (r.textContent = money(n)),
-    (r.className = "big " + cls(n)));
-  const i = LV.ts ? Math.round((Date.now() - LV.ts) / 1e3) : null;
-  a.innerHTML = `<span class="h2dot"></span><span class="sm"><b>ao vivo</b> · encerrado <b class="${cls(s)}">${money(s)}</b> + em aberto <b class="${cls(t.pl)}">${money(t.pl)}</b> <span class="mut">(${esc(t.nomes.slice(0, 3).join(", "))}${i != null ? " · há " + i + "s" : ""})</span></span>`;
+  app.querySelectorAll("[data-vivo]").forEach((el) => {
+    const t = abertos.find((x) => String(x.id) === el.dataset.vivoId), v = t && vivoCalc(t);
+    // Sem preço (ponte parada): o último valor sai da tela, para não parecer o de agora.
+    const x = !v ? el.dataset.vivoSem || "—" : el.dataset.vivo === "px" ? vivoPreco(v.px) : vivoTexto(t, v);
+    if (el.textContent !== x) el.textContent = x;
+    if (el.dataset.vivo !== "px") { el.classList.toggle("g", v?.pl > 0); el.classList.toggle("r", v?.pl < 0); }
+  });
 }
 {
-  const e = hero;
-  hero = function () {
-    return e
-      .apply(this, arguments)
-      .replace(
-        '<div class="h2ks">',
-        '<div id="h2live" class="h2live"></div><div class="h2ks">',
-      );
-  };
-}
-setInterval(() => {
-  tab === "home" && !document.hidden && (hojeVivoPoll(), hojeVivoPinta());
-}, 3e3);
-{
-  const e = render0;
-  render0 = function () {
-    (e.apply(this, arguments),
-      tab === "home" &&
-        setTimeout(() => {
-          (hojeVivoPinta(), hojeVivoPoll());
-        }, 900));
-  };
+  const e = lvPaint;
+  lvPaint = function () { e.apply(this, arguments); try { vivoPinta(); } catch {} };
+  const st = document.createElement("style");
+  st.textContent = "#app #va1780 .va1780-l{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 0;margin:0;background:none;border:0;border-top:1px solid var(--gf-bd,var(--bd));border-radius:0;box-shadow:none;color:inherit;text-align:left;font:inherit;cursor:pointer}#app #va1780 .va1780-l>span{min-width:0}#app #va1780 .va1780-l small{display:block;color:var(--gf-tx2,var(--mut));font-variant-numeric:tabular-nums;font-size:12px}#app #va1780 .va1780-v{white-space:nowrap;font-size:18px;font-variant-numeric:tabular-nums}#app #va1780 .top{margin-bottom:8px}";
+  document.head.appendChild(st);
+  const liga = () => { if (window.TraderUI?.onRender) window.TraderUI.onRender("trade-aberto-v1780", vivoPinta); };
+  liga(); document.readyState === "loading" && document.addEventListener("DOMContentLoaded", liga);
 }
 const EN_F =
     /samantha|ava|allison|susan|karen|moira|tessa|serena|victoria|zoe|kate|fiona|veena|nicky|joelle|female|zira|aria|jenny|libby|sonia|emma|olivia|natasha|michelle|google us english|google uk english female/i,

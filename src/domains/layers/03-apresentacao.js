@@ -333,7 +333,7 @@ try {
           '<span>Encerrada</span><b class="'+(ok?L(R(t)):'')+'">'+(ok?j(R(t)):'Dados insuficientes')+'</b></button></li>';
       }).concat(abertas.slice(-3).reverse().map(t=>
         '<li><button type="button" data-a="edit" data-id="'+b(t.id||"")+'"><span>'+b(t.ativo||"Ativo não informado")+'</span>'+
-        '<span class="v810-open">Aberta</span><b>Sem resultado realizado</b></button></li>')).join('');
+        '<span class="v810-open">Aberta</span><b data-vivo="pl" data-vivo-id="'+b(t.id||"")+'" data-vivo-sem="Sem resultado realizado">'+f(()=>{const v=vivoCalc(t);return v?vivoTexto(t,v):"Sem resultado realizado"},"Sem resultado realizado")+'</b></button></li>')).join('');
       return '<section class="v810-ops v4-card"><div class="v4-head"><h2>'+p("trade",20)+
         ' Operações do dia</h2><button type="button" class="v4-inline" data-dt393-route="ops">Ver operações</button></div>'+
         '<div class="v810-ops-stats"><div><small>Resultado realizado</small>'+resumo+'</div>'+
@@ -1939,7 +1939,7 @@ try {
             '</aside></div><details class="v810-more dt1325-rot-fold dt1647-prep-largo"><summary>📝 Preparação do dia &amp; Observações</summary><div class="v810-more-inner">'+planoIntegrado789(t, e)+dt+'</div></details>')+
         '</div>';
     }
-    let At = "risk",
+    let At = "rs", // v1780: abre no resultado em R$, que acompanha o preço ao vivo
       bt = { k: "dt", d: 1 };
     function de() {
       const t = V(),
@@ -2051,11 +2051,11 @@ try {
         </section><div class="dt975-calc-slot"></div>`,
         A = e
           .map((d) => {
-            const c = Wt(d.ativo),
+            const vv = f(() => vivoCalc(d), null), c = vv ? vv.px : Wt(d.ativo),
               w = +d.entry,
               k = d.side === "C" ? 1 : -1,
               it = f(() => +d.qty * (+d.pv || 1), 0),
-              dt = c != null && Number.isFinite(w) ? (c - w) * k * it : null,
+              dt = vv ? vv.pl : c != null && Number.isFinite(w) ? (c - w) * k * it : null,
               g = Nt(d),
               N = dt != null && g > 0 ? dt / g : null,
               O =
@@ -2072,8 +2072,8 @@ try {
                       ((k > 0 && c <= +d.stop) || (k < 0 && c >= +d.stop))
                     ? ["No stop", "red"]
                     : ["Em andamento", ""];
-            return `<tr data-a="edit" data-id="${b(d.id)}" class="${k > 0 ? "b-buy" : "b-sell"}"><td><b>${b(d.ativo || "—")}</b><small>${b(d.setup || "")}</small></td><td><span class="v4-side ${k > 0 ? "buy" : "sell"}">${k > 0 ? "Compra" : "Venda"}</span></td><td>${q(d.entry)}</td><td>${c != null ? q(c) : "—"}</td>
-     <td class="${L(dt)}">${At === "risk" ? (N != null ? _(N) + "×" : "—") : dt != null ? j(dt) : "—"}<small>${O != null ? Q(O) : ""}</small></td><td><small>S: ${d.stop != null && d.stop !== "" ? q(d.stop) : "—"}</small><small>A: ${d.target != null && d.target !== "" ? q(d.target) : "—"}</small></td><td><span class="v4-status ${tt[1]}">${tt[0]}</span></td></tr>`;
+            return `<tr data-a="edit" data-id="${b(d.id)}" class="${k > 0 ? "b-buy" : "b-sell"}"><td><b>${b(d.ativo || "—")}</b><small>${b(d.setup || "")}</small></td><td><span class="v4-side ${k > 0 ? "buy" : "sell"}">${k > 0 ? "Compra" : "Venda"}</span></td><td>${q(d.entry)}</td><td data-vivo="px" data-vivo-id="${b(d.id)}">${c != null ? f(() => vivoPreco(+c), q(c)) : "—"}</td>
+     <td class="${L(dt)}">${At === "risk" ? (N != null ? _(N) + "×" : "—") : `<span data-vivo="pl" data-vivo-id="${b(d.id)}">${dt != null ? j(dt) : "—"}</span>`}<small>${O != null ? Q(O) : ""}</small></td><td><small>S: ${d.stop != null && d.stop !== "" ? q(d.stop) : "—"}</small><small>A: ${d.target != null && d.target !== "" ? q(d.target) : "—"}</small></td><td><span class="v4-status ${tt[1]}">${tt[0]}</span></td></tr>`;
           })
           .join(""),
         $ = C(
@@ -2081,7 +2081,7 @@ try {
           "Posições monitoradas",
           `<div class="v4-seg"><button type="button" data-v4opsview="risk" class="${At === "risk" ? "on" : ""}">% Risco</button><button type="button" data-v4opsview="rs" class="${At === "rs" ? "on" : ""}">R$ Resultado</button></div>`,
           e.length
-            ? `<div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Ativo</th><th>Lado</th><th>Entrada</th><th>Atual</th><th>Resultado</th><th>Stop / Alvo</th><th>Status</th></tr></thead><tbody>${A}</tbody></table></div><p class="v4-foot">"Atual" usa somente cotações já recebidas pelo app. Toque numa linha para abrir o trade.</p>`
+            ? `<div class="v4-tablewrap"><table class="v4-table"><thead><tr><th>Ativo</th><th>Lado</th><th>Entrada</th><th>Atual</th><th>Resultado</th><th>Stop / Alvo</th><th>Status</th></tr></thead><tbody>${A}</tbody></table></div><p class="v4-foot">"Atual" acompanha o Profit enquanto a ponte está ligada. Toque numa linha para abrir o trade.</p>`
             : gt("Nenhuma operação aberta registrada."),
         ),
         I = bt.k,
