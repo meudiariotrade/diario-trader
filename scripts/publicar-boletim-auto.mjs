@@ -53,8 +53,40 @@ async function fetchJson(url, timeoutMs = 15000) {
   }
 }
 
+const nBr = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const pct = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + nBr(Math.abs(v)) + '%';
+/** v1791: o relatório semanal sai do histórico auditável da carteira (quant-track-record.json), o mesmo que o app lê.
+ * Antes ele montava uma carteira nova a cada rodada, com preço de entrada = preço de hoje, e mandava tudo +0,00%. */
+export function relatorioSemanalTrackRecord(tr, hojeIso = new Date().toISOString().slice(0, 10)) {
+  const h = Array.isArray(tr?.histBench) ? tr.histBench.filter((x) => x && x.d && Number.isFinite(+x.cart)) : [];
+  if (h.length < 2) return null;
+  const ult = h[h.length - 1], semAtras = new Date(Date.parse(hojeIso + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10);
+  const ini = [...h].reverse().find((x) => x.d <= semAtras) || h[0];
+  const r = (a, b, k) => (Number.isFinite(+a[k]) && Number.isFinite(+b[k]) && +a[k] > 0 ? (+b[k] / +a[k] - 1) * 100 : null);
+  const sem = { cart: r(ini, ult, 'cart'), ibov: r(ini, ult, 'ibov'), cdi: r(ini, ult, 'cdi') };
+  const b = tr.bench || {};
+  const pos = (Array.isArray(tr.posicoes) ? tr.posicoes : []).filter((p) => p && p.ticker && Number.isFinite(+p.retornoTotalPct))
+    .sort((a, c) => c.retornoTotalPct - a.retornoTotalPct);
+  const dBr = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const L = [`DIÁRIO TRADER · CARTEIRA QUANT BR (${dBr(ult.d)})`, ''];
+  if (sem.cart != null) L.push(`Semana (${dBr(ini.d)} a ${dBr(ult.d)}): carteira ${pct(sem.cart)}${sem.ibov != null ? ` · Ibovespa ${pct(sem.ibov)}` : ''}${sem.cdi != null ? ` · CDI ${pct(sem.cdi)}` : ''}`);
+  if (Number.isFinite(+b.totalReturnPct)) L.push(`Desde ${dBr(String(tr.cotaBase?.em || h[0].d))} (${b.dias || h.length} pregões): carteira ${pct(+b.totalReturnPct)} · Ibovespa ${pct(+b.ibovPct)} · CDI ${pct(+b.cdiPct)} · maior queda ${nBr(+b.maxDdPct)}%`);
+  if (pos.length >= 3) {
+    L.push(`Melhores: ${pos.slice(0, 3).map((p) => `${p.ticker} ${pct(+p.retornoTotalPct)}`).join(', ')}`);
+    L.push(`Piores: ${pos.slice(-3).reverse().map((p) => `${p.ticker} ${pct(+p.retornoTotalPct)}`).join(', ')}`);
+  }
+  L.push('', `${pos.length || '—'} ações com pesos iguais. A cota conta só o preço; o resultado de cada ação inclui proventos. Amostra curta: ${b.dias || h.length} pregões não dizem se o método funciona.`, 'Informativo, sem recomendação de compra ou venda.');
+  return L.join('\n');
+}
+
 async function gerarMensagem(tipo) {
-  if (tipo === 'semanal' || tipo === 'mensal') {
+  if (tipo === 'semanal') {
+    let tr = null;
+    try { tr = JSON.parse(fs.readFileSync(new URL('../dados-publicos/quant-track-record.json', import.meta.url), 'utf8')); } catch { /* sem arquivo */ }
+    const texto = relatorioSemanalTrackRecord(tr);
+    return texto ? { titulo: 'Carteira Quant · semana', texto } : null;
+  }
+  if (tipo === 'mensal') {
     const [br, us, fiis] = await Promise.all([
       fetchJson('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=BR&snapshot=1&universe=1'),
       fetchJson('https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/screeners?market=US&snapshot=1&universe=1'),
@@ -104,7 +136,11 @@ async function enviarTelegram(texto) {
   return true;
 }
 
-const { titulo, texto } = await gerarMensagem(modo);
+// v1791: o Bom Dia do Telegram sai do Worker (07h40–09h30). Este, do GitHub, chegava horas depois (até 18h) e duplicado.
+if (import.meta.url === `file://${process.argv[1]}`) {
+const msg = await gerarMensagem(modo);
+if (!msg) { console.log('[boletim-auto] Sem dados para o relatório: nada enviado.'); process.exit(0); }
+const { titulo, texto } = msg;
 console.log(`\n=== ${titulo} ===\n${texto}\n`);
 
 if (process.env.GITHUB_STEP_SUMMARY) {
@@ -115,3 +151,4 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 }
 
 await enviarTelegram(texto);
+}

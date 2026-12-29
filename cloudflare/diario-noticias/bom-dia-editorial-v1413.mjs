@@ -131,8 +131,8 @@ const ADR_NOMES_PT = Object.freeze({
   SID: 'CSN (SID)',
   SUZ: 'Suzano (SUZ)',
   WEGZY: 'WEG (WEGZY)',
-  BBSEY: 'Banco do Brasil (BBSEY)',
-  BDORY: 'Bradesco ON (BDORY)',
+  BBSEY: 'BB Seguridade (BBSEY)', // v1791: BBSEY é a BB Seguridade e BDORY é o Banco do Brasil (estavam trocados)
+  BDORY: 'Banco do Brasil (BDORY)',
 });
 
 const SESSAO_ROTULO = Object.freeze({
@@ -1100,6 +1100,7 @@ export function gerarBriefingEditorialBomDia(d, dia, agora = Date.now()) {
   return {
     versao: 'v1413',
     dia,
+    noticias, // v1791: lista priorizada, usada pelo Bom Dia curto
     abertura,
     mercados,
     jurosFluxo,

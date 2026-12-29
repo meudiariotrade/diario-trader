@@ -402,7 +402,8 @@ test('v1154: Fase 4 — Panorama imagem com Asia completa (Kospi/Taiex/Xangai/Sh
   const wf = fs.readFileSync('.github/workflows/boletim-automatico.yml', 'utf8');
   assert.match(script, /research-teses-quant\.js/);
   assert.doesNotMatch(script, /supabase\.co/i, 'Zero Supabase no disparo automatico');
-  assert.match(wf, /cron:\s*'30 10 \* \* 1-5'/);
+  // v1791: o Bom Dia agendado do GitHub saiu (chegava horas atrasado e duplicava o do Worker).
+  assert.doesNotMatch(wf, /cron:\s*'30 10 \* \* 1-5'/);
   assert.match(wf, /cron:\s*'0 11 \* \* 1'/);
 });
 

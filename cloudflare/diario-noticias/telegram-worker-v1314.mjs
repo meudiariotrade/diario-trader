@@ -8,6 +8,7 @@
  */
 import { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } from './bom-dia-editorial-v1413.mjs';
 import { blocosContexto, htmlBlocos } from './editorial-contexto-v1493.mjs';
+import { formatarBomDiaCurtoHtml } from './bom-dia-curto-v1791.mjs';
 export { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml };
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -204,13 +205,9 @@ export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
   const L = [];
   const ju = linhasJuros(d?.juros), fl = linhaFluxo(d?.fluxo), mt = linhasMaquinaTempo(d?.extremos);
   if (tipo === 'bomdia') {
+    // v1791: Bom Dia curto, numa mensagem só (o longo virava 3 mensagens com prosa repetida). O briefing segue o mesmo.
     const briefing = gerarBriefingEditorialBomDia(d, dia, agora);
-    const html = briefing ? formatarBomDiaEditorialHtml(briefing, dia, agora) : '';
-    // v1493: pontos do Ibovespa no pregão anterior, Medo e Ganância e sazonalidade entram antes da conclusão (sem mensagem nova).
-    const extra = html ? htmlBlocos(blocosContexto('bomdia', d?.contexto, dia)) : '';
-    if (!extra) return html;
-    const marca = '\n\n<b>🧭 Conclusão editorial</b>';
-    return html.includes(marca) ? html.replace(marca, extra + marca) : html + extra;
+    return briefing ? formatarBomDiaCurtoHtml(briefing, dia, agora, d?.contexto) : '';
   } else if (tipo === 'fechamento') {
     L.push(`🔔 <b>Fechamento do Pregão</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Como fechou</b>', ...cot);
     for (const [t, l] of blocosContexto('fechamento', d?.contexto, dia)) L.push('', `<b>${esc(t)}</b>`, ...l); // v1493

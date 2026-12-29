@@ -1,3 +1,4 @@
+import { reservarEnvio, fecharReserva } from './telegram-pulso-v1457.mjs'; // v1791: trava de envio no D1
 import {
   formatarDeltaHumano,
   sanitizarEscalaIA,
@@ -1335,12 +1336,21 @@ export async function executarPublicacaoControlada({
       resultadosCanais.telegram = { ...canaisPrevios.telegram, reutilizado_recuperacao: true };
       reg.schwartz20.status.telegram = 'enviado';
     } else {
-      try {
+      // v1791: a trava do KV não grava depois que o limite diário estoura; o D1 garante um envio só por evento e valor.
+      const chaveRes = `dado-saiu:${reg?.id}:${reg?.atual}`;
+      const res = env?.HISTORICO ? await reservarEnvio(env, chaveRes, ms).catch(() => ({ ok: true, via: 'nenhum' })) : { ok: true, via: 'nenhum' };
+      if (!res.ok) {
+        telegramEnviado = true;
+        resultadosCanais.telegram = { ok: true, habilitado: true, reservado_antes: true, em: ms };
+        reg.schwartz20.status.telegram = 'enviado';
+      } else try {
         const msgId = await enviarTelegram(token, chatId, telegramHtmlFinal, f);
         telegramEnviado = true;
         resultadosCanais.telegram = { ok: true, habilitado: true, message_id: msgId, em: ms };
         reg.schwartz20.status.telegram = 'enviado';
+        await fecharReserva(env, res, chaveRes, { estado: 'enviado', msgId: Number(msgId) || null });
       } catch (err) {
+        await fecharReserva(env, res, chaveRes, { liberar: true });
         const msgErr = String(err?.message || err).slice(0, 100);
         reg.erroEnvio = msgErr;
         erros.push(`telegram: ${msgErr}`);

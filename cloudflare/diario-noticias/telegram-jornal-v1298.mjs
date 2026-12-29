@@ -11,6 +11,7 @@
 import { coletarDadosTelegram, escolherCapaTelegram, montarTelegramV1314 } from './telegram-worker-v1314.mjs';
 import { coletarContextoEditorial } from './editorial-contexto-v1493.mjs';
 import { semanaGlobal } from './dado-saiu-v1316.mjs';
+import { reservarEnvio, fecharReserva } from './telegram-pulso-v1457.mjs';
 
 const KV_PREFIX = 'diario:tg:jornal:v1298:';
 const KV_TTL = 30 * 86400;
@@ -231,6 +232,9 @@ export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null)
     if (dados) dados.contexto = await coletarContextoEditorial(env, ms, e.tipo, e.dia, { fetchFn: f, buscarLocal }).catch(() => null);
     const html = dados ? montarTelegramV1314(e.tipo, dados, e.dia, ms) : '';
     if (!html) { feitos.push({ id: e.id, status: 'sem_conteudo' }); continue; }
+    // v1791: trava também no D1. Com o limite de gravações do KV estourado, a trava do KV não gravava e a edição saía de novo a cada 10 min.
+    const chaveRes = 'tg-jornal:' + e.id, res = await reservarEnvio(env, chaveRes, ms).catch(() => ({ ok: false }));
+    if (!res?.ok) { feitos.push({ id: e.id, status: 'ja_reservado' }); continue; }
     const ids = [];
     let capaId = null;
     try {
@@ -241,9 +245,11 @@ export async function cronTelegramJornal(ms, env, f = fetch, buscarLocal = null)
     catch (err) {
       // Parte já enviada não se repete: marca como enviada; nada enviado → tenta de novo na próxima janela.
       if (ids.length) await env.NEWS_CACHE.put(kv, JSON.stringify({ em: new Date(ms).toISOString(), ids, capaId, parcial: true }), { expirationTtl: KV_TTL }).catch(() => {});
+      await fecharReserva(env, res, chaveRes, ids.length || capaId ? { estado: 'parcial' } : { liberar: true });
       feitos.push({ id: e.id, status: 'erro', erro: String(err?.message || err).slice(0, 120) });
       continue;
     }
+    await fecharReserva(env, res, chaveRes, { estado: 'enviado' });
     await env.NEWS_CACHE.put(kv, JSON.stringify({ em: new Date(ms).toISOString(), ids, capaId }), { expirationTtl: KV_TTL }).catch(() => {});
     feitos.push({ id: e.id, status: 'enviado', partes: ids.length, capa: !!capaId });
   }

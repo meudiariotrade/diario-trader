@@ -2,8 +2,7 @@ name: Boletim Automático (Bom Dia e Semanal)
 
 on:
   schedule:
-    # 07h30 Brasília (10h30 UTC) de segunda a sexta — Bom Dia Mercado
-    - cron: '30 10 * * 1-5'
+    # v1791: o Bom Dia agendado saiu daqui (o do Worker já vai às 07h40; este chegava até 18h, duplicado). Manual continua.
     # 08h00 Brasília (11h00 UTC) toda segunda-feira — Boletim Semanal da Mesa Quant
     - cron: '0 11 * * 1'
   workflow_dispatch:
