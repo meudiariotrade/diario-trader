@@ -5,7 +5,7 @@ const le = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), B3 = J
 const perto = (a, b, e = 0.06) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 
 test('a aula publicada é a do roteiro, com preço conferido na B3 e com 30 minutos ou mais', () => {
-  for (const id of Object.keys(V.AULAS)) { const s = G.montar(id); assert.equal(le('src/studies/videoaulas/' + id + '.json'), s, 'rode node scripts/gerar-videoaula.cjs'); const a = JSON.parse(s), seg = a.blocos.reduce((n, b) => n + V.texto(b).length, 0) / 14.3; const [mi, ma] = id.startsWith('tela-') ? [8, 14] : [30, 40]; assert.ok(seg >= mi * 60 && seg < ma * 60, 'duração ' + seg / 60); assert.equal(a.blocos.filter((b) => b.q).length, id.startsWith('tela-') ? 3 : 4); assert.ok(le('publication.manifest.json').includes(id + '.json')); }
+  for (const id of Object.keys(V.AULAS)) { const s = G.montar(id); assert.equal(le('src/studies/videoaulas/' + id + '.json'), s, 'rode node scripts/gerar-videoaula.cjs'); const a = JSON.parse(s), seg = a.blocos.reduce((n, b) => n + V.texto(b).length, 0) / 14.3; const [mi, ma] = id.startsWith('tela-') ? [8, 14] : [30, 40]; assert.ok(seg >= mi * 60 && seg < ma * 60, 'duração ' + seg / 60); assert.equal(a.blocos.filter((b) => b.q).length, id.startsWith('tela-') && id !== 'tela-tempo' ? 3 : 4); assert.ok(le('publication.manifest.json').includes(id + '.json')); }
 });
 test('contas faladas na aula de Dow', () => {
   perto((138.45 - 128.7) / (138.45 - 120.06) * 100, 53, 0.5); perto((144.64 - 137.3) / (144.64 - 128.7) * 100, 46, 0.5); perto((195.73 / 120.06 - 1) * 100, 63, 0.5);

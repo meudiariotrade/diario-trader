@@ -33,10 +33,10 @@
 @media(max-width:900px){.nv30-2{grid-template-columns:minmax(0,1fr)}.nv30-g,.nv30-k{grid-template-columns:repeat(2,minmax(0,1fr))}.nv30-f li{grid-template-columns:44px minmax(0,1fr) 66px}.nv30-f small{display:none}.nv30-corpo{padding:8px}.nv30-p{padding:12px}}`;
   function css() { if (d.getElementById('nv30-css')) return; const s = d.createElement('style'); s.id = 'nv30-css'; s.textContent = CSS; d.head.appendChild(s); }
   /* v1757: aula das telas do mundo, na faixa do título. O botão só aparece com a voz completa; o índice é pedido uma vez. */
-  const COM_AULA = new Set(['TENSAO', 'AVIOES', 'WIRP', 'GC', 'COT', 'TEIA']); let aulaPedida = false;
+  const COM_AULA = new Set(['TENSAO', 'AVIOES', 'WIRP', 'GC', 'COT', 'TEIA', 'TOPO']); let aulaPedida = false;
   function aula(tit) {
-    const V = w.DiarioVideoaula; if (!V?.liberada || !COM_AULA.has(String(tit).split(' ')[0])) return ''; if (V.liberada('tela-mundo')) return '<button type="button" class="nv30-aula" data-videoaula="tela-mundo">▶ Entender esta tela</button>';
-    if (!aulaPedida) { aulaPedida = true; Promise.resolve(V.indice?.()).then(() => { if (V.liberada('tela-mundo') && !d.activeElement?.matches?.('input,select')) w.DiarioTerminalProExt?.api?.renderWorkspace?.(); }).catch(() => {}); } return '';
+    const V = w.DiarioVideoaula, tela = String(tit).split(' ')[0]; if (!V?.liberada || !COM_AULA.has(tela)) return ''; const id = tela === 'TOPO' ? 'tela-tempo' : 'tela-mundo'; if (V.liberada(id)) return `<button type="button" class="nv30-aula" data-videoaula="${id}"${tela === 'TOPO' ? ' data-videoaula-parte="É topo?"' : ''}>▶ Entender esta tela</button>`;
+    if (!aulaPedida) { aulaPedida = true; Promise.resolve(V.indice?.()).then(() => { if (V.liberada(id) && !d.activeElement?.matches?.('input,select')) w.DiarioTerminalProExt?.api?.renderWorkspace?.(); }).catch(() => {}); } return '';
   }
   const casca = (tit, sub, corpo, abas = '') => { css(); return `<div class="nv30"><div class="nv30-top"><b>${E(tit)}</b><small>${E(sub)}</small>${aula(tit)}</div>${abas}<div class="nv30-corpo"${abas ? ' id="nv30-corpo" role="tabpanel" tabindex="0"' : ''}>${corpo}</div></div>`; };
 

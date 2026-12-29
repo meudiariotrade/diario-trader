@@ -2214,7 +2214,7 @@
   let aulaPedida = false;
   function botaoAula() {
     const V = w.DiarioVideoaula; if (!V?.liberada) return '';
-    if (V.liberada('tela-tempo')) return '<button type="button" class="btn s" data-videoaula="tela-tempo">▶ Entender esta tela</button>';
+    if (V.liberada('tela-tempo')) return '<button type="button" class="btn s" data-videoaula="tela-tempo"' + (ST.modo === 'topo' ? ' data-videoaula-parte="É topo?"' : '') + '>▶ Entender esta tela</button>';
     if (!aulaPedida) { aulaPedida = true; Promise.resolve(V.indice?.()).then(() => { if (V.liberada('tela-tempo')) repinta(); }).catch(() => {}); }
     return '';
   }
