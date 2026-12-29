@@ -48396,8 +48396,8 @@ async function feCarrega(force) {
     const data=await window.DiarioPublico.get('/v1/fluxo',{signal:controller.signal,ttl:force?0:600000,force:!!force});
     if(controller.signal.aborted)return;
     if(!data.ultimo||!Array.isArray(data.linhas))throw Error('Fluxo público sem dados verificáveis.');
-    FE.v=data;FE.err=data.desatualizado?'Snapshot de fluxo atrasado; confira a data efetiva.':'';
-    try{ls.set('diario-fluxo',data);}catch(_){}
+    FE.v=window.DiarioFluxo5?.limpar?.(data)||data;FE.err=data.desatualizado?'Snapshot de fluxo atrasado; confira a data efetiva.':'';
+    try{ls.set('diario-fluxo',FE.v);}catch(_){}
     /* v1750: fluxo × Ibovespa pelo fechamento do próprio índice, com o mesmo pedido do bloco "EWZ 24h" desta aba.
        O BOVA11 do Técnico tem menos de 400 velas e era sempre recusado: a comparação nunca aparecia. */
     try{

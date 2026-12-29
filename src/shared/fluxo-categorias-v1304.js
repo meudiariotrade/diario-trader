@@ -44,6 +44,16 @@ function resumo(linhas) {
   return { d: dia.d, dia, janelas, fechamento, fechaZero: Math.abs(fechamento) < 1, totalCompra, contraparte, amostra: L.length };
 }
 
+/** v1778: dia publicado todo zerado ainda não foi divulgado: não é pregão com saldo zero. Tira o dia e refaz os totais do card. */
+function limpar(e) {
+  const L = Array.isArray(e?.linhas) ? e.linhas : [], R = L.filter((x) => x && CATS.some(([k]) => x[k]));
+  if (R.length === L.length || !R.length) return e;
+  const u = R[0], mes = R.filter((x) => x.d.slice(0, 7) === u.d.slice(0, 7)), sg = Math.sign(u.est);
+  let seq = 0;
+  for (const x of R) { if (sg && Math.sign(x.est) === sg) seq++; else break; }
+  return { ...e, linhas: R, ultimo: u, mes: mes.reduce((s, x) => s + x.est, 0), dias_no_mes: mes.length, dias_seguidos: seq, sentido: sg > 0 ? 'entrada' : sg < 0 ? 'saída' : 'zero' };
+}
+
 const cls = (v) => (v > 0 ? 'g' : v < 0 ? 'r' : 'mut');
 
 /** Bloco HTML (classes do card antigo + .fx1304). */
@@ -67,5 +77,5 @@ function html(e) {
     `<p class="sm mut">Saldo comprador (+) ou vendedor (−) de cada categoria no mercado à vista da B3; a soma das 5 fecha em zero a cada pregão. Amostra: ${r.amostra} pregões.</p></div>`;
 }
 
-return Object.freeze({ versao: 1304, CATS, JANELAS, mi, resumo, html });
+return Object.freeze({ versao: 1304, CATS, JANELAS, mi, resumo, limpar, html });
 });
