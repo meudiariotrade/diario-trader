@@ -1,0 +1,56 @@
+name: Calendário de balanços e Sobre a empresa (v1790)
+
+# Balanços (Brasil e EUA) nos dias úteis de manhã; "Sobre a empresa" (Wikipédia e Wikidata pelo CNPJ) toda segunda.
+# No PR roda os dois e guarda o resultado como artefato, sem gravar no repositório.
+on:
+  pull_request:
+    paths:
+      - scripts/balancos-calendario.mjs
+      - scripts/empresas-sobre.mjs
+      - .github/workflows/fichas-calendarios-v1790.yml
+  schedule:
+    - cron: '50 9 * * 1-5'
+    - cron: '15 10 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fichas-calendarios-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Calendário de balanços
+        run: node scripts/balancos-calendario.mjs
+      - name: Sobre a empresa
+        if: github.event_name != 'schedule' || github.event.schedule == '15 10 * * 1'
+        run: node scripts/empresas-sobre.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: balancos-e-sobre
+          path: |
+            dados-publicos/balancos-calendario.json
+            dados-publicos/empresas-sobre-br.json
+          retention-days: 7
+      - name: Versionar somente dados públicos
+        if: github.event_name != 'pull_request'
+        run: |
+          git add dados-publicos/balancos-calendario.json dados-publicos/empresas-sobre-br.json 2>/dev/null || git add dados-publicos/balancos-calendario.json
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "dados: calendário de balanços e sobre a empresa"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0; sleep $((i * 10)); done
+          exit 1

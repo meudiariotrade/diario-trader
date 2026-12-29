@@ -1038,7 +1038,7 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
           hostExtra.dataset.h = bKey;
           let htmlBal = '<div class="card"><p class="sm mut">Calendário de balanços indisponível.</p></div>';
           try { if (typeof balHtml === 'function') htmlBal = balHtml(); } catch {}
-          hostExtra.innerHTML = radarCartHtml + htmlBal;
+          hostExtra.innerHTML = (root.DiarioCalendarioEmpresas?.balancos?.() || '') + radarCartHtml + htmlBal; /* v1790: mês com os logos, Brasil e EUA */
           try { if (typeof balCarrega === 'function') balCarrega(); } catch {}
         }
       } else if (st.agModo === 'dados') {

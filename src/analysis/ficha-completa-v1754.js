@@ -5,7 +5,7 @@
   const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioFichaCompleta = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (w) {
   'use strict';
-  const ARQ = { cad: 'cadastro-br.json', prov: 'proventos-historico-br.json', seg: 'receita-segmentos-br.json', rf: 'rf-series.json' };
+  const ARQ = { cad: 'cadastro-br.json', prov: 'proventos-historico-br.json', seg: 'receita-segmentos-br.json', rf: 'rf-series.json', sobre: 'empresas-sobre-br.json' /* v1790 */ };
   const D = {}, voo = {}, S = { per: 'anual', anos: 5, tab: 'dre', px: {} }; let avisar = () => {};
   const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (x) => (x === null || x === undefined || x === '' || typeof x === 'boolean' || !Number.isFinite(Number(x)) ? null : Number(x));
@@ -146,12 +146,20 @@
   /* ---------- empresa ---------- */
   /** Quanto a lei e o regulamento garantem ao minoritário na venda do controle. O estatuto pode dar mais. */
   function tagAlong(nivel, tk) { const cl = (/(\d+)$/.exec(tk) || [])[1]; if (/Novo Mercado|Nível 2|Bovespa Mais/.test(nivel || '')) return '100%'; if (cl === '3') return '80% (lei)'; return cl === '11' ? null : 'sem garantia na lei'; }
+  /** v1790: resumo da Wikipédia e dados do Wikidata, achados pelo CNPJ (scripts/empresas-sobre.mjs). Sem arquivo, nada aparece. */
+  function htmlSobre(tk) {
+    if (D.sobre === undefined) { carregar('sobre'); return ''; } const x = empresa('sobre', tk); if (!x) return '';
+    const L = (a) => (a || []).map(E).join(', ');
+    return card('Sobre a empresa', (x.resumo ? '<p class="fic-sobre">' + E(x.resumo) + '</p>' : x.desc ? '<p>' + E(x.desc) + '</p>' : '') + kv([x.sede && ['Sede', E(x.sede)], x.ceo?.length && ['Presidente', L(x.ceo)], x.fund?.length && ['Fundadores', L(x.fund)]]) +
+      (x.link && /^https:\/\/pt\.wikipedia\.org\//.test(x.link) ? '<p><a class="ap-link" href="' + E(x.link) + '" target="_blank" rel="noopener">Ler na Wikipédia ↗</a></p>' : '') + fonte('Wikipédia em português (texto CC BY-SA 4.0) e Wikidata; empresa achada pelo CNPJ'), 'sobre');
+  }
   function htmlEmpresa(tk) {
-    if (!pronto('cad')) return espera('cadastro da empresa'); const c = empresa('cad', tk); if (!c) return ''; const ta = c.nivel ? tagAlong(c.nivel, tk) : null, site = /^https?:\/\//i.test(c.site || '') ? c.site : c.site ? 'https://' + c.site : null, P = c.don || [], so = P.some((d) => num(d.pn) > 0);
-    return card('A empresa', (c.ativ ? '<p>' + E(c.ativ) + '</p>' : '') + kv([c.nivel && ['Segmento de listagem', E(c.nivel)], ta && ['Tag along mínimo', E(ta)], c.ctl && ['Controle', E(c.ctl.replace(' Holding', ' (holding)'))], c.fund && ['Fundação', E(c.fund.slice(0, 4))], c.b3 && ['Na bolsa desde', E(c.b3.slice(0, 4))], num(c.func) != null && ['Funcionários' + (c.func_ano ? ' (' + c.func_ano + ')' : ''), nf(c.func, 0)], num(c.pf) != null && ['Investidores pessoa física', nf(c.pf, 0)], c.tks?.length && ['Códigos', E(c.tks.join(', '))]]) + (site ? '<p><a class="ap-link" href="' + E(site) + '" target="_blank" rel="noopener">Site da empresa ↗</a></p>' : '') + (ta ? '<p class="ap-mut">Tag along: quanto do preço pago ao controlador o minoritário recebe se a empresa for vendida. É o piso do segmento; o estatuto pode dar mais.</p>' : '') + fonte('CVM (FCA e FRE)'), 'emp') +
+    const sobre = htmlSobre(tk);
+    if (!pronto('cad')) return sobre + espera('cadastro da empresa'); const c = empresa('cad', tk); if (!c) return sobre; const ta = c.nivel ? tagAlong(c.nivel, tk) : null, site = /^https?:\/\//i.test(c.site || '') ? c.site : c.site ? 'https://' + c.site : null, P = c.don || [], so = P.some((d) => num(d.pn) > 0);
+    return sobre + card('A empresa', (c.ativ ? '<p>' + E(c.ativ) + '</p>' : '') + kv([c.nivel && ['Segmento de listagem', E(c.nivel)], ta && ['Tag along mínimo', E(ta)], c.ctl && ['Controle', E(c.ctl.replace(' Holding', ' (holding)'))], c.fund && ['Fundação', E(c.fund.slice(0, 4))], c.b3 && ['Na bolsa desde', E(c.b3.slice(0, 4))], num(c.func) != null && ['Funcionários' + (c.func_ano ? ' (' + c.func_ano + ')' : ''), nf(c.func, 0)], num(c.pf) != null && ['Investidores pessoa física', nf(c.pf, 0)], c.tks?.length && ['Códigos', E(c.tks.join(', '))]]) + (site ? '<p><a class="ap-link" href="' + E(site) + '" target="_blank" rel="noopener">Site da empresa ↗</a></p>' : '') + (ta ? '<p class="ap-mut">Tag along: quanto do preço pago ao controlador o minoritário recebe se a empresa for vendida. É o piso do segmento; o estatuto pode dar mais.</p>' : '') + fonte('CVM (FCA e FRE)'), 'emp') +
       (P.length ? card('Quem são os donos', tabela(['Acionista', 'ON', ...(so ? ['PN'] : []), 'Total'], P.map((d) => '<tr><th scope="row">' + E(d.n) + (d.c ? ' <small class="fic-ctl">controlador</small>' : '') + '</th><td class="ap-n">' + pc(d.on, 2) + '</td>' + (so ? '<td class="ap-n">' + pc(d.pn, 2) + '</td>' : '') + '<td class="ap-n"><b>' + pc(d.t, 2) + '</b></td></tr>'), 'Principais acionistas') + fonte('CVM (Formulário de Referência)'), 'don') : '');
   }
 
   if (w?.document?.addEventListener) w.document.addEventListener('click', (ev) => { const b = ev.target?.closest?.('[data-fic]'); if (!b) return; const [k, v] = b.dataset.fic.split(':'); S[k] = k === 'anos' ? +v : v; avisar('op'); });
-  return Object.freeze({ quando: (f) => { avisar = typeof f === 'function' ? f : () => {}; }, carregar, precos, empresa, anuais, checklist, rendeu, cdiEntre, eventosAcoes, proventos, tagAlong, htmlIndicadores, htmlResultados, htmlRendeu, htmlProventos, htmlEmpresa, _d: D, _s: S });
+  return Object.freeze({ quando: (f) => { avisar = typeof f === 'function' ? f : () => {}; }, carregar, precos, empresa, anuais, checklist, rendeu, cdiEntre, eventosAcoes, proventos, tagAlong, htmlIndicadores, htmlResultados, htmlRendeu, htmlProventos, htmlEmpresa, htmlSobre, _d: D, _s: S });
 });

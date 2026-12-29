@@ -21,7 +21,35 @@
     const v = a.getAttribute('data-hc-tk') || a.getAttribute('data-market-symbol') || a.getAttribute('data-tv') || a.getAttribute('data-s') ||
       a.getAttribute('data-ticker') || a.getAttribute('data-tk') || a.getAttribute('data-ativo');
     if (!v || v.length > 24) return null;
-    return { alvo: a, sym: String(v).trim(), nome: a.getAttribute('data-nome') || '' };
+    const sym = String(v).trim(), rot = a.getAttribute('data-hc-rot') || '';
+    let nome = a.getAttribute('data-nome') || '';
+    /* v1790: "PETR4 · Petrobras" no mapa de calor repetia o código no nome. */
+    if (rot && nome.toUpperCase().startsWith(rot.toUpperCase() + ' · ')) nome = nome.slice(rot.length + 3);
+    return { alvo: a, sym, rot, nome };
+  }
+  /* v1790: nome que a pessoa conhece. A fita e as listas guardam o código da fonte (CL=F, GC=F, TVC:USOIL);
+   * a caixinha mostrava esse código no lugar de "WTI" e "Ouro". Código da fonte → [rótulo, nome]. */
+  const NOMES = {
+    'CL=F': ['WTI', 'Petróleo WTI (futuro)'], USOIL: ['WTI', 'Petróleo WTI'], 'BZ=F': ['Brent', 'Petróleo Brent (futuro)'], UKOIL: ['Brent', 'Petróleo Brent'],
+    'GC=F': ['Ouro', 'Ouro (futuro, US$ por onça)'], GOLD: ['Ouro', 'Ouro (US$ por onça)'], XAUUSD: ['Ouro', 'Ouro à vista (US$ por onça)'],
+    'SI=F': ['Prata', 'Prata (futuro)'], SILVER: ['Prata', 'Prata'], XAGUSD: ['Prata', 'Prata à vista'], 'HG=F': ['Cobre', 'Cobre (futuro)'], 'HG1!': ['Cobre', 'Cobre (futuro)'],
+    'NG=F': ['Gás natural', 'Gás natural (futuro)'], 'ZS1!': ['Soja', 'Soja (futuro em Chicago)'], 'ZS=F': ['Soja', 'Soja (futuro em Chicago)'],
+    '^BVSP': ['IBOV', 'Ibovespa'], BVSP: ['IBOV', 'Ibovespa'], 'BRL=X': ['USD/BRL', 'Dólar em reais'], USDBRL: ['USD/BRL', 'Dólar em reais'],
+    'DX-Y.NYB': ['DXY', 'Índice do dólar'], '^GSPC': ['S&P 500', 'Índice S&P 500'], SPXUSD: ['S&P 500', 'Índice S&P 500'], '^IXIC': ['Nasdaq', 'Nasdaq Composite'], NSXUSD: ['Nasdaq 100', 'Índice Nasdaq 100'],
+    '^DJI': ['Dow', 'Dow Jones'], DJI: ['Dow', 'Dow Jones'], DEU40: ['DAX', 'Bolsa da Alemanha'], NI225: ['Nikkei', 'Bolsa do Japão'], '^VIX': ['VIX', 'Medo do S&P 500'],
+    'WIN1!': ['WIN', 'Mini índice (contrato atual)'], 'WDO1!': ['WDO', 'Mini dólar (contrato atual)'], 'ES1!': ['ES', 'Futuro do S&P 500'], 'NQ1!': ['NQ', 'Futuro do Nasdaq 100'],
+    'BTC-USD': ['BTC', 'Bitcoin'], BTCUSD: ['BTC', 'Bitcoin'], BTCUSDT: ['BTC', 'Bitcoin'], 'ETH-USD': ['ETH', 'Ethereum'], ETHUSD: ['ETH', 'Ethereum'], ETHUSDT: ['ETH', 'Ethereum'],
+    'SOL-USD': ['SOL', 'Solana'], SOLUSDT: ['SOL', 'Solana'], 'XRP-USD': ['XRP', 'XRP'], XRPUSDT: ['XRP', 'XRP'],
+  };
+  /* Listas de Cotações (cloudflare/diario-noticias/macro-gerado.mjs): código da fonte → código e nome da lista. tests/v1790-hover-nomes confere. */
+  const LISTAS = {"WIN1!": ["WIN", "Mini índice (WIN)"], "WDO1!": ["WDO", "Mini dólar (WDO)"], "IND1!": ["IND", "Índice cheio (IND)"], "DOL1!": ["DOL", "Dólar cheio (DOL)"], "BGI1!": ["BGI", "Boi gordo (BGI)"], "CCM1!": ["CCM", "Milho (CCM)"], "ICF1!": ["ICF", "Café arábica (ICF)"], "ES1!": ["ES", "S&P 500 futuro"], "NQ1!": ["NQ", "Nasdaq futuro"], "YM1!": ["YM", "Dow Jones futuro"], "RTY1!": ["RTY", "Russell 2000 futuro"], "NI225": ["N225", "Nikkei (Japão)"], "000001": ["SHCOMP", "Xangai"], "USDBRL": ["USD/BRL", "Dólar / Real"], "EURBRL": ["EUR/BRL", "Euro / Real"], "EURUSD": ["EUR/USD", "Euro / Dólar"], "GBPUSD": ["GBP/USD", "Libra / Dólar"], "USDJPY": ["USD/JPY", "Dólar / Iene"], "AUDUSD": ["AUD/USD", "Dólar australiano / Dólar"], "USDCAD": ["USD/CAD", "Dólar / Dólar canadense"], "USDCHF": ["USD/CHF", "Dólar / Franco suíço"], "NZDUSD": ["NZD/USD", "Dólar neozelandês / Dólar"], "EURJPY": ["EUR/JPY", "Euro / Iene"], "GBPJPY": ["GBP/JPY", "Libra / Iene"], "EURGBP": ["EUR/GBP", "Euro / Libra"], "USDCLP": ["USD/CLP", "Dólar / Peso chileno"], "USDMXN": ["USD/MXN", "Dólar / Peso mexicano"], "USDCNY": ["USD/CNY", "Dólar / Yuan"], "AUDCAD": ["AUD/CAD", "Dólar australiano / Dólar canadense"], "AUDJPY": ["AUD/JPY", "Dólar australiano / Iene"], "CADJPY": ["CAD/JPY", "Dólar canadense / Iene"], "EURAUD": ["EUR/AUD", "Euro / Dólar australiano"], "EURCAD": ["EUR/CAD", "Euro / Dólar canadense"], "EURCHF": ["EUR/CHF", "Euro / Franco suíço"], "EURNZD": ["EUR/NZD", "Euro / Dólar neozelandês"], "GBPAUD": ["GBP/AUD", "Libra / Dólar australiano"], "GBPCAD": ["GBP/CAD", "Libra / Dólar canadense"], "GBPCHF": ["GBP/CHF", "Libra / Franco suíço"], "NZDCAD": ["NZD/CAD", "Dólar neozelandês / Dólar canadense"], "NZDJPY": ["NZD/JPY", "Dólar neozelandês / Iene"], "CHFJPY": ["CHF/JPY", "Franco suíço / Iene"], "USDNOK": ["USD/NOK", "Dólar / Coroa norueguesa"], "USDSEK": ["USD/SEK", "Dólar / Coroa sueca"], "USDSGD": ["USD/SGD", "Dólar / Dólar de Singapura"], "USDZAR": ["USD/ZAR", "Dólar / Rand sul-africano"], "XAUUSD": ["XAU/USD", "Ouro à vista (XAU/USD)"], "BRN1!": ["BRENT", "Petróleo Brent"], "CL1!": ["WTI", "Petróleo WTI"], "NG1!": ["NG", "Gás natural"], "FEF2!": ["FEF", "Minério de ferro (SGX FEF2!)"], "I1!": ["DCE", "Minério de ferro (Dalian)"], "GOLD": ["OURO", "Ouro"], "SILVER": ["PRATA", "Prata"], "HG1!": ["COBRE", "Cobre"], "ZS1!": ["SOJA", "Soja (Chicago)"], "ZC1!": ["MILHO", "Milho (Chicago)"], "ZW1!": ["TRIGO", "Trigo (Chicago)"], "KC1!": ["CAFÉ", "Café (NY)"], "SB1!": ["AÇÚCAR", "Açúcar (NY)"], "CT1!": ["ALGODÃO", "Algodão (NY)"], "LE1!": ["BOI", "Boi vivo (Chicago)"], "BTCUSD": ["BTC", "Bitcoin"], "ETHUSD": ["ETH", "Ethereum"], "SOLUSD": ["SOL", "Solana"], "XRPUSD": ["XRP", "XRP"], "BNBUSDT": ["BNB", "BNB"], "DOGEUSDT": ["DOGE", "Dogecoin"], "ADAUSD": ["ADA", "Cardano"], "BTCBRL": ["BTC/BRL", "Bitcoin em reais"], "USDTBRL": ["USDT/BRL", "Tether em reais"], "BR02Y": ["BR2A", "Título do governo BR 2 anos"], "BR05Y": ["BR5A", "Título do governo BR 5 anos"], "BR10Y": ["BR10A", "Título do governo BR 10 anos"], "US02Y": ["US2A", "Treasury 2 anos"], "US10Y": ["US10A", "Treasury 10 anos"], "US30Y": ["US30A", "Treasury 30 anos"], "DE10Y": ["DE10A", "Alemanha 10 anos"], "JP10Y": ["JP10A", "Japão 10 anos"]};
+  for (const [k, v] of Object.entries(LISTAS)) if (!NOMES[k]) NOMES[k] = v;
+  /** Rótulo e nome da caixinha: o da tela que a pessoa vê (fita ou lista), depois o dicionário, por último o código. */
+  function rotulo(curto, k = {}, linha = null) {
+    const n = NOMES[curto] || NOMES[String(curto).replace(/^[A-Z_]+:/, '')] || null;
+    let emp = ''; try { emp = w.DiarioAnalisesPlus?.rowsMap?.()?.get?.(String(curto).toUpperCase())?.empresa || ''; } catch {}
+    const rot = k.rot || linha?.c || n?.[0] || curto, nome = k.nome || linha?.n || n?.[1] || emp || '';
+    return { rot, nome: nome && nome.toUpperCase() !== String(rot).toUpperCase() ? nome : '' };
   }
   /** Junta os dados do ativo das fontes já carregadas. Função pura sobre o que recebe (para teste). */
   function dadosDe(sym, fontes = {}) {
@@ -49,7 +77,7 @@
     if (max != null) max = Math.max(max, px);
     if (min != null) min = Math.min(min, px);
     return {
-      sym: curto, px, d1: d1Certo !== undefined ? d1Certo : num(q.d1 ?? q.chg) ?? (ant ? (px / ant - 1) * 100 : null), ant,
+      sym: curto, linha, px, d1: d1Certo !== undefined ? d1Certo : num(q.d1 ?? q.chg) ?? (ant ? (px / ant - 1) * 100 : null), ant,
       abe: num(base.abe), max, min, vol: num(base.vol), neg: num(base.neg),
       fonte: q.fonte || q.source || 'TradingView', em: q.horarioPreco || q.priceAt || q.dadoEm || q.at || null,
       atrasoSeg: num(q.atrasoSeg) || 0, fechado: !!q.fechado,
@@ -65,7 +93,8 @@
     d.body.appendChild(caixa);
     return caixa;
   }
-  function html(x, nome) {
+  function html(x, k) {
+    const { rot, nome } = rotulo(x.sym, typeof k === 'string' ? { nome: k } : k || {}, x.linha);
     const dp = casas(x.px), tom = x.d1 == null ? '' : x.d1 > 0 ? 'up' : x.d1 < 0 ? 'dn' : '';
     const sinal = x.d1 == null ? '—' : (x.d1 > 0 ? '+' : x.d1 < 0 ? '−' : '') + fmt(Math.abs(x.d1), 2) + '%';
     const amp = x.max && x.min ? fmt((x.max / x.min - 1) * 100, 2) + '%' : '—';
@@ -73,7 +102,7 @@
     const estado = x.fechado ? 'FECHADO' : x.atrasoSeg > 0 ? 'atraso ' + Math.round(x.atrasoSeg / 60) + ' min' : /profit|binance|tempo real|finnhub/i.test(x.fonte) ? 'AO VIVO' : '';
     const pos = x.max && x.min && x.max > x.min ? Math.max(0, Math.min(100, ((x.px - x.min) / (x.max - x.min)) * 100)) : null;
     const lin = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
-    return '<div class="hc-top"><b>' + esc(x.sym) + '</b>' + (nome ? '<small>' + esc(nome) + '</small>' : '') + '</div>' +
+    return '<div class="hc-top"><b>' + esc(rot) + '</b>' + (nome ? '<small>' + esc(nome) + '</small>' : '') + '</div>' +
       '<div class="hc-px"><strong>' + fmt(x.px, dp) + '</strong><em class="' + tom + '">' + sinal + '</em></div>' +
       (pos != null ? '<div class="hc-faixa" aria-label="Posição do preço entre a mínima e a máxima do dia"><i style="left:' + pos.toFixed(1) + '%"></i></div>' : '') +
       '<div class="hc-kv">' + lin('Abertura', fmt(x.abe, dp)) + lin('Máxima', fmt(x.max, dp)) + lin('Mínima', fmt(x.min, dp)) + lin('Fech. anterior', fmt(x.ant, dp)) + lin('Amplitude', amp) + lin(x.vol != null ? 'Volume' : 'Negócios', x.vol != null ? vol(x.vol) : x.neg != null ? fmt(x.neg, 0) : '—') + '</div>' +
@@ -85,7 +114,7 @@
     const x = dadosDe(atual.sym, fontes());
     if (!x) { esconde(); return false; }
     const c = garanteCaixa();
-    const h = html(x, atual.nome);
+    const h = html(x, atual);
     if (c.__h !== h) { c.innerHTML = h; c.__h = h; }
     return true;
   }
@@ -136,5 +165,5 @@
   function dia() {
     for (const el of d.querySelectorAll('[data-dia1681]')) { const h = htmlDia(el.dataset.dia1681); if (h && el.__h !== h) { el.innerHTML = h; el.__h = h; el.hidden = false; } }
   }
-  w.DiarioHoverCotacao = Object.freeze({ htmlDia, dia, dadosDe, html, esconde, versao: 1675 });
+  w.DiarioHoverCotacao = Object.freeze({ htmlDia, dia, dadosDe, html, rotulo, NOMES, esconde, versao: 1790 });
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);
