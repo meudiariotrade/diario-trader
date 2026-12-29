@@ -72,8 +72,8 @@ export function formatarBomDiaCurtoHtml(b, dia, agora = Date.now(), ctx = null) 
   if (bf.length) br.push(bf.join(' · '));
   const ewz = cot.ewz;
   if (ewz && Number(ewz.px) > 0) {
-    if (ewz.ehPreMercado) br.push(cotaCurta(ewz, 'EWZ no pré-mercado'));
-    else br.push(cotaCurta(ewz, 'EWZ (último fechamento)'));
+    const rot = ewz.ehPreMercado ? 'EWZ no pré-mercado' : ewz.sessao === 'reg' ? 'EWZ' : ewz.sessao === 'post' ? 'EWZ no after' : 'EWZ (último fechamento)';
+    br.push(cotaCurta(ewz, rot));
   }
   const jf = b.jurosFluxo || {};
   if (fin(jf.selic)) br.push(`Selic <code>${nBr(jf.selic, 2)}%</code>${fin(jf.ipca12) ? ` · IPCA 12m <code>${nBr(jf.ipca12, 2)}%</code>` : ''}${fin(jf.juroReal) ? ` · juro real <code>${nBr(jf.juroReal, 2)}%</code>` : ''}`);
