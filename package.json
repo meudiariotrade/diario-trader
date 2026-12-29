@@ -1,6 +1,6 @@
 {
   "name": "diario-trader",
-  "version": "1796.0.0",
+  "version": "1797.0.0",
   "private": true,
   "scripts": {
     "build": "node scripts/export-tecnica.cjs && npm run bundle && node scripts/build.cjs",

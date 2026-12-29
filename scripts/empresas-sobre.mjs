@@ -65,14 +65,50 @@ async function sparqlCnpj(valores) {
   ?item wdt:P6204 ?cnpj .${OPCIONAIS}
 }`);
 }
+const CONTA = { artigo: 0, ok: 0, rest: {}, api: 0, lote: 0 };
+/** v1791: título do artigo a partir do link da Wikipédia. Puro. */
+export const tituloDe = (artigo) => { try { return decodeURIComponent(String(artigo || '').split('/wiki/')[1] || '').replace(/_/g, ' '); } catch { return ''; } };
+/** v1791: junta a resposta da API em lote (com redirecionamentos e normalização) num mapa título pedido → resumo. Puro. */
+export function doLote(j, pedidos) {
+  const q = j?.query || {}, ida = {}; for (const x of [...(q.normalized || []), ...(q.redirects || [])]) ida[x.from] = x.to;
+  const pg = {}; for (const p of q.pages || []) if (p?.extract && !p.missing) pg[p.title] = p;
+  const o = {}; for (const t of pedidos) { let k = t; for (let i = 0; i < 3 && ida[k]; i++) k = ida[k]; const p = pg[k]; if (p) o[t] = { texto: corta(p.extract), link: 'https://pt.wikipedia.org/wiki/' + encodeURIComponent(String(p.title).replace(/ /g, '_')), titulo: p.title }; }
+  return o;
+}
+/** v1791: pede os resumos de 20 em 20 de uma vez, para não esbarrar no limite de pedidos da Wikipédia. */
+async function emLote(titulos) {
+  const o = {};
+  for (let i = 0; i < titulos.length; i += 20) {
+    const parte = titulos.slice(i, i + 20);
+    for (let k = 0; k < 3; k++) {
+      try {
+        const u = 'https://pt.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts&exintro=1&explaintext=1&exlimit=20&titles=' + encodeURIComponent(parte.join('|'));
+        const r = await fetch(u, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+        if (r.ok) { const achou = doLote(await r.json(), parte); CONTA.lote += Object.keys(achou).length; Object.assign(o, achou); break; }
+        await pausa(4000 * (k + 1));
+      } catch { await pausa(4000 * (k + 1)); }
+    }
+    await pausa(1200);
+  }
+  return o;
+}
+/** Resumo da Wikipédia: primeiro a API REST; se falhar, a API clássica (prop=extracts). Conta os motivos para o log. */
 async function resumo(artigo) {
-  const t = decodeURIComponent(String(artigo).split('/wiki/')[1] || ''); if (!t) return null;
+  const t = decodeURIComponent(String(artigo).split('/wiki/')[1] || ''); if (!t) return null; CONTA.artigo++;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t) + '?redirect=true', { headers: { 'User-Agent': UA, 'Api-User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+      if (r.ok) { const j = await r.json(); if (j?.extract && j.type !== 'disambiguation') { CONTA.ok++; return { texto: corta(j.extract), link: j.content_urls?.desktop?.page || artigo, titulo: j.title || t }; } CONTA.rest[j?.type || 'sem texto'] = (CONTA.rest[j?.type || 'sem texto'] || 0) + 1; break; }
+      CONTA.rest[r.status] = (CONTA.rest[r.status] || 0) + 1; if (r.status !== 429 && r.status < 500) break; await pausa(3000 * (i + 1));
+    } catch (e) { CONTA.rest.erro = (CONTA.rest.erro || 0) + 1; }
+  }
   try {
-    const r = await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t), { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
-    if (!r.ok) return null; const j = await r.json();
-    if (j?.type === 'disambiguation' || !j?.extract) return null;
-    return { texto: corta(j.extract), link: j.content_urls?.desktop?.page || artigo, titulo: j.title || t };
-  } catch { return null; }
+    const u = 'https://pt.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts&exintro=1&explaintext=1&titles=' + encodeURIComponent(t);
+    const r = await fetch(u, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+    const pg = r.ok ? (await r.json())?.query?.pages?.[0] : null;
+    if (pg?.extract && !pg.missing) { CONTA.api++; CONTA.ok++; return { texto: corta(pg.extract), link: 'https://pt.wikipedia.org/wiki/' + encodeURIComponent(String(pg.title || t).replace(/ /g, '_')), titulo: pg.title || t }; }
+  } catch {}
+  return null;
 }
 async function main() {
   const cad = JSON.parse(fs.readFileSync(path.join(ROOT, 'dados-publicos', 'cadastro-br.json'), 'utf8'));
@@ -86,15 +122,15 @@ async function main() {
   if (bt) for (const [c, x] of Object.entries(juntar(porTicker(bt, cad.tickers)))) if (!achou[c]) achou[c] = x;
   console.log('[sobre] pelo CNPJ: ' + pc + ' · pelo código na bolsa: ' + (Object.keys(achou).length - pc) + ' a mais');
   if (Object.keys(achou).length < 40) { console.warn('[sobre] só ' + Object.keys(achou).length + ' empresas no Wikidata; arquivo anterior mantido.'); process.exitCode = 1; return; }
-  const empresas = {};
+  const empresas = {}, lote = await emLote([...new Set(Object.values(achou).map((x) => tituloDe(x.artigo)).filter(Boolean))]);
   for (const [c, x] of Object.entries(achou)) {
-    const w = x.artigo ? await resumo(x.artigo) : null; if (x.artigo) await pausa(250);
+    let w = x.artigo ? lote[tituloDe(x.artigo)] : null; if (w) { CONTA.artigo++; CONTA.ok++; } else if (x.artigo) { w = await resumo(x.artigo); await pausa(1500); }
     const o = {}; if (w) { o.resumo = w.texto; o.link = w.link; o.titulo = w.titulo; } if (x.desc) o.desc = x.desc; if (x.sede) o.sede = x.sede; if (x.ceo.length) o.ceo = x.ceo; if (x.fund.length) o.fund = x.fund; if (x.item) o.wd = x.item.split('/').pop();
     if (Object.keys(o).length > 1) empresas[c] = o;
   }
   const tickers = {}; for (const [tk, c] of Object.entries(cad.tickers || {})) if (empresas[digitos(c)]) tickers[tk] = digitos(c);
   const out = { versao: 1790, gerado_em: new Date().toISOString(), fonte: 'Wikipédia em português (resumo) e Wikidata (sede, presidente, fundadores), pela busca do CNPJ', licenca: 'Texto da Wikipédia: CC BY-SA 4.0. Dados do Wikidata: CC0.', resumo: { empresas: Object.keys(empresas).length, com_texto: Object.values(empresas).filter((e) => e.resumo).length, cnpjs: cnpjs.length }, tickers, empresas };
   fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out) + '\n');
-  console.log('[sobre]', JSON.stringify(out.resumo));
+  console.log('[sobre]', JSON.stringify(out.resumo), 'Wikipédia:', JSON.stringify(CONTA), 'sem artigo em português:', Object.values(achou).filter((x) => !x.artigo).length);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main().catch((e) => { console.error('Falha no Sobre a empresa:', e); process.exitCode = 1; });
