@@ -5,6 +5,20 @@ import { sazonalidade } from '../cloudflare/diario-noticias/macro-gerado.mjs';
 const require = createRequire(import.meta.url);
 require('../src/shared/sessoes-mercado.js');
 const A = require('../src/shared/aurea-dados-app-v1796.js');
+/* O Yahoo às vezes devolve 429 para o GitHub: tenta de novo, alternando query1 e query2, com espera. */
+const nativo = globalThis.fetch;
+globalThis.fetch = async (u, init) => {
+  const url = String(u);
+  if (!/finance\.yahoo\.com/.test(url)) return nativo(u, init);
+  let r;
+  for (let i = 0; i < 6; i++) {
+    const alvo = i % 2 ? url.replace('query1.', 'query2.') : url;
+    r = await nativo(alvo, { ...init, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (r && r.status !== 429 && r.status < 500) return r;
+    await new Promise((ok) => setTimeout(ok, 4000 * (i + 1)));
+  }
+  return r || nativo(u, init);
+};
 let d;
 try { d = await sazonalidade(); } catch (e) { console.log('Fonte indisponível agora (não bloqueia):', e.message); process.exit(0); }
 const perguntas = ['Quais são as médias dos últimos 5 pregões do ano no Ibov', 'E os 5 primeiros pregões de janeiro?', 'Rally do Papai Noel no Ibovespa', 'Como o dólar costuma fechar nos 3 últimos pregões do ano?'];
