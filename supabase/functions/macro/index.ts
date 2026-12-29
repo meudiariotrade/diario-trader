@@ -876,32 +876,47 @@ export function szMesAMes(ativos: SzAtivo[], cal: SzSerie, hoje: string) {
 }
 
 // ---------- 2) rally de fim de ano ----------
+/* v1796: "5 últimos pregões do ano" e os fechamentos de cada pregão da virada (IBOV e dólar), para a Áurea calcular qualquer janela
+   (últimos N do ano, primeiros N de janeiro, dia a dia) com o mesmo dado da tela. Ano que ainda não terminou não entra nas médias. */
+const SZ_DIAS_VIRADA = 10;
 export function szFimDeAno(ativos: SzAtivo[], cal: SzSerie, hoje: string) {
   const dias = szPregoes(cal), anos: number[] = [];
   for (let y = +dias[0].slice(0, 4); y <= +hoje.slice(0, 4); y++) anos.push(y);
   const JAN = [
     { k: 'dez', n: 'Dezembro inteiro', ex: 'último pregão de nov → último de dez' },
     { k: 'quinzena', n: '2ª quinzena de dezembro', ex: 'fech. 15/12 → último pregão do ano' },
+    { k: 'ult5', n: '5 últimos pregões do ano', ex: 'fech. do 6º pregão antes do fim → último pregão do ano' },
     { k: 'natal', n: 'Rally do Papai Noel', ex: '5 últimos pregões do ano + 2 primeiros de janeiro' },
     { k: 'jan', n: 'Efeito janeiro', ex: 'último pregão do ano → último de janeiro' },
   ];
+  const ib = ativos.find((a) => a.k === 'ibov')?.s, dl = ativos.find((a) => a.k === 'dolar')?.s;
+  const fech = (s: SzSerie | undefined, d: string, casas: number) => { const p = s ? szAte(s, d) : null; return p && p.d === d ? +p.v.toFixed(casas) : null; };
+  const virada = (ds: string[]) => ({ d: ds, ibov: ds.map((d) => fech(ib, d, 2)), dolar: ds.map((d) => fech(dl, d, 4)) });
   const linhas: any[] = [];
+  let atual: any = null;
   for (const y of anos) {
     const nov = szUltimoPregao(dias, `${y}-11`), dez = szUltimoPregao(dias, `${y}-12`), jan = szUltimoPregao(dias, `${y + 1}-01`);
     const dDez = dias.filter((d) => d.startsWith(`${y}-12`)), dJan = dias.filter((d) => d.startsWith(`${y + 1}-01`));
     const iDez = dias.indexOf(dDez[dDez.length - 1] || '');
+    const fechado = hoje > `${y}-12-31` && dDez.length > 0; // o ano corrente só entra depois do último pregão
     const w: Record<string, [string, string] | null> = {
-      dez: nov && dez && dez < hoje && dez.slice(5) >= '12-2' ? [nov, dez] : null,
-      quinzena: dez && dez.slice(5) >= '12-2' ? [`${y}-12-15`, dez] : null,
+      dez: fechado && nov && dez && dez.slice(5) >= '12-2' ? [nov, dez] : null,
+      quinzena: fechado && dez && dez.slice(5) >= '12-2' ? [`${y}-12-15`, dez] : null,
+      ult5: fechado && dDez.length >= 5 && iDez >= 5 ? [dias[iDez - 5], dDez[dDez.length - 1]] : null,
       natal: dDez.length >= 5 && dJan.length >= 2 && iDez >= 5 ? [dias[iDez - 5], dJan[1]] : null,
       jan: dez && jan && dJan.length >= 15 && jan < hoje ? [dez, jan] : null,
     };
     const lin: any = { ano: y };
     for (const j of JAN) { const p = w[j.k]; lin[j.k] = p ? Object.fromEntries(ativos.map((a) => [a.k, szR2(szRet(a, p[0], p[1]))])) : null; }
+    if (iDez >= SZ_DIAS_VIRADA) {
+      const ds = dias.slice(iDez - SZ_DIAS_VIRADA, iDez + 1).concat(dJan.slice(0, SZ_DIAS_VIRADA));
+      if (fechado) lin.virada = { ...virada(ds), ultimo: dDez[dDez.length - 1] };
+      else if (y === +hoje.slice(0, 4)) atual = { ano: y, ...virada(ds), ate: ds[ds.length - 1] };
+    }
     if (JAN.some((j) => lin[j.k])) linhas.push(lin);
   }
   const resumo = JAN.map((j) => ({ ...j, ativos: ativos.map((a) => ({ k: a.k, n: a.n, ...szStats(linhas.map((l) => l[j.k]?.[a.k] ?? null)) })) }));
-  return { janelas: resumo, anos: linhas.reverse() };
+  return { janelas: resumo, anos: linhas.reverse(), atual };
 }
 
 // ---------- 3) eleições presidenciais ----------

@@ -1599,5 +1599,5 @@ ${alertasHtml}${criptoHtml}
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', aoRender, { once: true }); else aoRender();
 
   const irAgendaModo = m => { if (['econ', 'balancos', 'venc', 'bcs', 'prov'].includes(m)) { st.agModo = m; pinta(); } };
-  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, ntModo: st.ntModo, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, fotoNoticia: fotoNoticiaV1656, CANAIS });
+  root.DiarioMesaTV = Object.freeze({ VERSION: 'v1262', pinta, irAgendaModo, irParaPulso, contextoAoVivo, analisarPulso, lerPulso, extrairYoutubeId, gerarEdicaoJornal, estado: () => ({ itens: st.mesa?.itens?.length || 0, ntModo: st.ntModo, canal: st.canal, corte: st.corte, dock: st.dock, salvos: st.salvos.length }), _surpresa: surpresa, _card: card, fotoNoticia: fotoNoticiaV1656, CANAIS });
 })(typeof window !== 'undefined' ? window : globalThis, typeof document !== 'undefined' ? document : null);

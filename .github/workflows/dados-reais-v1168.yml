@@ -10,6 +10,8 @@ on:
       - 'scripts/screeners-publicos-v897.cjs'
       - 'cloudflare/diario-noticias/macro-gerado.mjs'
       - 'src/analysis/research-teses-quant.js'
+      - 'src/shared/aurea-dados-app-v1796.js'
+      - 'scripts/aurea-sazonal-real-v1796.mjs'
       - '.github/workflows/dados-reais-v1168.yml'
   workflow_dispatch:
 permissions:
@@ -25,3 +27,5 @@ jobs:
           node-version: '24'
       - run: node --test tests/producao-cvm-eua-v1169.test.cjs
       - run: node scripts/verificar-producao-v1169.cjs
+      - name: Áurea × sazonalidade com dado real (v1796)
+        run: node scripts/aurea-sazonal-real-v1796.mjs
