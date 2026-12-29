@@ -4976,7 +4976,9 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     const qWeb1767=F1767.fotos[0]?.empresa?(F1767.fotos[0].empresa+" "+F1767.fotos[0].ticker+" notícias "+q).slice(0,600):q;
     const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,qWeb1767,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
     if(!ativo())return;
-    const ctxPub=((e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+(web1435.texto||"")).trim();
+    const app1796=await Promise.resolve(window.DiarioAureaDadosApp?.contexto?.(q,{signal:controller.signal})).catch(()=>null)||null; // v1796: dados das telas do app
+    if(!ativo())return;
+    const ctxPub=((app1796?.texto?app1796.texto+"\n":"")+(e===q?"":e.slice(q.length))+(dossieTxt?"\n"+dossieTxt:"")+(web1435.texto||"")).trim();
     const rodarUm=async(id)=>{
       const rota={id,tickers:rotaBase.tickers,motivo:"pedido junto com outros especialistas"};
       const sinal=AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
@@ -4995,7 +4997,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         }
       }
       const seg1534=aureaMontarTextoSeguroV1534(q+(refTxt||""),"","",4500);
-      const ctx1539=aureaMontarContextoV1539(dossieTxt,web1435.texto||"",12000);
+      const ctx1539=aureaMontarContextoV1539((app1796?.texto?app1796.texto+"\n":"")+dossieTxt,web1435.texto||"",12000);
       const nomeEsp1545=MV.NOMES[rota.id]||rota.id;
       const macroEsp1545=aureaBlocoMacroV1548(q,rota);
       const textoEsp1545="A Áurea encaminhou esta pergunta ao especialista "+nomeEsp1545+" no Debate do Conselho. Responda EXCLUSIVAMENTE dentro da sua especialidade metodológica, sem invadir outros papéis nem inventar números."+macroEsp1545+"\n\n"+seg1534.texto;
@@ -5075,6 +5077,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     if(dossie)resposta.dossie_v1048=dossie;
     if(web1435.fontes?.length)resposta.web_v1435={total:web1435.total,consultado_em:web1435.consultado_em,fontes:web1435.fontes};
     aureaFinalizarV1767(resposta,F1767,"conselho");
+    window.DiarioAureaDadosApp?.aplicar?.(resposta,app1796);
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:"conselho",
       modo:modoCons1544,motivo:"debate com "+ids.length+" especialistas",tickers:rotaBase.tickers,privado:false,livros:false});
     ECO.l=ECO.l.slice(-20);
@@ -5186,17 +5189,29 @@ async function ecoPergunta(e, opt) {
       }catch{}
       // Dow também respeita o consentimento e o mesmo limite de trechos das demais lentes.
       if(!ativo())return;
+      /* v1796: Pulso, sazonalidade (Brasil e EUA), Fluxo, Tempo e cotações do Terminal entram com os números da tela; a conta da sazonalidade vem pronta do código. */
+      let app1796=null;
+      try{app1796=await window.DiarioAureaDadosApp?.contexto?.(q,{signal:controller.signal,semAgenda:!!aoVivo1247})||null;}catch{}
+      if(!ativo())return;
       if(!resposta){
         const webGil1421=web1435.texto||((typeof window.DiarioInteligenciaGlobal?.obterResumoFrescoParaAgente==='function')?window.DiarioInteligenciaGlobal.obterResumoFrescoParaAgente(rota?.id||'aurea',tk1048||rota?.tickers?.[0]||null,4):'');
         const extra1247=agregado+bloco+aoVivo1247+webGil1421;
         const seg1534=aureaMontarTextoSeguroV1534(e,"","",4200);
-        const ctx1539=aureaMontarContextoV1539((F1767.texto?F1767.texto+"\n":"")+dossieTxt,extra1247,12000);
+        const ctx1539=aureaMontarContextoV1539((app1796?.texto?app1796.texto+"\n":"")+(F1767.texto?F1767.texto+"\n":"")+dossieTxt,extra1247,12000);
         const histFiltrado=aureaFiltrarHistV1534(ECO.l,rota.tickers,opt).slice(-4).map(s=>({p:s.q,r:[s.r.resumo,...(s.r.explicacao||[]).slice(0,2),...(s.por==="conselho"?(s.r.visoes||[]).map(v=>v.escola+": "+v.argumento):[])].join(" ").slice(0,3500)}));
-        const o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,...(F1767.servidor.length?{ficha_app:F1767.servidor}:{}),
-          hist:histFiltrado
-        },{signal:controller.signal});
-        if(!o?.resposta)throw new Error(o?.erro||"A Áurea está temporariamente indisponível.");
-        resposta=o.resposta;
+        let o;
+        try{
+          o=await anxCall({modo:"economista",especialista:rota.id,texto:aureaTexto(seg1534.texto,rota),contexto:ctx1539,link:a,...(F1767.servidor.length?{ficha_app:F1767.servidor}:{}),
+            hist:histFiltrado
+          },{signal:controller.signal});
+          if(!o?.resposta)throw new Error(o?.erro||"A Áurea está temporariamente indisponível.");
+        }catch(eIa1796){
+          /* v1796: sem a IA, a conta do app ainda responde. */
+          const so=!controller.signal.aborted&&window.DiarioAureaDadosApp?.respostaSemIA?.(app1796,eIa1796?.message||eIa1796);
+          if(!so)throw eIa1796;
+          o={resposta:so};
+        }
+        resposta=window.DiarioAureaDadosApp?.aplicar?.(o.resposta,app1796)||o.resposta;
         if(seg1534.truncada){
           resposta.aviso_truncamento=seg1534.aviso;
           resposta.explicacao=[seg1534.aviso,...(Array.isArray(resposta.explicacao)?resposta.explicacao:resposta.explicacao?[resposta.explicacao]:[])];
