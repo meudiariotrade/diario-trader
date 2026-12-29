@@ -3,6 +3,8 @@ name: Atualizar FIIs públicos (B3)
 on:
   schedule:
     - cron: '15 22 * * 1-5'
+    # v1791: segunda rodada na manhã seguinte, se a da noite falhar ou atrasar
+    - cron: '15 10 * * 2-6'
   workflow_dispatch:
 
 permissions:

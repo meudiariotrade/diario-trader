@@ -8,6 +8,8 @@ on:
       - dados-publicos/cvm-historico.json
   schedule:
     - cron: '40 21 * * 1-5'
+    # v1791: o Yahoo às vezes publica a vela do dia depois da rodada da noite; a da manhã pega
+    - cron: '30 11 * * 2-6'
   workflow_dispatch:
 permissions:
   contents: write
