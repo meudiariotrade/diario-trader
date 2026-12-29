@@ -10,10 +10,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: diag
+      - uses: actions/checkout@v4
+        with:
+          ref: estabilizar-1791
+          path: app
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/diag-estabilidade-1229.mjs diag-out
+      - run: cp diag/scripts/diag-estabilidade-1229.mjs app/scripts/ && cd app && node scripts/diag-estabilidade-1229.mjs ../diag-out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
