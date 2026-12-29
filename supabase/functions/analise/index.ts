@@ -3739,7 +3739,9 @@ type JrId = 'A' | 'B1' | 'B2' | 'C' | 'D';
 const JR_IDS: JrId[] = ['A', 'B1', 'B2', 'C'];
 const JR_TODAS = ['A', 'B1', 'B2', 'C', 'D'];
 const jrParteK = (E: { dia: string; ed: string }, id: string, token = 'legacy') => `jornal:${E.dia}:${E.ed}:p${id}:v717:${token}`;
-async function jrPrepToken(E: { dia: string; ed: Edicao }, sp: Date, token: unknown, bal: any = null) {
+async function jrPrepToken(E: { dia: string; ed: Edicao }, sp: Date, token: unknown, bal: any = null, prepCron: any = null) {
+  // v1765: o agendador manda o preparo junto; a cópia guardada pode faltar (a gravação falha quando a execução já usou as 50 chamadas do plano grátis).
+  if (prepCron && typeof prepCron === 'object' && prepCron.pedido && typeof token === 'string' && String(prepCron.prep_id) === token) return prepCron;
   if (typeof token === 'string' && /^\d{13}$/.test(token)) { // v1740: jrPrep grava em :v840:<token>; a leitura procurava :v717: e nunca achava (as partes falhavam).
     const c = (await cacheGet(`jornal:prep:${E.dia}:${E.ed}:v840:${token}`)) || (await cacheGet(`jornal:prep:${E.dia}:${E.ed}:v717:${token}`)); if(c?.dados?.pedido) return c.dados; throw new Error('Referência da edição não está mais disponível. Atualize o jornal.'); }
   return jrPrep(E, sp, false, bal);
@@ -5229,7 +5231,7 @@ Deno.serve(async (req) => {
           }
         }
         // app novo: ele mesmo pede as partes
-        if (b.partes) { const P = await jrPrep(E, sp, !!b.force, b.bal); return out({ faltando: true, partes: JR_TODAS, snapshot_id: P.prep_id, dia: E.dia, edicao: E.ed, ultima: await ultima() }); }
+        if (b.partes) { const P = await jrPrep(E, sp, !!b.force, b.bal); return out({ faltando: true, partes: JR_TODAS, snapshot_id: P.prep_id, dia: E.dia, edicao: E.ed, ultima: await ultima(), ...(doCron ? { prep: P } : {}) }); }
         // servidor de avisos e app antigo: escreve aqui as partes que faltam; o que ficar pronto fica guardado e a próxima chamada continua
         if (!doCron) { const lim = await limite('jornal'); if (lim) return lim; }
         const P = await jrPrep(E, sp, !!b.force, b.bal), ateP = Date.now() + 105_000;
@@ -5249,7 +5251,7 @@ Deno.serve(async (req) => {
       if (b.modo === 'jornal_parte') {
         const id = String(b.parte || '') as JrId;
         if (!JR_TODAS.includes(id)) return out({ erro: 'Parte inválida' }, 400);
-        const P = await jrPrepToken(E, sp, b.snapshot_id, b.bal);
+        const P = await jrPrepToken(E, sp, b.snapshot_id, b.bal, doCron ? b.prep : null);
         if (!b.force) {
           const c = await cacheGet(chave); if (c?.dados?.manchete && c.dados.editorial_versao === JORNAL_Q.VERSION && (!b.snapshot_id || c.dados.prep_id === P.prep_id)) return out({ parte: id, ok: true, pronta: true });
           const pc = await cacheGet(jrParteK(E, id, P.prep_id)); const pr = id === 'D' ? pc?.dados?.r : jrDesembrulha(pc?.dados?.r); if (id === 'D' ? !!pr : jrParteServe(id, pr)) return out({ parte: id, ok: true, cache: true, r: pr });
@@ -5260,7 +5262,7 @@ Deno.serve(async (req) => {
       }
       // jornal_junta
       if (!b.partes_prontas || !Object.keys(b.partes_prontas).length) { const c = await cacheGet(chave); if (c?.dados?.manchete && c.dados.editorial_versao === JORNAL_Q.VERSION) return out({ ...c.dados, cache: true }); }
-      try { const P = await jrPrepToken(E, sp, b.snapshot_id); return out(await jrJuntaSalva(E, P, b.partes_prontas && typeof b.partes_prontas === 'object' ? b.partes_prontas : {})); }
+      try { const P = await jrPrepToken(E, sp, b.snapshot_id, null, doCron ? b.prep : null); return out(await jrJuntaSalva(E, P, b.partes_prontas && typeof b.partes_prontas === 'object' ? b.partes_prontas : {})); }
       catch (e) { const u = await ultima(); return out({ erro: 'A redação não conseguiu fechar a edição. ' + jrMotivo((e as Error).message), ultima: u }); }
     }
 
