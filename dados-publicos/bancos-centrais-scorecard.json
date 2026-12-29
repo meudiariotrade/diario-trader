@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-29T04:12:18.346Z",
+  "atualizado_em": "2026-12-29T18:17:50.510Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -52,12 +52,12 @@
       "dataReuniao": "2027-01-27",
       "prev": {
         "decisao": "manter",
-        "chance": 89,
+        "chance": 84,
         "argumentos": "Inflação em 4,82% em 12 meses (11/2026), contra meta de 3%. Inflação subindo: era 4,63% na leitura anterior. Juro acima da inflação: 8,52% ao ano. Último movimento: corte de 25 pb em 09/2026",
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "duro com a inflação",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2026-12-29T04:12:18.343Z"
+        "travadoEm": "2026-12-29T18:17:50.507Z"
       }
     },
     {
@@ -72,7 +72,7 @@
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2026-12-29T04:12:18.343Z"
+        "travadoEm": "2026-12-29T18:17:50.507Z"
       }
     }
   ],
@@ -84,7 +84,7 @@
     },
     "FOMC": {
       "taxa": "4.00%–4.25%",
-      "data": "2026-12-28",
+      "data": "2026-12-29",
       "fonte": "FRED DFEDTARL/DFEDTARU"
     }
   },
@@ -576,19 +576,19 @@
     "COPOM": {
       "banco": "COPOM",
       "data": "2027-01-27",
-      "em": null,
+      "em": "2027-01-27T21:30:00.000Z",
       "taxa_atual": 13.75,
       "decisao": "manter",
       "mov_pb": 0,
-      "chance": 89,
+      "chance": 84,
       "chances": [
         {
           "mov_pb": 0,
-          "prob": 89
+          "prob": 84
         },
         {
           "mov_pb": 25,
-          "prob": 11
+          "prob": 16
         }
       ],
       "consenso": null,
