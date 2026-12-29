@@ -32098,7 +32098,7 @@ try {
           '<span>Encerrada</span><b class="'+(ok?L(R(t)):'')+'">'+(ok?j(R(t)):'Dados insuficientes')+'</b></button></li>';
       }).concat(abertas.slice(-3).reverse().map(t=>
         '<li><button type="button" data-a="edit" data-id="'+b(t.id||"")+'"><span>'+b(t.ativo||"Ativo não informado")+'</span>'+
-        '<span class="v810-open">Aberta</span><b data-vivo="pl" data-vivo-id="'+b(t.id||"")+'">'+f(()=>vivoTexto(t,vivoCalc(t)),"sem preço agora")+'</b></button></li>')).join('');
+        '<span class="v810-open">Aberta</span><b data-vivo="pl" data-vivo-id="'+b(t.id||"")+'" data-vivo-sem="Sem resultado realizado">'+f(()=>{const v=vivoCalc(t);return v?vivoTexto(t,v):"Sem resultado realizado"},"Sem resultado realizado")+'</b></button></li>')).join('');
       return '<section class="v810-ops v4-card"><div class="v4-head"><h2>'+p("trade",20)+
         ' Operações do dia</h2><button type="button" class="v4-inline" data-dt393-route="ops">Ver operações</button></div>'+
         '<div class="v810-ops-stats"><div><small>Resultado realizado</small>'+resumo+'</div>'+

@@ -160,7 +160,7 @@
   const home=()=>g(()=>tab,'')==='home';
   // v1780: Rotina e Trades com posição aberta; sem posição aberta, essas telas não consultam.
   const trades=()=>g(()=>lvNaTela(),false);
-  const active=()=>!doc.hidden&&!!g(()=>SESS?.uid&&SESS?.at,null)&&(home()||trades()||market()||g(()=>tab,'')==='live'||g(()=>tab,'')==='terminal'||g(()=>tab,'')==='term'||!!doc.getElementById?.('ap-root'));
+  const active=()=>!doc.hidden&&!!g(()=>SESS?.uid&&SESS?.at,null)&&(home()||market()||trades()||g(()=>tab,'')==='live'||g(()=>tab,'')==='terminal'||g(()=>tab,'')==='term'||!!doc.getElementById?.('ap-root'));
   async function tick(){
     if(tickBusy||!active())return;
     tickBusy=true;

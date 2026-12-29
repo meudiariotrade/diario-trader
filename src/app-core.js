@@ -76228,10 +76228,10 @@ function vivoPinta() {
   }
   app.querySelectorAll("[data-vivo]").forEach((el) => {
     const t = abertos.find((x) => String(x.id) === el.dataset.vivoId), v = t && vivoCalc(t);
-    if (!v) return;
-    const x = el.dataset.vivo === "px" ? vivoPreco(v.px) : vivoTexto(t, v);
+    // Sem preço (ponte parada): o último valor sai da tela, para não parecer o de agora.
+    const x = !v ? el.dataset.vivoSem || "—" : el.dataset.vivo === "px" ? vivoPreco(v.px) : vivoTexto(t, v);
     if (el.textContent !== x) el.textContent = x;
-    if (el.dataset.vivo !== "px") { el.classList.toggle("g", v.pl > 0); el.classList.toggle("r", v.pl < 0); }
+    if (el.dataset.vivo !== "px") { el.classList.toggle("g", v?.pl > 0); el.classList.toggle("r", v?.pl < 0); }
   });
 }
 {

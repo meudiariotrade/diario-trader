@@ -47,6 +47,9 @@ test('trade aberto acompanha o Profit em Trades e no Início, sem pedir preço �
     assert.match(await texto(), /40,00/, nome + ' ' + (await texto()).slice(0, 900));
     await preco(165100); await anda(8); assert.match(await texto(), /80,00/, nome + ' acompanha o preço');
   }
+  // ponte parada: o último valor sai da tela
+  await p.evaluate(() => { window.fetch = async () => { throw Error('ponte parada'); }; }); await p.clock.fastForward(200000); await anda(6);
+  assert.match(await texto(), /Sem resultado realizado/); assert.doesNotMatch(await texto(), /80,00/);
   // contrato vencido não recebe o preço do contínuo, e trade encerrado some do Início
   await poe('WINZ26'); await abre('home'); assert.match(await texto(), /Trade aberto\s*SEM PREÇO[\s\S]{0,80}sem preço agora/);
   await p.evaluate(() => { S.trades[0].exit = '165100'; }); await abre('home'); assert.equal(await p.locator('#va1780').count(), 0);
