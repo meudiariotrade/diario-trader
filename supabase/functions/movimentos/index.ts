@@ -91,6 +91,17 @@ const fxNum = (s: string): number | null => {
   const u = (m[2] || 'mi').toLowerCase();
   return u === 'bi' ? v * 1000 : u === 'mil' ? v / 1000 : v; // tudo em R$ milhões
 };
+// v1778: a fonte publica o dia zerado antes de ter o número, e às vezes data o pregão num dia sem bolsa (24/12/2026 era o pregão de 23/12).
+const FX_SEM_PREGAO = new Set(['2026-11-02','2026-11-20','2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-15','2027-12-24','2027-12-31']);
+const fxPregao = (d: string) => { const w = new Date(d + 'T12:00:00Z').getUTCDay(); return w !== 0 && w !== 6 && !FX_SEM_PREGAO.has(d); };
+function limpaFluxo(L: LinhaFluxo[]): LinhaFluxo[] {
+  const R = L.filter((x) => x.est || x.inst || x.pf || x.ifin || x.out), tem = new Set(R.map((x) => x.d));
+  return R.map((x) => {
+    if (fxPregao(x.d)) return x;
+    let d = x.d; for (let i = 0; i < 10 && !fxPregao(d); i++) d = new Date(Date.parse(d + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
+    return tem.has(d) ? x : { ...x, d };
+  });
+}
 function parseFluxo(html: string): LinhaFluxo[] {
   const out: LinhaFluxo[] = [];
   for (const tr of html.split(/<tr[\s>]/i).slice(1)) {
@@ -101,7 +112,7 @@ function parseFluxo(html: string): LinhaFluxo[] {
     if (v.length < 5 || v.some((x) => x == null)) continue;
     out.push({ d: `${dm[3]}-${dm[2]}-${dm[1]}`, est: v[0]!, inst: v[1]!, pf: v[2]!, ifin: v[3]!, out: v[4]! });
   }
-  return out.sort((a, b) => (a.d < b.d ? 1 : -1)).filter((x, i, L) => !i || L[i - 1].d !== x.d); // v1728: a fonte repetiu um dia e ele contava duas vezes no mês
+  return limpaFluxo(out.sort((a, b) => (a.d < b.d ? 1 : -1)).filter((x, i, L) => !i || L[i - 1].d !== x.d)); // v1728: a fonte repetiu um dia e ele contava duas vezes no mês
 }
 function resumoFluxo(L: LinhaFluxo[]) {
   if (!L.length) return null;
