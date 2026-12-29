@@ -115,7 +115,7 @@ test('o chat da Áurea usa o módulo no caminho normal e no Conselho, e o app ca
   assert.match(fs.readFileSync(path.join(raiz, 'cloudflare/diario-noticias/producao-snapshot-v894.mjs'), 'utf8'), /c\.modo==="sazonal"\?"1796"/);
 });
 
-test('v1797: a triagem do Research e a memória histórica não tomam a pergunta de sazonalidade', () => {
+test('v1798: a triagem do Research e a memória histórica não tomam a pergunta de sazonalidade', () => {
   const inv = fs.readFileSync(path.join(raiz, 'src/shared/aurea-investigacao-v1407.js'), 'utf8');
   assert.match(inv, /if \(sazonalComJanela\(q\)\) return false;/);
   const hist = fs.readFileSync(path.join(raiz, 'src/intelligence/historico-ui.js'), 'utf8');

@@ -2650,7 +2650,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     const q = String(texto || '').trim();
     if (q.length < 4) return false;
     const low = q.toLowerCase();
-    // v1797: pergunta de sazonalidade com janela (últimos pregões do ano, um mês, Copom, eleição) é dos dados do app, não triagem de empresas.
+    // v1798: pergunta de sazonalidade com janela (últimos pregões do ano, um mês, Copom, eleição) é dos dados do app, não triagem de empresas.
     if (sazonalComJanela(q)) return false;
 
     // v1543: Não intercepta ticker B3 explícito em qualquer caixa (ex.: PETR4, bbas3) ou "ticker: AAPL"
