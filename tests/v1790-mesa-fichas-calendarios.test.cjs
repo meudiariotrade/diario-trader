@@ -126,3 +126,18 @@ test('v1791: juros dos governos, Xangai e ETFs da B3 ganham ficha; o ETF sai da 
   assert.strictEqual(E3.linha({ s: 'BMFBOVESPA:PETR4', d: ['PETR4', 'x', 30] }, cols), null, 'só código de fundo (11)');
   assert.ok(E3.LISTA.includes('IVVB11'));
 });
+
+test('v1791: o calendário abre no mês da temporada e a pessoa navega livre depois', () => {
+  const ev = [{ tk: 'AAAA3', d: '2027-01-14' }];
+  for (let i = 0; i < 9; i++) ev.push({ tk: 'B' + i + 'AA3', d: '2027-02-' + String(10 + i).padStart(2, '0') });
+  assert.strictEqual(CAL.mesInicial(ev, '2027-01-05'), '2027-02', 'janeiro quase vazio abre em fevereiro');
+  assert.strictEqual(CAL.mesInicial(ev.slice(0, 3), '2027-01-05'), '2027-01', 'sem temporada perto fica no mês atual');
+  const h = CAL.html({ id: 'tAuto', eventos: ev, hoje: '2027-01-05' });
+  assert.match(h, /fevereiro de 2027/i); assert.match(h, /Abri em fevereiro/);
+  CAL._estado.tAuto.auto = false; CAL._estado.tAuto.mes = '2027-01';
+  const h2 = CAL.html({ id: 'tAuto', eventos: ev, hoje: '2027-01-05' });
+  assert.match(h2, /janeiro de 2027/i); assert.doesNotMatch(h2, /Abri em/);
+  assert.match(h, /ce-sem[^"]*vazia/, 'semana sem nada fica compacta');
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/market/calendario-empresas-v1790.js'), 'utf8');
+  assert.match(css, /html:root:root:root body #app#app \.ce90/); assert.match(css, /appearance:none!important/);
+});
