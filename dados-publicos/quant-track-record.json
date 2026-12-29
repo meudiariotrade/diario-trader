@@ -1,6 +1,6 @@
 {
   "versao": "v1694",
-  "atualizadoEm": "2026-12-26T01:52:15.784Z",
+  "atualizadoEm": "2026-12-29T04:02:33.740Z",
   "mesRef": "2026-12",
   "modeloVer": "v1241",
   "criadaEm": "2026-12-11T11:12:38.323Z",
@@ -35,11 +35,11 @@
       "precoEntrada": 41.18,
       "precoAtual": 41.04,
       "retornoPct": -0.34,
-      "dyCarryPct": 0.5,
-      "retornoTotalPct": 0.16,
+      "dyCarryPct": 0.6,
+      "retornoTotalPct": 0.26,
       "saude5": 4.78,
       "fscore": 8,
-      "scoreMensal": 84.9
+      "scoreMensal": 82.5
     },
     {
       "ticker": "LEVE3",
@@ -50,11 +50,11 @@
       "precoEntrada": 31.31,
       "precoAtual": 32.06,
       "retornoPct": 2.4,
-      "dyCarryPct": 0.38,
-      "retornoTotalPct": 2.78,
+      "dyCarryPct": 0.46,
+      "retornoTotalPct": 2.86,
       "saude5": 4.42,
       "fscore": 7,
-      "scoreMensal": 88.5
+      "scoreMensal": 86.5
     },
     {
       "ticker": "BBSE3",
@@ -65,8 +65,8 @@
       "precoEntrada": 35.48,
       "precoAtual": 36.26,
       "retornoPct": 2.2,
-      "dyCarryPct": 0.51,
-      "retornoTotalPct": 2.71,
+      "dyCarryPct": 0.62,
+      "retornoTotalPct": 2.82,
       "saude5": 4.63,
       "fscore": 7,
       "scoreMensal": 77
@@ -80,11 +80,11 @@
       "precoEntrada": 32.18,
       "precoAtual": 30.97,
       "retornoPct": -3.76,
-      "dyCarryPct": 0.28,
-      "retornoTotalPct": -3.48,
+      "dyCarryPct": 0.34,
+      "retornoTotalPct": -3.42,
       "saude5": 4.47,
       "fscore": 7,
-      "scoreMensal": 82.3
+      "scoreMensal": 84.2
     },
     {
       "ticker": "VBBR3",
@@ -95,11 +95,11 @@
       "precoEntrada": 33.63,
       "precoAtual": 32.1,
       "retornoPct": -4.55,
-      "dyCarryPct": 0.15,
-      "retornoTotalPct": -4.4,
+      "dyCarryPct": 0.18,
+      "retornoTotalPct": -4.37,
       "saude5": 4.75,
       "fscore": 7,
-      "scoreMensal": 76.1
+      "scoreMensal": 75.4
     },
     {
       "ticker": "PSSA3",
@@ -110,8 +110,8 @@
       "precoEntrada": 41.58,
       "precoAtual": 40.32,
       "retornoPct": -3.03,
-      "dyCarryPct": 0.3,
-      "retornoTotalPct": -2.73,
+      "dyCarryPct": 0.36,
+      "retornoTotalPct": -2.67,
       "saude5": 4.44,
       "fscore": 8,
       "scoreMensal": 75.4
@@ -125,11 +125,11 @@
       "precoEntrada": 28.79,
       "precoAtual": 28.16,
       "retornoPct": -2.19,
-      "dyCarryPct": 0.16,
-      "retornoTotalPct": -2.03,
+      "dyCarryPct": 0.2,
+      "retornoTotalPct": -1.99,
       "saude5": 4.48,
       "fscore": 8,
-      "scoreMensal": 67.8
+      "scoreMensal": 67.9
     },
     {
       "ticker": "CPFE3",
@@ -140,11 +140,11 @@
       "precoEntrada": 42.14,
       "precoAtual": 42.28,
       "retornoPct": 0.33,
-      "dyCarryPct": 0.35,
-      "retornoTotalPct": 0.68,
+      "dyCarryPct": 0.43,
+      "retornoTotalPct": 0.76,
       "saude5": 4.23,
       "fscore": 8,
-      "scoreMensal": 74.4
+      "scoreMensal": 72.2
     },
     {
       "ticker": "POMO4",
@@ -155,11 +155,11 @@
       "precoEntrada": 3.05,
       "precoAtual": 3.11,
       "retornoPct": 1.97,
-      "dyCarryPct": 0.38,
-      "retornoTotalPct": 2.35,
+      "dyCarryPct": 0.46,
+      "retornoTotalPct": 2.43,
       "saude5": 4.43,
       "fscore": 6,
-      "scoreMensal": 63
+      "scoreMensal": 63.5
     },
     {
       "ticker": "DEXP3",
@@ -170,11 +170,11 @@
       "precoEntrada": 6.72,
       "precoAtual": 6.66,
       "retornoPct": -0.89,
-      "dyCarryPct": 0.3,
-      "retornoTotalPct": -0.59,
+      "dyCarryPct": 0.36,
+      "retornoTotalPct": -0.53,
       "saude5": 3.96,
       "fscore": 7,
-      "scoreMensal": 76.3
+      "scoreMensal": 76.2
     },
     {
       "ticker": "CBAV3",
@@ -189,7 +189,7 @@
       "retornoTotalPct": 0.81,
       "saude5": 4.29,
       "fscore": 7,
-      "scoreMensal": 63.3
+      "scoreMensal": 64
     },
     {
       "ticker": "INTB3",
@@ -200,11 +200,11 @@
       "precoEntrada": 17,
       "precoAtual": 15.8,
       "retornoPct": -7.06,
-      "dyCarryPct": 0.09,
-      "retornoTotalPct": -6.97,
+      "dyCarryPct": 0.11,
+      "retornoTotalPct": -6.95,
       "saude5": 4.24,
       "fscore": 8,
-      "scoreMensal": 76.1
+      "scoreMensal": 78.1
     }
   ],
   "histBench": [
@@ -273,21 +273,27 @@
       "cart": 98.82,
       "ibov": 99.33,
       "cdi": 100.6153
+    },
+    {
+      "d": "2026-12-28",
+      "cart": 98.82,
+      "ibov": 99.34,
+      "cdi": 100.6668
     }
   ],
   "bench": {
-    "dias": 11,
-    "volAnualPct": 16.62,
-    "downsideVolPct": 13.48,
-    "sharpe": -2.65,
-    "sortino": -3.27,
+    "dias": 12,
+    "volAnualPct": 15.78,
+    "downsideVolPct": 12.85,
+    "sharpe": -2.62,
+    "sortino": -3.21,
     "beta": 0.92,
-    "infoRatio": -2.05,
+    "infoRatio": -2,
     "maxDdPct": 3.26,
     "totalReturnPct": -1.18,
-    "ibovPct": -0.67,
-    "cdiPct": 0.62,
-    "alphaIbov": -0.51,
+    "ibovPct": -0.66,
+    "cdiPct": 0.67,
+    "alphaIbov": -0.52,
     "ibovFonte": "Ibovespa, fechamento (Yahoo)",
     "selicRef": 13.75
   },
