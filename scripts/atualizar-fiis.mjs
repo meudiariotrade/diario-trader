@@ -219,15 +219,24 @@ async function cotacaoYahoo(tk) {
 }
 
 async function main() {
-  const r = await fetch('https://www.fundamentus.com.br/fii_resultado.php', {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'pt-BR,pt;q=0.9',
-    },
-    signal: AbortSignal.timeout(25000),
-  });
-  if (!r.ok) throw new Error('Fundamentus HTTP ' + r.status);
+  // v1791: uma tentativa só deixava os FIIs dias parados quando o Fundamentus recusava (HTTP 403 / fetch failed).
+  let r = null, erro = '';
+  for (const espera of [0, 15000, 30000, 60000]) {
+    if (espera) await new Promise((ok) => setTimeout(ok, espera));
+    try {
+      r = await fetch('https://www.fundamentus.com.br/fii_resultado.php', {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'pt-BR,pt;q=0.9',
+        },
+        signal: AbortSignal.timeout(25000),
+      });
+      if (r.ok) break;
+      erro = 'Fundamentus HTTP ' + r.status;
+    } catch (e) { erro = 'Fundamentus ' + (e?.message || e); r = null; }
+  }
+  if (!r || !r.ok) throw new Error(erro || 'Fundamentus sem resposta');
   const buf = await r.arrayBuffer();
   const html = new TextDecoder('iso-8859-1').decode(buf);
   const all = parseFundamentusHtml(html);
