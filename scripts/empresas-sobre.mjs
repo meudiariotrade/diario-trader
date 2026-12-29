@@ -34,26 +34,36 @@ export function juntar(bind) {
   }
   return o;
 }
-async function sparql(valores) {
-  const q = `SELECT ?item ?cnpj ?artigo ?desc ?sedeLabel ?ceoLabel ?fundLabel WHERE {
-  VALUES ?cnpj { ${valores.map((v) => JSON.stringify(v)).join(' ')} }
-  ?item wdt:P6204 ?cnpj .
+const OPCIONAIS = `
   OPTIONAL { ?artigo schema:about ?item ; schema:isPartOf <https://pt.wikipedia.org/> . }
   OPTIONAL { ?item schema:description ?desc . FILTER(LANG(?desc) = "pt" || LANG(?desc) = "pt-br") }
   OPTIONAL { ?item wdt:P159 ?sede }
   OPTIONAL { ?item wdt:P169 ?ceo }
   OPTIONAL { ?item wdt:P112 ?fund }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "pt-br,pt,en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "pt-br,pt,en". }`;
+/** Segunda busca: o código de negociação (P249) numa bolsa do Brasil (P414 → país P17 = Brasil). Poucas empresas têm o CNPJ no Wikidata. */
+const Q_TICKER = `SELECT ?item ?tk ?artigo ?desc ?sedeLabel ?ceoLabel ?fundLabel WHERE {
+  ?item p:P414 ?st . ?st ps:P414 ?bolsa ; pq:P249 ?tk . ?bolsa wdt:P17 wd:Q155 .
+  FILTER(REGEX(STR(?tk), "^[A-Z]{4}[0-9]{1,2}$"))${OPCIONAIS}
 }`;
+/** Linhas da busca por código → mesmas linhas da busca por CNPJ, pelo CNPJ do cadastro. Puro. */
+export function porTicker(bind, tickers) { const o = []; for (const b of bind || []) { const c = tickers?.[String(b.tk?.value || '').toUpperCase()]; if (c) o.push({ ...b, cnpj: { value: String(c) } }); } return o; }
+async function pedir(q) {
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch('https://query.wikidata.org/sparql', { method: 'POST', headers: { 'User-Agent': UA, Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'query=' + encodeURIComponent(q), signal: AbortSignal.timeout(60000) });
+      const r = await fetch('https://query.wikidata.org/sparql', { method: 'POST', headers: { 'User-Agent': UA, Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'query=' + encodeURIComponent(q), signal: AbortSignal.timeout(90000) });
       if (r.ok) return (await r.json())?.results?.bindings || [];
-      console.warn('[sobre] Wikidata HTTP', r.status);
+      console.warn('[sobre] Wikidata HTTP', r.status, (await r.text().catch(() => '')).slice(0, 200));
     } catch (e) { console.warn('[sobre] Wikidata:', e?.message || e); }
     await pausa(5000 * (i + 1));
   }
   return null;
+}
+async function sparqlCnpj(valores) {
+  return pedir(`SELECT ?item ?cnpj ?artigo ?desc ?sedeLabel ?ceoLabel ?fundLabel WHERE {
+  VALUES ?cnpj { ${valores.map((v) => JSON.stringify(v)).join(' ')} }
+  ?item wdt:P6204 ?cnpj .${OPCIONAIS}
+}`);
 }
 async function resumo(artigo) {
   const t = decodeURIComponent(String(artigo).split('/wiki/')[1] || ''); if (!t) return null;
@@ -69,9 +79,12 @@ async function main() {
   const cnpjs = [...new Set(Object.values(cad.tickers || {}).map(digitos))].filter((c) => c.length === 14);
   const achou = {};
   for (let i = 0; i < cnpjs.length; i += 60) {
-    const parte = cnpjs.slice(i, i + 60), b = await sparql(parte.flatMap((c) => [formata(c), c]));
+    const parte = cnpjs.slice(i, i + 60), b = await sparqlCnpj(parte.flatMap((c) => [formata(c), c]));
     if (b) Object.assign(achou, juntar(b)); await pausa(1500);
   }
+  const pc = Object.keys(achou).length, bt = await pedir(Q_TICKER);
+  if (bt) for (const [c, x] of Object.entries(juntar(porTicker(bt, cad.tickers)))) if (!achou[c]) achou[c] = x;
+  console.log('[sobre] pelo CNPJ: ' + pc + ' · pelo código na bolsa: ' + (Object.keys(achou).length - pc) + ' a mais');
   if (Object.keys(achou).length < 40) { console.warn('[sobre] só ' + Object.keys(achou).length + ' empresas no Wikidata; arquivo anterior mantido.'); process.exitCode = 1; return; }
   const empresas = {};
   for (const [c, x] of Object.entries(achou)) {

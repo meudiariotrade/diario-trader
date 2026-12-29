@@ -86,6 +86,8 @@ test('script do Sobre a empresa: acha pelo CNPJ, junta presidente e fundadores e
   assert.strictEqual(S.formata('33000167000101'), '33.000.167/0001-01');
   const j = S.juntar([{ cnpj: { value: '33.000.167/0001-01' }, item: { value: 'http://www.wikidata.org/entity/Q213470' }, artigo: { value: 'https://pt.wikipedia.org/wiki/Petrobras' }, sedeLabel: { value: 'Rio de Janeiro' }, ceoLabel: { value: 'Q123' } }, { cnpj: { value: '33000167000101' }, ceoLabel: { value: 'Fulana' }, fundLabel: { value: 'Getúlio Vargas' } }]);
   assert.deepStrictEqual(j['33000167000101'].ceo, ['Fulana']); assert.deepStrictEqual(j['33000167000101'].fund, ['Getúlio Vargas']); assert.strictEqual(j['33000167000101'].sede, 'Rio de Janeiro');
+  const pt = S.porTicker([{ tk: { value: 'PETR4' }, item: { value: 'x/Q1' } }, { tk: { value: 'ZZZZ3' } }], { PETR4: '33000167000101' });
+  assert.deepStrictEqual(pt.map((b) => b.cnpj.value), ['33000167000101'], 'código da bolsa vira o CNPJ do cadastro; código fora do cadastro sai');
   const t = S.corta('A'.repeat(300) + '. ' + 'B'.repeat(700) + '. fim', 900); assert.ok(t.endsWith('.') && t.length <= 900);
 });
 test('ficha de BDR, REIT e ETF sai dos arquivos que o app já tem', () => {
