@@ -1,4 +1,5 @@
 name: Calendário de balanços e Sobre a empresa (v1790)
+# v1791: também os ETFs da B3 (etfs-b3.json), nos dias úteis.
 
 # Balanços (Brasil e EUA) nos dias úteis de manhã; "Sobre a empresa" (Wikipédia e Wikidata pelo CNPJ) toda segunda.
 # No PR roda os dois e guarda o resultado como artefato, sem gravar no repositório.
@@ -7,6 +8,7 @@ on:
     paths:
       - scripts/balancos-calendario.mjs
       - scripts/empresas-sobre.mjs
+      - scripts/etfs-b3.mjs
       - .github/workflows/fichas-calendarios-v1790.yml
   schedule:
     - cron: '50 9 * * 1-5'
@@ -33,6 +35,9 @@ jobs:
           node-version: 22
       - name: Calendário de balanços
         run: node scripts/balancos-calendario.mjs
+      - name: ETFs da B3
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        run: node scripts/etfs-b3.mjs
       - name: Sobre a empresa
         if: github.event_name != 'schedule' || github.event.schedule == '15 10 * * 1'
         run: node scripts/empresas-sobre.mjs
@@ -43,11 +48,12 @@ jobs:
           path: |
             dados-publicos/balancos-calendario.json
             dados-publicos/empresas-sobre-br.json
+            dados-publicos/etfs-b3.json
           retention-days: 7
       - name: Versionar somente dados públicos
         if: github.event_name != 'pull_request'
         run: |
-          git add dados-publicos/balancos-calendario.json dados-publicos/empresas-sobre-br.json 2>/dev/null || git add dados-publicos/balancos-calendario.json
+          for f in dados-publicos/balancos-calendario.json dados-publicos/empresas-sobre-br.json dados-publicos/etfs-b3.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
