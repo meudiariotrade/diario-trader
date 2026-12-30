@@ -264,3 +264,20 @@ test('v1815: as telas usam o bloco dentro das abas que já existem e o CLAUDE.md
   assert.match(ler('CLAUDE.md'), /\*\*Redação única \(v1815\):\*\*/);
   assert.equal(JSON.parse(ler('release.config.json')).version, 1815);
 });
+
+test('v1815: nuvem fora: o lugar guardado some e as telas seguem como antes', async () => {
+  const eventos = [];
+  const win = { document: { head: { appendChild() {} }, createElement: () => ({}) }, dispatchEvent: (e) => eventos.push(e.type), fetch: async () => new Response('{"erro":"fora"}', { status: 502 }) };
+  win.window = win;
+  const ctx = vm.createContext(Object.assign(win, { CustomEvent: class { constructor(t) { this.type = t; } }, AbortController, Response, setTimeout, clearTimeout }));
+  vm.runInContext(ler('src/shared/pauta-v1815.js'), ctx);
+  const P = ctx.DiarioPauta;
+  P.abrir('mercado:nt');
+  assert.match(P.bloco(), /aria-busy="true"/, 'enquanto lê, guarda o lugar');
+  assert.equal(await P.garantir(), null);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(P.bloco(), '', 'sem pauta, nada aparece');
+  assert.deepEqual(eventos, ['diario:pauta'], 'avisa uma vez para as telas redesenharem');
+  assert.equal(P.valida({ versao: 1815, dia: '2026-12-29', fatos: [] }), true);
+  assert.equal(P.valida({ versao: 1700, dia: '2026-12-29', fatos: [] }), false);
+});

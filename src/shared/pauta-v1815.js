@@ -35,10 +35,12 @@
     voo = w.fetch(BASE + ROTA, { credentials: 'omit', headers: { Accept: 'application/json' }, signal: ac?.signal })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null)
       .then((p) => {
-        if (valida(p)) { const novo = !dado || dado.gerado !== p.gerado; dado = p; if (novo) avisa(); }
-        return dado;
+        const novo = valida(p) && (!dado || dado.gerado !== p.gerado);
+        if (valida(p)) dado = p;
+        return { novo, falhou: !dado };
       })
-      .finally(() => { clearTimeout(t); signal?.removeEventListener?.('abort', fim); voo = null; });
+      .finally(() => { clearTimeout(t); signal?.removeEventListener?.('abort', fim); voo = null; })
+      .then((r) => { if (r.novo || r.falhou) avisa(); return dado; }); /* falhou: as telas tiram o lugar guardado */
     return voo;
   }
   /** Uma tela abriu (chave = qual tela). Um pedido por abertura; desenhar de novo a mesma tela não pede outro. */
@@ -103,7 +105,7 @@
     css = true;
     const st = w.document.createElement('style');
     st.id = 'pauta-v1815-css';
-    st.textContent = '.pt1815{margin:8px 0;padding:10px 12px;border:1px solid var(--gf-bd,rgba(128,128,128,.28));border-radius:12px;background:var(--gf-l2,transparent);min-width:0}' +
+    st.textContent = '.pt1815{min-height:120px;box-sizing:border-box;margin:8px 0;padding:10px 12px;border:1px solid var(--gf-bd,rgba(128,128,128,.28));border-radius:12px;background:var(--gf-l2,transparent);min-width:0}' +
       '.pt1815-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}.pt1815-hd b{font-size:13px}' +
       '.pt1815-sub{font-size:11.5px;color:var(--gf-tx2,inherit)}' +
       '.pt1815-ls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:2px 14px;margin:0;padding:0;list-style:none}' +
@@ -118,6 +120,8 @@
 
   /** Bloco compacto "Fatos do dia". opts: areas, ids, max, manchete, avisos, titulo. Sem pauta: ''. */
   function bloco(opts = {}) {
+    /* Enquanto a primeira leitura chega, guarda o lugar do bloco (menos salto de tela); sem pauta, nada. */
+    if (!dado && voo) { estilo(); return `<section class="pt1815 pt1815-espera" aria-label="Fatos do dia" aria-busy="true"><div class="pt1815-hd"><b>${esc(opts.titulo || 'Fatos do dia')}</b><span class="pt1815-sub">lendo a pauta única…</span></div></section>`; }
     if (!dado || !dado.fatos.length) return '';
     estilo();
     const areas = opts.areas || ['exterior', 'brasil', 'juros'];
