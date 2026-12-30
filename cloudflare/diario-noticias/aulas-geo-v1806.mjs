@@ -43,10 +43,15 @@ const jaccard = (a, b) => { const x = fichas(a), y = fichas(b); let c = 0; for (
 /** Jornais diferentes do fato (o agrupador guarda até 8 links; um jornal pode repetir). */
 export const jornais = (ev) => new Set((Array.isArray(ev?.fontes) ? ev.fontes : []).map((f) => normal(f?.nome).replace(/\s*·.*$/, '').trim()).filter((x) => x && !/google (noticias|news)/.test(x))).size;
 
-/** Já existe aula sobre o mesmo assunto nos últimos 3 dias? */
+/** Já existe aula sobre o mesmo assunto, sem notícia nova depois dela?
+ * v1810 (pedido de 30/12/2026): sem espera de 3 dias. Lugar que já tem aula ganha outra sempre que 4 jornais diferentes
+ * publicarem sobre ele depois da última aula. O limite de 2 aulas por dia e 3 h entre elas continua. */
 export function jaCoberto(ev, aulas, ms) {
-  const lg = Array.isArray(ev.lugares) && ev.lugares.length ? ev.lugares : lugares(ev.titulo);
-  return (aulas || []).some((a) => a.evento_id === ev.id || (ms - a.em < 3 * DIA && (() => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && (comum === l2.length || ev.grupo)) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); })()));
+  void ms; const lg = Array.isArray(ev.lugares) && ev.lugares.length ? ev.lugares : lugares(ev.titulo);
+  const mesmo = (a) => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && (comum === l2.length || ev.grupo)) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); };
+  if ((aulas || []).some((a) => a.evento_id === ev.id)) return true;
+  const ult = Math.max(0, ...(aulas || []).filter(mesmo).map((a) => a.em || 0)); if (!ult) return false;
+  return jornais({ fontes: (ev.fontes || []).filter((f) => Date.parse(f.publicadoEm) > ult) }) < 4;
 }
 
 /** v1809 — O agrupador de notícias quase sempre deixa um fato por manchete (um jornal cada), e nenhum chegava a 4 jornais.
@@ -149,9 +154,9 @@ export async function cronAulasGeo(ms, env, deps = {}) {
   const hoje = new Date(ms - 3 * H).toISOString().slice(0, 10), deHoje = auto.filter((a) => new Date(a.em - 3 * H).toISOString().slice(0, 10) === hoje);
   if (deHoje.length >= LIMITE_DIA) return { status: 'limite_do_dia' };
   if (auto[0] && ms - auto[0].em < INTERVALO) return { status: 'cedo' };
-  const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length) return { status: 'sem_noticias' };
+  const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length && !noticias?.itens?.length) return { status: 'sem_noticias' };
   const tentativas = (await db.prepare('SELECT id, em, n FROM aulas_geo_tentativa_v1806 WHERE em >= ?1').bind(ms - 3 * DIA).all())?.results || [];
-  const ev = candidatos([...noticias.eventos, ...agruparGeo(noticias.itens, ms)], aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
+  const ev = candidatos([...(noticias.eventos || []), ...agruparGeo(noticias.itens, ms)], aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
   const ant = tentativas.find((t) => t.id === ev.id);
   await db.prepare('INSERT INTO aulas_geo_tentativa_v1806 (id, em, n, erro) VALUES (?1, ?2, ?3, NULL) ON CONFLICT(id) DO UPDATE SET em = ?2, n = ?3').bind(ev.id, ms, (ant?.n || 0) + 1).run();
   let g = null; try { g = await ia({ hoje: new Date(ms - 3 * H).toISOString().slice(0, 10), evento: { titulo: ev.titulo, n: jornais(ev) }, manchetes: manchetes(ev, noticias.itens) }); } catch (e) { g = { ok: false, motivo: String(e?.message || e).slice(0, 120) }; }
@@ -164,7 +169,7 @@ export async function cronAulasGeo(ms, env, deps = {}) {
 
 /** v1808 — GET /v1/aulas-geo?diag=1: por que saiu ou não saiu aula. Só títulos de notícia e o motivo de cada tentativa. */
 export async function diagnostico(env, deps = {}, ms = Date.now()) {
-  const o = { versao: 1809, agora: new Date(ms).toISOString(), ia: !!(deps.ia || env?.CONSELHO?.aulaGeopolitica), d1: !!env?.HISTORICO?.prepare };
+  const o = { versao: 1810, agora: new Date(ms).toISOString(), ia: !!(deps.ia || env?.CONSELHO?.aulaGeopolitica), d1: !!env?.HISTORICO?.prepare };
   try {
     const db = env?.HISTORICO; let aulas = [], tent = [];
     if (db?.prepare) { await prepara(db); aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || []; tent = (await db.prepare('SELECT id, em, n, erro FROM aulas_geo_tentativa_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 3 * DIA).all())?.results || []; }

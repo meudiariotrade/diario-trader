@@ -20,11 +20,11 @@ test('manchetes do mesmo lugar viram um fato com os jornais de cada uma', async 
   assert.ok(m.candidatos(g, [], [], T0).some((e) => e.id === 'grp-russia-20261231'));
   const cuba = g.find((e) => e.id === 'grp-cuba-20261231'); assert.ok(cuba);
   assert.equal(m.candidatos([cuba], [{ id: 'x', em: T0 - 20 * H, evento_id: 'semente-cuba', evento_titulo: 'EUA bombardeiam Havana', titulo: 'x', lugares: 'cuba' }], [], T0).length, 0, 'Cuba já tem aula de ontem');
-  assert.equal(m.candidatos([{ ...ru, lugares: ['ira'] }], [{ id: 'y', em: T0 - 20 * H, evento_id: 'semente-ira', evento_titulo: 'Israel e Irã', titulo: 'y', lugares: 'ira,israel' }], [], T0).length, 0, 'Irã já coberto pela aula de Israel e Irã');
+  assert.equal(m.candidatos([{ ...ru, lugares: ['ira'] }], [{ id: 'y', em: T0 - 0.5 * H, evento_id: 'semente-ira', evento_titulo: 'Israel e Irã', titulo: 'y', lugares: 'ira,israel' }], [], T0).length, 0, 'Irã já coberto pela aula de Israel e Irã feita depois dessas notícias');
 });
 test('cron usa os fatos juntados; diagnóstico mostra quantos grupos há', async () => {
   const m = await N(), db = d1(), env = { HISTORICO: db }; let pedido = null;
   const r = await m.cronAulasGeo(T0, env, { ia: async (p) => { pedido = p; return { ok: false, motivo: 'teste' }; }, noticias: { itens, eventos: [{ id: 'solto', titulo: 'Kremlin fala', fontes: [{ nome: 'X' }], primeiraPublicacao: new Date(T0 - H).toISOString(), ultimaAtualizacao: new Date(T0 - H).toISOString() }] } });
   assert.equal(r.status, 'ia_falhou'); assert.match(r.evento, /^grp-(russia|ucrania)-20261231$/); assert.ok(pedido.manchetes.length >= 4, 'a IA recebe as manchetes de todos os jornais');
-  const o = await m.diagnostico(env, { noticias: { itens, eventos: [] } }, T0); assert.ok(o.grupos >= 3); assert.equal(o.versao, 1809);
+  const o = await m.diagnostico(env, { noticias: { itens, eventos: [] } }, T0); assert.ok(o.grupos >= 3); assert.equal(o.versao, 1810);
 });
