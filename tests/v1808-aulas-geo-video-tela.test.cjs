@@ -13,7 +13,7 @@ for (const [nome, vp] of [['celular', { width: 390, height: 844 }], ['pc', { wid
   const fx = { aula: A[0], lista: A.map((a) => ({ id: a.id, em: a.em, titulo: a.titulo, subtitulo: a.subtitulo, jornais: a.evento.n, minutos: a.cap.horas, busca: true })), todas: A };
   const { roteiroGeo } = await import('../scripts/videoaula-geo.mjs'), r = roteiroGeo(fx.aula), id = fx.aula.id;
   const indice = { [id]: { ok: true, partes: r.blocos.length, prontas: r.blocos.length, v: Object.fromEntries(r.blocos.map((b) => [V.marca(V.texto(b)), [2, []]])) } };
-  const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block' }); await ctx.addInitScript((i) => localStorage.setItem('va1718:vozes', JSON.stringify(i)), indice);
+  const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block' }); await ctx.addInitScript((i) => { try { localStorage.setItem('va1718:vozes', JSON.stringify(i)); } catch {} }, indice); // quadros sem acesso ao armazenamento só pulam
   const p = await ctx.newPage(), erros = []; p.on('pageerror', (e) => erros.push(e.message));
   await p.goto(base + '/?demo=1'); await p.waitForFunction(() => window.DIARIO_PRONTO === true);
   /* A demonstração bloqueia a internet: aqui só o ramo das vozes responde, com o roteiro e um áudio curto. */
