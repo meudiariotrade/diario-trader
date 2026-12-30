@@ -10,7 +10,7 @@
   else root.DiarioAulasGeo = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const VERSAO = 1806, ROTA = 'https://diario-trader.lucianosilva43567.workers.dev/v1/aulas-geo';
+  const VERSAO = 1808, ROTA = 'https://diario-trader.lucianosilva43567.workers.dev/v1/aulas-geo';
   const K_LISTA = 'diario-aulas-geo-lista-v1806', K_ABERTA = 'diario-aula-geo-aberta-v1806', K_LIDAS = 'diario-aulas-geo-lidas-v1806', CACHE = 'diario-aulas-geo-v1806', TTL = 10 * 60e3, NA_TELA = 6;
   const E = { lista: null, em: 0, erro: '', busca: null, aulas: new Map(), voo: new Map(), todas: false };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,10 +33,26 @@
     })();
     return E.busca;
   }
+  /* v1808: a aula também em vídeo, com o player e a voz das videoaulas. O vídeo aparece quando a voz de todas as partes está pronta. */
+  const V = () => w.DiarioVideoaula || null;
+  const temVideo = (a) => { const v = V(); return !!(v?.geo && v.geo(a.id, a.titulo) && v.liberada(a.id)); };
+  function videoHtml(a) {
+    const v = V(); if (!v?.geo) return '';
+    if (temVideo(a)) return '<div class="ag-video" data-ag-video="' + esc(a.id) + '">' + v.convite(a.id) + '</div>';
+    return '<p class="cg-av ag-video" data-ag-video="' + esc(a.id) + '" data-ag-video-espera="1">O vídeo desta aula, com voz e legenda, fica pronto algumas horas depois do texto. Ele aparece aqui sozinho.</p>';
+  }
+  /** Quando o índice das vozes chega, troca o aviso pelo botão do vídeo e marca os cartões. */
+  function conferirVideos() {
+    const v = V(); if (!v?.indice) return; v.indice().then(() => {
+      const doc = w.document; if (!doc?.querySelectorAll) return;
+      doc.querySelectorAll('[data-ag-video-espera]').forEach((e) => { const id = e.getAttribute('data-ag-video'), a = E.aulas.get(id); if (a && temVideo(a)) e.outerHTML = videoHtml(a); });
+      repintar();
+    }).catch(() => {});
+  }
   function cartao(a, lida) {
     return '<button type="button" class="ag-card' + (lida ? ' lida' : '') + '" data-aula-geo="' + esc(a.id) + '" aria-label="' + esc(a.titulo + ', ' + dia(a.em) + (lida ? ', lida' : '')) + '">'
       + '<small>' + esc(dia(a.em)) + (a.jornais ? ' · ' + esc(a.jornais) + ' jornais' : '') + (a.minutos ? ' · ' + esc(a.minutos) : '') + '</small>'
-      + '<b>' + esc(a.titulo) + '</b>' + (a.subtitulo ? '<span>' + esc(a.subtitulo) + '</span>' : '') + (lida ? '<em>Lida</em>' : '') + '</button>';
+      + '<b>' + esc(a.titulo) + '</b>' + (a.subtitulo ? '<span>' + esc(a.subtitulo) + '</span>' : '') + (temVideo(a) ? '<em class="ag-tem-video">Tem vídeo</em>' : '') + (lida ? '<em>Lida</em>' : '') + '</button>';
   }
   /** HTML da seção, sem pedir nada. */
   function secaoHtml() {
@@ -51,7 +67,7 @@
   /** Seção para o alto de Aulas. Pede a lista quando ela está velha. */
   function secao() {
     if (!E.lista) { const g = ls.get(K_LISTA, null); if (g && Array.isArray(g.aulas)) { E.lista = g.aulas; E.em = g.em || 0; } }
-    carregarLista(false);
+    carregarLista(false); w.setTimeout?.(conferirVideos, 0);
     return secaoHtml();
   }
   function repintar() {
@@ -81,7 +97,7 @@
       + '<button type="button" class="cu-volta" data-dt397-view="aul"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Todas as aulas</button>'
       + '<header class="cu-topo"><p class="cu-onde">Geopolítica e mercados · Aula automática</p><p class="cu-num">' + esc(dia(a.em)) + '</p><h2>' + esc(a.titulo) + '</h2>' + (a.subtitulo ? '<p>' + esc(a.subtitulo) + '</p>' : '') + '</header>'
       + '<p class="cg-av ag-ia">Aula escrita por IA a partir de ' + esc(ev.n || fontes.length) + ' jornais' + (a.busca ? ', com busca na internet' : ', sem busca na internet') + '. Fatos, interpretações e dúvidas estão separados; confira as fontes antes de usar um dado.</p>'
-      + cap
+      + videoHtml(a) + cap
       + (fontes.length ? '<section class="ag-fontes"><h3>Notícias que deram origem à aula</h3><ul>' + fontes.map((f) => '<li><a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">' + esc(f.nome) + '</a> <small>' + esc(f.em ? dia(Date.parse(f.em)) : '') + '</small></li>').join('') + '</ul></section>' : '')
       + '<div class="cu-fim"><button type="button" class="cu-ir' + (li ? ' feito' : '') + '" data-ag-lida="' + esc(a.id) + '" aria-pressed="' + li + '">' + (li ? 'Aula lida. Desmarcar' : 'Marcar como lida') + '</button></div></div></div></div>';
   }
@@ -89,8 +105,8 @@
   /** Aula aberta (vista "geo"). Ainda não chegou: aviso, e troca sozinha quando chegar. */
   function tela() {
     const id = aberta(); if (!id) return '';
-    if (E.aulas.has(id)) return telaAula(E.aulas.get(id));
-    buscarAula(id).then((a) => trocar(id, telaAula(a)), () => trocar(id, espera(id, 'Não consegui abrir a aula. Confira a internet e tente de novo.', true)));
+    w.setTimeout?.(conferirVideos, 0); if (E.aulas.has(id)) return telaAula(E.aulas.get(id));
+    buscarAula(id).then((a) => { trocar(id, telaAula(a)); conferirVideos(); }, () => trocar(id, espera(id, 'Não consegui abrir a aula. Confira a internet e tente de novo.', true)));
     return espera(id, 'Abrindo a aula…', false);
   }
   function trocar(id, h) { w.document?.querySelectorAll?.('[data-ag-espera="' + id + '"]').forEach((e) => { const r = e.closest('.cu-raiz') || e; r.outerHTML = h; }); }
@@ -103,7 +119,7 @@
     const b = w.document?.querySelector?.('[data-ag-lida="' + id + '"]'); if (b) { const on = !!l[id]; b.classList.toggle('feito', on); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Aula lida. Desmarcar' : 'Marcar como lida'; }
   }
 
-  const CSS = '<style id="ag1806-css">.ag-wrap{display:grid;gap:12px;margin:4px 0 20px;min-width:0}.ag-wrap .ag-sub{margin:0;font-size:14px;line-height:1.45;color:var(--gf-tx2,#b8b8b4)}'
+  const CSS = '<style id="ag1806-css">.ag-video{margin:2px 0 16px}.ag-video .va-convite{width:100%}.ag-wrap{display:grid;gap:12px;margin:4px 0 20px;min-width:0}.ag-wrap .ag-sub{margin:0;font-size:14px;line-height:1.45;color:var(--gf-tx2,#b8b8b4)}'
     + '.ag-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}@media(min-width:760px){.ag-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}'
     + '.ag-card{display:grid;gap:6px;align-content:start;text-align:left;min-height:44px;padding:14px 16px;border-radius:16px;border:1px solid var(--gf-bd,rgba(148,163,184,.25));background:var(--gf-l1,rgba(255,255,255,.04));color:var(--gf-tx,#f3f2ee);font:inherit;cursor:pointer;min-width:0}'
     + '.ag-card:focus-visible{outline:2px solid var(--gf-ac,#f3f2ee);outline-offset:2px}.ag-card small{font-size:12px;color:var(--gf-tx2,#b8b8b4);font-variant-numeric:tabular-nums}.ag-card b{font-size:15px;line-height:1.3}'

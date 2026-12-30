@@ -135,11 +135,27 @@ export async function cronAulasGeo(ms, env, deps = {}) {
   return { status: 'aula', id: a.id, evento: ev.id, busca: a.busca, palavras: a.cap.palavras };
 }
 
+/** v1808 — GET /v1/aulas-geo?diag=1: por que saiu ou não saiu aula. Só títulos de notícia e o motivo de cada tentativa. */
+export async function diagnostico(env, deps = {}, ms = Date.now()) {
+  const o = { versao: 1808, agora: new Date(ms).toISOString(), ia: !!(deps.ia || env?.CONSELHO?.aulaGeopolitica), d1: !!env?.HISTORICO?.prepare };
+  try {
+    const db = env?.HISTORICO; let aulas = [], tent = [];
+    if (db?.prepare) { await prepara(db); aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || []; tent = (await db.prepare('SELECT id, em, n, erro FROM aulas_geo_tentativa_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 3 * DIA).all())?.results || []; }
+    o.aulas7d = aulas.length; o.tentativas = tent.slice(0, 10).map((t) => ({ evento: t.id, em: new Date(t.em).toISOString(), n: t.n, erro: t.erro ? String(t.erro).slice(0, 300) : null }));
+    const not = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null), evs = not?.eventos || [];
+    o.eventos = evs.length; const geo = evs.filter(ehGeopolitico).sort((a, b) => jornais(b) - jornais(a)), cands = candidatos(evs, aulas, tent, ms);
+    o.geopoliticos = geo.slice(0, 10).map((e) => ({ titulo: String(e.titulo || '').slice(0, 160), jornais: jornais(e), prioridade: e.prioridade || '', ultima: e.ultimaAtualizacao, candidato: cands.some((c) => c.id === e.id) }));
+    o.candidatos = cands.length;
+  } catch (e) { o.erro = String(e?.message || e).slice(0, 120); }
+  return o;
+}
+
 /** GET /v1/aulas-geo (lista) e /v1/aulas-geo?id=... (a aula inteira). */
 export async function rotaAulasGeo(req, env, E, deps = {}) {
   if (req.method === 'OPTIONS') return E({ ok: true }, req, env);
   const u = new URL(req.url), id = (u.searchParams.get('id') || '').slice(0, 80), db = env?.HISTORICO, cache = deps.cache === undefined ? globalThis.caches?.default : deps.cache;
   if (id && !/^geo-\d{8}-[a-z0-9-]+$/.test(id)) return E({ erro: 'id_invalido' }, req, env, 400, 'no-store');
+  if (u.searchParams.get('diag') === '1') return E(await diagnostico(env, deps, Date.now()), req, env, 200, 'public, max-age=120');
   const k = new Request(u.origin + '/v1/aulas-geo?v=' + VERSAO + (id ? '&id=' + id : ''));
   if (cache) { const r = await cache.match(k).catch(() => null); if (r) return E(await r.json(), req, env, 200, 'public, max-age=300'); }
   try {

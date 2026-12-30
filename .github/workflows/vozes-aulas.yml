@@ -7,9 +7,12 @@ on:
     paths:
       - 'src/studies/videoaulas/**'
       - scripts/vozes-aulas.mjs
+      - scripts/videoaula-geo.mjs
       - .github/workflows/vozes-aulas.yml
   schedule:
     - cron: '23 5,9,13,17,21 * * *'
+    # v1808: uma volta a mais entre as outras, para a aula de geopolítica ganhar vídeo no mesmo dia
+    - cron: '53 11,15,19,23 * * *'
   workflow_run:
     types: [completed]
     branches: [main]

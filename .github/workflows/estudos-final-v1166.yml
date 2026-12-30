@@ -20,6 +20,7 @@ on:
       - 'tests/v1689-*'
       - 'tests/v1690-*'
       - 'tests/v1806-*'
+      - 'tests/v1808-*'
       - 'src/intelligence/etapa1.js'
       - 'src/navigation/organizacao-v573.js'
       - 'src/contracts/dominios.js'
