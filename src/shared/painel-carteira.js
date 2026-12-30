@@ -26,12 +26,17 @@ function calor(L){
   return '<button type="button" class="pc-tile" data-fa-abrir="'+E(p.tk)+'" style="flex:'+Math.max(1,p.v/tot*100).toFixed(1)+' 1 '+Math.max(64,p.v/tot*600).toFixed(0)+'px;background:'+bg+'"><b>'+E(p.tk)+'</b><span>'+(d1==null?'sem preço':P(d1,2))+'</span></button>'}).join('')+'</div>';
 }
 function movers(L){
+ // v1805: sem posição na Carteira não há "sua carteira" para listar; alta só com % positivo e baixa só com % negativo.
+ if(!L.length)return '';
  let obs=[];try{obs=JSON.parse(localStorage.getItem('dt-observar-v847')||'[]')}catch{}
  const tks=[...new Set([...L.map(p=>p.tk),...obs,...(()=>{try{return w.TRM?.TS?.().mon||[]}catch{return []}})()].map(x=>String(x).toUpperCase()))];
  const q=tks.map(tk=>({tk,q:px(tk)})).filter(x=>x.q&&Number.isFinite(x.q.d1)).sort((a,b)=>b.q.d1-a.q.d1);
  if(q.length<2)return '';
+ const altas=q.filter(x=>x.q.d1>0).slice(0,3),baixas=q.filter(x=>x.q.d1<0).slice(-3).reverse();
+ if(!altas.length&&!baixas.length)return '';
  const li=x=>'<li><button type="button" data-fa-abrir="'+E(x.tk)+'"><span>'+E(x.tk)+'</span><b class="'+(x.q.d1>=0?'pc-pos':'pc-neg')+'">'+P(x.q.d1,2)+'</b></button></li>';
- return '<div class="pc-mov"><div><small>Maiores altas</small><ul>'+q.slice(0,3).map(li).join('')+'</ul></div><div><small>Maiores baixas</small><ul>'+q.slice(-3).reverse().map(li).join('')+'</ul></div></div>';
+ const lista=(t,a,vazio)=>'<div><small>'+t+'</small>'+(a.length?'<ul>'+a.map(li).join('')+'</ul>':'<p class="pc-mut">'+vazio+'</p>')+'</div>';
+ return '<div class="pc-mov">'+lista('Maiores altas',altas,'Nenhuma em alta agora.')+lista('Maiores baixas',baixas,'Nenhuma em queda agora.')+'</div>';
 }
 function refs(){
  const L=[['IBOV','Ibovespa'],['USDBRL','Dólar'],['WIN','Mini índice'],['WDO','Mini dólar'],['SPX','S&P 500']].map(([k,n])=>({n,q:px(k)})).filter(x=>x.q);
