@@ -5864,6 +5864,16 @@ function net188() {
           )}. O servidor tenta de novo em 5 minutos; a causa está na VARR (varredura das fontes).${P[0] && P[0].erro ? `<br><small>Motivo: ${d(String(P[0].erro).slice(0, 160))}</small>` : ""}</div>`
       );
     };
+  /* v1818: o período de cada número vem com o selo VELHO quando passou do prazo da série; sem período, "data a conferir". */
+  const per1818 = (B, gerado) => {
+    const MD = window.DiarioMacroData;
+    if (B.atual == null) return d(B.periodo || "");
+    if (!MD) return d(B.periodo || "");
+    MD.css();
+    const r = MD.rotulo({ freq: MD.freqPeloNome(B.nome), ref: B.periodo || null, atualizado: gerado });
+    if (r.st === "sem_data") return B.periodo ? d(B.periodo) : MD.html(r);
+    return `<span title="${d(r.texto)}">${d(B.periodo)}</span>${r.velho ? ' <b class="md1818-velho" title="' + d(r.motivo) + '">VELHO</b>' : ""}`;
+  };
   ((window.trMacVal = Re), (window.trMacFalhas = K), (window.trHidratarBrasilMacroFallback = hidratarBrasilMacroFallback));
   function pe() {
     const E = b("macro");
@@ -5877,7 +5887,7 @@ function net188() {
                   ["Indicador", "Atual", "Anterior", "Período", ""],
                   P.itens.map(
                     (B) =>
-                      `<tr><td>${d(B.nome)}</td><td class="num">${Re(B)}</td><td class="num mut">${c(B.anterior, B.un === "mil" ? 0 : 2)}</td><td class="mut">${d(B.periodo || "")}</td><td>${We(B.serie)}</td></tr>`,
+                      `<tr><td>${d(B.nome)}</td><td class="num">${Re(B)}</td><td class="num mut">${c(B.anterior, B.un === "mil" ? 0 : 2)}</td><td class="mut">${per1818(B, E.v.gerado)}</td><td>${We(B.serie)}</td></tr>`,
                   ),
                   "ecst" + P.id,
                 ),

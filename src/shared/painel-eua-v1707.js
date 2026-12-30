@@ -166,6 +166,14 @@
   /** Data do ponto: trimestre com nome de trimestre; no último ponto de série diária ou semanal, o dia. */
   const espaco = (x) => { let a = -1, q = 0, g0 = 0; for (let i = (x?.s || []).length - 1; i >= 0 && q < 4; i--) if (x.s[i] != null) { if (a >= 0) { if (g0 && a - i !== g0) return 0; g0 = a - i; } a = i; q++; } return g0; };
   const dataDe = (x, i) => (espaco(x) === 12 ? String(BASE + Math.floor(i / 12)) : espaco(x) === 3 ? Math.floor((i % 12) / 3) + 1 + 'º tri/' + String(BASE + Math.floor(i / 12)).slice(2) : x?.dia && i === x.i + x.s.length - 1 ? x.u.slice(8) + '/' + x.u.slice(5, 7) + '/' + x.u.slice(2, 4) : mesTxt(i));
+  /** v1818: selo VELHO quando o último ponto passou do prazo da série (mensal, trimestral, diária), pela regra única de DiarioMacroData. */
+  const velho1818 = (x, i) => {
+    const M = root.DiarioMacroData; if (!M || i < 0) return '';
+    const e = espaco(x), diaria = !!(x?.dia && i === x.i + x.s.length - 1), freq = e === 12 ? 'anual' : e === 3 ? 'trimestral' : diaria ? 'diaria' : 'mensal';
+    const r = M.rotulo({ freq, ref: diaria ? x.u : BASE + Math.floor(i / 12) + '-' + String((i % 12) + 1).padStart(2, '0'), atualizado: ST.dados?.gerado_em });
+    if (!r.velho) return ''; M.css();
+    return ' <b class="md1818-velho" title="' + esc(r.motivo) + '">VELHO</b>';
+  };
   const nb = (v, c) => (fin(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }).replace('-', '−') : '—');
   const comU = (v, u, c) => (!fin(v) ? '—' : u === '%' ? nb(v, c) + '%' : u === 'x' ? nb(v, c) + 'x' : u === 'US$' ? 'US$ ' + nb(v, c) : /^US\$ /.test(u) ? 'US$ ' + nb(v, c) + ' ' + u.slice(4) : nb(v, c) + ' ' + u);
   /** Divisões redondas do eixo. */
@@ -228,7 +236,7 @@
     const u = Math.max(...L.map((l) => ultimo(l.v))), lu = L.find((l) => ultimo(l.v) === u);
     return `<section class="eua-g" data-eua-g="${k}"><header><h3>${esc(def.t)}</h3><span>${cheio ? '<button type="button" class="eua-bt" data-eua-fecha aria-label="Fechar tela cheia">Fechar</button>' : `<button type="button" class="eua-bt" data-eua-cheio="${k}" aria-label="Abrir ${esc(def.t)} em tela cheia">⤢</button>`}<button type="button" class="eua-bt" data-eua-png="${k}" aria-label="Salvar ${esc(def.t)} em imagem">PNG</button></span></header>
       <div class="eua-leg">${L.map((l) => `<span><i style="background:${l.cor}"></i>${esc(l.n)}</span>`).join('')}${def.refT ? `<span><i style="border-top:2px dashed #e8edf5;height:0;background:none"></i>${esc(def.refT)}</span>` : ''}<span><i style="background:#94a3b8;opacity:.45;height:8px"></i>Recessão</span></div>
-      ${s || '<p class="empty-msg">Esta série não veio na última coleta.</p>'}<footer>${def.n ? esc(def.n) + ' ' : ''}${s ? `Último dado: ${dataDe(lu.bruta, u)}. ` : ''}Unidade: ${esc({ '%': 'por cento', 'p.p.': 'pontos percentuais', pts: 'pontos', x: 'vezes', mi: 'milhões', h: 'horas', sem: 'semanas', mil: 'milhares', 'mi/ano': 'milhões por ano', 'mil/ano': 'milhares por ano', 'US$ tri': 'trilhões de dólares', 'US$ bi': 'bilhões de dólares', 'US$ mil': 'milhares de dólares', 'US$': 'dólares' }[def.u] || def.u)}. Fonte: ${esc(def.f)}.</footer></section>`;
+      ${s || '<p class="empty-msg">Esta série não veio na última coleta.</p>'}<footer>${def.n ? esc(def.n) + ' ' : ''}${s ? `Último dado: ${dataDe(lu.bruta, u)}${velho1818(lu.bruta, u)}. ` : ''}Unidade: ${esc({ '%': 'por cento', 'p.p.': 'pontos percentuais', pts: 'pontos', x: 'vezes', mi: 'milhões', h: 'horas', sem: 'semanas', mil: 'milhares', 'mi/ano': 'milhões por ano', 'mil/ano': 'milhares por ano', 'US$ tri': 'trilhões de dólares', 'US$ bi': 'bilhões de dólares', 'US$ mil': 'milhares de dólares', 'US$': 'dólares' }[def.u] || def.u)}. Fonte: ${esc(def.f)}.</footer></section>`;
   };
   function visao(D) {
     let tema = '';
@@ -236,7 +244,7 @@
       const v = conta(D.series[id], tp, dv), i = ultimo(v); if (i < 0) return '';
       const a = antes(v, i), y = fin(v[i - 12]) ? v[i - 12] : null, d = a >= 0 ? v[i] - v[a] : 0, z = Math.abs(d) < 0.5 * 10 ** -c, cls = z ? 'flat' : (d > 0) === !!ruim ? 'neg' : 'pos', hist = v.slice(24, i + 1).filter(fin), pc = Math.round((hist.filter((x) => x <= v[i]).length / hist.length) * 100);
       const cab = tm !== tema ? `<tr class="tema"><td colspan="6">${tm}</td></tr>` : ''; tema = tm;
-      return `${cab}<tr><td><button type="button" data-eua-aba="${aba}">${esc(n)}</button></td><td><b>${comU(v[i], u, c)}</b></td><td class="${cls}" style="color:var(--${cls === 'neg' ? 'red' : cls === 'pos' ? 'green' : 'txt-dim'})">${z ? 'igual' : (d > 0 ? '▲ ' : '▼ ') + nb(Math.abs(d), c)}</td><td class="pc">${comU(y, u, c)}</td><td class="pc">${hist.length > 60 ? pc + '%' : '—'}</td><td>${dataDe(D.series[id], i)}</td></tr>`;
+      return `${cab}<tr><td><button type="button" data-eua-aba="${aba}">${esc(n)}</button></td><td><b>${comU(v[i], u, c)}</b></td><td class="${cls}" style="color:var(--${cls === 'neg' ? 'red' : cls === 'pos' ? 'green' : 'txt-dim'})">${z ? 'igual' : (d > 0 ? '▲ ' : '▼ ') + nb(Math.abs(d), c)}</td><td class="pc">${comU(y, u, c)}</td><td class="pc">${hist.length > 60 ? pc + '%' : '—'}</td><td>${dataDe(D.series[id], i)}${velho1818(D.series[id], i)}</td></tr>`;
     }).join('');
     return `<div class="eua-visao"><table><thead><tr><th scope="col">Indicador</th><th scope="col">Último</th><th scope="col">Contra o anterior</th><th scope="col" class="pc">Um ano antes</th><th scope="col" class="pc">Posição no histórico</th><th scope="col">Data</th></tr></thead><tbody>${tr}</tbody></table><p style="font:11px/1.5 var(--sans);color:var(--txt-dim);padding:8px">Posição no histórico: em quantos % dos meses desde 1990 (ou desde o começo da série) o número foi igual ou menor que o de hoje. Vermelho é piora e verde é melhora naquele indicador; não é sinal de compra ou venda.</p></div>`;
   }

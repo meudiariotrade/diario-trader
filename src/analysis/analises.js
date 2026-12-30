@@ -229,15 +229,17 @@ function report(){
   // v1652: Selic, IPCA 12 m, juro real (Fisher) e Treasury 10 anos do módulo central (DiarioDados.macro), os mesmos das outras telas.
   const MU1652=w.DiarioDados?.macro,mv1652=k=>{try{const x=MU1652?.[k]?.();return x&&x.v!=null?x:null}catch{return null}};
   const sSel=mv1652('selic'),sIpca=mv1652('ipca12'),sJr=mv1652('juroReal'),sUs10=mv1652('us10y');
+  // v1818: cada número diz de quando é (mês, dia) e quando foi atualizado; fora do prazo da série, VELHO; sem data, "data a conferir".
+  const MD=w.DiarioMacroData,dt=(id,ref,extra)=>MD?MD.html(MD.rotulo({id,ref:ref??null,atualizado:mf?.gerado_em}))+(extra?' · '+E(extra):''):E([ref,extra].filter(Boolean).join(' · '));
   const grid=mf?'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0">'+
-   kpi('Selic Meta (BCB)',f1(sSel?.v??b.selic_meta?.valor),sSel?.data||b.selic_meta?.data||'')+
-   kpi('IPCA 12m (BCB)',f1(sIpca?.v??b.ipca_12m?.valor),sIpca?.data||b.ipca_12m?.data||'')+
-   kpi('Juro Real ex-post',f1(sJr?.v??b.juro_real_expost),sJr?'Selic e IPCA 12m (Fisher)':'Selic vs IPCA')+
-   kpi('Dívida Bruta/PIB BR',f1(b.divida_bruta_pib?.valor),b.divida_bruta_pib?.data||'')+
-   kpi('Dívida Líquida/PIB BR',f1(b.divida_liquida_pib?.valor),b.divida_liquida_pib?.data||'')+
-   kpi('Reservas BR',b.reservas_usd_bi?.valor!=null?'US$ '+b.reservas_usd_bi.valor+' bi':'—',b.reservas_usd_bi?.data||'')+
-   kpi('US Treasury 10Y',f1(sUs10?.v??mu.us_10y?.valor),sUs10?.fonte||'Ref. global')+
-   kpi('DXY (Dólar Global)',mu.dxy?.valor!=null?f1(mu.dxy.valor,''):'—','Índice dólar')+
+   kpi('Selic Meta (BCB)',f1(sSel?.v??b.selic_meta?.valor),dt('selic',sSel?.data??b.selic_meta?.data))+
+   kpi('IPCA 12m (BCB)',f1(sIpca?.v??b.ipca_12m?.valor),dt('ipca12',sIpca?.data??b.ipca_12m?.data))+
+   kpi('Juro Real ex-post',f1(sJr?.v??b.juro_real_expost),dt('juroReal',sJr?.data??b.ipca_12m?.data,sJr?'Selic e IPCA 12m (Fisher)':'Selic vs IPCA'))+
+   kpi('Dívida Bruta/PIB BR',f1(b.divida_bruta_pib?.valor),dt('divida_bruta',b.divida_bruta_pib?.data))+
+   kpi('Dívida Líquida/PIB BR',f1(b.divida_liquida_pib?.valor),dt('divida_liquida',b.divida_liquida_pib?.data))+
+   kpi('Reservas BR',b.reservas_usd_bi?.valor!=null?'US$ '+b.reservas_usd_bi.valor+' bi':'—',dt('reservas',b.reservas_usd_bi?.data))+
+   kpi('US Treasury 10Y',f1(sUs10?.v??mu.us_10y?.valor),dt('us10y',sUs10?.data??mu.us_10y?.data,sUs10?.fonte||'Ref. global'))+
+   kpi('DXY (Dólar Global)',mu.dxy?.valor!=null?f1(mu.dxy.valor,''):'—',dt('dolar',mu.dxy?.data,'Índice dólar'))+
    '</div>'+
    (Array.isArray(mu.divida_pib_ref)?'<p class="mut sm" style="margin:4px 0 10px"><b>Dívida/PIB Mundo (ref. FMI):</b> '+mu.divida_pib_ref.map(x=>E(x.pais)+' '+x.pct+'%').join(' · ')+'</p>':''):
    '<p class="mut">Carregando Termômetro Fiscal oficial (BCB / Global)…</p>';

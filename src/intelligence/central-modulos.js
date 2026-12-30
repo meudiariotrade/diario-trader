@@ -293,13 +293,13 @@
 
   /* =================== Fase 12: inteligência macro =================== */
   const MACRO = [
-    { k: 'selic_meta', nome: 'Selic meta', grupo: 'brasil', lim: 0.01, un: 'p.p.', fator: 'juros' },
-    { k: 'ipca_12m', nome: 'IPCA 12 meses', grupo: 'brasil', lim: 0.3, un: 'p.p.', fator: 'inflacao' },
-    { k: 'dolar_ptax', nome: 'Dólar PTAX', grupo: 'brasil', limPct: 3, un: '%', fator: 'dolar' },
-    { k: 'ibc_br_12m', nome: 'IBC-Br 12 meses', grupo: 'brasil', lim: 0.5, un: 'p.p.', fator: null },
-    { k: 'desemprego_pnad', nome: 'Desemprego', grupo: 'brasil', lim: 0.3, un: 'p.p.', fator: null },
-    { k: 'us_10y', nome: 'Juros de 10 anos dos EUA', grupo: 'mundo', lim: 0.25, un: 'p.p.', fator: 'juros_eua' },
-    { k: 'dxy', nome: 'Índice do dólar (DXY)', grupo: 'mundo', limPct: 2, un: '%', fator: 'dolar' },
+    { k: 'selic_meta', id1818: 'selic', nome: 'Selic meta', grupo: 'brasil', lim: 0.01, un: 'p.p.', fator: 'juros' },
+    { k: 'ipca_12m', id1818: 'ipca12', nome: 'IPCA 12 meses', grupo: 'brasil', lim: 0.3, un: 'p.p.', fator: 'inflacao' },
+    { k: 'dolar_ptax', id1818: 'ptax', nome: 'Dólar PTAX', grupo: 'brasil', limPct: 3, un: '%', fator: 'dolar' },
+    { k: 'ibc_br_12m', id1818: 'ibc_br', nome: 'IBC-Br 12 meses', grupo: 'brasil', lim: 0.5, un: 'p.p.', fator: null },
+    { k: 'desemprego_pnad', id1818: 'desemprego', nome: 'Desemprego', grupo: 'brasil', lim: 0.3, un: 'p.p.', fator: null },
+    { k: 'us_10y', id1818: 'us10y', nome: 'Juros de 10 anos dos EUA', grupo: 'mundo', lim: 0.25, un: 'p.p.', fator: 'juros_eua' },
+    { k: 'dxy', id1818: 'dolar', nome: 'Índice do dólar (DXY)', grupo: 'mundo', limPct: 2, un: '%', fator: 'dolar' },
   ];
   /* Hipóteses econômicas (não comprovadas) de setores sensíveis; a ligação contratual ou medida tem prioridade. */
   const SETORES = { juros: /varejo|consumo|constru|imobili|utilidade|el[eé]tric|saneamento|banco|financ/i, dolar: /papel|celulose|minera|petr[oó]leo|g[aá]s|frigor|alimentos|siderur|agro|a[eé]rea/i, inflacao: /varejo|consumo|el[eé]tric|saneamento|rodovia|concess/i, juros_eua: /tecnologia|software|growth/i };
@@ -313,8 +313,11 @@
       if (!x || !fin(+x.valor)) continue;
       const v = +x.valor, a = fin(+x.anterior) ? +x.anterior : null;
       const delta = a == null ? null : d.limPct ? (a ? (v / a - 1) * 100 : null) : v - a;
-      indicadores.push({ k: d.k, nome: d.nome, valor: v, anterior: a, data: x.data || null, delta: r2(delta), un: d.un });
-      if (delta != null && Math.abs(delta) >= (d.limPct || d.lim)) mudancas.push({ k: d.k, nome: d.nome, valor: v, anterior: a, delta: r2(delta), un: d.un, data: x.data || null, fator: d.fator });
+      // v1818: de quando é o número (referência e atualização) e se passou do prazo da série; sem data, "data a conferir".
+      const MD = w.DiarioMacroData, rt = MD ? MD.rotulo({ id: d.id1818, ref: x.data || null, atualizado: M?.gerado_em }, o.agora || Date.now()) : null;
+      const quando = rt ? { referente: rt.st === 'sem_data' ? 'data a conferir' : rt.refTxt, periodo: MD.texto(rt), velho: rt.velho } : {};
+      indicadores.push({ k: d.k, nome: d.nome, valor: v, anterior: a, data: x.data || null, delta: r2(delta), un: d.un, ...quando });
+      if (delta != null && Math.abs(delta) >= (d.limPct || d.lim)) mudancas.push({ k: d.k, nome: d.nome, valor: v, anterior: a, delta: r2(delta), un: d.un, data: x.data || null, fator: d.fator, ...quando });
     }
     const alertas = (M?.liquidez_sistemica?.alertas || []).slice(0, 3).map((a) => String(a?.texto || a).slice(0, 200));
     return { disponivel: true, indicadores, mudancas, alertas, fonte: 'Banco Central, IBGE e FRED (macro-fiscal do Diário)', em: o.agora || Date.now() };
