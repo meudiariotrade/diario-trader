@@ -241,6 +241,10 @@
     if(atraso>0||idade>lim){sessao=S.ATRASO;sessaoBase=faseSessao(meta,agora);motivo=atraso>0?'Fonte com atraso de '+atraso+' min':'Última atualização há '+Math.round(idade)+' min com mercado aberto';
      if(idade>lim)alertas.push({codigo:'COTACAO_ATRASADA',texto:meta.nome+': sem atualização há '+Math.round(idade)+' min com mercado aberto'});}
     else sessao=faseSessao(meta,agora);
+   }else if(meta.grade==='B3_VISTA'&&doDado.data===agora.data&&doDado.fase==='pre'){
+    // v1805: carimbo do leilão de abertura de hoje (antes das 10h) é da sessão de hoje, só sem negócio novo: atraso, não fechamento de ontem.
+    sessao=S.ATRASO;sessaoBase=faseSessao(meta,agora);motivo='Cotação do leilão de abertura de hoje; sem negócio novo há '+Math.round(idade)+' min';
+    alertas.push({codigo:'COTACAO_ATRASADA',texto:meta.nome+': sem atualização há '+Math.round(idade)+' min com mercado aberto'});
    }else{
     sessao=S.FECH;motivo='Mercado aberto, mas a cotação é de sessão anterior';
     const desde=agora.abertura!=null?(local(now,meta.tz||(meta.grade.startsWith('B3')?'America/Sao_Paulo':'America/New_York')).minute-agora.abertura):null;
