@@ -7940,7 +7940,10 @@ try {
         const agRef = (typeof AG !== "undefined" ? AG : null) || w.AG;
         const agEvs = agRef?.v?.[agRef.sem || 0]?.eventos || agRef?.v?.[0]?.eventos || agRef?.v?.[agRef.sem || 0]?.ev || [];
         const agNm = (typeof AG_NM !== "undefined" ? AG_NM : null) || w.AG_NM || {};
-        for (const ev of Array.isArray(agEvs) ? agEvs : []) {
+        /* v1805: segue o filtro de país da Agenda (Brasil + EUA não mostra a China), como "Próxima notícia forte". */
+        const agLista = Array.isArray(agEvs) ? agEvs : [];
+        const agVis = typeof agFiltra === "function" ? (agFiltra(agLista).out || agLista) : agLista;
+        for (const ev of agVis) {
           if (ev.imp !== 1) continue;
           const ts = Date.parse(ev.em || "");
           if (Number.isFinite(ts) && ts > now && (!prox || ts < prox.ts)) {

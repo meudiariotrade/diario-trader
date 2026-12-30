@@ -3170,7 +3170,7 @@ setInterval(() => {
                   "beforeend",
                   ' <span class="agm">mexe no WIN/WDO</span>',
                 ));
-            const m = agNum(c.atual),
+            const m = agNum(agAtualV1805(c)),
               f = agNum(c.proj);
             if (m != null && f != null && m !== f) {
               const x = l.querySelector(".ag-n");

@@ -374,7 +374,12 @@
     if(/\b(juros futuros|curva de juros|curva di|\bdi1?\b|selic|copom|ipca|infla[cç][aã]o|taxas)\b/i.test(titulo))
       return 'Altera a precificação da curva de juros (DI): taxas mais altas encarecem o crédito e pressionam varejo, construção e múltiplos da bolsa (WIN), enquanto influenciam o diferencial de juros e o dólar (WDO).';
     if(/\b(d[oó]lar|c[aâ]mbio|usd\/?brl|real brasileiro)\b/i.test(titulo))
-      return 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em queda tende a aliviar a curva DI e dar fôlego ao Ibovespa (WIN).';
+      /* v1805: o texto segue a direção do título (antes "Dólar sobe" vinha com a explicação do dólar em queda). */
+      return /\b(sobe|subiu|sobem|alta|avan[cç]a|dispara|forte|valoriza|rises?|climbs?|jumps?)\b/i.test(titulo)&&!/\b(cai|caiu|queda|recua|recuou|perde|fraco|desvaloriza|falls?|drops?|slips?)\b/i.test(titulo)
+        ? 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em alta tende a pressionar a curva DI e pesar no Ibovespa (WIN).'
+        : /\b(cai|caiu|queda|recua|recuou|perde|fraco|desvaloriza|falls?|drops?|slips?)\b/i.test(titulo)
+          ? 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em queda tende a aliviar a curva DI e dar fôlego ao Ibovespa (WIN).'
+          : 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em alta pressiona a curva DI e o Ibovespa (WIN), dólar em queda alivia.';
     if(/\b(trabuco|banco|bancos|bradesco|ita[uú]|santander|btg|cr[eé]dito|inadimpl[eê]ncia|bbas3|itub4|bbdc4)\b/i.test(titulo))
       return 'Impacta expectativas sobre spreads, inadimplência, margem financeira e custo de capital do setor bancário (ITUB4, BBDC4, BBAS3), que tem alto peso no Ibovespa (WIN) e na curva de juros.';
     if(/\b(fiscal|or[cç]amento|d[ií]vida p[uú]blica|arcabou[cç]o|governo|tribut|imposto|fazenda|bc\b|banco central)\b/i.test(titulo))
@@ -415,7 +420,9 @@
   };
   function ligar(e) {
     const txt=String(e?.titulo||'')+' '+String(e?.tema||''),out=[],vistos=new Set();
-    for(const [re,tk,porque] of LIGA)if(re.test(txt)&&!vistos.has(tk)){vistos.add(tk);out.push({tk,porque,tipo:'regra'});}
+    /* v1805: notícia de ouro/prata que cita o dólar não é notícia da Suzano. */
+    const metal=/\b(ouro|gold|prata|silver)\b/i.test(String(e?.titulo||''));
+    for(const [re,tk,porque] of LIGA)if(re.test(txt)&&!vistos.has(tk)&&!(metal&&tk==='SUZB3')){vistos.add(tk);out.push({tk,porque,tipo:'regra'});}
     const rel=e?.relacoes,diretos=new Set(rel?.diretos||(e?.tickers||[]).filter(t=>!['WIN','WDO','DI'].includes(t)));
     for(const tk of (e?.tickers||[])){if(vistos.has(tk))continue;vistos.add(tk);
       if(diretos.has(tk)){out.push({tk,porque:'O título cita '+tk+' diretamente.',tipo:'direto'});continue}
@@ -425,8 +432,12 @@
   /* v838: tom da notícia para o ativo (positiva · negativa · neutra), por regras fixas em PT e EN, sem IA. */
   const SENT_POS=/\b(alta|sobe|subiu|dispara|disparou|avan[cç]a|recorde|lucro (cresce|sobe|recorde)|supera|acima do esperado|eleva|aumenta (dividendo|produ)|aprova|compra de a[cç][oõ]es|recompra|upgrade|rally|surge|soar|beat|beats|raises|record)\b/i;
   const SENT_NEG=/\b(queda|cai|caiu|despenca|desaba|recua|recuou|preju[ií]zo|abaixo do esperado|rebaixa|corta|reduz|suspende|multa|investiga[cç][aã]o|greve|acidente|rompimento|downgrade|plunge|falls|drops|miss|misses|cuts|probe|lawsuit|recall)\b/i;
+  /* v1805: "dólar sobe", "juros sobem", "inflação acelera" não são boa notícia por si: depende do ativo (Neutra). */
+  const SENT_MACRO=/\b(d[oó]lar|c[aâ]mbio|juros|treasur\w*|yields?|infla[cç][aã]o|dxy|dollar|rates?)\b/i;
   function sentimento(e) {
-    const t=String(e?.titulo||''),p=SENT_POS.test(t),n=SENT_NEG.test(t);
+    const t=String(e?.titulo||'');
+    if(SENT_MACRO.test(t))return 'neu';
+    const p=SENT_POS.test(t),n=SENT_NEG.test(t);
     return p&&!n?'pos':n&&!p?'neg':'neu';
   }
   const SENT_TXT={pos:'Positiva',neg:'Negativa',neu:'Neutra'};
@@ -584,11 +595,19 @@
     const prox=evs.filter(e=>e&&e.imp>=1&&/^(BR|US)$/.test(e.p)&&Date.parse(e.em)>agora-36e5).sort((a,b)=>Date.parse(a.em)-Date.parse(b.em)).slice(0,6);
     if(!prox.length)return '';
     const pct=v=>(v>0?'+':'')+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
-    return '<div class="i835-bloco"><b>Como o Ibovespa reagiu nas vezes anteriores</b>'+prox.map(e=>{
-      const h=rx[chaveEvento(e.t)]||[];
-      return '<p class="sm"><span class="n">'+escape(new Date(Date.parse(e.em)).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}))+'</span> · '+escape(e.t)+' — '+
-        (h.length?h.slice(0,6).map(x=>'<b class="'+(x.ibov>=0?'ui-g':'ui-r')+'">'+pct(x.ibov)+'</b>').join(' '):'<span class="mut">histórico começa a ser gravado a partir deste evento</span>')+'</p>';
-    }).join('')+'</div>';
+    /* v1805: o número é a variação do Ibovespa no DIA do evento. Eventos que saem no mesmo dia (Payroll e
+       desemprego, JOLTS e ISM) têm o mesmo histórico: viram uma linha só, em vez de parecer um número por evento. */
+    const grupos=[];
+    prox.forEach(e=>{
+      const h=rx[chaveEvento(e.t)]||[],k=h.length?h.slice(0,6).map(x=>x.data+':'+x.ibov).join('|'):'';
+      const dia=new Date(Date.parse(e.em)).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      const g=k&&grupos.find(x=>x.k===k&&x.dia===dia);
+      if(g){if(!g.nomes.includes(e.t))g.nomes.push(e.t);}else grupos.push({k,dia,e,h,nomes:[e.t]});
+    });
+    return '<div class="i835-bloco"><b>Como o Ibovespa reagiu nas vezes anteriores</b>'+grupos.map(({e,h,nomes})=>{
+      return '<p class="sm"><span class="n">'+escape(new Date(Date.parse(e.em)).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}))+'</span> · '+escape(nomes.join(' + '))+' — '+
+        (h.length?h.slice(0,6).map(x=>'<b class="'+(x.ibov>=0?'ui-g':'ui-r')+'"'+(x.data?' title="'+escape(String(x.data).split('-').reverse().join('/'))+'"':'')+'>'+pct(x.ibov)+'</b>').join(' '):'<span class="mut">histórico começa a ser gravado a partir deste evento</span>')+'</p>';
+    }).join('')+'<p class="mut sm">Variação do Ibovespa no dia de cada divulgação anterior (a mais recente primeiro). Eventos do mesmo dia dividem o mesmo número.</p></div>';
   }
   /* v835: por que o ativo mexeu — notícias ligadas, motivo do setor e o par de referência. */
   function porQue(tk) {
@@ -2247,6 +2266,8 @@
     const content=box.querySelector('[data-intel-content]');
     const html=({home:briefing,dia:meuDia,agenda,noticias,term:terminal}[route])();
     if(content.innerHTML!==html)content.innerHTML=html;
+    /* v1805: manchete em inglês da Agenda também passa pela tradução da aba Notícias (antes só o Início traduzia). */
+    if(route==='agenda')traduzirTitulos(timeline().filter(e=>e.tema==='politica_economica').slice(0,10),()=>{if(state.route!=='agenda'||!content.isConnected)return;const h=agenda();if(content.innerHTML!==h)content.innerHTML=h;});
     if(route==='home')cardsInicio(app);
     armSession();
     if(!state.abort?.signal.aborted)refresh();
