@@ -91,7 +91,7 @@ test('diagnóstico: mostra os fatos de geopolítica, quantos jornais, se viraram
   assert.equal(o.eventos, 2); assert.equal(o.geopoliticos.length, 1); assert.equal(o.geopoliticos[0].jornais, 4); assert.equal(o.geopoliticos[0].candidato, false, 'tentou há 10 min: espera');
   assert.equal(o.tentativas[0].evento, 'ev-cuba'); assert.match(o.tentativas[0].erro, /m1: HTTP 429/); assert.equal(o.ia, false); assert.equal(o.d1, true);
   const E = (x, req, e, st = 200) => new Response(JSON.stringify(x), { status: st });
-  const r = await (await m.rotaAulasGeo(new Request('https://w/v1/aulas-geo?diag=1'), env, E, { cache: null, noticias: { eventos: [] } })).json(); assert.equal(r.versao, 1808); assert.equal(r.eventos, 0);
+  const r = await (await m.rotaAulasGeo(new Request('https://w/v1/aulas-geo?diag=1'), env, E, { cache: null, noticias: { eventos: [] } })).json(); assert.equal(r.versao, 1809); assert.equal(r.eventos, 0);
   void H;
 });
 
