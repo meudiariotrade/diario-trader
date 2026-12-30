@@ -112,8 +112,8 @@
     /* As regras gerais de botão e de faixa rolável do celular (#app#app) deixavam o cartão numa linha só, cortado. */
     + 'html:root body #app#app .ag-wrap{width:100%;max-width:100%;overflow:visible}html:root body #app#app .ag-wrap .ag-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;overflow:visible!important;flex-wrap:wrap;width:100%}'
     + '@media(min-width:760px){html:root body #app#app .ag-wrap .ag-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}'
-    + 'html:root body #app#app .ag-wrap .ag-card{width:100%!important;max-width:100%!important;min-width:0!important;white-space:normal!important;height:auto!important;flex:none!important}html:root body #app#app .ag-wrap .ag-card :is(b,span,small){white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip}'
-    + 'html:root body #app#app .ag-wrap .fa-cv-head{flex-wrap:wrap;min-width:0}'
+    + 'html:root body #app#app .ag-wrap .ag-grid{gap:10px!important}html:root body #app#app .ag-wrap .ag-card{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;white-space:normal!important;height:auto!important;min-height:44px!important;flex:none!important;border-radius:16px!important;padding:14px 16px!important;border:1px solid var(--gf-bd,rgba(148,163,184,.25))!important;background:var(--gf-l1,rgba(255,255,255,.04))!important;color:var(--gf-tx,#f3f2ee)!important;text-align:left!important;justify-content:stretch!important;align-items:stretch!important}html:root body #app#app .ag-wrap .ag-card :is(b,span,small){white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip}'
+    + 'html:root body #app#app .ag-wrap .fa-cv-head{flex-wrap:wrap;min-width:0;padding-right:2px}html:root body #app#app .ag-wrap{box-sizing:border-box}'
     + '.ag-aula .ag-ia{margin:0}.ag-fontes h3{font-size:18px;margin:0 0 8px}.ag-fontes ul{margin:0;padding-left:20px;display:grid;gap:6px}.ag-fontes a{color:var(--gf-tx,#f3f2ee);text-decoration:underline;text-underline-offset:3px}.ag-fontes small{color:var(--gf-tx2,#b8b8b4)}</style>';
 
   /* ---------- ligação com o app ---------- */
