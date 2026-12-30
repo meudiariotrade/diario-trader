@@ -4,6 +4,7 @@
  * A nota nunca vem da IA; sem IA o card mostra só fatos e fontes. */
 
 import { gravarQuente, lerQuente } from './kv-quente-v1791.mjs';
+import { FONTES_V1448, inglesV1448 } from './noticias-fontes-v1448.mjs';
 export const MESA_KV = 'diario:mesa:v1';
 /** Corte padrão para notificação (o app permite mudar). */
 export const CORTE_PUSH = 60;
@@ -155,6 +156,65 @@ async function ogImageV1656(fetcher, url) {
   return lerOgImageV1656(await r.text());
 }
 
+/* ---------- v1805: o mesmo fato em inglês e em português (Aemetis, Riot, Magnera…) virava dois cards ----------
+   O agrupador junta por palavras iguais (64%), o que não acontece entre idiomas. Aqui junta o par que: vem de fontes de
+   idiomas diferentes, cita o mesmo nome próprio que só esses dois citam, saiu em até 12 h e divide pelo menos 15% das
+   palavras (depois da tradução) ou o mesmo número. Fica o card em português, com as fontes e a maior nota dos dois. */
+const IDIOMA_FONTE_V1805 = new Map(FONTES_V1448.map(f => [sem(f.nome), inglesV1448(f) ? 'en' : 'pt']));
+const COMUNS_V1805 = new Set(('the and for with from after over into amid says said will new how why what this that its are has have '
+  + 'de da do das dos para com que por sobre apos mais menos como entre ate sem nao sua seu ao aos uma um em no na nos nas '
+  + 'eua us usa brasil china fed bolsa bolsas ibovespa dolar ouro petroleo wall street mercado mercados acoes stocks shares market markets '
+  + 'trump lula governo banco bank inc corp ltd sa nyse nasdaq').split(' '));
+const PT_V1805 = /[ãõçáéíóúâêô]|\b(de|da|do|das|dos|para|com|que|apos|sobre|em|no|na)\b/i, EN_V1805 = /\b(the|and|for|with|from|after|amid|says|reports?|announces?|shares|stock|to|of|in|on)\b/i;
+function idiomaItemV1805(it) {
+  // Fonte conhecida diz o idioma; veículo do Google Notícias ou da Finnhub, pelo título.
+  const s = new Set((it.fontes || []).map(f => IDIOMA_FONTE_V1805.get(sem(f.nome)) || (/^finnhub\b/i.test(f.nome || '') ? 'en' : '')).filter(Boolean));
+  if (s.size === 1) return [...s][0];
+  if (s.size > 1) return '';
+  const t = String(it.titulo || '');
+  return PT_V1805.test(t) && !EN_V1805.test(t) ? 'pt' : EN_V1805.test(t) && !PT_V1805.test(t) ? 'en' : '';
+}
+const palavrasV1805 = t => new Set(sem(t).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !COMUNS_V1805.has(w)));
+function nomesV1805(t) {
+  const out = new Set();
+  for (const w of String(t || '').split(/[\s,.;:!?()"'“”‘’\/]+/)) {
+    const x = w.replace(/[^\p{L}\p{N}&-]/gu, '');
+    if (x.length < 3 || !/^\p{Lu}/u.test(x)) continue;
+    const k = sem(x);
+    if (!COMUNS_V1805.has(k)) out.add(k);
+  }
+  return out;
+}
+export function juntarIdiomasV1805(itens) {
+  const L = itens.map(it => ({ it, lang: idiomaItemV1805(it), nomes: nomesV1805(it.titulo), pal: palavrasV1805(it.ia?.titulo_pt || it.titulo), nums: new Set((String(it.titulo).match(/\d+(?:[.,]\d+)?/g) || []).filter(n => n.length >= 2)) }));
+  const freq = new Map();
+  for (const x of L) for (const n of x.nomes) freq.set(n, (freq.get(n) || 0) + 1);
+  const fora = new Set();
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i]; if (fora.has(i) || !a.lang) continue;
+    for (let j = i + 1; j < L.length; j++) {
+      const b = L[j]; if (fora.has(j) || !b.lang || b.lang === a.lang) continue;
+      if (Math.abs(ts(a.it.primeira) - ts(b.it.primeira)) > 12 * 3600000) continue;
+      if (![...a.nomes].some(n => b.nomes.has(n) && freq.get(n) === 2)) continue;
+      const comum = [...a.pal].filter(w => b.pal.has(w)).length, uniao = new Set([...a.pal, ...b.pal]).size || 1;
+      if (comum / uniao < 0.15 && ![...a.nums].some(n => b.nums.has(n))) continue;
+      const [fica, sai] = a.lang === 'pt' ? [a.it, b.it] : [b.it, a.it];
+      const urls = new Set((fica.fontes || []).map(f => f.url));
+      fica.fontes = [...(fica.fontes || []), ...(sai.fontes || []).filter(f => !urls.has(f.url))].sort((x, y) => ts(x.publicadoEm) - ts(y.publicadoEm)).slice(-6);
+      fica.nFontes = new Set(fica.fontes.map(f => sem(f.nome)).filter(Boolean)).size;
+      if (sai.nota > fica.nota) { fica.nota = sai.nota; fica.motivos = sai.motivos; }
+      fica.ativos = [...new Set([...(fica.ativos || []), ...(sai.ativos || [])])].slice(0, 8);
+      fica.aoVivo = !!(fica.aoVivo || sai.aoVivo);
+      if (ts(sai.primeira) && ts(sai.primeira) < ts(fica.primeira)) fica.primeira = sai.primeira;
+      if (ts(sai.ultima) > ts(fica.ultima)) fica.ultima = sai.ultima;
+      if (!fica.img && sai.img) fica.img = sai.img;
+      fora.add(fica === a.it ? j : i);
+      if (fica !== a.it) break;
+    }
+  }
+  return itens.filter((_, k) => !fora.has(k));
+}
+
 /** Roda no cron depois que o snapshot de notícias é gravado. */
 export async function mesaCronV1244(env, snap, agora = Date.now(), fetcher = globalThis.fetch) {
   if (!env?.NEWS_CACHE || !Array.isArray(snap?.eventos)) return null;
@@ -176,6 +236,8 @@ export async function mesaCronV1244(env, snap, agora = Date.now(), fetcher = glo
       imgBusca: v?.imgBusca || null,
     });
   }
+  const juntos = juntarIdiomasV1805(itens);
+  itens.length = 0; itens.push(...juntos);
   itens.sort((a, b) => b.nota - a.nota || ts(b.ultima) - ts(a.ultima));
   // E2: reação para notas >= corte entre 15 min e 3 h depois (uma busca de candles por rodada, só se precisar).
   const precisam = itens.filter(it => it.nota >= CORTE_PUSH && agora - ts(it.primeira) >= 15 * 60000 && agora - ts(it.primeira) <= 3 * 3600000 && (!it.reacao || (it.reacao.ativos?.ibov?.r60 == null && agora - ts(it.primeira) >= 60 * 60000)));

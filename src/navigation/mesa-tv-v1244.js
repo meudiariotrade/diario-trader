@@ -24,8 +24,10 @@
   ];
   const CANAIS = CANAIS_BASE;
 
+  /* v1805: manchete que a borda não traduziu usa a tradução que o aparelho já fez para o Wire (MK_TRADUCOES do núcleo). */
+  const traduzidaNoAparelho = (t) => { try { return typeof MK_TRADUCOES !== 'undefined' && MK_TRADUCOES.get ? MK_TRADUCOES.get(t) || '' : ''; } catch { return ''; } };
   function fmtTit(raw) {
-    const s = String(raw || '').trim();
+    const s = String(traduzidaNoAparelho(String(raw || '').trim()) || raw || '').trim();
     if (!s) return '';
     const letters = s.replace(/[^A-Za-zÀ-ÿ]/g, '');
     const uppers = s.replace(/[^A-ZÀ-Ý]/g, '');
@@ -386,13 +388,16 @@
     return '';
   }
   function thumbEditorialV1599(it) { return fotoNoticiaV1656(it); }
+  const NOTA_TOM = 35; // mesmo corte da IA na Mesa (CORTE_IA em mesa-v1244.mjs)
   function badgeLeituraV1599(it) {
     const txt = sem((it?.ia?.titulo_pt || '') + ' ' + (it?.titulo || ''));
     if (it.nota >= 75 || /\b(guerra|tarifa|fed|copom|cpi|ipca|payroll|surpresa|dispara|despenca|urgente|breaking)\b/.test(txt)) {
       return { cls: 'vol', txt: '⚡ Gatilho de Volatilidade' };
     }
-    if (RE_POS.test(txt) && !RE_NEG.test(txt)) return { cls: 'up', txt: '▲ Impacto Alta' };
-    if (RE_NEG.test(txt) && !RE_POS.test(txt)) return { cls: 'dn', txt: '▼ Impacto Baixa' };
+    // v1805: a seta de alta com nota 18 parecia impacto alto. A seta é só o tom das palavras e sai em notícia de nota baixa.
+    if (!it.wire && (it.nota | 0) < NOTA_TOM) return null;
+    if (RE_POS.test(txt) && !RE_NEG.test(txt)) return { cls: 'up', txt: '▲ Tom positivo' };
+    if (RE_NEG.test(txt) && !RE_POS.test(txt)) return { cls: 'dn', txt: '▼ Tom negativo' };
     return { cls: 'neu', txt: 'Leitura Neutra' };
   }
   function injetarCssNoticiasV1599() {
@@ -451,7 +456,7 @@
   <div class="mtv-ecard-row">
     <div class="mtv-ecard-body">
       <div class="mtv-ecard-tags">
-        <span class="mtv-ebadge ${leitura.cls}">${leitura.txt}</span>
+        ${leitura ? `<span class="mtv-ebadge ${leitura.cls}">${leitura.txt}</span>` : ''}
         <span class="mtv-etag ${tagCls}">${nova ? '<i class="mtv-dot-nova"></i>' : ''}${esc(tagTxt)}</span>
         ${it.aoVivo ? '<span class="mtv-etag r">AO VIVO</span>' : ''}
         ${naCart ? '<span class="mtv-etag am">🛡 CARTEIRA</span>' : ''}
@@ -464,7 +469,7 @@
         ${comAcoes ? `<button type="button" class="mtv-eia" data-mtv-aurea="${esc(it.id)}" aria-label="Analisar com Áurea">✦ IA</button>` : ''}
       </div>
     </div>
-    ${thumb ? `<img class="mtv-ethumb" src="${esc(thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+    ${thumb ? `<img class="mtv-ethumb" src="${esc(thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
   </div>
 </div>
 ${aberto ? `<div class="mtv-ecorpo">
@@ -1590,6 +1595,8 @@ ${alertasHtml}${criptoHtml}
   });
 
   doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.ntDrawer) { st.ntDrawer = null; pinta(); } });
+  // v1805: o CSP do app bloqueia onerror inline; a miniatura que não carrega aparecia quebrada (Central e Wire).
+  doc.addEventListener('error', (e) => { const im = e.target; if (im && im.tagName === 'IMG' && im.classList?.contains('mtv-ethumb')) im.style.display = 'none'; }, true);
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && (tabAtual() === 'home' || tabAtual() === 'mercado')) carrega(false); });
   // §10.4: decora a tela de forma síncrona nos ganchos de render do app (sem atrasos nem quadros adiados).
   const aoRender = () => { if (tabAtual() !== 'home' && !st.dock) st.tocando = false; pinta(); };
