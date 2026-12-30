@@ -62,7 +62,14 @@ test('v1791: notícias, mesa e cotações gravam no D1 e a leitura cai no KV qua
   assert.equal(kv.get('x'), JSON.stringify({ de: 'kv' }), 'não gasta gravação do KV');
   assert.deepEqual(await lerQuente({ HISTORICO: db, NEWS_CACHE }, 'x'), { de: 'd1' });
   linhas.get('x').em -= 20 * 60_000;
-  assert.deepEqual(await lerQuente({ HISTORICO: db, NEWS_CACHE }, 'x'), { de: 'kv' }, 'D1 velho: KV');
+  assert.deepEqual(await lerQuente({ HISTORICO: db, NEWS_CACHE }, 'x'), { de: 'd1' }, 'v1797: D1 com 20 min ainda ganha do KV sem data');
+  // v1797: o KV parado desde a publicação não volta quando o D1 passa de 15 min; só ganha se for mais novo.
+  const agora = Date.now();
+  kv.set('m', JSON.stringify({ atualizadoEm: new Date(agora - 6 * 36e5).toISOString(), de: 'kv' }));
+  linhas.set('m', { v: JSON.stringify({ atualizadoEm: new Date(agora - 20 * 6e4).toISOString(), de: 'd1' }), em: agora - 20 * 6e4 });
+  assert.equal((await lerQuente({ HISTORICO: db, NEWS_CACHE }, 'm')).de, 'd1');
+  kv.set('m', JSON.stringify({ atualizadoEm: new Date(agora - 60e3).toISOString(), de: 'kv' }));
+  assert.equal((await lerQuente({ HISTORICO: db, NEWS_CACHE }, 'm')).de, 'kv', 'KV mais novo (D1 falhou ao gravar) ganha');
   const semD1 = { prepare: () => { throw new Error('fora'); } };
   assert.equal(await gravarQuente({ HISTORICO: semD1, NEWS_CACHE }, 'y', '{"a":1}'), 'kv');
   const w = fs.readFileSync('cloudflare/diario-noticias/producao-snapshot-v894.mjs', 'utf8');

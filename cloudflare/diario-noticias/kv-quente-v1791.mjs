@@ -27,7 +27,13 @@ export async function gravarQuente(env, k, v, opcoesKv = undefined) {
   await env.NEWS_CACHE.put(k, v, opcoesKv);
   return 'kv';
 }
-/** Texto mais novo: o do D1 se tiver menos de 15 min; senão o do KV; sem KV, o do D1 mesmo velho. */
+/** Momento do dado guardado no próprio JSON (atualizadoEm, gerado…); sem ele, 0. */
+function momento(txt) {
+  try { const j = JSON.parse(txt); const t = Date.parse(j?.atualizadoEm || j?.geradoEm || j?.gerado || j?.em || ''); return Number.isFinite(t) ? t : 0; } catch { return 0; }
+}
+/** Texto mais novo entre o D1 e o KV.
+ * v1797: antes, com o D1 passando de 15 min (uma coleta que falhou), a leitura voltava para o KV, que desde a v1795 só tem a
+ * cópia de antes da publicação: horas de atraso, e /v1/panorama respondia 503 (29/12, 18h20). Agora o KV só ganha se for mais novo. */
 export async function lerQuenteTexto(env, k) {
   const db = env?.HISTORICO;
   let r = null;
@@ -35,7 +41,10 @@ export async function lerQuenteTexto(env, k) {
   if (r && Date.now() - Number(r.em) < FRESCO_MS) return r.v;
   const bruto = env?.NEWS_CACHE ? await env.NEWS_CACHE.get(k).catch(() => null) : null;
   const kv = typeof bruto === 'string' ? bruto : bruto != null ? JSON.stringify(bruto) : null;
-  return kv ?? r?.v ?? null;
+  if (!r?.v) return kv ?? null;
+  if (!kv) return r.v;
+  const tD1 = momento(r.v) || Number(r.em) || 0, tKv = momento(kv);
+  return tKv > tD1 ? kv : r.v;
 }
 export async function lerQuente(env, k) {
   const t = await lerQuenteTexto(env, k);
