@@ -45,8 +45,25 @@ export const jornais = (ev) => new Set((Array.isArray(ev?.fontes) ? ev.fontes : 
 
 /** Já existe aula sobre o mesmo assunto nos últimos 3 dias? */
 export function jaCoberto(ev, aulas, ms) {
-  const lg = lugares(ev.titulo);
-  return (aulas || []).some((a) => a.evento_id === ev.id || (ms - a.em < 3 * DIA && (() => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && comum === l2.length) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); })()));
+  const lg = Array.isArray(ev.lugares) && ev.lugares.length ? ev.lugares : lugares(ev.titulo);
+  return (aulas || []).some((a) => a.evento_id === ev.id || (ms - a.em < 3 * DIA && (() => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && (comum === l2.length || ev.grupo)) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); })()));
+}
+
+/** v1809 — O agrupador de notícias quase sempre deixa um fato por manchete (um jornal cada), e nenhum chegava a 4 jornais.
+ * Aqui as manchetes de geopolítica das últimas 24 h são juntadas pelo lugar: cada lugar vira um fato com os jornais
+ * que falaram dele. Só entra manchete com lugar e ato (ataque, sanção, acordo...), para não juntar notícia de empresa. */
+export function agruparGeo(itens, ms) {
+  const g = new Map(), dia = new Date(ms - 3 * H).toISOString().slice(0, 10).replace(/-/g, '');
+  for (const it of Array.isArray(itens) ? itens : []) {
+    const d = Date.parse(it?.d), txt = String(it?.t || '') + ' ' + String(it?.tOrig || '');
+    if (!(ms - d < DIA) || !(d <= ms + 6e5) || !it.fonte || !it.l || !ATO.test(normal(txt))) continue;
+    for (const k of lugares(txt)) if (k !== 'rotas') (g.get(k) || g.set(k, []).get(k)).push({ ...it, ms: d });
+  }
+  return [...g].map(([k, l]) => {
+    l.sort((a, b) => b.ms - a.ms); const vistos = new Set(), fontes = [];
+    for (const it of l) { const n = normal(it.fonte).replace(/\s*·.*$/, '').trim(); if (vistos.has(n)) continue; vistos.add(n); fontes.push({ nome: String(it.fonte).slice(0, 60), url: it.l, publicadoEm: new Date(it.ms).toISOString() }); }
+    return { id: 'grp-' + k + '-' + dia, grupo: true, lugares: [k], titulo: String(l[0].pt || l[0].t || l[0].tOrig).slice(0, 300), tema: 'geopolitica', prioridade: 'normal', primeiraPublicacao: new Date(l.at(-1).ms).toISOString(), ultimaAtualizacao: new Date(l[0].ms).toISOString(), fontes: fontes.slice(0, 8) };
+  }).filter((ev) => jornais(ev) >= 2);
 }
 
 /** Fatos que podem virar aula agora, do mais forte ao mais fraco. */
@@ -106,7 +123,7 @@ export function montarAula(g, ev, mercado, ms) {
   s.push({ t: 'Fontes', b: [{ ul: [...new Set(fon)] }, { av: 'Aula escrita por IA (' + g.modelo + ')' + (g.busca ? ', com busca na internet em ' + quando(new Date(ms).toISOString()) + '.' : ', sem busca na internet: os fatos antigos vêm do que o modelo já sabia.') + ' Confira nas fontes antes de usar um dado.' }] });
   const cap = { n: 1, id: 'geo-' + new Date(ms - 3 * H).toISOString().slice(0, 10).replace(/-/g, '') + '-' + (sigla(r.titulo).slice(0, 36).replace(/-+$/, '') || 'aula') + '-' + marca(ev.id), titulo: r.titulo, pre: r.pre || 'Nenhum capítulo anterior. A aula explica o fato do começo.', obj: r.objetivos.length ? r.objetivos : ['Entender o que aconteceu e por quê', 'Saber por onde o fato chega aos mercados'], secoes: s };
   cap.palavras = palavras(JSON.stringify(s).replace(/"[a-z]+":/g, ' ')); cap.paginas = Math.max(1, Math.round(cap.palavras / 400)); cap.horas = Math.max(10, Math.round(cap.palavras / 180 / 5) * 5) + ' min';
-  return { versao: VERSAO, id: cap.id, em: ms, titulo: r.titulo, subtitulo: r.subtitulo, evento: { id: ev.id, titulo: ev.titulo, n, de: ev.primeiraPublicacao, ate: ev.ultimaAtualizacao, fontes: (ev.fontes || []).map((f) => ({ nome: String(f.nome || '').slice(0, 60), url: /^https:\/\//.test(f.url) ? String(f.url).slice(0, 900) : '', em: f.publicadoEm })) }, modelo: g.modelo, busca: !!g.busca, lugares: lugares(ev.titulo), cap };
+  return { versao: VERSAO, id: cap.id, em: ms, titulo: r.titulo, subtitulo: r.subtitulo, evento: { id: ev.id, titulo: ev.titulo, n, de: ev.primeiraPublicacao, ate: ev.ultimaAtualizacao, fontes: (ev.fontes || []).map((f) => ({ nome: String(f.nome || '').slice(0, 60), url: /^https:\/\//.test(f.url) ? String(f.url).slice(0, 900) : '', em: f.publicadoEm })) }, modelo: g.modelo, busca: !!g.busca, lugares: Array.isArray(ev.lugares) && ev.lugares.length ? ev.lugares : lugares(ev.titulo), cap };
 }
 
 const TAB = ['CREATE TABLE IF NOT EXISTS aulas_geo_v1806 (id TEXT PRIMARY KEY, em INTEGER NOT NULL, evento_id TEXT NOT NULL, evento_titulo TEXT NOT NULL, titulo TEXT NOT NULL, subtitulo TEXT NOT NULL, jornais INTEGER NOT NULL, minutos TEXT NOT NULL, busca INTEGER NOT NULL, lugares TEXT NOT NULL, json TEXT NOT NULL)',
@@ -134,7 +151,7 @@ export async function cronAulasGeo(ms, env, deps = {}) {
   if (auto[0] && ms - auto[0].em < INTERVALO) return { status: 'cedo' };
   const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length) return { status: 'sem_noticias' };
   const tentativas = (await db.prepare('SELECT id, em, n FROM aulas_geo_tentativa_v1806 WHERE em >= ?1').bind(ms - 3 * DIA).all())?.results || [];
-  const ev = candidatos(noticias.eventos, aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
+  const ev = candidatos([...noticias.eventos, ...agruparGeo(noticias.itens, ms)], aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
   const ant = tentativas.find((t) => t.id === ev.id);
   await db.prepare('INSERT INTO aulas_geo_tentativa_v1806 (id, em, n, erro) VALUES (?1, ?2, ?3, NULL) ON CONFLICT(id) DO UPDATE SET em = ?2, n = ?3').bind(ev.id, ms, (ant?.n || 0) + 1).run();
   let g = null; try { g = await ia({ hoje: new Date(ms - 3 * H).toISOString().slice(0, 10), evento: { titulo: ev.titulo, n: jornais(ev) }, manchetes: manchetes(ev, noticias.itens) }); } catch (e) { g = { ok: false, motivo: String(e?.message || e).slice(0, 120) }; }
@@ -147,13 +164,13 @@ export async function cronAulasGeo(ms, env, deps = {}) {
 
 /** v1808 — GET /v1/aulas-geo?diag=1: por que saiu ou não saiu aula. Só títulos de notícia e o motivo de cada tentativa. */
 export async function diagnostico(env, deps = {}, ms = Date.now()) {
-  const o = { versao: 1808, agora: new Date(ms).toISOString(), ia: !!(deps.ia || env?.CONSELHO?.aulaGeopolitica), d1: !!env?.HISTORICO?.prepare };
+  const o = { versao: 1809, agora: new Date(ms).toISOString(), ia: !!(deps.ia || env?.CONSELHO?.aulaGeopolitica), d1: !!env?.HISTORICO?.prepare };
   try {
     const db = env?.HISTORICO; let aulas = [], tent = [];
     if (db?.prepare) { await prepara(db); aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || []; tent = (await db.prepare('SELECT id, em, n, erro FROM aulas_geo_tentativa_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 3 * DIA).all())?.results || []; }
     o.aulas7d = aulas.length; o.tentativas = tent.slice(0, 10).map((t) => ({ evento: t.id, em: new Date(t.em).toISOString(), n: t.n, erro: t.erro ? String(t.erro).slice(0, 300) : null }));
     const not = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null), evs = not?.eventos || [];
-    o.eventos = evs.length; const geo = evs.filter(ehGeopolitico).sort((a, b) => jornais(b) - jornais(a)), cands = candidatos(evs, aulas, tent, ms);
+    o.eventos = evs.length; const grupos = agruparGeo(not?.itens, ms), todos = [...evs, ...grupos], geo = todos.filter(ehGeopolitico).sort((a, b) => jornais(b) - jornais(a)), cands = candidatos(todos, aulas, tent, ms); o.grupos = grupos.length;
     o.geopoliticos = geo.slice(0, 10).map((e) => ({ titulo: String(e.titulo || '').slice(0, 160), jornais: jornais(e), prioridade: e.prioridade || '', ultima: e.ultimaAtualizacao, candidato: cands.some((c) => c.id === e.id) }));
     o.candidatos = cands.length;
   } catch (e) { o.erro = String(e?.message || e).slice(0, 120); }
