@@ -532,7 +532,9 @@ export function agruparDestaquesBomDia(noticias) {
 
 function metadadosIndicadorAgenda(titulo, pais) {
   const low = String(titulo || '').toLowerCase();
-  if (/decis[ãa]o.*fed|fomc|interest rate/.test(low) && pais === 'US') {
+  // v1803: ata, projeção, TJLP e hipoteca não são a decisão de juros (a TJLP de 31/12 saiu como Copom).
+  const naoDecisao = /ata do|minutes|projection|proje[cç][aã]o|tjlp|long[- ]term|mortgage|hipoteca|loan/.test(low);
+  if (!naoDecisao && /decis[ãa]o.*fed|fomc|interest rate decision|decis[ãa]o de juros/.test(low) && pais === 'US') {
     return {
       peso: 100,
       bancoCentral: true,
@@ -541,7 +543,7 @@ function metadadosIndicadorAgenda(titulo, pais) {
       importancia: 'Evento central do dia',
     };
   }
-  if (/copom|selic/.test(low) && pais === 'BR') {
+  if (!naoDecisao && /copom|selic|interest rate decision|decis[ãa]o de juros/.test(low) && pais === 'BR') {
     return {
       peso: 98,
       bancoCentral: true,
