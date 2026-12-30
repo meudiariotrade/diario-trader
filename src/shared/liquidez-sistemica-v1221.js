@@ -14,12 +14,16 @@
   let agendado = 0;
   let painelGuardado = null;
 
+  /* v1805: números e datas no formato brasileiro (vírgula decimal, dd/mm/aaaa), também nos títulos que vêm prontos do JSON. */
+  const nf = (v, c) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+  const dataBR = (d) => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(d || '')); return m ? (m[3] ? m[3] + '/' : '') + m[2] + '/' + m[1] : String(d || ''); };
+  const textoBR = (t) => String(t ?? '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
   const META = [
     {
       rot: 'Repo do Fed',
       paraVoce: { oque: 'Bancos americanos estão pegando dinheiro de emergência no Fed. Em dias assim a volatilidade costuma subir no S&P 500, no dólar e em cripto.', fazer: 'Day trade: mão menor e stop respeitado. Swing: não aumente posição em ativo de risco até o pedido voltar para perto de zero.' },
       id: 'fed_repo', reg: 'EUA', code: 'RPONTSYD', nome: 'Fed Overnight Repo (SRF)',
-      fmt: (v) => 'US$ ' + v.toFixed(1) + ' bi', un: 'bi', refLine: 5,
+      fmt: (v) => 'US$ ' + nf(v, 1) + ' bi', un: 'bi', refLine: 5,
       nivel: (v) => (v >= 15 ? 'estresse' : v >= 5 ? 'atencao' : 'normal'),
       desc: 'Injeção emergencial de caixa overnight do Fed nos bancos (Standing Repo Facility). Normal = US$ 0 bi.',
       impacto: 'Picos acima de US$ 5–15 bi sinalizam aperto de liquidez em Wall Street → aumenta volatilidade em S&P 500, Dólar, Ouro e Cripto.',
@@ -28,7 +32,7 @@
       rot: 'Reverse Repo',
       paraVoce: { oque: 'O colchão de dinheiro parado no Fed está quase vazio. Isso sozinho não derruba a bolsa, mas tira o amortecedor: se o Tesouro americano captar muito ou um banco apertar, o efeito chega mais rápido nos ativos de risco.', fazer: 'Day trade: mão menor em dia de leilão grande do Tesouro americano ou de dado forte dos EUA. Swing: evite aumentar posição em small caps e cripto; confira a Caixa do Tesouro ao lado, porque se ela subir rápido junto, o aperto é maior.' },
       id: 'fed_rrp', reg: 'EUA', code: 'RRPONTSYD', nome: 'Fed Reverse Repo (ON RRP)',
-      fmt: (v) => 'US$ ' + v.toFixed(1) + ' bi', un: 'bi', refLine: 50,
+      fmt: (v) => 'US$ ' + nf(v, 1) + ' bi', un: 'bi', refLine: 50,
       nivel: (v) => (v < 15 ? 'estresse' : v < 50 ? 'atencao' : 'normal'),
       desc: 'Colchão de liquidez ociosa estacionada no Fed. Quanto mais perto de zero, menor o amortecedor do sistema.',
       impacto: 'Com o RRP seco (< US$ 50 bi), qualquer emissão pesada do Tesouro (TGA) drena liquidez direto das bolsas.',
@@ -37,7 +41,7 @@
       rot: 'SOFR − IORB',
       paraVoce: { oque: 'Está faltando dólar entre os bancos nos EUA: a taxa do mercado passou a que o Fed paga às reservas.', fazer: 'Day trade: cuidado com movimentos bruscos no dólar (WDO) e no índice; reduza a mão. Swing: evite aumentar posição em ativo de risco.' },
       id: 'sofr_iorb', reg: 'EUA', code: 'SOFR − IORB', nome: 'Spread SOFR − IORB',
-      fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' bps', un: 'bps', refLine: 5,
+      fmt: (v) => (v > 0 ? '+' : '') + nf(v, 1) + ' bps', un: 'bps', refLine: 5,
       nivel: (v) => (v > 15 ? 'estresse' : v > 5 ? 'atencao' : 'normal'),
       desc: 'Diferença entre a taxa overnight de mercado (SOFR) e o juro pago pelo Fed às reservas bancárias (IORB).',
       impacto: 'Spread positivo acima de +5 bps indica escassez de dólar no interbancário (funding apertado).',
@@ -46,7 +50,7 @@
       rot: 'Crédito HY',
       paraVoce: { oque: 'Investidores estão cobrando bem mais para emprestar a empresas de risco nos EUA. Isso costuma vir junto com queda das bolsas no mundo.', fazer: 'Day trade: mão menor. Swing: proteja o lucro subindo o stop e evite novas compras em ações de risco.' },
       id: 'hy_oas', reg: 'EUA', code: 'BAMLH0A0HYM2', nome: 'Crédito High Yield (HY OAS)',
-      fmt: (v) => v.toFixed(2) + '%', un: '%', refLine: 4.5,
+      fmt: (v) => nf(v, 2) + '%', un: '%', refLine: 4.5,
       nivel: (v) => (v >= 6 ? 'estresse' : v >= 4.5 ? 'atencao' : 'normal'),
       desc: 'Prêmio exigido sobre Treasuries para emprestar a empresas americanas de maior risco.',
       impacto: 'Termômetro nº 1 de estresse de crédito em Wall Street: acima de 4,5%–6% costuma pressionar bolsas globais.',
@@ -55,7 +59,7 @@
       rot: 'Curva 10a − 2a',
       paraVoce: { oque: 'A curva americana está invertida: o juro de 2 anos paga mais que o de 10. É um sinal lento, de meses, de juro apertado.', fazer: 'Day trade: não muda nada hoje. Swing: fique atento quando a curva voltar a ficar positiva rápido, que historicamente antecede desaceleração.' },
       id: 'us_10y2y', reg: 'EUA', code: 'T10Y2Y', nome: 'Curva de Juros EUA (10Y − 2Y)',
-      fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(2) + '%', un: '%', refLine: 0,
+      fmt: (v) => (v > 0 ? '+' : '') + nf(v, 2) + '%', un: '%', refLine: 0,
       nivel: (v) => (v < 0 ? 'atencao' : 'normal'),
       desc: 'Inclinação da curva de Treasuries (10 anos menos 2 anos).',
       impacto: 'Curva invertida (< 0%) sinaliza juro restritivo; desinversão rápida historicamente antecede desaceleração.',
@@ -63,7 +67,7 @@
     {
       rot: 'Caixa do Tesouro',
       id: 'us_tga', reg: 'EUA', code: 'WTREGEN', nome: 'Conta do Tesouro EUA (TGA)',
-      fmt: (v) => 'US$ ' + v.toFixed(0) + ' bi', un: 'bi', refLine: null,
+      fmt: (v) => 'US$ ' + nf(v, 0) + ' bi', un: 'bi', refLine: null,
       nivel: () => 'normal',
       desc: 'Saldo em caixa do Tesouro dos EUA no Fed. Subida rápida suga liquidez do mercado; queda injeta caixa.',
       impacto: 'Acompanhe em conjunto com o Reverse Repo: TGA subindo com RRP zerado aperta liquidez global.',
@@ -72,7 +76,7 @@
       rot: 'Fluxo cambial',
       paraVoce: { oque: 'Está saindo bem mais dólar do que entrando no Brasil. Isso pressiona o dólar (WDO) para cima e os juros futuros (DI).', fazer: 'Day trade: cuidado ao vender dólar contra esse fluxo. Swing: ações que dependem de juros, como varejo, construção e small caps, tendem a sofrer mais.' },
       id: 'br_fluxo_cambial', reg: 'BR', code: 'BCB SGS', nome: 'Fluxo Cambial Brasil',
-      fmt: (v) => (v > 0 ? '+' : '') + 'US$ ' + v.toFixed(2) + ' bi', un: 'bi', refLine: 0,
+      fmt: (v) => (v > 0 ? '+' : '') + 'US$ ' + nf(v, 2) + ' bi', un: 'bi', refLine: 0,
       nivel: (v) => (v <= -8 ? 'estresse' : v <= -4 ? 'atencao' : 'normal'),
       desc: 'Saldo líquido de entrada/saída de dólares no Brasil (comercial + financeiro) reportado pelo Banco Central.',
       impacto: 'Fluxo fortemente negativo pressiona Dólar (WDO) para cima e abre a curva DI.',
@@ -81,8 +85,8 @@
       rot: 'Boletim Focus',
       id: 'br_focus', reg: 'BR', code: 'BCB Olinda', nome: 'Boletim Focus (IPCA / Selic)',
       fmt: (v, item) => {
-        const ip = item?.ipca?.valor != null ? 'IPCA ' + item.ipca.valor.toFixed(2) + '%' : '';
-        const se = item?.selic?.valor != null ? 'Selic ' + item.selic.valor.toFixed(2) + '%' : '';
+        const ip = item?.ipca?.valor != null ? 'IPCA ' + nf(item.ipca.valor, 2) + '%' : '';
+        const se = item?.selic?.valor != null ? 'Selic ' + nf(item.selic.valor, 2) + '%' : '';
         return [ip, se].filter(Boolean).join(' · ') || '–';
       },
       un: '%', refLine: null,
@@ -170,8 +174,8 @@
       <path d="${areaPath}" fill="url(#liqGrad)"/>
       <path d="${dPath}" fill="none" stroke="${corStroke}" stroke-width="2" stroke-linejoin="round"/>
       <circle cx="${xOf(hist.length - 1).toFixed(1)}" cy="${yOf(Number(last[1])).toFixed(1)}" r="3.5" fill="${corStroke}"/>
-      <text x="8" y="${H - 4}" font-size="10" fill="var(--mut)">${esc(first[0])}</text>
-      <text x="${W - 8}" y="${H - 4}" font-size="10" fill="var(--mut)" text-anchor="end">${esc(last[0])}</text>
+      <text x="8" y="${H - 4}" font-size="10" fill="var(--mut)">${esc(dataBR(first[0]))}</text>
+      <text x="${W - 8}" y="${H - 4}" font-size="10" fill="var(--mut)" text-anchor="end">${esc(dataBR(last[0]))}</text>
     </svg>`;
   }
 
@@ -219,8 +223,8 @@
       if (localStorage.getItem(LS_NOTIF) === key) return;
       localStorage.setItem(LS_NOTIF, key);
       const top = liq.alertas[0];
-      new Notification('⚠ Alerta de Liquidez · ' + top.titulo, {
-        body: top.detalhe,
+      new Notification('⚠ Alerta de Liquidez · ' + textoBR(top.titulo), {
+        body: textoBR(top.detalhe),
         icon: './icon-192.png',
         tag: 'diario-liquidez-sistemica',
       });
@@ -312,8 +316,8 @@
       ? `<div style="display:grid;gap:6px;margin:10px 0">${dados.alertas.map((a) => {
           const c = corNivel(a.nivel);
           return `<div style="padding:8px 10px;border-radius:8px;background:${c.bg};border:1px solid ${c.bd};font-size:12px">
-            <b style="color:${c.tx}">⚠ ${esc(a.titulo)}</b> <span style="color:var(--mut);font-size:11px">(${esc(a.data || '')})</span>
-            <div style="color:var(--tx);margin-top:2px;line-height:1.35">${esc(a.detalhe)}</div>
+            <b style="color:${c.tx}">⚠ ${esc(textoBR(a.titulo))}</b> <span style="color:var(--mut);font-size:11px">(${esc(dataBR(a.data))})</span>
+            <div style="color:var(--tx);margin-top:2px;line-height:1.35">${esc(textoBR(a.detalhe))}</div>
           </div>`;
         }).join('')}</div>`
       : '';
@@ -370,7 +374,7 @@
     el.id = 'liq-sys-banner';
     const html = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin:0 0 10px;border-radius:10px;background:${cor.bg};border:1px solid ${cor.bd};font-size:12.5px">
       <div style="min-width:0;line-height:1.3">
-        <b style="color:${cor.tx}">⚠ ${esc(top.titulo)}</b>${dados.alertas.length > 1 ? ` <span style="color:var(--mut)">(+${dados.alertas.length - 1})</span>` : ''}
+        <b style="color:${cor.tx}">⚠ ${esc(textoBR(top.titulo))}</b>${dados.alertas.length > 1 ? ` <span style="color:var(--mut)">(+${dados.alertas.length - 1})</span>` : ''}
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
         <button type="button" class="btn s" data-liq-ir="1" style="padding:4px 9px;font-size:11.5px">Ver gráfico</button>

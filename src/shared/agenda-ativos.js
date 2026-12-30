@@ -40,7 +40,8 @@ function grupos(tk) {
 }
 /* Regra que liga o evento; null se for rotina ou sem tema. Eventos de baixa importância (-1) ficam fora. */
 function regra(ev) {
-  if (!ev || !ev.t || !(ev.imp >= 0) || ROTINA.test(ev.t)) return null;
+  /* v1805: o título chega traduzido ("Produção de etanol (EIA)"); a rotina é reconhecida pelo nome original. */
+  if (!ev || !ev.t || !(ev.imp >= 0) || ROTINA.test(ev.t + ' ' + (ev.orig || ''))) return null;
   for (const r of REGRAS) {
     if (r.p !== ev.p || !r.re.test(ev.t)) continue;
     /* WIN só entra pelos EUA quando o evento é de alta importância (Payroll, CPI, FOMC). */

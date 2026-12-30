@@ -2541,7 +2541,11 @@ function flwHtml() {
   if ((setTimeout(() => flwCarrega(!1), 0), !e))
     return `<div id="flwbox"><div class="card sm" style="color:var(--mut)">${FLW.err && !FLW.busy ? `<b style="color:var(--tx,#E2E8F0)">Fluxo de opções indisponível agora</b><div style="margin:4px 0 8px">${esc(FLW.err)}</div><button type="button" class="btn s" data-flw-rf="1" style="min-height:40px">Tentar de novo</button>` : "Carregando o fluxo do EWZ…"}</div>${flwSobre()}</div>`;
   if (e.status === "sem_feed_opcoes") {
-    const spot = Number(e.spot || 0);
+    /* v1805: um preço só no EWZ do Fluxo — a mesma cotação central da fita e do Início (preço e variação juntos).
+       Sem ela, o preço do /v1/ewz e a variação só da lista que tiver o mesmo preço. */
+    let ewzCentral = null;
+    try { const q = window.DiarioMarketData?.get?.("EWZ"); if (q && Number(q.px) > 0) ewzCentral = q; } catch {}
+    const spot = ewzCentral ? Number(ewzCentral.px) : Number(e.spot || 0);
     const hvNum = e.vol && e.vol.hv20 != null && Number.isFinite(+e.vol.hv20) ? +e.vol.hv20 : null;
     const hv = hvNum != null ? (hvNum * 100).toFixed(1).replace(".", ",") + "%" : "—";
     const sd1 = hvNum != null && spot > 0 ? spot * (hvNum / Math.sqrt(252)) : null;
@@ -2558,7 +2562,8 @@ function flwHtml() {
       }
       if (!ewzExt && typeof mdoExt === "function") ewzExt = mdoExt();
     } catch {}
-    const d1 = ewzExt && Number.isFinite(Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct)) ? Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct) : null;
+    const d1Ext = ewzExt && Number.isFinite(Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct)) && Number(ewzExt.px) > 0 && spot > 0 && Math.abs(Number(ewzExt.px) / spot - 1) < 0.0005 ? Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct) : null;
+    const d1 = ewzCentral ? (ewzCentral.d1 == null || !Number.isFinite(Number(ewzCentral.d1)) ? null : Number(ewzCentral.d1)) : d1Ext;
     const d1Html = d1 != null ? `<span class="chip ${d1 > 0 ? "g" : d1 < 0 ? "r" : ""}">${d1 > 0 ? "▲ +" : d1 < 0 ? "▼ " : ""}${d1.toFixed(2).replace(".", ",")}%</span>` : '<span class="chip">COTAÇÃO</span>';
     const extObj = ewzExt?.pos || ewzExt?.pre || ewzExt?.ext || null;
     const extPx = extObj && Number.isFinite(Number(extObj.px)) ? Number(extObj.px) : null;

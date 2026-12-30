@@ -111,7 +111,7 @@ function blocoTermometro(j) {
   if (st && st.length) { const u = st.at(-1); corpo += kv('Stablecoins em circulação', USD(u[1])) + kv('Variação 7 dias · 30 dias', `<i class="${cls(varN(st, 7))}">${S(varN(st, 7))}%</i> · <i class="${cls(varN(st, 30))}">${S(varN(st, 30))}%</i>`); }
   else corpo += kv('Stablecoins', 'sem dado agora');
   if (dv && dv.length) { const u = dv.at(-1), h = dv.map((x) => x[1]), pc = eng?.percentilDe?.(h, u[1]); corpo += kv('DVOL (vol. implícita 30 dias)', `${N(u[1], 1)}${pc != null ? ` · <span class="cr1277-p">percentil ${N(pc, 0)} em ${h.length} dias</span>` : ''}`); }
-  else corpo += kv('DVOL', 'sem dado agora');
+  else corpo += kv('DVOL', (j.fontes || []).some((f) => f.id === 'deribit.dvol' && !f.ok) ? 'a Deribit não respondeu ao servidor agora' : 'sem dado agora');
   if (sk) corpo += kv('Inclinação (put −10% menos call +10%)', `${S(sk.rr, 1)} pts de vol.`, sk.rr > 0 ? 'r' : 'g') + `<p class="cr1277-n">Vencimento de ${N(sk.dias, 0)} dias: put ${PX(sk.put.k)} a ${N(sk.put.iv, 1)}% · call ${PX(sk.call.k)} a ${N(sk.call.iv, 1)}%. Positivo = proteção contra queda mais cara.</p>`;
   return bloco('Termômetro de liquidez cripto', `<div class="cr1277-wg">${corpo}</div>`, 'Stablecoins: DefiLlama (oferta total em dólar). DVOL e inclinação: Deribit.', ' cr1277-w');
 }
@@ -123,7 +123,13 @@ function html() {
   if (!j) return topo + (erro ? `<p class="cr1277-v">${E(erro)}</p>` : `<p class="cr1277-v">${carregando ? 'Buscando contratos, funding e livro nas corretoras…' : 'Toque em Atualizar para buscar.'}</p>`);
   const ok = j.fontes.filter((f) => f.ok).length, falhas = j.fontes.filter((f) => !f.ok);
   const fx = [...new Set(falhas.map((f) => f.id.split('.')[0]))];
-  const selo = `<p class="cr1277-selo">Dados de ${E(hora(Date.parse(j.em) / 1000))} · ${ok} de ${j.fontes.length} consultas responderam${fx.length ? ' · sem resposta: ' + E(fx.join(', ')) + (fx.includes('binance') ? ' (a Binance bloqueia alguns endereços dos EUA)' : '') : ''}${erro ? ' · ' + E(erro) : ''}</p>`;
+  /* v1805: diz quem bloqueou o servidor (HTTP 451/403) e de onde vieram os blocos, em vez de só listar quem falhou. */
+  const NOME = { binance: 'Binance', bybit: 'Bybit', deribit: 'Deribit', bitget: 'Bitget', okx: 'OKX', coinbase: 'Coinbase', kraken: 'Kraken', hyperliquid: 'Hyperliquid', defillama: 'DefiLlama', yahoo: 'Yahoo' };
+  const nm = (x) => NOME[x] || x;
+  const bloq = fx.filter((x) => falhas.some((f) => f.id.split('.')[0] === x && /HTTP (451|403)/.test(f.erro || '')));
+  const outras = fx.filter((x) => !bloq.includes(x));
+  const okEx = [...new Set(j.fontes.filter((f) => f.ok).map((f) => f.id.split('.')[0]))];
+  const selo = `<p class="cr1277-selo">Dados de ${E(hora(Date.parse(j.em) / 1000))} · ${ok} de ${j.fontes.length} consultas responderam${okEx.length ? ' (' + E(okEx.map(nm).join(', ')) + ')' : ''}${bloq.length ? ' · ' + E(bloq.map(nm).join(', ')) + ' bloqueiam o servidor do app neste país' : ''}${outras.length ? ' · sem resposta: ' + E(outras.map(nm).join(', ')) : ''}${erro ? ' · ' + E(erro) : ''}</p>`;
   return topo + selo + `<div class="cr1277-g">${blocoQuadrante(j)}${blocoFunding(j)}${blocoLS(j)}${blocoPremio(j)}${blocoLiq(j)}${blocoLivro(j)}${blocoTermometro(j)}</div>`;
 }
 

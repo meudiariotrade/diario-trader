@@ -79,6 +79,7 @@ export function selicMetaDeSerie(arr, opts = {}) {
 }
 
 const isoParaBr = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const nfBR = (v, c) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }); // v1805: títulos dos alertas com vírgula decimal
 
 async function bcbSelicMeta() {
   const hojeIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -320,7 +321,7 @@ function montarLiquidez(raw, prevLiq = {}) {
     alertas.push({
       id: 'fed_repo',
       nivel: repoV >= 15 ? 'estresse' : 'atencao',
-      titulo: `Fed Overnight Repo disparou para US$ ${repoV.toFixed(1)} bi`,
+      titulo: `Fed Overnight Repo disparou para US$ ${nfBR(repoV, 1)} bi`,
       data: itens.fed_repo.data,
       detalhe: 'Injeção emergencial de liquidez do Fed nos bancos (SRF). Sinal de aperto de caixa em Wall Street — costuma aumentar volatilidade em S&P 500, Dólar, Ouro e Cripto.',
     });
@@ -330,7 +331,7 @@ function montarLiquidez(raw, prevLiq = {}) {
     alertas.push({
       id: 'fed_rrp',
       nivel: rrpV < 15 ? 'estresse' : 'atencao',
-      titulo: `Reverse Repo do Fed secou para US$ ${rrpV.toFixed(1)} bi`,
+      titulo: `Reverse Repo do Fed secou para US$ ${nfBR(rrpV, 1)} bi`,
       data: itens.fed_rrp.data,
       detalhe: 'Colchão de liquidez ociosa nos EUA está baixo; qualquer emissão grande do Tesouro (TGA) ou aperto bancário bate direto nos ativos de risco.',
     });
@@ -340,7 +341,7 @@ function montarLiquidez(raw, prevLiq = {}) {
     alertas.push({
       id: 'sofr_iorb',
       nivel: sprV > 15 ? 'estresse' : 'atencao',
-      titulo: `Spread SOFR − IORB em +${sprV.toFixed(1)} bps`,
+      titulo: `Spread SOFR − IORB em +${nfBR(sprV, 1)} bps`,
       data: itens.sofr_iorb.data,
       detalhe: 'Taxa overnight interbancária acima do juro pago pelo Fed — confirma escassez pontual de dólar no funding bancário.',
     });
@@ -350,7 +351,7 @@ function montarLiquidez(raw, prevLiq = {}) {
     alertas.push({
       id: 'hy_oas',
       nivel: hyV >= 6 ? 'estresse' : 'atencao',
-      titulo: `Crédito High Yield EUA (HY OAS) em ${hyV.toFixed(2)}%`,
+      titulo: `Crédito High Yield EUA (HY OAS) em ${nfBR(hyV, 2)}%`,
       data: itens.hy_oas.data,
       detalhe: 'Abertura relevante de spreads de crédito corporativo — historicamente precede aversão a risco forte em ações globais.',
     });
@@ -360,7 +361,7 @@ function montarLiquidez(raw, prevLiq = {}) {
     alertas.push({
       id: 'us_10y2y',
       nivel: 'atencao',
-      titulo: `Curva de Juros EUA (10Y − 2Y) invertida em ${cV.toFixed(2)}%`,
+      titulo: `Curva de Juros EUA (10Y − 2Y) invertida em ${nfBR(cV, 2)}%`,
       data: itens.us_10y2y.data,
       detalhe: 'Juro curto acima do longo nos EUA — sinal clássico de política monetária restritiva e alerta cíclico.',
     });
@@ -370,7 +371,7 @@ function montarLiquidez(raw, prevLiq = {}) {
     alertas.push({
       id: 'br_fluxo_cambial',
       nivel: fxV <= -8 ? 'estresse' : 'atencao',
-      titulo: `Saída forte de dólares no Brasil (US$ ${fxV.toFixed(2)} bi)`,
+      titulo: `Saída forte de dólares no Brasil (US$ ${nfBR(fxV, 2)} bi)`,
       data: itens.br_fluxo_cambial.data,
       detalhe: 'Fluxo cambial contratado (BCB) negativo forte — pressiona Dólar (WDO) para cima e pesa sobre ativos domésticos.',
     });

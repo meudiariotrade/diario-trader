@@ -6438,7 +6438,13 @@ function renderCentralTeses(manualHtml,mesa=null){
 }
 
 /* ---------- v1156: RENDERIZADOR DO ESTÚDIO DENTRO DE MERCADO -> JORNAL DO PREGÃO ---------- */
+/* v1805: o estúdio sai marcado (data-rtq-estudio) para se repintar onde estiver: Jornal do Pregão,
+   gaveta "Ler completo" e modo Bom Dia da Central de Notícias (mesa-tv-v1244.js). */
 function renderEstudioJornal(modo='bomdia'){
+ const m=modo==='fechamento'?'fechamento':'bomdia';
+ return '<div class="rtq-estudio" data-rtq-estudio="'+m+'">'+corpoEstudioJornal(m)+'</div>';
+}
+function corpoEstudioJornal(modo='bomdia'){
  const pubCfg=getPubConfig(),dimLbl=pubCfg.formato==='stories'?'1080×1920':'1080×1350';
  if(modo==='fechamento'){
   const fc=gerarFechamentoPregao(__ultRows,__bdCache);
@@ -6498,6 +6504,9 @@ async function carregarDadosBomDia(forcar=false){
  const out={macro:null,noticias:null,em:new Date().toISOString()};
  // v1501: contexto editorial da Rádio (pontos do Ibov, sentimento, sazonalidade na hora certa) em paralelo com o macro.
  const edP=root.DiarioEditorialEstudio?.coletar?Promise.resolve(root.DiarioEditorialEstudio.coletar({tipo:'diario'})).catch(()=>null):null;
+ // v1805: as listas da barra (DiarioMarketData, Profit primeiro) entram antes do macro; espera no máximo 6 s.
+ let mdT=0;
+ const mdP=root.DiarioMarketData?.refresh?Promise.race([Promise.resolve().then(()=>root.DiarioMarketData.refresh()).catch(()=>null),new Promise(ok=>{mdT=setTimeout(ok,6000)})]).finally(()=>clearTimeout(mdT)):null;
  try{
   const [rM,rN]=await Promise.allSettled([
    fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/macro',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)}).then(r=>r.ok?r.json():null),
@@ -6508,13 +6517,25 @@ async function carregarDadosBomDia(forcar=false){
   if(!out.macro){try{const r=await fetch('https://diario-trader.lucianosilva43567.workers.dev/v1/mercado',{method:'GET',mode:'cors',credentials:'omit',cache:'default',signal:AbortSignal.timeout(9000)});if(r.ok)out.macro=await r.json();}catch{}}
   if(rN.status==='fulfilled'&&rN.value)out.noticias=rN.value;
   if(edP){const ed=await edP;if(ed)out.editorial=ed;}
+  if(mdP)await mdP;
   __bdCache=out;
   __bdAt=Date.now();
  }catch{}
  __bdBusy=false;
+ // v1805: a leitura da Central de Notícias (gaveta "Ler completo") não se repintava sozinha e ficava em N/D.
+ try{repintarEstudios();}catch{}
  return __bdCache;
 }
 
+/* v1805: mesmo preço da barra do topo (DiarioMarketData: Profit, depois TradingView/Yahoo), símbolo exato. */
+const BD_MD={nikkei:'^N225',kospi:'^KS11',taiex:'^TWII',xangai:'000001.SS',shenzhen:'399001.SZ',hangseng:'^HSI',sp500:'^GSPC',nasdaq:'^IXIC',dax:'^GDAXI',dolar:'BRL=X',brent:'BZ=F',minerio:'TIO=F',ouro:'GC=F',vix:'^VIX'};
+function cotaBarra(k,rotulo){
+ try{
+  const q=root.DiarioMarketData?.get?.(BD_MD[k]);
+  const p=N(q?.px),v=N(q?.d1);
+  return p!=null&&p>0?{nome:rotulo,p,v}:null;
+ }catch{return null;}
+}
 function extrairIndicesMacro(macro){
  const itens=[];
  const pushArr=arr=>{if(Array.isArray(arr))arr.forEach(x=>{if(x&&(x.n||x.nome||x.s))itens.push(x)});};
@@ -6532,35 +6553,36 @@ function extrairIndicesMacro(macro){
   if(Array.isArray(img?.cotacoesPublicas))pushArr(img.cotacoesPublicas);
  }catch{}
  try{
-  if(root.CQ?.d){
-   Object.entries(root.CQ.d).forEach(([k,v])=>{if(v&&Number.isFinite(Number(v.var??v.d1)))itens.push({s:k,n:k,p:v.ult??v.px,v:v.var??v.d1});});
-  }
+  // v1805: CQ é const do núcleo (não está no window, §8.2) e guarda listas por aba: CQ.d.idx.itens.
+  const cq=(typeof CQ!=='undefined'?CQ:root.CQ);
+  if(cq?.d)Object.values(cq.d).forEach(l=>pushArr(l?.itens));
  }catch{}
  const find=rx=>itens.find(x=>{
   const ok=rx.test(String(x.n||x.nome||'')+' '+String(x.s||x.c||''));
   if(!ok)return false;
   return N(x.v??x.var??x.d1??x.pct)!=null||N(x.p??x.ult??x.px??x.preco)!=null;
  });
- const pick=(rx,rotulo)=>{
+ const pick=(rx,rotulo,k)=>{
+  const bar=cotaBarra(k,rotulo);if(bar)return bar;
   const it=find(rx);if(!it)return null;
   const v=N(it.v??it.var??it.d1??it.pct),p=N(it.p??it.ult??it.px??it.preco);
   return {nome:rotulo||it.n||it.s,p,v};
  };
  return {
-  nikkei:pick(/nikkei|n225|ni225/i,'Nikkei (Japão)'),
-  kospi:pick(/kospi|ks11/i,'Kospi (Seul)'),
-  taiex:pick(/taiex|twii/i,'Taiex (Taiwan)'),
-  xangai:pick(/xangai|shanghai|000001\.ss|shcomp/i,'Xangai'),
-  shenzhen:pick(/shenzhen|399001/i,'Shenzhen'),
-  hangseng:pick(/hang ?seng|hsi/i,'Hang Seng (HK)'),
-  sp500:pick(/s&p ?500|s&p fut|gspc|spx|es=f/i,'S&P 500'),
-  nasdaq:pick(/nasdaq|ixic|ndx|nq=f/i,'Nasdaq'),
-  dax:pick(/\bdax\b|gdaxi/i,'DAX'),
-  dolar:pick(/d[oó]lar|brl=x|usdbrl|usd\/brl/i,'Dólar'),
-  brent:pick(/brent|bz=f|brn1/i,'Petróleo Brent'),
-  minerio:pick(/min[eé]rio|fef2|tio=f|dalian|dce:i/i,'Minério de Ferro'),
-  ouro:pick(/ouro|gold|gc=f/i,'Ouro'),
-  vix:pick(/\bvix\b/i,'VIX')
+  nikkei:pick(/nikkei|n225|ni225/i,'Nikkei (Japão)','nikkei'),
+  kospi:pick(/kospi|ks11/i,'Kospi (Seul)','kospi'),
+  taiex:pick(/taiex|twii/i,'Taiex (Taiwan)','taiex'),
+  xangai:pick(/xangai|shanghai|000001\.ss|shcomp/i,'Xangai','xangai'),
+  shenzhen:pick(/shenzhen|399001/i,'Shenzhen','shenzhen'),
+  hangseng:pick(/hang ?seng|hsi/i,'Hang Seng (HK)','hangseng'),
+  sp500:pick(/s&p ?500|s&p fut|gspc|spx|es=f/i,'S&P 500','sp500'),
+  nasdaq:pick(/nasdaq|ixic|ndx|nq=f/i,'Nasdaq','nasdaq'),
+  dax:pick(/\bdax\b|gdaxi/i,'DAX','dax'),
+  dolar:pick(/d[oó]lar|brl=x|usdbrl|usd\/brl/i,'Dólar','dolar'),
+  brent:pick(/brent|bz=f|brn1/i,'Petróleo Brent','brent'),
+  minerio:pick(/min[eé]rio|fef2|tio=f|dalian|dce:i/i,'Minério de Ferro','minerio'),
+  ouro:pick(/ouro|gold|gc=f/i,'Ouro','ouro'),
+  vix:pick(/\bvix\b/i,'VIX','vix')
  };
 }
 
@@ -7008,12 +7030,23 @@ function listarOportunidadesPorEstrategia(stratId){
  }));
 }
 
+/** v1805: repinta todo estúdio que está na tela (o botão "Atualizar agora" da gaveta ficava em "Atualizando…"). Volta quantos repintou. */
+function repintarEstudios(){
+ if(typeof document==='undefined'||!document.querySelectorAll)return 0;
+ let n=0;
+ for(const el of document.querySelectorAll('[data-rtq-estudio]')){
+  const m=el.dataset?.rtqEstudio==='fechamento'?'fechamento':'bomdia';
+  el.innerHTML=corpoEstudioJornal(m);n++;
+ }
+ return n;
+}
 function repintarEstudioUi(){
  const host=typeof document!=='undefined'?document.getElementById('jr-estudio-host'):null;
  if(host&&!host.hidden&&host.dataset.jrModo){
   host.innerHTML=renderEstudioJornal(host.dataset.jrModo);
   return;
  }
+ if(repintarEstudios())return;
  redesenhar1752();
 }
 
@@ -7509,7 +7542,7 @@ const api=Object.freeze({
  cdiDiarioPct,ibovDiaPct,retornoTotalPosicao,calcularMetricasRisco,proximoBalancoDias,
  mapearFatorMacro,analisarExposicaoFatores,atribuicaoPerformance,calcularPesosInvVol,calcularVolECorrelacaoReal,ivRankHistorico,resumoExecutivoMesa,carregarTrackRecordAuditavel,placarValido,cotaCarteira,
  gerarPdfBinarioDossie,setupsManuais,validarSetupManual,adicionarSetupManual,removerSetupManual,sugerirSetupManual,processarSetupsManuais,esticamentoMedias,obvConfirmacao,simularAporte,getPatrimonio,setPatrimonio,divisaoPatrimonio,aliquotaIrRf,acumularCdi,acumularIpca,backtestRendaFixa,taxaLiquidaRf,projetarPatrimonio,renderRendaFixa,renderPatrimonioGeral,exposicaoPatrimonio,guardarSinaisTecnico,sinaisTecnico,historicoSinaisTecnico,aplicarDesfechosCandles,placarCarteiras,conferirSwingComCandles,situacaoSinalSwing,armarSinalNoSwing,travaDoSinal,adicionarTravaDoSinal,sinaisDayTrade:sinaisDayTrade1604,renderMesaTecnica,renderSinaisSwing,renderSinaisOpcoes,sugerirRebalanceamento,dinheiroParado,getCapitalOp,setCapitalOp,cotVivo,recomecoMesa,recomecoEstado,hidratarNuvemMesa,recomecoSegurandoTelegram,recomecoMarcarRodada,ancorarEntradasVivas,capitalCarteira,renderCapitalCarteira,RECOMECO_ID,RECOMECO_KEY,RECOMECO_BKP_KEY,tgEnviarEvento,montarCarteiraRf,percentilJuroReal,dimensionarSwing,dimensionarOpcoes,swingEncerradas,opcoesEncerradas,curvaCapital,svgCurvaCapital,CAPITAL_PADRAO,
- carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
+ carteiraRealMap,carregarDadosBomDia,extrairIndicesMacro,repintarEstudios,gerarBomDiaMercado,gerarFechamentoPregao,formatarThreadX,gerarCardPublicacaoPng,gerarCarrosselPng,
  getPubConfig,assinaturaPub,
  EST_OPC,REGRAS_OPC,CONDOR_PRIORIDADE,payoffEstrutura,analisarPayoff,montarEstruturaOpcoes,ideiasEstrategiasOpcoes,volatilidadeOpcao,agendaBalancosOpc,vencimentoAposOpc,valorAtualEstrutura,retornoEstruturaPct
 });

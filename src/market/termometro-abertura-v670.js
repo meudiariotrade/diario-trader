@@ -294,11 +294,16 @@
     else card.replaceChildren(tmp.content);
     card.dataset.view=conteudo;
   }
+  function emPregao(now = Date.now()) {
+    try { return w.DiarioSessoes?.session?.("WIN", now)?.phase === "during"; } catch { return false; }
+  }
   function montar() {
     // v846: o termômetro fica só no Início; o Meu dia não mostra mais o card.
     d.querySelectorAll(".v4-page.v4-day > .dt670-opening, .dt393-page.dt393-day > .dt670-opening").forEach(n=>n.remove());
     const dest = alvo();
     if (!dest?.root) return;
+    // v1805: é estimativa de pré-abertura; com o WIN em pregão o card sai do Início (volta no pós/pré do dia seguinte).
+    if (emPregao()) { dest.root.querySelectorAll(":scope > .dt670-opening").forEach(n=>n.remove()); return; }
     let card = dest.root.querySelector(":scope > .dt670-opening");
     if (!card) {
       card = d.createElement("section");
@@ -321,7 +326,7 @@
     const hm = new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(now));
     return {win: variacao("win",f,now), wdo: variacao("wdo",f,now), em: diaBrt(new Date(now)) + "T" + hm + "-03:00"};
   }
-  w.TermometroAbertura670 = Object.freeze({calcular,capturar,montar,observado,fechamentoCanonico:fechamentoCanonicoV1028});
+  w.TermometroAbertura670 = Object.freeze({calcular,capturar,montar,observado,emPregao,fechamentoCanonico:fechamentoCanonicoV1028});
   w.TraderUI?.onRender?.("termometro-abertura-teorica-v670",()=>w.setTimeout(montar,0));
   // A tela V4 troca seu conteúdo depois do render principal. Reposicionar
   // após o evento de render final preserva o termômetro nas duas rotas.
