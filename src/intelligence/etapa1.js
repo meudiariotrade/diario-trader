@@ -32,8 +32,10 @@
     try {
       const mf = typeof w.DiarioMacroFiscal === 'function' ? w.DiarioMacroFiscal() : w.DiarioMacroFiscal; // v1637: função ou objeto
       const n=v=>v==null||v===''?NaN:Number(v);
-      const selic = n(mf?.brasil?.selic_meta?.valor), ipca = n(mf?.brasil?.ipca_12m?.valor);
-      if (Number.isFinite(selic)) bits.push('Selic ' + selic.toFixed(2).replace('.', ',') + '% a.a.' + (Number.isFinite(ipca) ? ' · IPCA 12m ' + ipca.toFixed(2).replace('.', ',') + '%' : ''));
+      /* v1806: taxa vem do registro único (DiarioDados.macro), o mesmo das telas; o arquivo bruto fica só de reserva. */
+      const M=w.DiarioDados?.macro;
+      const selic = n(M?.selic?.()?.v ?? mf?.brasil?.selic_meta?.valor), ipca = n(M?.ipca12?.()?.v ?? mf?.brasil?.ipca_12m?.valor);
+      if (Number.isFinite(selic)) bits.push('Selic ' + selic.toFixed(2).replace('.', ',') + '% a.a.' + (Number.isFinite(ipca) ? ' · IPCA acumulado em 12 meses ' + ipca.toFixed(2).replace('.', ',') + '% (não é a expectativa Focus)' : ''));
     } catch {}
     try {
       // Só percentuais agregados da carteira calculada em BRL; nunca nomes, saldos, notas, tokens ou histórico.
@@ -52,6 +54,90 @@
 
     return bits.length ? '\n\n[Contexto real do usuário — use para personalizar sem inventar dados: ' + bits.join(' | ') + ']' : '';
   }
+  /* v1806-briefing:ini — Briefing 30s com a agenda real de hoje, as taxas do app e as regras de risco do próprio usuário.
+   * A IA inventava a agenda ("Fed Minutes 10:00", "CPI 11:30"), o IPCA e a regra de risco (0,5%/2%). Agora o pedido leva
+   * os eventos da Agenda do app (a mesma lista de /v1/agenda que o Início mostra), as taxas do registro único
+   * (DiarioDados.macro) e as regras cadastradas; `conferir` tira da resposta o horário, o evento ou o percentual que não
+   * veio do app e põe no lugar a lista do app. */
+  const BRIEF_MARCA_V1806='[AGENDA DO APP · ';
+  const BRIEF_SESSAO_V1806=['09:00','10:00','16:55','17:00','18:00','18:25'];
+  const briefHoraV1806=iso=>{const d=new Date(iso);return Number.isFinite(+d)?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):''};
+  const briefDiaV1806=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+  const briefDdMmV1806=d=>String(d).slice(8,10)+'/'+String(d).slice(5,7);
+  const briefNumV1806=v=>Number.isFinite(+v)?(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
+  function briefAgendaV1806(eventos,agora=Date.now()){
+    const hoje=briefDiaV1806(agora),amanha=briefDiaV1806(agora+864e5),brus=e=>/^(BR|US)$/i.test(String(e?.p||''));
+    const lista=(Array.isArray(eventos)?eventos:[]).filter(e=>e&&e.em&&Number.isFinite(Date.parse(e.em))).sort((a,b)=>Date.parse(a.em)-Date.parse(b.em));
+    const sel=lista.filter(e=>{const d=briefDiaV1806(Date.parse(e.em));return brus(e)?d===hoje||d===amanha:d===hoje&&Date.parse(e.em)>agora;});
+    const linhas=sel.slice(0,16).map(e=>{
+      const d=briefDiaV1806(Date.parse(e.em)),saiu=Date.parse(e.em)<=agora;
+      const extra=[saiu&&e.atual!=null&&e.atual!==''?'saiu: '+e.atual:'',e.proj?'proj. '+e.proj:'',e.ant?'ant. '+e.ant:''].filter(Boolean).join('; ');
+      return '• '+(d===hoje?'hoje':'amanhã')+' '+briefHoraV1806(e.em)+' '+String(e.p||'').toUpperCase()+' '+String(e.t||e.n||'Evento').slice(0,80)+(extra?' ('+extra.slice(0,60)+')':'')+(saiu?' [já passou]':'');
+    });
+    return {hoje,amanha,linhas};
+  }
+  function briefTaxasV1806(){
+    try{
+      const M=w.DiarioDados?.macro;if(!M)return '';
+      const s=M.selic?.(),i=M.ipca12?.(),dt=t=>t?.data?' em '+briefDdMmV1806(t.data)+'/'+String(t.data).slice(0,4):'';
+      const p=[s?'Selic meta '+briefNumV1806(s.v)+'% ao ano (Banco Central'+dt(s)+')':'',i?'IPCA acumulado em 12 meses '+briefNumV1806(i.v)+'% (IBGE, dado de '+briefDdMmV1806(i.data||'').slice(3)+'/'+String(i.data||'').slice(0,4)+')':''].filter(Boolean);
+      return p.length?'[TAXAS DO APP · registro único] '+p.join(' · ')+'. A expectativa do Boletim Focus não é o IPCA de 12 meses.':'';
+    }catch{return ''}
+  }
+  function briefRegrasV1806(regras,limite){
+    const risco=/risco|stop|perda|capital|alvo|lote|contrato|exposi/i;
+    const L=(Array.isArray(regras)?regras:[]).filter(r=>r&&typeof r.t==='string'&&r.t.trim()&&(r.cat===1||risco.test(r.t))).slice(0,6).map(r=>'• '+r.t.trim().slice(0,140));
+    if(Number.isFinite(+limite)&&+limite>0)L.push('• Limite de perda de hoje: R$ '+briefNumV1806(+limite));
+    return L;
+  }
+  /** Bloco que vai no pedido do Briefing 30s. `eventos` = AG.v[0].eventos; `regras` = S.rules; `limite` = limite de perda do dia. */
+  function briefBlocoV1806(o={}){
+    const agora=Number.isFinite(o.agora)?o.agora:Date.now(),ag=briefAgendaV1806(o.eventos,agora),rg=briefRegrasV1806(o.regras,o.limite),tx=briefTaxasV1806();
+    return BRIEF_MARCA_V1806+'hoje '+briefDdMmV1806(ag.hoje)+' e amanhã '+briefDdMmV1806(ag.amanha)+' · horário de Brasília]\n'+(ag.linhas.length?ag.linhas.join('\n'):'• (nenhum evento do Brasil ou dos EUA na Agenda do app)')+
+      '\n(No item 2 use SOMENTE estes eventos e horários. É proibido citar evento, horário ou divulgação que não esteja nesta lista.)\n'+
+      (tx?tx+'\n':'')+
+      '[MINHAS REGRAS DE RISCO · cadastradas no app]\n'+(rg.length?rg.join('\n'):'• (nenhuma regra de risco cadastrada)')+
+      '\n(No item 3 use só estas regras e estes números. Sem regra cadastrada, não cite percentual: peça para definir no Meu dia.)\n';
+  }
+  const BRIEF_EVENTOS_V1806=[/\bcpi\b/i,/\bpce\b/i,/\bppi\b/i,/payroll|non-?farm/i,/\bfomc\b/i,/fed minutes|minutes do fed|ata do fed|minutas? do fed/i,/\bcopom\b/i,/\bopep\+?|\bopec\+?/i,/earnings|balan[çc]os? (?:de|das|dos) (?:grandes )?(?:big )?techs?/i,/\bpib\b|\bgdp\b/i,/\bjolts\b/i,/pol[ií]tica monet[áa]ria/i,/\bcaged\b/i,/\bpmi\b/i,/\beia\b/i,/ipca-15/i,/powell|gal[ií]polo/i,/decis[ãa]o de juros/i];
+  const briefHorasDeV1806=t=>{const out=[];String(t||'').replace(/\b([01]?\d|2[0-3])\s*(?::|h)\s*([0-5]\d)\b|\b([01]?\d|2[0-3])\s*h\b/g,(m,h1,m1,h2)=>{out.push(String(h1??h2).padStart(2,'0')+':'+(m1??'00'));return m;});return out;};
+  const briefPctsDeV1806=t=>{const out=[];String(t||'').replace(/(\d+(?:[.,]\d+)?)\s*%/g,(m,n)=>{out.push(+String(n).replace(',','.'));return m;});return out;};
+  const briefListaV1806=(prompt,rotulo)=>{const m=new RegExp('\\['+rotulo+'[^\\]]*\\]\\n((?:• .*(?:\\n|$))+)').exec(prompt);return m?m[1].trim().split('\n').map(l=>l.replace(/^• /,'').replace(/\s*\[já passou\]$/,'')).filter(l=>!/^\(nenhum/.test(l)):[]};
+  /** Tira da resposta o que não veio do app (horário, evento, percentual de risco ou taxa) e põe a lista do app no lugar. */
+  function briefConferirV1806(texto,prompt){
+    const P=String(prompt||'');if(!P.includes(BRIEF_MARCA_V1806)||typeof texto!=='string')return texto;
+    const horas=new Set([...briefHorasDeV1806(P),...BRIEF_SESSAO_V1806]),pcts=briefPctsDeV1806(P);
+    const pctOk=n=>pcts.some(x=>Math.abs(x-n)<0.005);
+    const agenda=briefListaV1806(P,'AGENDA DO APP'),regras=briefListaV1806(P,'MINHAS REGRAS DE RISCO');
+    const txtAgenda='agenda do app (horário de Brasília): '+(agenda.length?agenda.join('; '):'nenhum evento do Brasil ou dos EUA hoje e amanhã')+'.';
+    const txtRegras='suas regras de risco no app: '+(regras.length?regras.join('; '):'nenhuma cadastrada; defina o risco por trade no Meu dia')+'.';
+    const tipo=seg=>{
+      if(briefHorasDeV1806(seg).some(h=>!horas.has(h))||BRIEF_EVENTOS_V1806.some(r=>r.test(seg)&&!r.test(P)))return 'agenda';
+      const ps=briefPctsDeV1806(seg);
+      if(ps.length&&/capital|risco|stop|perda|exposi|conta\b/i.test(seg)&&ps.some(n=>!pctOk(n)))return 'regras';
+      if(ps.length&&/selic|ipca|cdi|infla/i.test(seg)&&ps.some(n=>!pctOk(n)))return 'taxa';
+      return '';
+    };
+    const CAB=/^(\s*(?:[-•*]\s*)?(?:\*\*)?(?:\d+\s*[.)]\s*)?(?:\*\*)?[A-Za-zÀ-ÿ][^:–—\n]{1,70}?(?:\*\*)?\s*[:–—]+\s*(?:\*\*)?\s*)/;
+    const faltam=new Set(),postos=new Set(),saida=[];
+    for(const linha of texto.split('\n')){
+      const m=CAB.exec(linha),cab=m&&(/\d\s*[.)]/.test(m[1])||/agenda|gatilho|regra|disciplina|risco|vi[eé]s|evento/i.test(m[1]))&&!briefHorasDeV1806(m[1]).length?m[1]:'';
+      const corpo=linha.slice(cab.length),partes=corpo.split(/(;\s+|\s+·\s+|\.\s+(?=[A-ZÀ-Ú0-9]))/);
+      const kept=[],tiposLinha=new Set();
+      for(let i=0;i<partes.length;i+=2){const seg=partes[i],sep=i>0?partes[i-1]:'';const k=seg.trim()?tipo(seg):'';if(k){tiposLinha.add(k);continue;}kept.push(kept.length?sep+seg:seg);}
+      if(!tiposLinha.size){saida.push(linha);continue;}
+      const resto=kept.join('').trim();
+      if(resto){saida.push(cab+resto);tiposLinha.forEach(k=>faltam.add(k));continue;}
+      const k=tiposLinha.has('agenda')?'agenda':tiposLinha.has('regras')?'regras':'taxa';
+      if(cab&&k!=='taxa'){saida.push(cab+(k==='agenda'?txtAgenda:txtRegras));postos.add(k);}
+      tiposLinha.forEach(x=>{if(x!==k||!cab)faltam.add(x);});
+    }
+    if(faltam.has('agenda')&&!postos.has('agenda'))saida.push('','Conferido pelo app — '+txtAgenda);
+    if(faltam.has('regras')&&!postos.has('regras'))saida.push('','Conferido pelo app — '+txtRegras);
+    return saida.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+  w.DiarioBriefingV1806={MARCA:BRIEF_MARCA_V1806,bloco:briefBlocoV1806,agenda:briefAgendaV1806,regras:briefRegrasV1806,taxas:briefTaxasV1806,conferir:briefConferirV1806};
+  /* v1806-briefing:fim */
   w.DiarioContextoConselhoV1008 = function(id){
     try{
       const dados=id==='markowitz'||id==='carteira'?w.CarteiraGestao694?.contextoAtualConselho?.():id==='antitilt'||id==='munger'?w.OperacoesAuditoria691?.contextoAntiTiltAtual?.():null;
@@ -124,8 +210,10 @@
         if(ac.signal.aborted||ac!==controller||!dialog.isConnected)return;
         if(!mesmaConta())throw Error('A conta mudou. Resposta descartada.');
         if(!res.ok||!data.ok||!data.text) throw Error(data.error||'A IA não respondeu.');
-        ultimaResposta = data.text;
-        output.innerHTML=formatarTextoEditorial(data.text);
+        // v1806: no Briefing 30s, o que não veio da agenda, das taxas ou das regras do app sai da resposta.
+        const textoOk=promptEnviar===promptBase&&w.DiarioBriefingV1806?w.DiarioBriefingV1806.conferir(data.text,promptEnviar):data.text;
+        ultimaResposta = textoOk;
+        output.innerHTML=formatarTextoEditorial(textoOk);
         // v1663: "Ver conhecimento utilizado" — os trechos dos livros que entraram nesta análise.
         if(Array.isArray(refsUsados1663)){
           const esc1663=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

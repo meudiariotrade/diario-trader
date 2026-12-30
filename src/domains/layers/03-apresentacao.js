@@ -1105,7 +1105,9 @@ try {
           const dHoje = f(() => S.days?.[t] || {}, {});
           const emo = dHoje.emocao || "não informado";
           const movs = X.map(([c, w]) => `${c} ${Q(w.d1)}`).join(", ");
-          return `Faça meu Briefing 30s da sessão (${M}, ${t}) em 3 bullets curtos e diretos (1. Viés macro e abertura WIN/WDO · 2. Gatilhos/agenda crítica de hoje · 3. Regra de disciplina para meu estado atual): ` +
+          /* v1806: agenda real (a mesma lista do card Agenda), taxas do registro único e as regras de risco do usuário. */
+          const bloco1806 = f(() => window.DiarioBriefingV1806?.bloco?.({ eventos: H, regras: S.rules, limite: i }) || "", "");
+          return `Faça meu Briefing 30s da sessão (${M}, ${t}) em 3 bullets curtos e diretos (1. Viés macro e abertura WIN/WDO · 2. Gatilhos/agenda crítica de hoje e amanhã, só da AGENDA DO APP abaixo, com o horário de Brasília · 3. Regra de disciplina para meu estado atual, só com MINHAS REGRAS DE RISCO abaixo). Selic e IPCA só das TAXAS DO APP.\n` + bloco1806 +
             (term && term.winPct != null ? `Termômetro WIN ${term.winPct >= 0 ? "+" : ""}${term.winPct.toFixed(2)}%${term.wdoPct != null ? `, WDO ${term.wdoPct >= 0 ? "+" : ""}${term.wdoPct.toFixed(2)}%` : ""}. ` : "") +
             (jrnTit ? `Jornal do Pregão: "${jrnTit}". ` : "") +
             (jrnWin ? `Radar WIN: "${jrnWin}". ` : "") +
