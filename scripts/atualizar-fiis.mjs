@@ -219,7 +219,7 @@ async function cotacaoYahoo(tk) {
 }
 
 async function main() {
-  // v1791: uma tentativa só deixava os FIIs dias parados quando o Fundamentus recusava (HTTP 403 / fetch failed).
+  // v1791/v1820: tenta Fundamentus; se retornar 403/erro, recalcula via CVM/B3 + NTN-B + snapshot anterior com aviso explícito.
   let r = null, erro = '';
   for (const espera of [0, 15000, 30000, 60000]) {
     if (espera) await new Promise((ok) => setTimeout(ok, espera));
@@ -236,12 +236,22 @@ async function main() {
       erro = 'Fundamentus HTTP ' + r.status;
     } catch (e) { erro = 'Fundamentus ' + (e?.message || e); r = null; }
   }
-  if (!r || !r.ok) throw new Error(erro || 'Fundamentus sem resposta');
-  const buf = await r.arrayBuffer();
-  const html = new TextDecoder('iso-8859-1').decode(buf);
-  const all = parseFundamentusHtml(html);
-  let rows = all.filter((x) => (x.liquidez || 0) >= 50_000 || (x.valor_mercado || 0) >= 100_000_000).slice(0, 220);
-  if (rows.length < 30) throw new Error('Poucos FIIs encontrados: ' + rows.length);
+  let rows = null, modoFallback = false;
+  if (r && r.ok) {
+    const buf = await r.arrayBuffer();
+    const html = new TextDecoder('iso-8859-1').decode(buf);
+    const all = parseFundamentusHtml(html);
+    rows = all.filter((x) => (x.liquidez || 0) >= 50_000 || (x.valor_mercado || 0) >= 100_000_000).slice(0, 220);
+    if (rows.length < 30) { erro = 'Poucos FIIs encontrados: ' + rows.length; rows = null; }
+  }
+  if (!rows) {
+    let ant = null;
+    try { ant = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch { ant = null; }
+    if (!ant?.rows?.length) throw new Error(erro || 'Fundamentus sem resposta e sem snapshot anterior');
+    rows = ant.rows.map((x) => ({ ...x }));
+    modoFallback = true;
+    console.warn('[fiis] Fallback ativo (' + (erro || 'Fundamentus indisponível') + '): recalculando ' + rows.length + ' FIIs com CVM/B3 e NTN-B.');
+  }
   let oficiais = null;
   try { oficiais = JSON.parse(fs.readFileSync(path.resolve('dados-publicos/fiis-cvm.json'), 'utf8')).fundos || null; } catch { /* sem informe oficial ainda */ }
   let conferidas = 0, trocadas = 0, corrigidos = 0;
@@ -266,7 +276,8 @@ async function main() {
   const payload = {
     versao: 1,
     gerado_em: new Date().toISOString(),
-    fonte: 'Fundamentus FIIs (B3) + CVM (Informe Mensal e Trimestral) e B3 (rendimentos) · referência NTN-B ' + NTNB_REF.toFixed(1).replace('.', ',') + '% a.a.',
+    fonte: (modoFallback ? 'Fallback CVM/B3 + snapshot anterior (' + (erro || 'Fundamentus indisponível') + ')' : 'Fundamentus FIIs (B3) + CVM (Informe Mensal e Trimestral) e B3 (rendimentos)') + ' · referência NTN-B ' + NTNB_REF.toFixed(1).replace('.', ',') + '% a.a.',
+    ...(modoFallback ? { fonte_aviso: erro || 'Fundamentus indisponível' } : {}),
     ntnb_ref: NTNB_REF,
     total: rows.length,
     rows,
