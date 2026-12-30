@@ -29717,8 +29717,8 @@ function mkPaint() {
           : (/^https:\/\/[^\s"'<>]+$/.test(String(n.img || "")) ? String(n.img) : "");
         const wImp = (r || /fed|copom|cpi|ipca|payroll|guerra|tarifa|urgente|dispara|despenca/.test(wTxt))
           ? '<span class="mtv-ebadge vol">⚡ Gatilho de Volatilidade</span>'
-          : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Impacto Alta</span>'
-          : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Impacto Baixa</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
+          : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Tom positivo</span>'
+          : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Tom negativo</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
         return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div class="wire1599-title" style="font-weight:600;line-height:1.35">${r ? '<span class="wire1599-urg" style="color:var(--r);font-size:11px;font-weight:800;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div>${wThumb ? `<img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">` : ""}</div></a>`;
       })
       .join("") +
@@ -43832,6 +43832,12 @@ function agPaint() {
   const e = window.scrollY;
   (render(), window.scrollTo(0, e));
 }
+/* v1805: valor "Atual" da agenda só aparece depois do horário do evento. */
+function agAtualV1805(e, agora = Date.now()) {
+  if (!e || e.atual == null || e.atual === "") return "";
+  const t = Date.parse(e.em);
+  return Number.isFinite(t) && t > agora ? "" : e.atual;
+}
 function agFiltra(e) {
   const t = String(MKT.ct || ""),
     a = t.split(",").length > 3,
@@ -43892,13 +43898,15 @@ function agHtml() {
   });
   const l = Object.keys(r).sort(),
     d = (p) => {
+      /* v1805: "Atual" só depois do horário do evento (o EIA de 12h30 saiu com o anterior às 10h30). */
+      const atualV = agAtualV1805(p, o);
       const u =
-          (Date.parse(p.em) < o - 3e5 && !p.atual) || Date.parse(p.em) < o - 3e5
+          (Date.parse(p.em) < o - 3e5 && !atualV) || Date.parse(p.em) < o - 3e5
             ? " pas"
             : "",
         m = [
-          p.atual
-            ? `<span><span class="mut">Atual</span> <b>${esc(p.atual)}</b></span>`
+          atualV
+            ? `<span><span class="mut">Atual</span> <b>${esc(atualV)}</b></span>`
             : "",
           p.proj
             ? `<span><span class="mut">Proj.</span> ${esc(p.proj)}</span>`
@@ -43913,7 +43921,7 @@ function agHtml() {
         afH = af.length
           ? `<div class="ag-af sm"><span class="mut">Seus ativos:</span> ${af.map((tk) => `<button type="button" class="ag-afb" data-fa-abrir="${esc(tk)}">${esc(tk)}</button>`).join(" ")}</div>`
           : "";
-      const reading=window.DiarioInterpretacao?.calendarSurprise(p,e.em);
+      const reading=window.DiarioInterpretacao?.calendarSurprise({...p,atual:atualV||undefined},e.em);
       const surprise=reading?`<div class="sm mut">Surpresa: ${reading.delta.toLocaleString('pt-BR',{maximumFractionDigits:4})} ${esc(reading.unit)} (${esc(reading.direction)} do consenso). ${esc(reading.note)}</div>`:'';
       return `<div class="ag-ev${u}${n && p === n ? " prox" : ""}${af.length ? " meu" : ""}"><div class="ag-h">${agHora(p.em)}</div><div class="ag-fl">${AG_FL[p.p] || ""}</div><div class="ag-tx"><div><b>${esc(AG_NM[p.p] || p.p)}:</b> ${esc(p.t)}${p.per ? ` <span class="mut">(${esc(p.per)})</span>` : ""} ${agImp(p.imp)}${n && p === n ? ' <span class="ag-tag">próximo</span>' : ""}</div>${m ? `<div class="ag-n sm">${m}</div>` : ""}${surprise}${afH}</div></div>`;
     },
@@ -58618,7 +58626,11 @@ function flwHtml() {
   if ((setTimeout(() => flwCarrega(!1), 0), !e))
     return `<div id="flwbox"><div class="card sm" style="color:var(--mut)">${FLW.err && !FLW.busy ? `<b style="color:var(--tx,#E2E8F0)">Fluxo de opções indisponível agora</b><div style="margin:4px 0 8px">${esc(FLW.err)}</div><button type="button" class="btn s" data-flw-rf="1" style="min-height:40px">Tentar de novo</button>` : "Carregando o fluxo do EWZ…"}</div>${flwSobre()}</div>`;
   if (e.status === "sem_feed_opcoes") {
-    const spot = Number(e.spot || 0);
+    /* v1805: um preço só no EWZ do Fluxo — a mesma cotação central da fita e do Início (preço e variação juntos).
+       Sem ela, o preço do /v1/ewz e a variação só da lista que tiver o mesmo preço. */
+    let ewzCentral = null;
+    try { const q = window.DiarioMarketData?.get?.("EWZ"); if (q && Number(q.px) > 0) ewzCentral = q; } catch {}
+    const spot = ewzCentral ? Number(ewzCentral.px) : Number(e.spot || 0);
     const hvNum = e.vol && e.vol.hv20 != null && Number.isFinite(+e.vol.hv20) ? +e.vol.hv20 : null;
     const hv = hvNum != null ? (hvNum * 100).toFixed(1).replace(".", ",") + "%" : "—";
     const sd1 = hvNum != null && spot > 0 ? spot * (hvNum / Math.sqrt(252)) : null;
@@ -58635,7 +58647,8 @@ function flwHtml() {
       }
       if (!ewzExt && typeof mdoExt === "function") ewzExt = mdoExt();
     } catch {}
-    const d1 = ewzExt && Number.isFinite(Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct)) ? Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct) : null;
+    const d1Ext = ewzExt && Number.isFinite(Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct)) && Number(ewzExt.px) > 0 && spot > 0 && Math.abs(Number(ewzExt.px) / spot - 1) < 0.0005 ? Number(ewzExt.chp ?? ewzExt.d1 ?? ewzExt.pct) : null;
+    const d1 = ewzCentral ? (ewzCentral.d1 == null || !Number.isFinite(Number(ewzCentral.d1)) ? null : Number(ewzCentral.d1)) : d1Ext;
     const d1Html = d1 != null ? `<span class="chip ${d1 > 0 ? "g" : d1 < 0 ? "r" : ""}">${d1 > 0 ? "▲ +" : d1 < 0 ? "▼ " : ""}${d1.toFixed(2).replace(".", ",")}%</span>` : '<span class="chip">COTAÇÃO</span>';
     const extObj = ewzExt?.pos || ewzExt?.pre || ewzExt?.ext || null;
     const extPx = extObj && Number.isFinite(Number(extObj.px)) ? Number(extObj.px) : null;
@@ -73073,6 +73086,12 @@ function cqRolagemV1054(n){
   }
   return n;
 }
+/* v1805: a borda às vezes responde de um cache mais velho (e, ao recarregar, a lista guardada é de antes):
+   item com horário mais velho que o que já está na tela fica com o da lista anterior. Regra em DiarioPreco.mesclarItens. */
+function cqMesclaV1805(aba,n){
+  try{const f=window.DiarioPreco?.mesclarItens,a=CQ.d[aba]?.itens;if(typeof f==="function"&&Array.isArray(a)&&Array.isArray(n?.itens))n.itens=f(a,n.itens);}catch(_){}
+  return n;
+}
 function cqCancelarV1022(){
   for(const ctl of cqControllersV1022.values())ctl.abort();
 }
@@ -73097,6 +73116,7 @@ function cqCarrega(e,t){
       if(ctl.signal.aborted)return;
       if(!r.ok||!Array.isArray(n.itens)||(!n.itens.length&&CQ.d[e]?.itens?.length))throw new Error(n.error||n.erro||"Cloudflare: cotação indisponível ("+r.status+")");
       cqRolagemV1054(n);
+      cqMesclaV1805(e,n);
       CQ.d[e]=n;CQ.ts[e]=Date.now();CQ.err="";CQ.errors[e]="";
       return n;
     }catch(o){
@@ -73308,7 +73328,7 @@ setInterval(() => {
                   "beforeend",
                   ' <span class="agm">mexe no WIN/WDO</span>',
                 ));
-            const m = agNum(c.atual),
+            const m = agNum(agAtualV1805(c)),
               f = agNum(c.proj);
             if (m != null && f != null && m !== f) {
               const x = l.querySelector(".ag-n");
@@ -73923,10 +73943,23 @@ async function cqExtrasCarrega() {
     try { if (tab === "mercado" && MKT.tab === "cq") cqMorph(); } catch {}
   }
 }
+/* v1805: sem login a consulta "cot" não roda e Nikkei/DAX ficavam sem preço ("Mercado fechado").
+   Reserva: a lista pública de índices (TradingView pela Cloudflare), a mesma do Terminal, via DiarioMarketData. */
+const CQ_EXT_MD = { "Nikkei 225": "^N225", DAX: "^GDAXI" };
+function cqExtMd(it) {
+  const k = CQ_EXT_MD[it.c];
+  if (!k) return null;
+  try {
+    const q = window.DiarioMarketData?.get(k);
+    if (q && q.px > 0) return { s: q.s, simboloFonte: q.simboloFonte || q.s, px: q.px, d1: q.d1, horarioPreco: q.horarioPreco || null };
+    if (!CQ.d.idx && !CQ.loading.idx && typeof cqCarrega === "function") setTimeout(() => cqCarrega("idx"), 0);
+  } catch {}
+  return null;
+}
 function cqLinhasExtras(aba) {
   const linhas = aba === "fut" ? CQ_FUT_EXT : ["fx","us","adr"].includes(aba) ? cqFavExtras(aba) : [];
   return linhas.map(it => {
-    const quote = [it.s, ...(it.alternativas || [])].map(s => CQ_EXT.d[s]).find(x => x?.px > 0);
+    const quote = [it.s, ...(it.alternativas || [])].map(s => CQ_EXT.d[s]).find(x => x?.px > 0) || cqExtMd(it);
     return { ...it, s: quote?.s || it.s, simboloFonte: quote?.simboloFonte || it.s,
       px: quote?.px ?? null, d1: quote?.d1 ?? null, em: quote?.horarioPreco || null, horarioPreco: quote?.horarioPreco || null };
   });
@@ -74770,7 +74803,7 @@ async function m606Carrega(forca) {
   const a = cfg();
   if (!a) return;
   if (typeof SESS === "undefined" || !SESS?.at) {
-    M606.err = "Entre na sua conta para atualizar Mesa Macro.";
+    M606.err = "Entre na sua conta (Mais → Conta) para atualizar a Mesa Macro e o barômetro dos ETFs.";
     M606.ts = Date.now();
     return; // sem JWT nunca chamar Edge: HTTP 401 repetido
   }
@@ -74832,7 +74865,8 @@ function m606Aberto(it) {
   else if (it.ss === "fx24") { const t = m606Hora("America/New_York"); ab = t.w === 6 ? !1 : t.w === 0 ? t.m >= 1080 : t.w === 5 ? t.m < 1020 : !(t.m >= 1020 && t.m < 1080); }
   else if (it.ss === "ice") { const t = m606Hora("Europe/London"); ab = ut(t.w) && t.m >= 60 && t.m < 1380; }
   else if (it.ss === "sgx") { const t = m606Hora("Asia/Singapore"); ab = (ut(t.w) && ((t.m >= 430 && t.m < 1200) || t.m >= 1245)) || (t.w >= 2 && t.w <= 6 && t.m < 315); }
-  if (ab && it.ss !== "24h" && it.em && Date.now() - Date.parse(it.em) > 3 * 36e5 && !it.live) ab = !1;
+  /* v1805: câmbio negocia o dia todo; preço de mais de 1 h (USD/CNY das 07:54 às 10:39) não é "aberto agora". */
+  if (ab && it.ss !== "24h" && it.em && Date.now() - Date.parse(it.em) > (it.ss === "fx24" ? 36e5 : 3 * 36e5) && !it.live) ab = !1;
   return ab;
 }
 const m606Sinal = (v, dp = 2, suf = "%") => (v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + cqNum(Math.abs(v), dp) + suf);
@@ -74938,7 +74972,7 @@ function m606EmHtml() {
 }
 function m606BarHtml() {
   const b = M606.v && M606.v.barometro;
-  if (!b) return `<section class="m606-card m606-bar"><div class="m606-hd"><h3>US Market Barometer</h3></div><div class="market-state" role="status">${window.DIARIO_DEMO ? "Barômetro desativado no modo demonstrativo." : M606.err ? "Não foi possível consultar os ETFs agora." : "Consultando os ETFs de referência…"}</div></section>`;
+  if (!b) return `<section class="m606-card m606-bar"><div class="m606-hd"><h3>US Market Barometer</h3></div><div class="market-state" role="status">${window.DIARIO_DEMO ? "Barômetro desativado no modo demonstrativo." : M606.err ? (/Entre na sua conta/.test(M606.err) ? esc(M606.err) : "Não foi possível consultar os ETFs agora.") : "Consultando os ETFs de referência…"}</div></section>`;
   const k = M606.bar === "m1" ? "m1" : "d1", c = b.celulas, val = (i, j) => c[i] && c[i][j] && c[i][j][k];
   const esc5 = k === "m1" ? 6 : 1.5;
   const cor = (v) => (v == null ? "#11141B" : `color-mix(in srgb,${v >= 0 ? "#10B981" : "#EF4444"} ${Math.round(14 + Math.min(1, Math.abs(v) / esc5) * 56)}%,#11141B)`);
@@ -75085,8 +75119,37 @@ function bncPisca(el, dir) {
     return antes ? antes(s) : null;
   };
 }
+/* v1805: o WebSocket da Binance pode nunca conectar (rede, bloqueador ou país). Depois de alguns segundos sem ele,
+   as criptos vêm do TradingView pela Cloudflare (/v1/cripto-tv, um pedido por minuto no máximo) e o selo diz isso. */
+const CRTV = { q: {}, ts: 0, busy: !1 };
+const crtvPrecisa = () => !bncAoVivo() && (typeof performance > "u" || performance.now() > 8e3);
+function crtvCarrega(lista) {
+  if (CRTV.busy || window.DIARIO_DEMO || document.hidden || !crtvPrecisa() || Date.now() - CRTV.ts < 6e4) return;
+  const L = [...new Set((lista || []).map((k) => String(k || "").toUpperCase()).filter((k) => /^[A-Z0-9]{2,10}$/.test(k)))].slice(0, 40);
+  if (!L.length) return;
+  CRTV.busy = !0;
+  CRTV.ts = Date.now();
+  fetch("https://diario-trader.lucianosilva43567.workers.dev/v1/cripto-tv?s=" + encodeURIComponent(L.join(",")), { credentials: "omit", signal: AbortSignal.timeout(1e4) })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      for (const [k, q] of Object.entries((j && j.itens) || {})) if (q && q.px > 0) CRTV.q[k] = { px: +q.px, d1: q.d1 == null ? null : +q.d1, em: Date.parse(q.at) || Date.now(), tv: !0 };
+    })
+    .catch(() => {})
+    .finally(() => {
+      CRTV.busy = !1;
+      try {
+        typeof tab < "u" && tab === "mercado" && MKT.tab === "cq" && cqMorph();
+      } catch {}
+    });
+}
+const crtvQ = (k) => {
+  const q = CRTV.q[String(k || "").toUpperCase()];
+  return q && Date.now() - q.em < 15 * 6e4 ? q : null;
+};
 const bncSelo = () =>
-  `<span class="bnc-selo${bncAoVivo() ? " on" : ""}" title="Preço e variação de 24 h pelo WebSocket público da Binance (pares USDT)"><i aria-hidden="true"></i>Binance · ${bncAoVivo() ? "Tempo real" : "conectando…"}</span>`;
+  bncAoVivo() || !Object.keys(CRTV.q).length
+    ? `<span class="bnc-selo${bncAoVivo() ? " on" : ""}" title="Preço e variação de 24 h pelo WebSocket público da Binance (pares USDT)"><i aria-hidden="true"></i>Binance · ${bncAoVivo() ? "Tempo real" : "conectando…"}</span>`
+    : `<span class="bnc-selo" title="A Binance não conectou neste aparelho; preço e variação de 24 h dos pares USDT pelo TradingView"><i aria-hidden="true"></i>TradingView · a Binance não conectou</span>`;
 
 /* =====================================================================================
    v623 — Parte 2: Modo Terminal de 3 colunas, só no desktop (≥ 1024 px).
@@ -75129,7 +75192,11 @@ function m623Linha(it) {
   let px = it.px, d1 = it.d1, em = it.em, vivo = "", ab;
   if (it.g === "cri") {
     const q = bncQ(it.k);
-    q && ((px = q.px), (d1 = q.d1), (em = new Date(q.em).toISOString()), (vivo = "bnc"));
+    if (q) (px = q.px), (d1 = q.d1), (em = new Date(q.em).toISOString()), (vivo = "bnc");
+    else if (px == null) {
+      const t = crtvQ(it.k);
+      t && ((px = t.px), (d1 = t.d1), (em = new Date(t.em).toISOString()));
+    }
   } else if (/^(WIN|WDO|CCM|BGI|IBOV|IBXX|SMLL|IFIX|IDIV)$/.test(it.k)) {
     // v1705: índices e agro da B3 também pelo Profit (o IBOV ficava 15 min atrás); a hora é a do último negócio.
     const q = m606Vivo({ k: it.k, s: it.s });
@@ -75138,13 +75205,14 @@ function m623Linha(it) {
     const f = fhAplica(it.k, it.px, it.d1, it.g);
     f && ((px = f.px), (d1 = f.d1), (em = f.em), (vivo = "fh"));
   }
-  ab = px != null && (vivo ? !0 : m623Aberto({ ...it, em }));
+  /* v1805: cripto é 24/7 — nunca "Mercado fechado"; sem preço, diz "sem cotação". */
+  ab = px != null && (vivo || it.g === "cri" ? !0 : m623Aberto({ ...it, em }));
   const juro = it.un === "%",
     varTxt = juro && it.dabs != null && !vivo ? m606Sinal(it.dabs * 100, 1, " bps") : m606Sinal(d1),
     varCls = m606Cls(juro && it.dabs != null && !vivo ? it.dabs : d1),
     chave = M623_LOGO[it.k] || it.k,
     logo = window.DiarioLogos ? cqLogoHtml(DiarioLogos.html(chave, 16)) : "";
-  return `<div class="m623-r" data-market-symbol="${esc(it.s || it.k)}"${vivo === "bnc" ? ` data-bnc="${esc(it.k)}"` : vivo === "fh" ? ` data-fh="${esc(fhSym(it.k, it.g))}"` : ""} role="row" tabindex="0" data-tv="${esc(m624Tv(it))}" data-hc-rot="${esc(it.k)}" data-nome="${esc(it.k + (it.n ? " · " + it.n : ""))}" title="Abrir gráfico"><span class="m623-n" role="cell">${logo}<b>${esc(it.k)}</b><small>${esc(it.n || "")}</small></span><span class="m623-v" role="cell"><b class="m623-px">${px == null ? "–" : cqNum(px, it.dp ?? 2) + (juro ? "%" : "")}</b><span class="m623-d ${varCls}">${varTxt}</span><time>${m623Hms(em)}</time><i class="m623-dot ${ab ? "on" : ""}" role="img" aria-label="${ab ? "Mercado aberto" : "Mercado fechado"}"></i></span></div>`;
+  return `<div class="m623-r" data-market-symbol="${esc(it.s || it.k)}"${vivo === "bnc" ? ` data-bnc="${esc(it.k)}"` : vivo === "fh" ? ` data-fh="${esc(fhSym(it.k, it.g))}"` : ""} role="row" tabindex="0" data-tv="${esc(m624Tv(it))}" data-hc-rot="${esc(it.k)}" data-nome="${esc(it.k + (it.n ? " · " + it.n : ""))}" title="Abrir gráfico"><span class="m623-n" role="cell">${logo}<b>${esc(it.k)}</b><small>${esc(it.n || "")}</small></span><span class="m623-v" role="cell"><b class="m623-px">${px == null ? "–" : cqNum(px, it.dp ?? 2) + (juro ? "%" : "")}</b><span class="m623-d ${varCls}">${varTxt}</span><time>${m623Hms(em)}</time><i class="m623-dot ${ab ? "on" : ""}" role="img" aria-label="${px == null ? "Sem cotação agora" : ab ? "Mercado aberto" : "Mercado fechado"}"></i></span></div>`;
 }
 /* v1054: lista vazia só diz "Consultando…" enquanto há consulta em andamento. Com falha
    (ex.: Mesa Macro sem login), mostra o motivo e um botão para tentar de novo. */
@@ -75972,6 +76040,8 @@ function bncCacheFallback(k) {
         return { px: +it.px, d1: it.d1 ?? it.chp ?? null, em: it.em ? Date.parse(it.em) || Date.now() : Date.now() };
       }
     }
+    const tv = crtvQ(u);
+    if (tv) return tv;
     const td = typeof window.tapeDados === "function" ? window.tapeDados() : null;
     const tq = td && (td[u + "-USD"] || td[u]);
     if (tq && Number(tq.px) > 0) return { px: +tq.px, d1: tq.chg ?? tq.d1 ?? null, em: tq.dadoEm || Date.now() };
@@ -75979,6 +76049,7 @@ function bncCacheFallback(k) {
   return null;
 }
 function bncTop20(base) {
+  crtvCarrega(BNC_TOP);
   const L = (base || []).slice(),
     tem = new Set(L.map((x) => String(x.k || x.c || "").toUpperCase()));
   BNC_TOP.forEach((k) => {
@@ -75993,6 +76064,7 @@ function bncTop20(base) {
   cotHtml = function () {
     try {
       if (CQ.aba === "cri" && CQ.d) {
+        crtvCarrega(BNC_TOP);
         const d = CQ.d.cri || (CQ.d.cri = { itens: [] }),
           L = d.itens || (d.itens = []),
           tem = new Set(L.map((x) => String(x.c || "").toUpperCase()));
@@ -104503,8 +104575,26 @@ Validação do app: atenção a ` +
           .filter((Q) => /^[A-Z]{4}\d{1,2}$/.test(Q))
           .slice(0, 12),
       }),
-      k = () => r("hist", j(), 6 * 36e5),
-      A = () => i("hist", j()).v,
+      /* v1805: sem login a função "terminal" do Supabase recusa a "hist" e o Pulso ficava "Carregando…" para sempre.
+         Nesse caso a mesma base (Yahoo, fechamentos diários) vem da rota pública do Cloudflare (DiarioBibliotecaHist). */
+      HP = { v: null, busy: 0, err: "" },
+      hpCarrega = () => {
+        const BH = window.DiarioBibliotecaHist;
+        if (HP.err && Date.now() - (HP.ts || 0) < 18e4) return Promise.resolve(null);
+        if (!BH || typeof BH.historicoPublico != "function") {
+          HP.ts = Date.now();
+          HP.err = "Histórico indisponível agora.";
+          return Promise.resolve(null);
+        }
+        HP.busy = 1;
+        return BH.historicoPublico().then(
+          (v) => ((HP.v = v), (HP.err = ""), (HP.busy = 0), v),
+          () => ((HP.err = "Histórico sem resposta agora. Tente de novo em alguns minutos."), (HP.ts = Date.now()), (HP.busy = 0), null),
+        );
+      },
+      k = () => r("hist", j(), 6 * 36e5).then((v) => v || (i("hist", j()).busy ? null : hpCarrega())),
+      A = () => i("hist", j()).v || HP.v,
+      hpErro = () => (HP.busy ? "" : HP.err || i("hist", j()).err || ""),
       C = {
         IBOV: "Ibovespa",
         USDBRL: "Dólar",
@@ -104626,9 +104716,21 @@ Validação do app: atenção a ` +
         PETR4: "PETR4",
       },
       Ge = () => r("cot", { s: Object.values(Be) }, 2e4);
+    /* v1805: sem login a "cot" do Supabase não responde; a variação do dia sai da leitura canônica das telas
+       (DiarioMarketData: Profit primeiro, depois TradingView pela Cloudflare), a mesma do ticker. */
+    const CE_MD = { IBOV: "^BVSP", USDBRL: "BRL=X", SPX: "^GSPC", BRENT: "BZ=F", OURO: "GC=F", DXY: "DX-Y.NYB", VIX: "^VIX", BTC: "BTC-USD", VALE3: "VALE3", PETR4: "PETR4" };
+    function ceMd(Q) {
+      try {
+        const md = window.DiarioMarketData, q = md && CE_MD[Q] ? md.get(CE_MD[Q]) : null;
+        if (!q || q.px == null || q.d1 == null || !isFinite(q.d1)) return null;
+        return { px: q.px, v: q.d1, fonte: q.fonte || "Cotações", atraso: !q.live, em: q.horarioPreco || null };
+      } catch {
+        return null;
+      }
+    }
     function Ce(Q) {
       const re = i("cot", { s: Object.values(Be) }).v;
-      if (!re) return null;
+      if (!re) return ceMd(Q);
       const ie = re.itens.find((R) => R.pedido === Be[Q]);
       return !ie || ie.px == null
         ? null
@@ -104840,7 +104942,7 @@ Validação do app: atenção a ` +
         load: () => Promise.all([k(), Ge()]),
         body: (Q, re) => {
           const ie = A();
-          if (!ie) return f(i("hist", j()).err || "");
+          if (!ie) return f(hpErro());
           const R = Se(),
             z = (be, X) => `<span class="g9tag ${be}">${X}</span>`;
           let oe = `<div class="g9bar"><span class="relreg ${R.regime === "risk-off" ? "tr" : R.regime === "risk-on" ? "tg" : "am"}">Regime agora: <b>${R.regime}</b></span><button class="g9b" data-rl="ia|${re}">Leitura da IA</button><button class="g9b" data-rl="cen|${re}">Cenários</button><button class="g9b" data-rl="hist|${re}">Biblioteca histórica</button></div>`;
@@ -105286,7 +105388,7 @@ Validação do app: atenção a ` +
           if (z === "hora") return oe + horaTerm(re);
           if (z === "ciclo") return oe + cicloTerm(re);
           const ie = A();
-          if (!ie) return oe + f(i("hist", j()).err || "");
+          if (!ie) return oe + f(hpErro());
           if (z === "corr") {
             const me = [
                 "IBOV",
@@ -105383,6 +105485,8 @@ Validação do app: atenção a ` +
         vix_sobe: ["VIX", 1, "Medo sobe (VIX)"],
         ouro_sobe: ["OURO", 1, "Ouro sobe"],
       },
+      /* v1805: a mesma lista do Terminal › CEN (10): os 9 com histórico e a curva DI, que abre direto no Terminal. */
+      CEN_PULSO = { ...vt, selic_corte: ["IBOV", 0, "Curva DI fecha (cortes)"] },
       ft = {
         US10Y: [
           "Leilões do Tesouro americano com demanda fraca",
@@ -105466,7 +105570,7 @@ Validação do app: atenção a ` +
       (o.CEN = {
         load: k,
         body: (Q, re) => {
-          if (!A()) return f(i("hist", j()).err || "");
+          if (!A()) return f(hpErro());
           const ie = t.cn,
             R = ht();
           let z = `<div class="g9bar">${Object.entries(vt)
@@ -105997,6 +106101,11 @@ Validação do app: atenção a ` +
           be = 26;
         return `<svg class="sw9s" viewBox="0 0 ${me} ${be}"><path d="${ie.map((X, xe) => (xe ? "L" : "M") + ((xe * (me - 2)) / (ie.length - 1) + 1).toFixed(1) + "," + (be - 2 - ((X - R) / oe) * (be - 4)).toFixed(1)).join("")}" fill="none" stroke="${re || "#86abcb"}" stroke-width="1.6"/></svg>`;
       };
+    /* v1805: sem histórico, diz por quê (nunca "Carregando…" para sempre). */
+    const hpLoad = (txt) => {
+      const e = hpErro();
+      return `<div class="sw9load">${l(A() || HP.busy || !e ? txt : e)}</div>`;
+    };
     function We() {
       const Q = A() && A().series.IBOV;
       if (!Q) return null;
@@ -106034,7 +106143,7 @@ Validação do app: atenção a ` +
     }
     function Re(Q, re) {
       const ie = We();
-      if (!ie) return '<div class="sw9load">Carregando o histórico…</div>';
+      if (!ie) return hpLoad("Carregando o histórico…");
       const R = ie.med.concat(ie.at),
         z = Math.min(...R, 0),
         oe = Math.max(...R, 0),
@@ -106091,7 +106200,7 @@ Validação do app: atenção a ` +
             ((K.b = 1),
             k().then(
               () => {
-                ((K.b = 0), N() && A() && labRepinta());
+                ((K.b = 0), N() && (A() || HP.err) && labRepinta());
               },
               () => {
                 K.b = 0;
@@ -106202,7 +106311,7 @@ Validação do app: atenção a ` +
          (oe.an
            ? `<div class="sw9r"><b>Dias parecidos: ${oe.an.D.length}</b><em>Ibovespa no dia seguinte: média ${c(oe.an.ib1.media)}, subiu em ${d(oe.an.ib1.pos, 0)}%</em></div>`
            : "")
-       : '<div class="sw9load">Carregando…</div>'
+       : hpLoad("Carregando…")
    }<button class="sw9lk" data-sw="REL">abrir no terminal ›</button></div>
    <div class="sw9sec" id="sw9snt"><div class="sw9t">MEDO E GANÂNCIA <span>${sntPrev || "B3 · EUA · cripto"}</span></div><div class="sw9full">${typeof vSent == "function" ? vSent("") : ""}</div></div>
    <div class="sw9sec" id="sw9saz"><div class="sw9t">SAZONALIDADE <span>Ibov, dólar, setores e Copom desde 2000</span></div><div class="sw9full">${typeof vSaz == "function" ? vSaz("") : ""}</div>${(() => {
@@ -106212,10 +106321,10 @@ Validação do app: atenção a ` +
        ? `<div class="sw9r"><b>Copom recente: últimas ${W.n} reuniões (2023–2026)</b><em>Ibovespa no dia seguinte: média <span class="${p(W.media)}">${c(W.media)}</span> · mexe ${d(W.absEv, 2)}% contra ${d(W.absTodos, 2)}% num dia comum</em></div>`
        : "";
    })()}</div>
-   <div class="sw9c"><div class="sw9t">CORRELAÇÃO ENTRE MERCADOS <span>${X != null ? "Ibov×Dólar " + d(X, 2) + " · 1 ano" : "1 ano"}</span></div>${fe ? rt(fe) : '<div class="sw9load">Carregando…</div>'}<button class="sw9lk" data-sw="HIST">biblioteca histórica ›</button></div>
-   <div class="sw9c"><div class="sw9t">VOLATILIDADE POR HORÁRIO <span>${picoH ? "pico " + String(picoH.h).padStart(2, "0") + "h (" + d(picoH.media, 2) + "%)" : "Ibovespa, 60 dias"}</span></div>${w.length ? w.map((N) => `<div class="sw9h"><span>${String(N.h).padStart(2, "0")}h</span><i style="width:${(N.media / H) * 100}%"></i><b>${d(N.media, 2)}%</b></div>`).join("") : '<div class="sw9load">Carregando…</div>'}</div>
-   <div class="sw9c"><div class="sw9t">CENÁRIOS CONDICIONAIS <span>${Object.keys(vt).length} cenários históricos</span></div><div class="sw9cbs">${Object.entries(
-     vt,
+   <div class="sw9c"><div class="sw9t">CORRELAÇÃO ENTRE MERCADOS <span>${X != null ? "Ibov×Dólar " + d(X, 2) + " · 1 ano" : "1 ano"}</span></div>${fe ? rt(fe) : hpLoad("Carregando…")}<button class="sw9lk" data-sw="HIST">biblioteca histórica ›</button></div>
+   <div class="sw9c"><div class="sw9t">VOLATILIDADE POR HORÁRIO <span>${picoH ? "pico " + String(picoH.h).padStart(2, "0") + "h (" + d(picoH.media, 2) + "%)" : z && z.publico ? "Ibovespa, 1 ano" : "Ibovespa, 60 dias"}</span></div>${w.length ? w.map((N) => `<div class="sw9h"><span>${String(N.h).padStart(2, "0")}h</span><i style="width:${(N.media / H) * 100}%"></i><b>${d(N.media, 2)}%</b></div>`).join("") : z ? '<div class="sw9load">Sem as velas de 1 hora do Ibovespa agora.</div>' : hpLoad("Carregando…")}</div>
+   <div class="sw9c"><div class="sw9t">CENÁRIOS CONDICIONAIS <span>${Object.keys(CEN_PULSO).length} cenários</span></div><div class="sw9cbs">${Object.entries(
+     CEN_PULSO,
    )
      .map(
        ([N, W]) =>
@@ -106253,7 +106362,7 @@ Validação do app: atenção a ` +
         if (!re) return;
         (Q.preventDefault(),
           Q.stopPropagation(),
-          re.dataset.cen && (t.cn.k = re.dataset.cen));
+          re.dataset.cen && vt[re.dataset.cen] && (t.cn.k = re.dataset.cen));
         let ie = re.dataset.sw;
         let tksPesq = "";
         if (ie === "PESQ") {
@@ -109186,7 +109295,7 @@ Validação do app: atenção a ` +
       return `<div class="pfg pfg3">${Se(`${he(we.des, 16)} Evolução patrimonial`, le, Y, "pfs2")}${Se("Alocação por classe", Ce(q, "100%", I(V.v)))}</div>
   <div class="pfg pfg3">${Se("Distribuição por setor", Ce(L, L.length + "", L.length === 1 ? "setor" : "setores"))}${Se("Distribuição geográfica e moeda", Qe(F) + '<div class="pfsep"></div>' + Qe(O))}${Se("Melhores e piores", ge)}</div>
   <div class="pfg pfg3">${Se("Alertas relevantes", je, '<button class="pflk" data-pf="aba|radar">Ver todos →</button>')}${Se(`${he(we.ia, 16)} Markowitz · Carteira`, He, '<button class="pflk" data-pf="aba|ia">Abrir →</button>', "pfia")}${Se("Risco e concentração", Le(V, ae))}</div>
-  <div class="pfg pfg3">${Se("Portfolio Intelligence Scorecard", ke(V), '<span class="pfsm pfmut">por peso na carteira</span>', "pfs2")}${Se(
+  <div class="pfg pfg3">${Se("Placar da carteira", ke(V), '<span class="pfsm pfmut">por peso na carteira</span>', "pfs2")}${Se(
     "Maiores posições",
     V.pos
       .slice(0, 6)
