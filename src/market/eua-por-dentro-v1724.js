@@ -133,7 +133,19 @@ ${vis.length ? `<ul class="ed-li">${vis.map(item).join('')}</ul>` : `<p class="e
     return h + `<p class="ed-n">Serve para estudar, não para copiar a entrada: a foto é de ${quando(doc.tri)} e só chega até 45 dias depois, então o fundo já pode ter mudado. Só aparecem ações compradas nos EUA; posição vendida, caixa e outros países ficam de fora. Valor das compras e vendas pelo preço do fim do trimestre. Fonte: SEC, Formulário 13F.</p>`;
   }
   /* v1727 — "EUA hoje" na Rotina (antes da abertura) e lista das compras para estudar. */
-  function telaHoje(j) { return `<ul class="ed-hj">${j.linhas.map((x) => `<li><button type="button" data-ed-vai="${E(x.b)}" data-ed-bloco="${E(x.k)}">${E(x.t)}<i aria-hidden="true">›</i></button></li>`).join('')}</ul>${j.total ? `<button type="button" class="ed-mais" data-ed-vai="fl" data-ed-bloco="sin">Ver ${N(j.total)} compras para estudar</button>` : ''}`; }
+  /** v1805: a linha da largura do "EUA hoje" sai do mesmo arquivo da FORCA e do Pulso (sp500-largura.json). O eua-hoje.json
+   *  pode ter sido gravado antes da largura do último pregão; aí a linha vinha com o dia anterior. Mesma conta de scripts/eua-hoje.cjs. */
+  function linhaForca(forca) {
+    const f = forca?.dias?.at(-1), a = forca?.dias?.at(-2); if (!f || !(f[1] > 0)) return null;
+    const p = Math.round((f[4] / f[1]) * 100), q = a ? Math.round((a[4] / a[1]) * 100) : p;
+    return `Bolsa em ${dia(f[0])}: das ${N(f[1])} ações do S&P 500, ${N(f[2])} subiram e ${N(f[3])} caíram. ${p}% estão acima da média de 50 dias${p === q ? '' : `, ${p > q ? 'mais' : 'menos'} que os ${q}% da véspera`}.`;
+  }
+  function linhasHoje(j) {
+    if (!D.forca && !linhasHoje.pediu) { linhasHoje.pediu = true; carregar('forca').then((f) => { if (f) repinta('hoje'); }); }
+    const t = D.forca ? linhaForca(D.forca) : null;
+    return t ? j.linhas.map((x) => (x.k === 'forca' ? { ...x, t } : x)) : j.linhas;
+  }
+  function telaHoje(j) { return `<ul class="ed-hj">${linhasHoje(j).map((x) => `<li><button type="button" data-ed-vai="${E(x.b)}" data-ed-bloco="${E(x.k)}">${E(x.t)}<i aria-hidden="true">›</i></button></li>`).join('')}</ul>${j.total ? `<button type="button" class="ed-mais" data-ed-vai="fl" data-ed-bloco="sin">Ver ${N(j.total)} compras para estudar</button>` : ''}`; }
   function telaSin(j) {
     const t = j.teste?.sinais || {}, nm = { diretor: 'Compra de diretor', fundos: 'Compra de 2 fundos ou mais', tendencia: 'Preço acima da média de 200 dias', diretor_tendencia: 'Diretor e preço acima da média', fundos_tendencia: 'Fundos e preço acima da média' }, l = S.maisSin ? j.sinais : j.sinais.slice(0, LIM), ok = Object.keys(nm).filter((k) => t[k]?.passa);
     const porque = (x) => [x.dir && `${N(x.dir[1])} ${x.dir[1] > 1 ? 'diretores ou conselheiros compraram' : 'diretor ou conselheiro comprou'} ${usd(x.dir[0])}`, x.fun && `${N(x.fun[0])} grandes fundos compraram${x.fun[1] ? `, ${N(x.fun[1])} ${x.fun[1] > 1 ? 'venderam' : 'vendeu'}` : ''}`, Number.isFinite(x.mm) && `preço ${N(Math.abs(x.mm))}% ${x.mm >= 0 ? 'acima' : 'abaixo'} da média de 200 dias`].filter(Boolean).join(' · ');

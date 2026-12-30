@@ -74,7 +74,20 @@
     }
     return q;
   }
+  /* v1805: ação da B3 na fita = preço único (DiarioPreco), o mesmo do Mapa de Calor, Research, Índices B3 e Terminal.
+     Ele já compara Profit, a lista de Cotações (DiarioMarketData) e a rota pública e fica com a mais nova. */
+  function acaoUnica(chave, agora) {
+    const P = root.DiarioPreco;
+    if (!/^[A-Z]{4}\d{1,2}$/.test(chave) || typeof P?.get !== "function") return undefined;
+    let q = null;
+    try { q = P.get(chave, "BR", agora); } catch {}
+    const px = numero(q?.px);
+    if (!(px > 0)) return null;
+    const at = instante(q.at);
+    return { px, chg: numero(q.d1), fechamentoAnterior: numero(q.ant), fonte: q.fonte || (q.src === "Profit" ? "Profit" : "TradingView"), dadoEm: at ? new Date(at).toISOString() : null, horarioPreco: at ? new Date(at).toISOString() : null, fechado: false };
+  }
   function consulta(chave, agora = Date.now()) {
+    if (!root.DIARIO_DEMO) { const u = acaoUnica(chave, agora); if (u !== undefined) return u; }
     const central=root.DiarioMarketData;if(central?.has(chave)&&!root.DIARIO_DEMO)return central.get(chave);
     // v926: este módulo é carregado depois do núcleo e sobrescreve tapeVivo.
     // Consulta primeiro a referência validada de EWZ exposta pelo núcleo.

@@ -91,9 +91,22 @@
   // Sem os módulos (testes que carregam só este arquivo) cada tela cai no cálculo antigo.
   const dadosUnicos = () => root.DiarioDados || null;
   const macroUnico = (nome) => { try { const f = dadosUnicos()?.macro?.[nome]; return typeof f === 'function' ? f() : null; } catch { return null; } };
+  /* v1805: Terminal aberto pelo app (janela, quadro ou painel): a cotação sai do mesmo lugar central do app
+     (DiarioMarketData e DiarioPreco de lá), para a fita, o Início e o Terminal mostrarem o mesmo número. */
+  function appCentral() {
+    const vistos = new Set();
+    for (const f of [() => root.opener, () => root.parent, () => root.parent?.opener, () => root.top?.opener]) {
+      let w = null;
+      try { w = f(); } catch { w = null; }
+      if (!w || w === root || vistos.has(w)) continue;
+      vistos.add(w);
+      try { if (!w.closed && w.location.origin === root.location.origin && w.DiarioMarketData && typeof w.DiarioMarketData.get === 'function') return w; } catch {}
+    }
+    return null;
+  }
   /** v1652: preço único de uma ação (B3 ou EUA) no formato que as telas do Terminal usam: {px, ant, d1, fonte, at}. */
   function precoUnico(tk, mk) {
-    const P = root.DiarioPreco;
+    const P = (typeof appCentral === 'function' ? appCentral()?.DiarioPreco : null) || root.DiarioPreco; // v1805
     if (!P || typeof P.get !== 'function') return undefined; // undefined = módulo ausente (usa o caminho antigo)
     let q = null;
     try { q = P.get(tk, mk); } catch { q = null; }
@@ -1096,8 +1109,11 @@
                 if (it?.s) trackTick(it.s, p);
               }
             }
-            out[abas[i]] = r.value.itens;
-            out.all.push(...r.value.itens);
+            // v1805: item mais velho que o da leitura anterior não volta no tempo (cache mais velho da borda)
+            const mesclar = root.DiarioPreco?.mesclarItens;
+            const itens = typeof mesclar === 'function' ? mesclar(state.cache.cotacoes?.[abas[i]] || [], r.value.itens) : r.value.itens;
+            out[abas[i]] = itens;
+            out.all.push(...itens);
             okCount++;
           } else if (state.cache.cotacoes?.[abas[i]]?.length) {
             out[abas[i]] = state.cache.cotacoes[abas[i]];
@@ -2142,6 +2158,34 @@
       if (k === 'WINFUT' && !bySym.has('WIN')) bySym.set('WIN', merged);
       if (k === 'WDOFUT' && !bySym.has('WDO')) bySym.set('WDO', merged);
     }
+    return typeof cotacaoCentral === 'function' ? cotacaoCentral(bySym) : bySym; // v1805
+  }
+  /** v1805: com o app aberto, cada símbolo que o app conhece usa a cotação central dele (a mesma da fita e do
+   *  Início), quando ela é tão nova quanto a do Terminal. Taxas (juros) ficam com a lista do Terminal. */
+  const horaDe1805 = (q) => { const t = Date.parse(q?.horarioPreco || q?.priceAt || q?.dadoEm || q?.em || ''); return Number.isFinite(t) ? t : null; };
+  function cotacaoCentral(bySym) {
+    const app = appCentral();
+    const md = app?.DiarioMarketData;
+    if (!md || app.DIARIO_DEMO) return bySym;
+    const lidas = new Map();
+    for (const [k, base] of [...bySym]) {
+      if (isTaxaQuote(k, base)) continue;
+      let ck = null;
+      try { ck = md.key(k); } catch { ck = null; }
+      if (!ck) continue;
+      if (!lidas.has(ck)) { let q = null; try { q = md.get(ck); } catch { q = null; } lidas.set(ck, q); }
+      const q = lidas.get(ck), px = num(q?.px);
+      if (!(px > 0)) continue;
+      const hb = horaDe1805(base), hq = horaDe1805(q);
+      if (hb && hq && hq < hb - 1000) continue;
+      const ant = num(q.fechamentoAnterior);
+      const d1 = num(q.d1 ?? q.chg);
+      bySym.set(k, Object.assign({}, base, {
+        px, preco: px, d1: d1 ?? base.d1, dabs: ant > 0 ? px - ant : base.dabs,
+        fechamentoAnterior: ant ?? base.fechamentoAnterior, horarioPreco: q.horarioPreco || base.horarioPreco,
+        fonte: q.fonte || base.fonte, atrasoSeg: q.atrasoSeg ?? base.atrasoSeg, central: true
+      }));
+    }
     return bySym;
   }
 
@@ -2210,7 +2254,10 @@
     const rows = defaults.map((d) => {
       let hit = null;
       for (const k of d.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
-      if (!hit) hit = fredFallbackQuote(d.tk);
+      // v1805: linha da lista sem preço (US10Y "— —") não esconde a taxa única do ECST/WB nem a reserva do FRED
+      const semPx = (q) => !q || num(q.px ?? q.preco ?? q.ultimo ?? q.v) == null;
+      if (semPx(hit) && d.tk === 'US10Y') { const t = macroUnico('us10y'); if (t && num(t.v) != null) hit = { px: num(t.v), d1: null, dabs: null, un: '%', dp: 2, fonte: t.fonte, fred: /FRED/.test(String(t.fonte || '')), data: t.data }; }
+      if (semPx(hit)) hit = fredFallbackQuote(d.tk) || hit;
       const px = hit ? num(hit.px ?? hit.preco ?? hit.ultimo ?? hit.v) : null;
       const chg = hit ? num(hit.d1 ?? hit.var ?? hit.variacao ?? hit.chgPct) : null;
       const dec = hit && Number.isFinite(hit.dp) ? hit.dp : resolveSymbol(d.tk).dec;
@@ -3791,7 +3838,7 @@
     const lista = [...new Set((tks || []).map((t) => String(t || '').toUpperCase()).filter(tkB3))];
     // v1652: com o DiarioPreco, a busca é a mesma do app (garantir → /v1/cotacoes-ativos) e o mapa sai da regra única
     if (root.DiarioPreco && typeof root.DiarioPreco.garantir === 'function') {
-      try { await root.DiarioPreco.garantir(lista, 'BR'); } catch {}
+      try { await ((typeof appCentral === 'function' ? appCentral()?.DiarioPreco : null) || root.DiarioPreco).garantir(lista, 'BR'); } catch {} // v1805: mesma memória que o app lê
       for (const t of lista) { const q = precoUnico(t, 'BR'); if (q) cache.map[t] = q; }
       cache.ts = Date.now();
       return cache.map;
@@ -3817,7 +3864,7 @@
     const lista = [...new Set((tks || []).map((t) => String(t || '').toUpperCase()).filter(Boolean))];
     // v1652: mesma busca e mesma regra de preço do app (DiarioPreco) para ações dos EUA
     if (root.DiarioPreco && typeof root.DiarioPreco.garantir === 'function') {
-      try { await root.DiarioPreco.garantir(lista, 'US'); } catch {}
+      try { await ((typeof appCentral === 'function' ? appCentral()?.DiarioPreco : null) || root.DiarioPreco).garantir(lista, 'US'); } catch {} // v1805
       for (const t of lista) { const q = precoUnico(t, 'US'); if (q) cache.map[t] = q; }
       cache.ts = Date.now();
       return cache.map;
@@ -5867,6 +5914,7 @@
           ensureMapaSvg(),
           ensureCotacoes(force),
           ensureCommodities(),
+          state.fn === 'GIP' ? ensureFred() : null, // v1805: reserva do US10Y no Monitor Global (WEI)
           state.fn === 'FICHA' ? ensureFichasBr() : null,
           state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureFiis() : null,

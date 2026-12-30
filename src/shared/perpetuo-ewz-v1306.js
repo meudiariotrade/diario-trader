@@ -71,7 +71,23 @@ function estimar({ mark, refEwz, ibov, dolar, b }) {
   };
 }
 
-const API = { versao: 1306, serieDiaria, retornosAlinhados, regressao, betas, estimar };
+/** v1805: último fechamento do EWZ na NYSE. Com o pregão aberto, regularMarketPrice já é o preço do dia: o
+ * fechamento é o da última barra antes de hoje (fuso de Nova York). Fora dele (pré, pós, overnight, fechado) é o
+ * próprio regularMarketPrice. → {px, em (ms ou null), d ('AAAA-MM-DD' ou null)} */
+function fechamentoEwz(serie, meta, estado, hojeNY) {
+  const px = Number(meta?.regularMarketPrice), em = Number(meta?.regularMarketTime) > 0 ? Number(meta.regularMarketTime) * 1000 : null;
+  if (estado === 'regular' && hojeNY && Array.isArray(serie)) {
+    const b = serie.filter((x) => x.d < hojeNY).at(-1);
+    if (b && b.c > 0) return { px: b.c, em: null, d: b.d };
+  }
+  return { px: px > 0 ? px : null, em, d: null };
+}
+/** v1805: selo da NYSE pelo estado real da sessão (DiarioSessoes), não só aberta/fechada. */
+function seloNyse(estado) {
+  return ({ regular: ['NYSE ABERTA', true], pre: ['NY PRÉ-MERCADO', false], post: ['NY PÓS-MERCADO', false], overnight: ['NY OVERNIGHT', false] })[estado] || ['NYSE FECHADA', false];
+}
+
+const API = { versao: 1306, serieDiaria, retornosAlinhados, regressao, betas, estimar, fechamentoEwz, seloNyse };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 const d = w.document;
 if (!d || !d.addEventListener) { w.DiarioPerpetuo = Object.freeze(API); return; }
@@ -112,9 +128,10 @@ async function carregar(forcar) {
     if (!perp) throw new Error('perpétuo do EWZ não veio');
     const meta = (j) => j?.chart?.result?.[0]?.meta || {};
     const se = serieDiaria(ewz), si = serieDiaria(ib), su = serieDiaria(us, true);
+    const ny = w.DiarioSessoes?.session?.('NYSE'), ref = fechamentoEwz(se, meta(ewz), ny?.state, ny?.date || null);
     dados = {
       ts: Date.now(), perp, consultado: pp.consultadoEm,
-      refEwz: meta(ewz).regularMarketPrice, refEm: meta(ewz).regularMarketTime * 1000,
+      refEwz: ref.px, refEm: ref.em, refDia: ref.d,
       ibov: meta(ib).regularMarketPrice, ibovEm: meta(ib).regularMarketTime * 1000,
       dolar: meta(us).regularMarketPrice,
       b: betas(se, si, su),
@@ -129,13 +146,13 @@ function html() {
   if (!dados) return topo + `<p class="pp1306-n">${E(erro || 'Buscando o perpétuo do EWZ e o histórico de 1 ano…')}</p>`;
   const { perp: p, b } = dados;
   const nyse = w.DiarioSessoes?.session?.('NYSE');
-  const aberta = !!nyse?.tradable;
+  const [rotNy, aberta] = seloNyse(nyse?.state);
   const e = estimar({ mark: p.mark, refEwz: dados.refEwz, ibov: dados.ibov, dolar: dados.dolar, b });
-  const selo = `<p class="pp1306-selo"><span class="pp1306-tag${aberta ? ' ab' : ''}">${aberta ? 'NYSE ABERTA' : 'NYSE FECHADA'}</span> ${aberta ? 'Com a NYSE aberta o perpétuo acompanha o próprio EWZ; a leitura serve mais fora do pregão.' : 'O perpétuo segue negociando: a variação abaixo antecipa a reabertura do EWZ.'}</p>`;
+  const selo = `<p class="pp1306-selo"><span class="pp1306-tag${aberta ? ' ab' : ''}">${rotNy}</span> ${aberta ? 'Com a NYSE aberta o perpétuo acompanha o próprio EWZ; a leitura serve mais fora do pregão.' : 'O perpétuo segue negociando: a variação abaixo antecipa a reabertura do EWZ.'}</p>`;
   const k = (r, v, c = '', o = '') => `<div class="pp1306-k"><span>${r}</span><b class="${c}">${v}</b>${o ? `<small>${o}</small>` : ''}</div>`;
   const kpis = `<div class="pp1306-kpis">` +
     k('Perpétuo', 'US$ ' + N(p.mark), '', 'oráculo US$ ' + N(p.oraculo)) +
-    k('Desde o fechamento do EWZ', e ? P(e.v) : '—', e ? cls(e.v) : '', 'fechamento US$ ' + N(dados.refEwz) + (dados.refEm ? ' · ' + hora(dados.refEm) : '')) +
+    k('Desde o fechamento do EWZ', e ? P(e.v) : '—', e ? cls(e.v) : '', 'fechamento US$ ' + N(dados.refEwz) + (dados.refEm ? ' · ' + hora(dados.refEm) : dados.refDia ? ' · ' + dados.refDia.slice(8, 10) + '/' + dados.refDia.slice(5, 7) : '')) +
     k('Ibov implícito', e?.ibovPct != null ? S(e.ibovPts, 0) + ' pts' : '—', e ? cls(e.ibovPct) : '', e?.ibovPct != null ? P(e.ibovPct) + ' · ' + N(e.ibovNivel, 0) + ' pts' : 'β indisponível') +
     k('Dólar implícito', e?.dolarPct != null ? 'R$ ' + N(e.dolarNivel, 4) : '—', e ? cls(e.dolarPct) : '', e?.dolarPct != null ? P(e.dolarPct) + ' sobre R$ ' + N(dados.dolar, 4) : 'β indisponível') +
     `</div>`;

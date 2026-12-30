@@ -72,7 +72,7 @@ footer a{color:var(--t);text-decoration:none}footer a i{font-style:normal;color:
       try { if (typeof cqPonte === 'function') void cqPonte(false, true); } catch {}
       if (agora - tListas >= 10000) {
         tListas = agora;
-        void Promise.all(ABAS.map(async (a) => { const j = await jget('macro?modo=cotacoes&aba=' + a); try { if (Array.isArray(j?.itens) && j.itens.length && typeof CQ !== 'undefined') { CQ.d[a] = j; CQ.ts[a] = Date.now(); } } catch {} }));
+        void Promise.all(ABAS.map(async (a) => { const j = await jget('macro?modo=cotacoes&aba=' + a); try { if (Array.isArray(j?.itens) && j.itens.length && typeof CQ !== 'undefined') { const m = w.DiarioPreco?.mesclarItens; if (typeof m === 'function' && Array.isArray(CQ.d[a]?.itens)) j.itens = m(CQ.d[a].itens, j.itens); /* v1805: mais velho não volta */ CQ.d[a] = j; CQ.ts[a] = Date.now(); } } catch {} }));
       }
     }
     if (agora - tNoticias >= 120000) {
