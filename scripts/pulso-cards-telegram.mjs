@@ -228,9 +228,10 @@ export function htmlCardCalendarioJornal(agenda) {
     }))
     .map((e) => {
       const combo = `${e.titulo} ${e.rawOrig}`;
-      const isProjOrRes = /projection|reserve balance|bill|auction/i.test(combo);
+      // v1803: TJLP ("Long-Term Interest Rate") e atas não são decisão de juros; antes a TJLP de 31/12 saiu como Copom.
+      const isProjOrRes = /projection|reserve balance|bill|auction|tjlp|\btlp\b|long[- ]term|mortgage|loan|minutes|\bata\b/i.test(combo);
       const isFed = e.codP === 'US' && !isProjOrRes && /(?:^|\b)(interest rate|fed\b.*(?:rate|juros|decis)|fomc|decis[aã]o de juros)\b/i.test(combo);
-      const isCopom = e.codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate|copom|selic)/i.test(combo);
+      const isCopom = e.codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate decision|copom|selic)/i.test(combo);
       const isBce = e.codP === 'EU' && !isProjOrRes && /(decis[aã]o de juros|interest rate|deposit facility|ecb|bce)/i.test(combo);
       const ruido = /\bMBA\b|Baker Hughes|EIA (?:Cushing|Heating|Distillate|Gasoline|Ethanol|Product|Refinery|Crude Oil Exports)|Interest Rate Projection|Reserve Balances|3-Month Bill|6-Month Bill|4-Week Bill|8-Week Bill|52-Week Bill|CPI-W\b|Consumer Price Index\b|s\.a\.\b/i.test(combo);
       const topMacro = /\b(payroll|cpi|ipca|pce|pib|gdp|igp-?di|igp-?m|ibc-?br|relat[oó]rio focus|fomc|copom|selic|taxa de juros|decis[aã]o de juros|interest rate|bce|ecb|infla[cç][aã]o)\b/i.test(combo);
@@ -292,7 +293,7 @@ export function htmlCardCalendarioJornal(agenda) {
   });
 
   const pri = colunas[0], ult = colunas[colunas.length - 1];
-  const faixa = pri && ult ? `${String(pri.num).padStart(2, '0')}–${String(ult.num).padStart(2, '0')} ${ult.mesCurto} ${ult.ano}` : 'SEMANA ATUAL';
+  const faixa = pri && ult ? `${String(pri.num).padStart(2, '0')}${pri.mesCurto !== ult.mesCurto ? ' ' + pri.mesCurto : ''}–${String(ult.num).padStart(2, '0')} ${ult.mesCurto} ${ult.ano}` : 'SEMANA ATUAL';
   const fedEv = colunas.find((c) => c.fed);
   const copomEv = colunas.find((c) => c.copom);
 

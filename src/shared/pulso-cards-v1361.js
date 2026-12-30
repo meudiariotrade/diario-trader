@@ -232,9 +232,10 @@
         const rawT = String(e.t || e.orig || '').replace(/^United States-|^Brazil-/i, '').trim();
         const rawOrig = String(e.orig || e.t || '').trim();
         const combo = `${rawT} ${rawOrig}`;
-        const isProjOrRes = /projection|reserve balance|bill|auction/i.test(combo);
+        // v1803: TJLP ("Long-Term Interest Rate") e atas não são decisão de juros; antes a TJLP de 31/12 saiu como Copom.
+        const isProjOrRes = /projection|reserve balance|bill|auction|tjlp|\btlp\b|long[- ]term|mortgage|loan|minutes|\bata\b/i.test(combo);
         const isFed = codP === 'US' && !isProjOrRes && /(?:^|\b)(interest rate|fed\b.*(?:rate|juros|decis)|fomc|decis[aã]o de juros)\b/i.test(combo);
-        const isCopom = codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate|copom|selic)/i.test(combo);
+        const isCopom = codP === 'BR' && !isProjOrRes && /(decis[aã]o de juros|interest rate decision|copom|selic)/i.test(combo);
         const isBce = codP === 'EU' && !isProjOrRes && /(decis[aã]o de juros|interest rate|deposit facility|ecb|bce)/i.test(combo);
         const titulo = isFed ? 'Decisão de juros (Fed · FOMC)' : isCopom ? 'Decisão de juros (Copom · Selic)' : limparTit(rawT, codP).slice(0, 31);
         const impBase = Number(e.imp || 0);
@@ -280,7 +281,7 @@
       };
     });
 
-    const faixa = cols.length ? `${String(cols[0].num).padStart(2, '0')}–${String(cols[cols.length - 1].num).padStart(2, '0')} ${cols[cols.length - 1].mes} ${cols[cols.length - 1].ano}` : 'SEMANA ATUAL';
+    const faixa = cols.length ? `${String(cols[0].num).padStart(2, '0')}${cols[0].mes !== cols[cols.length - 1].mes ? ' ' + cols[0].mes : ''}–${String(cols[cols.length - 1].num).padStart(2, '0')} ${cols[cols.length - 1].mes} ${cols[cols.length - 1].ano}` : 'SEMANA ATUAL';
     ctx.fillStyle = '#78716C'; ctx.font = '700 12px system-ui,sans-serif'; ctx.fillText(`AGENDA DA SEMANA · ${faixa}`, 40, 44);
     ctx.fillStyle = '#14171F'; ctx.font = '700 40px Georgia,serif'; ctx.fillText('Calendário macro', 40, 90);
     ctx.beginPath(); ctx.arc(1048, 82, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#DC2626'; ctx.fill();
