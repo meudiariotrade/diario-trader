@@ -18,6 +18,7 @@ import {ewzOpcoesTV} from './ewz-tv-v1311.mjs';
 import {telegramRotaV1263} from './telegram-v1263.mjs';
 import {gravarQuente,lerQuente,lerQuenteTexto} from './kv-quente-v1791.mjs'; /* v1791: notícias e cotações no D1 (limite de gravações do KV) */
 import {cronTelegramJornal,enviosDevidos} from './telegram-jornal-v1298.mjs';
+import {rotaPauta} from './pauta-v1815.mjs';import {coletarDadosTelegram as coletarPautaV1815} from './telegram-worker-v1314.mjs';/* v1815: pauta única (redação única) */
 import {cronAlertasTelegramV1324} from './telegram-alertas-v1324.mjs';
 import {cronPulsoTelegramV1457,horarioDevido as pulsoDevidoV1457} from './telegram-pulso-v1457.mjs';import {cronTelegramEua,euaDevido} from './telegram-eua-v1727.mjs';
 import {extremosRotaV1329,extremosCronV1456} from './extremos-v1329.mjs';
@@ -139,3 +140,5 @@ const FetchOriginalV1618=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method===
 const FetchOriginalV1732=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/avioes')return rotaAvioes(r,e,E);if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/tensao')return rotaTensao(r,e,E);if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/cuba')return rotaCuba(r,e,E);if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/aulas-geo')return rotaAulasGeo(r,e,E);return FetchOriginalV1732.call(this,r,e,c)};
 /* v1805: cripto pelo TradingView (reserva quando a Binance não conecta no aparelho). */
 const FetchOriginalV1805=Qs.fetch;Qs.fetch=async function(r,e,c){if(r.method==='GET'&&new URL(r.url).pathname==='/v1/cripto-tv')return criptoTvRotaV1805(r,e,E);return FetchOriginalV1805.call(this,r,e,c)};
+/* v1815: pauta única do dia (/v1/pauta): fatos conferidos para Jornal, Rádio, Pulso, Notícias e Telegram. Sem gravar; cache de borda curto. */
+const FetchOriginalV1815=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/pauta'){const o=new URL(r.url).origin;return rotaPauta(r,e,E,(u)=>Qs.fetch(new Request(o+u),e,c),{coletar:coletarPautaV1815})}return FetchOriginalV1815.call(this,r,e,c)};
