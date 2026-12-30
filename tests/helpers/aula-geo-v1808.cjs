@@ -31,4 +31,23 @@ function d1() {
   return { prepare: prep, batch: async (l) => { for (const x of l) await x.run(); return []; }, _db: db };
 }
 
-module.exports = { H, T0, frase, resultado, fonte, evento, MERC, d1 };
+/** Aula e lista de exemplo para os testes no navegador. */
+async function fixtureTela() {
+  const N = await import('../../cloudflare/diario-noticias/aulas-geo-v1806.mjs'), G = await import('../../cloudflare/diario-screeners/aula-geopolitica-v1806.mjs');
+  const T0 = Date.parse('2026-12-30T14:14:00Z'), H = 36e5, p = (n) => Array.from({ length: n }, (_, i) => ['O', 'governo', 'dos', 'Estados', 'Unidos', 'diz', 'que', 'o', 'posto', 'ficava', 'perto', 'de', 'Havana,', 'e', 'Cuba', 'nega'][i % 16]).join(' ') + '.';
+  const r = G.limpar({ titulo: 'O ataque em Havana e a disputa entre Estados Unidos e China no Caribe', subtitulo: 'Do embargo de 1962 ao petróleo venezuelano, o que levou ao ataque e por onde ele chega aos mercados.', pre: 'Ajuda saber o que é uma sanção.',
+    objetivos: ['Contar o que aconteceu e o que cada lado diz', 'Ligar o fato à história de Cuba desde 1959'], aconteceu: [p(90), p(70)], historico: [{ periodo: '1959', texto: p(80) }, { periodo: '1962', texto: p(80) }, { periodo: '1991', texto: p(60) }],
+    atores: [{ nome: 'Estados Unidos', quer: 'Tirar o posto de escuta de perto da Flórida', em_jogo: 'Segurança no Caribe' }, { nome: 'Cuba', quer: 'Diz que o posto não existe', em_jogo: 'Energia e comida' }],
+    argumentos: [{ lado: 'Governo dos EUA', diz: 'Afirma que havia um drone e um posto chinês.' }, { lado: 'Cuba e China', diz: 'Negam os dois.' }],
+    ganha_perde: [{ quem: 'Estados Unidos', efeito: 'ganha', porque: p(20) }, { quem: 'Cuba', efeito: 'perde', porque: p(20) }], outras_leituras: [p(30)],
+    mercados: [{ mercado: 'Petróleo', canal: p(25), pode: p(20) }, { mercado: 'Dólar', canal: p(25), pode: p(20) }], fatos: [p(20), p(20)], interpretacoes: [{ quem: 'Analistas', diz: p(25) }], duvidas: [p(15)],
+    cenarios: [{ nome: 'O caso para aqui', se: p(25), sinais: ['Navios voltando a Havana'] }, { nome: 'Novos ataques', se: p(25), sinais: ['Avisos de voo'] }],
+    revisao: [{ q: 'Quando começou o embargo?', a: 'Em 1962.' }, { q: 'O que os EUA alegam?', a: 'Um posto chinês.' }, { q: 'O que Cuba diz?', a: 'Nega.' }], resumo: ['Os EUA atacaram Havana.', 'Cuba e China negam.', 'O petróleo sente pelo risco.'], fontes: [{ nome: 'Reuters', sobre: 'o ataque' }] });
+  const ev = { id: 'ev-cuba', titulo: 'EUA atacam Havana', tema: '', primeiraPublicacao: new Date(T0 - 6 * H).toISOString(), ultimaAtualizacao: new Date(T0 - H).toISOString(), fontes: ['Reuters', 'g1 Economia', 'CNN Brasil Economia', 'Bloomberg'].map((nome, i) => ({ nome, url: 'https://jornal.example/' + i, publicadoEm: new Date(T0 - (i + 1) * H).toISOString() })) };
+  const merc = { atualizadoEm: new Date(T0).toISOString(), fonte: 'TradingView (atrasado)', mercados: { grupos: [{ g: 'C', itens: [{ s: 'ICEEUR:BRN1!', px: 78.4, d1: 2.31 }, { s: 'FX_IDC:USDBRL', px: 6.12, d1: -0.2 }] }] } };
+  const a = N.montarAula({ resultado: r, modelo: 'gemini-3.6-flash', busca: true, sites: ['reuters.com'] }, ev, merc, T0);
+  const lista = [{ id: a.id, em: a.em, titulo: a.titulo, subtitulo: a.subtitulo, jornais: 4, minutos: a.cap.horas, busca: true }, ...Array.from({ length: 7 }, (_, i) => ({ id: 'geo-2026122' + i + '-outra-aula-' + i, em: T0 - (i + 1) * 30 * H, titulo: 'Outra aula de geopolítica número ' + (i + 1), subtitulo: 'Texto curto.', jornais: 5, minutos: '20 min', busca: true }))];
+  return { lista, aula: a };
+}
+
+module.exports = { H, T0, frase, resultado, fonte, evento, MERC, d1, fixtureTela };
