@@ -119,9 +119,13 @@ export function largura(lista,n=252){
  return [...dias].filter(([,o])=>o[0]>=maior*.95).sort((a,b)=>a[0].localeCompare(b[0])).slice(-n).map(([d,o])=>[d,...o]);
 }
 // Arquivo pequeno para a tela (Mercado › Pulso): não precisa baixar as 500 ações.
-export function resumoLargura(out,dias){
+// v1804: acima das médias vem do preço sem arredondar, como em largura(); com o preço e a MM50 arredondados (CNP 40,69 × 40,69)
+// a soma dos setores dava 249 e o dia 250, e a conferência travava a publicação do app.
+export function resumoLargura(out,dias,lista=[]){
+ const cru=new Map();
+ for(const a of lista){const c=a?.candles;if(!c||c.length<252)continue;const p=c.at(-1).c,mm=k=>c.slice(-k).reduce((s,x)=>s+x.c,0)/k;cru.set(a.t,[p>mm(50),p>mm(200)])}
  const v=out.ativos.filter(a=>a.score!==null),set=new Map();
- for(const a of v){const o=set.get(a.setor)||[a.setor,0,0,0,0];set.set(a.setor,o);o[1]++;if(a.var>0)o[2]++;if(a.preco>a.mm50)o[3]++;if(a.preco>a.mm200)o[4]++}
+ for(const a of v){const o=set.get(a.setor)||[a.setor,0,0,0,0];set.set(a.setor,o);o[1]++;if(a.var>0)o[2]++;const r=cru.get(a.t);if(r?r[0]:a.preco>a.mm50)o[3]++;if(r?r[1]:a.preco>a.mm200)o[4]++}
  const curto=a=>[a.t,a.nome,a.var],ord=[...v].filter(a=>Number.isFinite(a.var)).sort((a,b)=>b.var-a.var);
  return {versao:1724,geradoEm:out.geradoEm,fechamento:out.fechamento,fonte:out.fonte,
   campos:['dia','ações','subiram','caíram','acima da média de 50','acima da média de 200','máxima de 52 semanas','mínima de 52 semanas'],dias,
@@ -251,7 +255,7 @@ async function main(){
  if(PREVIA&&!process.env.MINERVINI_SAIDA){console.log('Prévia: arquivo não gravado.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});
  fs.writeFileSync(OUT,JSON.stringify(out)+'\n');
- fs.writeFileSync(path.join(path.dirname(OUT),'sp500-largura.json'),JSON.stringify(resumoLargura(out,largura(lista)))+'\n');
+ fs.writeFileSync(path.join(path.dirname(OUT),'sp500-largura.json'),JSON.stringify(resumoLargura(out,largura(lista),lista))+'\n');
  console.log('Gravado '+path.relative(process.cwd(),OUT));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message||e);process.exit(1)});
