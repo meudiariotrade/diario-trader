@@ -1,0 +1,155 @@
+/* v1806 — Aulas automáticas de geopolítica (Financial Academy › Aulas).
+ * A cada 30 min (minuto 14 e 44) olha os fatos que o agrupador de notícias já montou (/v1/noticias, campo eventos).
+ * Fato geopolítico em 4 jornais diferentes ou mais (3 se a prioridade for alta), das últimas 24 h, e que ainda não
+ * virou aula: pede a aula ao diario-screeners-quant (ligação CONSELHO.aulaGeopolitica, onde ficam as chaves das IAs)
+ * e guarda no D1 (HISTORICO). No máximo 2 aulas por dia, com 3 h entre elas; cada fato tem 2 tentativas.
+ * O texto é da IA; a tabela "como estavam os mercados" sai do mesmo retrato de /v1/mercado, feita por código.
+ * Nada vai para o KV nem para o Supabase. A rota /v1/aulas-geo lista as aulas e entrega uma por id. */
+import { lerQuente } from './kv-quente-v1791.mjs';
+
+export const VERSAO = 1806;
+const H = 36e5, DIA = 24 * H;
+export const LIMITE_DIA = 2, INTERVALO = 3 * H, TENTATIVAS = 2;
+export const aulasGeoDevida = (ms) => Math.floor(ms / 6e4) % 30 === 14;
+
+const normal = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/* Lugar ou ator geopolítico (nome canônico → palavras). */
+export const LUGARES = Object.freeze({
+  cuba: ['cuba', 'cubano', 'cubana', 'havana', 'habana'], venezuela: ['venezuela', 'venezuelano', 'venezuelana', 'caracas', 'maduro', 'pdvsa'],
+  panama: ['panama', 'canal do panama', 'panama canal'], groenlandia: ['groenlandia', 'greenland', 'dinamarca', 'denmark'],
+  ira: ['irã', 'irão', 'iran', 'iraniano', 'iraniana', 'iranian', 'teera', 'tehran'], israel: ['israel', 'israelense', 'israeli', 'gaza', 'hamas', 'hezbollah', 'cisjordania', 'west bank'],
+  oriente_medio: ['libano', 'lebanon', 'siria', 'syria', 'iemen', 'yemen', 'houthi', 'houthis', 'iraque', 'iraq', 'arabia saudita', 'saudi', 'catar', 'qatar'],
+  ucrania: ['ucrania', 'ucraniano', 'ukraine', 'ukrainian', 'kiev', 'kyiv', 'zelensky'], russia: ['russia', 'russo', 'russa', 'russian', 'putin', 'kremlin', 'moscou', 'moscow'],
+  china: ['china', 'chines', 'chinesa', 'chinese', 'pequim', 'beijing', 'xi jinping'], taiwan: ['taiwan', 'taipei'],
+  coreia: ['coreia do norte', 'north korea', 'pyongyang', 'kim jong'], otan: ['otan', 'nato'],
+  rotas: ['ormuz', 'hormuz', 'mar vermelho', 'red sea', 'mar do sul da china', 'south china sea', 'estreito', 'strait', 'suez', 'bab el-mandeb'],
+  india_paquistao: ['caxemira', 'kashmir', 'paquistao', 'pakistan'], africa: ['sahel', 'sudao', 'sudan', 'etiopia', 'ethiopia', 'congo'],
+  america_latina: ['colombia', 'nicaragua', 'haiti', 'guiana', 'guyana', 'essequibo', 'mexico', 'cartel', 'cartels'],
+});
+/* Ato geopolítico: força, sanção, acordo, território, rota, eleição contestada. */
+const ATO = /\b(ameac\w*|threat\w*|tensao|tensoes|tensions?|ataque|ataca|atacam|atacou|bombarde\w*|guerra|war|militar\w*|military|tropas?|troops?|soldados?|invas\w*|invad\w*|invasion|sanc\w*|sanction\w*|embargo|bloqueio|blockade|tarifa\w*|tariffs?|acordo de seguranca|security (deal|pact|agreement)|cessar.fogo|ceasefire|truce|tregua|misse?is?|missiles?|drones?|captur\w*|captured|seiz\w*|apreend\w*|golpe|coup|referendo|anex\w*|annex\w*|tratado|treaty|base militar|bases militares|military bases?|portos?|ports?|navio\w*|frota|warships?|navy|marinha|nuclear|uranio|uranium|espionagem|espiao|spy|posto de escuta|listening post|strikes?|airstrikes?|retaliac\w*|retaliat\w*|ofensiva|offensive|fronteira|border|soberania|sovereignty|diplomat\w*|embaixada|embassy|cupula|summit|terras raras|rare earths?|minerais criticos|critical minerals)\b/;
+
+/** Nomes canônicos dos lugares citados no título. */
+export function lugares(t) {
+  /* Sem acento para quase tudo; "irã" fica com acento porque "ira" e "irá" são outras palavras. */
+  const lim = (x) => ' ' + x.replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ') + ' ', n = lim(normal(t)), c = lim(String(t || '').toLowerCase());
+  return Object.entries(LUGARES).filter(([, ps]) => ps.some((p) => (/[^\x00-\x7f]/.test(p) ? c : n).includes(' ' + p + ' '))).map(([k]) => k).sort();
+}
+export const ehGeopolitico = (ev) => { const l = lugares(ev?.titulo); return ev?.tema === 'geopolitica' ? l.length > 0 || ATO.test(normal(ev.titulo)) : (l.length > 0 && ATO.test(normal(ev?.titulo))) || (l.includes('rotas') && l.length > 1); };
+const PARADA = new Set('a o os as de da do das dos e em no na nos nas um uma para por com sem que se ao aos sobre apos diz dizem the of to in on and for with as is are by from at after says said'.split(' '));
+const fichas = (t) => new Set(normal(t).replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter((x) => x.length >= 4 && !PARADA.has(x)));
+const jaccard = (a, b) => { const x = fichas(a), y = fichas(b); let c = 0; for (const v of x) if (y.has(v)) c++; return x.size + y.size - c ? c / (x.size + y.size - c) : 0; };
+/** Jornais diferentes do fato (o agrupador guarda até 8 links; um jornal pode repetir). */
+export const jornais = (ev) => new Set((Array.isArray(ev?.fontes) ? ev.fontes : []).map((f) => normal(f?.nome).replace(/\s*·.*$/, '').trim()).filter((x) => x && !/google (noticias|news)/.test(x))).size;
+
+/** Já existe aula sobre o mesmo assunto nos últimos 3 dias? */
+export function jaCoberto(ev, aulas, ms) {
+  const lg = lugares(ev.titulo);
+  return (aulas || []).some((a) => a.evento_id === ev.id || (ms - a.em < 3 * DIA && (() => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && comum === l2.length) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); })()));
+}
+
+/** Fatos que podem virar aula agora, do mais forte ao mais fraco. */
+export function candidatos(eventos, aulas, tentativas, ms) {
+  const tent = new Map((tentativas || []).map((t) => [t.id, t]));
+  return (Array.isArray(eventos) ? eventos : []).filter((ev) => {
+    if (!ev?.id || !ev.titulo || !ehGeopolitico(ev)) return false;
+    const ult = Date.parse(ev.ultimaAtualizacao || ev.primeiraPublicacao), pri = Date.parse(ev.primeiraPublicacao || ev.ultimaAtualizacao);
+    if (!(ms - ult < DIA) || !(ms - pri < 3 * DIA)) return false;
+    if (jornais(ev) < (ev.prioridade === 'alta' ? 3 : 4)) return false;
+    const t = tent.get(ev.id); if (t && (t.n >= TENTATIVAS || ms - t.em < 2 * H)) return false;
+    return !jaCoberto(ev, aulas, ms);
+  }).map((ev) => ({ ev, nota: jornais(ev) * 2 + (ev.prioridade === 'alta' ? 3 : 0) + (ev.tema === 'geopolitica' ? 1 : 0) - (ms - Date.parse(ev.ultimaAtualizacao)) / (6 * H) }))
+    .sort((a, b) => b.nota - a.nota).map((x) => x.ev);
+}
+
+/** Manchetes do fato, com a tradução quando o jornal é de fora. */
+export function manchetes(ev, itens) {
+  const porLink = new Map((Array.isArray(itens) ? itens : []).map((x) => [x?.l, x]));
+  return (ev.fontes || []).map((f) => { const it = porLink.get(f.url); return { fonte: String(f.nome || '').slice(0, 60), em: f.publicadoEm, t: String(it?.pt || it?.t || ev.titulo).slice(0, 260) }; }).slice(0, 8);
+}
+
+/* Mercados da tabela: o mesmo retrato de /v1/mercado (TradingView com atraso). Taxa de juro fica de fora: a variação dela não é preço. */
+export const MERCADOS = Object.freeze([['ICEEUR:BRN1!', 'Petróleo Brent', 'US$'], ['NYMEX:CL1!', 'Petróleo WTI', 'US$'], ['TVC:GOLD', 'Ouro', 'US$'], ['FX_IDC:USDBRL', 'Dólar (R$)', 'R$'], ['TVC:DXY', 'Dólar no mundo (DXY)', ''], ['SP:SPX', 'S&P 500', ''], ['AMEX:EWZ', 'EWZ (Brasil em NY)', 'US$']]);
+export function retratoMercado(m) {
+  const por = new Map(); for (const g of m?.mercados?.grupos || []) for (const x of g?.itens || []) if (x?.s) por.set(x.s, x);
+  const linhas = MERCADOS.map(([s, nome, moeda]) => { const x = por.get(s); return x && Number.isFinite(x.px) && Number.isFinite(x.d1) ? { nome, moeda, px: x.px, d1: x.d1 } : null; }).filter(Boolean);
+  return linhas.length ? { em: m.atualizadoEm || null, fonte: String(m.fonte || 'TradingView (atrasado)'), linhas } : null;
+}
+
+const num = (v, c = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const quando = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : ''; };
+const palavras = (s) => (String(s).match(/[\p{L}\p{N}]+/gu) || []).length;
+const sigla = (s) => normal(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+const marca = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36).slice(0, 5); };
+
+/** Capítulo no mesmo formato dos cursos (cursos/<id>/*.md → secoes com blocos p, ul, h, av, tb, q). */
+export function montarAula(g, ev, mercado, ms) {
+  const r = g.resultado, s = [];
+  const sec = (t, b) => { const bb = b.filter((x) => x && Object.values(x).some((v) => (Array.isArray(v) ? v.length : v))); if (bb.length) s.push({ t: (s.length + 1) + '. ' + t, b: bb }); };
+  const n = jornais(ev);
+  sec('O que aconteceu', [...r.aconteceu.map((p) => ({ p })), { av: 'Fato noticiado por ' + n + ' jornais diferentes entre ' + quando(ev.primeiraPublicacao) + ' e ' + quando(ev.ultimaAtualizacao) + '.' }]);
+  sec('Como chegamos aqui', r.historico.flatMap((x) => [{ h: x.periodo }, { p: x.texto }]));
+  sec('Quem está envolvido', [{ tb: [['Quem', 'O que diz querer', 'O que tem em jogo'], ...r.atores.map((a) => [a.nome, a.quer || '—', a.em_jogo || '—'])] }]);
+  sec('O argumento de cada lado', [{ p: 'Cada argumento abaixo é de quem o defende. A aula não diz qual lado está certo.' }, { ul: r.argumentos.map((a) => '**' + a.lado + ':** ' + a.diz) }]);
+  sec('Quem ganha e quem perde', [{ tb: [['Quem', 'Efeito', 'Por quê'], ...r.ganha_perde.map((x) => [x.quem, x.efeito === 'ganha' ? 'Ganha' : x.efeito === 'perde' ? 'Perde' : 'Incerto', x.porque || '—'])] },
+    { av: 'É uma avaliação econômica e estratégica, não um fato. Ela pode mudar com o que acontecer depois.' }, ...(r.outras_leituras.length ? [{ h: 'Outras leituras' }, { ul: r.outras_leituras }] : [])]);
+  const ret = retratoMercado(mercado);
+  sec('O caminho até os mercados', [{ tb: [['Mercado', 'Por onde o fato chega', 'O que pode acontecer'], ...r.mercados.map((x) => [x.mercado, x.canal, x.pode || '—'])] },
+    ...(ret ? [{ h: 'Como os mercados estavam quando a aula saiu' }, { tb: [['Ativo', 'Último preço', 'Variação no dia'], ...ret.linhas.map((x) => [x.nome, (x.moeda ? x.moeda + ' ' : '') + num(x.px, x.px >= 1000 ? 0 : 2), (x.d1 > 0 ? '+' : '') + num(x.d1) + '%'])] },
+      { av: 'Preços de ' + quando(ret.em) + ', ' + ret.fonte + '. A variação é a do dia inteiro e soma todas as notícias: ela não mostra o efeito deste fato sozinho.' }] : [])]);
+  sec('Fato, interpretação e dúvida', [{ h: 'Fatos confirmados' }, { ul: r.fatos }, ...(r.interpretacoes.length ? [{ h: 'Interpretações (de quem diz)' }, { ul: r.interpretacoes.map((x) => '**' + x.quem + ':** ' + x.diz) }] : []), { h: 'O que ainda não se sabe' }, { ul: r.duvidas }]);
+  sec('Cenários e o que acompanhar', r.cenarios.flatMap((c) => [{ h: c.nome }, ...(c.se ? [{ p: c.se }] : []), ...(c.sinais.length ? [{ ul: c.sinais }] : [])]));
+  s.push({ t: 'Revisão', b: r.revisao.map((x) => ({ q: x.q, a: x.a })) });
+  s.push({ t: 'Resumo', b: [{ ul: r.resumo }] });
+  const fon = [...(ev.fontes || []).map((f) => String(f.nome || '').trim() + ', ' + quando(f.publicadoEm) + '.'), ...r.fontes.map((f) => f.nome + (f.sobre ? '. ' + f.sobre : '') + '.'), ...(g.sites?.length ? ['Sites achados pela busca da IA: ' + g.sites.join(', ') + '.'] : [])];
+  s.push({ t: 'Fontes', b: [{ ul: [...new Set(fon)] }, { av: 'Aula escrita por IA (' + g.modelo + ')' + (g.busca ? ', com busca na internet em ' + quando(new Date(ms).toISOString()) + '.' : ', sem busca na internet: os fatos antigos vêm do que o modelo já sabia.') + ' Confira nas fontes antes de usar um dado.' }] });
+  const cap = { n: 1, id: 'geo-' + new Date(ms - 3 * H).toISOString().slice(0, 10).replace(/-/g, '') + '-' + (sigla(r.titulo).slice(0, 36).replace(/-+$/, '') || 'aula') + '-' + marca(ev.id), titulo: r.titulo, pre: r.pre || 'Nenhum capítulo anterior. A aula explica o fato do começo.', obj: r.objetivos.length ? r.objetivos : ['Entender o que aconteceu e por quê', 'Saber por onde o fato chega aos mercados'], secoes: s };
+  cap.palavras = palavras(JSON.stringify(s).replace(/"[a-z]+":/g, ' ')); cap.paginas = Math.max(1, Math.round(cap.palavras / 400)); cap.horas = Math.max(10, Math.round(cap.palavras / 180 / 5) * 5) + ' min';
+  return { versao: VERSAO, id: cap.id, em: ms, titulo: r.titulo, subtitulo: r.subtitulo, evento: { id: ev.id, titulo: ev.titulo, n, de: ev.primeiraPublicacao, ate: ev.ultimaAtualizacao, fontes: (ev.fontes || []).map((f) => ({ nome: String(f.nome || '').slice(0, 60), url: /^https:\/\//.test(f.url) ? String(f.url).slice(0, 900) : '', em: f.publicadoEm })) }, modelo: g.modelo, busca: !!g.busca, lugares: lugares(ev.titulo), cap };
+}
+
+const TAB = ['CREATE TABLE IF NOT EXISTS aulas_geo_v1806 (id TEXT PRIMARY KEY, em INTEGER NOT NULL, evento_id TEXT NOT NULL, evento_titulo TEXT NOT NULL, titulo TEXT NOT NULL, subtitulo TEXT NOT NULL, jornais INTEGER NOT NULL, minutos TEXT NOT NULL, busca INTEGER NOT NULL, lugares TEXT NOT NULL, json TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS aulas_geo_tentativa_v1806 (id TEXT PRIMARY KEY, em INTEGER NOT NULL, n INTEGER NOT NULL, erro TEXT)'];
+let pronto = null;
+async function prepara(db) { if (pronto === db) return; for (const t of TAB) await db.prepare(t).run(); pronto = db; }
+
+/** Uma rodada: escolhe no máximo um fato, pede a aula e guarda. Devolve o que fez (para testes e diagnóstico). */
+export async function cronAulasGeo(ms, env, deps = {}) {
+  const db = env?.HISTORICO; if (!db?.prepare) return { status: 'sem_d1' };
+  const ia = deps.ia || (env?.CONSELHO?.aulaGeopolitica ? (p) => env.CONSELHO.aulaGeopolitica(p) : null); if (!ia) return { status: 'sem_ia' };
+  await prepara(db);
+  const aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || [];
+  const hoje = new Date(ms - 3 * H).toISOString().slice(0, 10), deHoje = aulas.filter((a) => new Date(a.em - 3 * H).toISOString().slice(0, 10) === hoje);
+  if (deHoje.length >= LIMITE_DIA) return { status: 'limite_do_dia' };
+  if (aulas[0] && ms - aulas[0].em < INTERVALO) return { status: 'cedo' };
+  const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length) return { status: 'sem_noticias' };
+  const tentativas = (await db.prepare('SELECT id, em, n FROM aulas_geo_tentativa_v1806 WHERE em >= ?1').bind(ms - 3 * DIA).all())?.results || [];
+  const ev = candidatos(noticias.eventos, aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
+  const ant = tentativas.find((t) => t.id === ev.id);
+  await db.prepare('INSERT INTO aulas_geo_tentativa_v1806 (id, em, n, erro) VALUES (?1, ?2, ?3, NULL) ON CONFLICT(id) DO UPDATE SET em = ?2, n = ?3').bind(ev.id, ms, (ant?.n || 0) + 1).run();
+  let g = null; try { g = await ia({ hoje: new Date(ms - 3 * H).toISOString().slice(0, 10), evento: { titulo: ev.titulo, n: jornais(ev) }, manchetes: manchetes(ev, noticias.itens) }); } catch (e) { g = { ok: false, motivo: String(e?.message || e).slice(0, 120) }; }
+  if (!g?.ok || !g.resultado) { await db.prepare('UPDATE aulas_geo_tentativa_v1806 SET erro = ?2 WHERE id = ?1').bind(ev.id, String(g?.motivo || 'falhou').slice(0, 200) + ' | ' + (g?.tentativas || []).join('; ').slice(0, 600)).run(); return { status: 'ia_falhou', evento: ev.id, motivo: g?.motivo, tentativas: g?.tentativas }; }
+  const mercado = deps.mercado !== undefined ? deps.mercado : await lerQuente(env, 'diario:mercado:v1').catch(() => null);
+  const a = montarAula(g, ev, mercado, ms);
+  await db.prepare('INSERT OR IGNORE INTO aulas_geo_v1806 (id, em, evento_id, evento_titulo, titulo, subtitulo, jornais, minutos, busca, lugares, json) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)').bind(a.id, ms, ev.id, String(ev.titulo).slice(0, 300), a.titulo, a.subtitulo || '', a.evento.n, a.cap.horas, a.busca ? 1 : 0, a.lugares.join(','), JSON.stringify(a)).run();
+  return { status: 'aula', id: a.id, evento: ev.id, busca: a.busca, palavras: a.cap.palavras };
+}
+
+/** GET /v1/aulas-geo (lista) e /v1/aulas-geo?id=... (a aula inteira). */
+export async function rotaAulasGeo(req, env, E, deps = {}) {
+  if (req.method === 'OPTIONS') return E({ ok: true }, req, env);
+  const u = new URL(req.url), id = (u.searchParams.get('id') || '').slice(0, 80), db = env?.HISTORICO, cache = deps.cache === undefined ? globalThis.caches?.default : deps.cache;
+  if (id && !/^geo-\d{8}-[a-z0-9-]+$/.test(id)) return E({ erro: 'id_invalido' }, req, env, 400, 'no-store');
+  const k = new Request(u.origin + '/v1/aulas-geo?v=' + VERSAO + (id ? '&id=' + id : ''));
+  if (cache) { const r = await cache.match(k).catch(() => null); if (r) return E(await r.json(), req, env, 200, 'public, max-age=300'); }
+  try {
+    if (!db?.prepare) return E({ erro: 'sem_d1' }, req, env, 503, 'no-store'); await prepara(db); let o;
+    if (id) { const g = await db.prepare('SELECT json FROM aulas_geo_v1806 WHERE id = ?1').bind(id).first(); if (!g) return E({ erro: 'nao_achei' }, req, env, 404, 'public, max-age=120'); o = { versao: VERSAO, aula: JSON.parse(g.json) }; }
+    else {
+      const l = (await db.prepare('SELECT id, em, titulo, subtitulo, jornais, minutos, busca FROM aulas_geo_v1806 ORDER BY em DESC LIMIT 30').all())?.results || [];
+      o = { versao: VERSAO, aulas: l.map((a) => ({ id: a.id, em: a.em, titulo: a.titulo, subtitulo: a.subtitulo, jornais: a.jornais, minutos: a.minutos, busca: !!a.busca })) };
+    }
+    if (cache) await cache.put(k, new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } })).catch(() => {});
+    return E(o, req, env, 200, 'public, max-age=300');
+  } catch (e) { return E({ erro: 'fora', detalhe: String(e?.message || e).slice(0, 80) }, req, env, 502, 'no-store'); }
+}

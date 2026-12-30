@@ -6,6 +6,8 @@ on:
       - 'cloudflare/diario-noticias/avioes-v1732.mjs'
       - 'cloudflare/diario-noticias/tensao-v1733.mjs'
       - 'cloudflare/diario-noticias/cuba-v1762.mjs'
+      - 'cloudflare/diario-noticias/aulas-geo-v1806.mjs'
+      - 'tests/v1806-aulas-geo.test.cjs'
       - 'cloudflare/diario-noticias/macro-gerado.mjs'
       - 'cloudflare/diario-noticias/bom-dia-editorial-v1413.mjs'
       - 'cloudflare/diario-noticias/bom-dia-curto-v1791.mjs'
@@ -154,6 +156,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-jornal-v1451.mjs && node --test tests/v1451-jornal-2.test.cjs
       - run: node --test tests/v1485-seguranca.test.cjs
+      - run: node --check cloudflare/diario-noticias/aulas-geo-v1806.mjs && node --check cloudflare/diario-screeners/aula-geopolitica-v1806.mjs && node --test tests/v1806-aulas-geo.test.cjs
       - run: node --check cloudflare/diario-noticias/bom-dia-curto-v1791.mjs && node --check cloudflare/diario-noticias/kv-quente-v1791.mjs && node --test tests/v1791-estabilidade.test.cjs
       - run: node --check src/shared/estado-mercado.js && node --check cloudflare/diario-noticias/bom-dia-editorial-v1413.mjs && node --test tests/estado-mercado-v1474.test.cjs tests/bom-dia-editorial-v1413.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-pulso-v1457.mjs && node --test tests/v1457-pulso-telegram.test.cjs
