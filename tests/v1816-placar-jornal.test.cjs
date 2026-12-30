@@ -192,5 +192,5 @@ test('ligações: scripts na página e no offline, rota no piso do DiarioNuvem, 
   const mod = ler('cloudflare/diario-noticias/placar-jornal-v1816.mjs');
   assert.doesNotMatch(mod, /NEWS_CACHE|supabase\.co|functions\/v1/i, 'sem KV e sem Supabase');
   assert.doesNotMatch(ler('src/intelligence/placar-jornal-ui-v1816.js'), /supabase\.co|functions\/v1|cfg\(\)/i);
-  assert.equal(JSON.parse(ler('release.config.json')).version, 1816);
+  assert.equal(JSON.parse(ler('release.config.json')).version >= 1816, true);
 });

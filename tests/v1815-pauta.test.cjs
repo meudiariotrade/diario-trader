@@ -262,7 +262,7 @@ test('v1815: as telas usam o bloco dentro das abas que já existem e o CLAUDE.md
   assert.match(e, /w\.DiarioPauta\?\.abrir\?\.\('home'\)/);
   assert.match(e, /w\.addEventListener\?\.\('diario:pauta'/);
   assert.match(ler('CLAUDE.md'), /\*\*Redação única \(v1815\):\*\*/);
-  assert.equal(JSON.parse(ler('release.config.json')).version, 1815);
+  assert.equal(JSON.parse(ler('release.config.json')).version >= 1815, true);
 });
 
 test('v1815: nuvem fora: o lugar guardado some e as telas seguem como antes', async () => {
