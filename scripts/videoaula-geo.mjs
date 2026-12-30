@@ -52,7 +52,7 @@ export function roteiroGeo(aula) {
   const max = LIMITE - 60, blocos = [], fala = (d, t) => { const f = falar(d); return f === d ? { d, t } : { d, f, t }; }, n = (b) => b.f.reduce((s, x) => s + (x.f || x.d).length + 1, 0);
   const ev = aula.evento || {}, jn = ev.n || (ev.fontes || []).length;
   blocos.push({ t: 'Abertura', f: [fala(ponto('Aula de geopolítica: ' + limpo(aula.titulo)) + (aula.subtitulo ? ' ' + ponto(limpo(aula.subtitulo)) : ''), { k: 'tit', t: limpo(aula.titulo), s: limpo(aula.subtitulo || '') }),
-    fala('Esta aula foi escrita por inteligência artificial' + (jn ? ', a partir de ' + jn + ' jornais' : '') + '. Ela separa o que é fato, o que é interpretação e o que ainda não se sabe, e não diz qual lado está certo.', {})] });
+    fala('Esta aula foi escrita por inteligência artificial' + (ev.n ? ', a partir de ' + ev.n + ' jornais' : jn ? ', a partir de ' + jn + ' fontes de notícias e de análise' : '') + '. Ela separa o que é fato, o que é interpretação e o que ainda não se sabe, e não diz qual lado está certo.', {})] });
   for (const sec of cap.secoes) {
     if (/^fontes$/i.test(limpo(sec.t))) continue;
     const { nome, o } = grupos(sec); let b = null, tela = null, naTela = 0;

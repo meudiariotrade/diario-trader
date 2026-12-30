@@ -1,0 +1,271 @@
+{
+  "evento": {
+    "id": "semente-cuba-20261228",
+    "titulo": "EUA bombardeiam instalações militares no porto de Havana",
+    "primeiraPublicacao": "2026-12-28T07:17:00Z",
+    "ultimaAtualizacao": "2026-12-30T12:35:00Z",
+    "fontes": [
+      {
+        "nome": "CBS News",
+        "url": "https://www.cbsnews.com/news/cuba-us-military-strikes/",
+        "publicadoEm": "2026-12-28T07:17:00Z"
+      },
+      {
+        "nome": "Al Jazeera",
+        "url": "https://www.aljazeera.com/news/2026/12/26/as-the-us-threatens-cuba-what-are-the-possible-scenarios",
+        "publicadoEm": "2026-12-26T12:00:00Z"
+      },
+      {
+        "nome": "Valor Econômico",
+        "url": "https://valor.globo.com/politica/noticia/2026/12/30/papa-pede-dilogo-construtivo-e-urgente-entre-eua-e-cuba.ghtml",
+        "publicadoEm": "2026-12-30T15:57:58Z"
+      },
+      {
+        "nome": "Wikipedia (bloqueio de combustível a Cuba, 2026)",
+        "url": "https://en.wikipedia.org/wiki/2026_United_States_fuel_blockade_on_Cuba",
+        "publicadoEm": "2026-12-28T03:10:00Z"
+      }
+    ],
+    "n": 0,
+    "aviso": "Aula montada em 30/12/2026 a partir de reportagens da CBS News, da Al Jazeera e do Valor Econômico, e da cronologia do bloqueio na Wikipedia."
+  },
+  "resultado": {
+    "titulo": "Os ataques dos EUA em Havana e o cerco a Cuba em 2026",
+    "subtitulo": "Do embargo de 1962 ao bloqueio de combustível deste ano: o que levou aos bombardeios de 28 de dezembro e por onde o caso chega aos mercados.",
+    "pre": "Ajuda saber o que é um embargo econômico e lembrar que os EUA tiraram Nicolás Maduro do poder na Venezuela em janeiro de 2026.",
+    "objetivos": [
+      "Contar o que aconteceu em Havana em 28 de dezembro de 2026 e o que cada governo diz",
+      "Ligar o ataque à história entre Cuba e Estados Unidos desde 1898",
+      "Entender como o bloqueio de combustível de 2026 mudou a vida em Cuba",
+      "Separar o que é fato, o que é acusação e o que ainda não se sabe",
+      "Saber por onde o caso pode chegar ao petróleo, ao dólar e à bolsa"
+    ],
+    "aconteceu": [
+      "Na madrugada de segunda-feira, 28 de dezembro de 2026, por volta das 2 horas no horário de Nova York, os Estados Unidos fizeram ataques aéreos contra instalações no porto de Havana. Segundo autoridades americanas ouvidas pela CBS News, foram atingidos quatro galpões que, de acordo com elas, guardavam drones militares aéreos e submarinos de Cuba. Os aviões, segundo essas autoridades, dispararam de fora do espaço aéreo cubano.",
+      "O presidente Donald Trump escreveu que os EUA destruíram a instalação militar e o estaleiro naval do porto de Havana, onde, segundo ele, Cuba montava e testava drones de ataque. Em entrevista, Trump disse que caças lançaram 32 bombas guiadas, que não houve resistência e que não havia tropas em terra. O secretário de Defesa, Pete Hegseth, afirmou que o Comando Sul liderou a operação com caças F-35. Duas autoridades disseram à CBS que a ação foi limitada e que não havia novos ataques planejados naquele momento.",
+      "O presidente de Cuba, Miguel Díaz-Canel, afirmou que o país não comprou nem desenvolveu armas ofensivas para atacar o território dos EUA e que não fará isso. Ele chamou o ataque de limitado e sem justificativa e disse que uma pessoa ficou ferida. O governo cubano classificou a ação como violação do direito internacional e da soberania do país.",
+      "Nos EUA, parlamentares dos dois partidos questionaram a falta de autorização do Congresso. O senador republicano Mike Lee pediu explicações sobre por que o Congresso não foi consultado. O líder da minoria na Câmara, o democrata Hakeem Jeffries, já havia se manifestado contra uma ação militar antes dos ataques. Em 30 de dezembro, o papa pediu um diálogo construtivo e urgente entre EUA e Cuba, segundo o jornal Valor Econômico."
+    ],
+    "historico": [
+      {
+        "periodo": "1898 a 1934",
+        "texto": "Cuba deixou de ser colônia da Espanha depois da guerra de 1898, em que os Estados Unidos entraram. A Emenda Platt, incluída na Constituição cubana de 1901, dava aos EUA o direito de intervir na ilha. Foi nesse período, em 1903, que os EUA arrendaram a área da baía de Guantánamo, onde mantêm uma base naval até hoje. A Emenda Platt foi revogada em 1934, mas a base continuou."
+      },
+      {
+        "periodo": "1959 a 1962",
+        "texto": "Em 1959, a revolução liderada por Fidel Castro derrubou o governo de Fulgencio Batista. O novo governo estatizou empresas, inclusive americanas, e se aproximou da União Soviética. Em 1961, exilados cubanos treinados pela CIA tentaram uma invasão pela Baía dos Porcos e foram derrotados. Em 1962, os EUA impuseram o embargo comercial, que segue em vigor. No mesmo ano, a descoberta de mísseis nucleares soviéticos na ilha levou à Crise dos Mísseis, quando EUA e União Soviética chegaram mais perto de uma guerra nuclear. A crise acabou com a retirada dos mísseis."
+      },
+      {
+        "periodo": "1991 a 2013",
+        "texto": "Com o fim da União Soviética, em 1991, Cuba perdeu a maior parte do petróleo subsidiado e do comércio que tinha. O governo chamou a fase seguinte de Período Especial, com falta de comida e de energia. Em 1996, Cuba derrubou dois aviões civis do grupo de exilados Irmãos ao Resgate, e os EUA endureceram o embargo com a Lei Helms-Burton. A partir dos anos 2000, a Venezuela de Hugo Chávez passou a mandar petróleo barato para Cuba, que em troca enviava médicos e outros profissionais."
+      },
+      {
+        "periodo": "2014 a 2025",
+        "texto": "Em 2014, os governos de Barack Obama e Raúl Castro anunciaram a reaproximação, e as embaixadas foram reabertas em 2015. No primeiro mandato de Trump, a partir de 2017, parte das sanções voltou. Em julho de 2021, Cuba teve os maiores protestos de rua em décadas, motivados por falta de comida, remédios e energia. Em dezembro de 2025, segundo reportagens citadas na Wikipedia, os EUA passaram a apreender navios com petróleo venezuelano destinado a Cuba."
+      },
+      {
+        "periodo": "Janeiro a junho de 2026",
+        "texto": "Em 3 de janeiro de 2026, forças americanas capturaram Nicolás Maduro em Caracas, e o petróleo venezuelano para Cuba foi cortado. Em 29 de janeiro, Trump assinou uma ordem executiva que permite tarifas sobre países que forneçam petróleo a Cuba. O México suspendeu os envios, e a partir de fevereiro navios-tanque a caminho da ilha passaram a ser bloqueados. A rede elétrica nacional entrou em colapso em 16 de março. Houve conversas entre os dois governos em março, e Cuba libertou presos. Em abril, promotores americanos acusaram Raúl Castro pela derrubada dos aviões de 1996. Em maio, segundo o site Axios, a inteligência americana disse que Cuba tinha recebido drones da Rússia e do Irã, o que Cuba chamou de fraude."
+      },
+      {
+        "periodo": "Julho a dezembro de 2026",
+        "texto": "A crise de energia se aprofundou. A ONU relatou queda forte na produção agrícola, falta de remédios e aumento da mortalidade infantil, e o governo cubano disse em dezembro que a economia deve encolher 12% no ano, segundo a Al Jazeera. Em 11 de dezembro, o New York Times informou que o governo Trump pressionava Díaz-Canel e Raúl Castro a deixar o país. Os EUA mandaram navios para o Caribe e fuzileiros para Guantánamo, e o secretário de Estado, Marco Rubio, anunciou novas sanções. Os ataques de 28 de dezembro vieram depois dessas semanas de pressão."
+      }
+    ],
+    "atores": [
+      {
+        "nome": "Governo dos Estados Unidos",
+        "quer": "Diz querer eliminar o que chama de ameaça de drones perto do seu território e pressionar por mudança no governo cubano",
+        "em_jogo": "Segurança no Caribe, influência na América Latina e apoio do Congresso, que questiona a falta de autorização"
+      },
+      {
+        "nome": "Governo de Cuba",
+        "quer": "Diz querer manter a soberania e o atual sistema político, e afirma estar aberto ao diálogo",
+        "em_jogo": "Sobrevivência do governo, energia, comida e a economia, que já vinha encolhendo"
+      },
+      {
+        "nome": "Rússia",
+        "quer": "Diz que continuará mandando petróleo a Cuba e condena as ações dos EUA",
+        "em_jogo": "Um aliado antigo perto dos EUA e a disputa de influência com Washington"
+      },
+      {
+        "nome": "China",
+        "quer": "Diz apoiar Cuba firmemente e pede o fim do bloqueio",
+        "em_jogo": "Relações com a América Latina e o precedente de ações militares dos EUA na região"
+      },
+      {
+        "nome": "México e Brasil",
+        "quer": "Os governos criticaram o bloqueio e falaram em crise humanitária e em soberania",
+        "em_jogo": "Estabilidade regional, imigração e a relação comercial com os EUA"
+      },
+      {
+        "nome": "Congresso americano",
+        "quer": "Parlamentares dos dois partidos pedem que uma ação militar tenha autorização formal",
+        "em_jogo": "O poder de decidir sobre guerra, que a Constituição dá ao Congresso"
+      }
+    ],
+    "argumentos": [
+      {
+        "lado": "Governo dos EUA",
+        "diz": "Afirma que Cuba montava e testava drones de ataque no porto de Havana e que não vai tolerar essas armas ao alcance do seu território."
+      },
+      {
+        "lado": "Apoiadores da pressão sobre Cuba",
+        "diz": "Argumentam que o governo cubano reprime a oposição há décadas, se aliou a adversários dos EUA e só mudará sob pressão forte."
+      },
+      {
+        "lado": "Governo de Cuba",
+        "diz": "Nega ter armas ofensivas contra os EUA, chama o ataque de injustificado e diz que o bloqueio pune a população inteira."
+      },
+      {
+        "lado": "Críticos nos EUA e na região",
+        "diz": "Dizem que o ataque não teve aval do Congresso nem da ONU, que o bloqueio provoca uma crise humanitária e que uma escalada pode virar uma guerra longa."
+      }
+    ],
+    "ganha_perde": [
+      {
+        "quem": "Governo dos EUA",
+        "efeito": "incerto",
+        "porque": "Mostra força e aumenta a pressão sobre Havana, mas enfrenta questionamento do Congresso e de vizinhos, e o resultado político em Cuba não está garantido."
+      },
+      {
+        "quem": "Governo de Cuba",
+        "efeito": "perde",
+        "porque": "Já vinha sem petróleo, com apagões e economia em queda, e agora sofre ataque militar direto e mais isolamento."
+      },
+      {
+        "quem": "População cubana",
+        "efeito": "perde",
+        "porque": "É quem mais sente a falta de combustível, comida e remédios, segundo relatórios da ONU."
+      },
+      {
+        "quem": "Rússia e China",
+        "efeito": "incerto",
+        "porque": "Podem usar o caso para criticar os EUA, mas mostrar apoio custa dinheiro e risco, e o aliado está enfraquecido."
+      }
+    ],
+    "outras_leituras": [
+      "Analistas ouvidos pela Al Jazeera veem o reforço militar mais como forma de pressão do que como preparação de uma invasão, porque uma invasão exigiria mais de 100 mil militares, segundo estimativa do centro de estudos CSIS.",
+      "Outros lembram que a captura rápida de Maduro na Venezuela não garante que uma ação parecida funcione em Cuba, que tem cerca de 50 mil militares na ativa e quase 90 mil paramilitares, segundo a mesma reportagem."
+    ],
+    "mercados": [
+      {
+        "mercado": "Petróleo",
+        "canal": "Cuba produz pouco petróleo, então o efeito direto é pequeno. O canal é o risco: um conflito no Caribe se soma à guerra com o Irã, que já pesa sobre o preço.",
+        "pode": "Pode haver alta de curto prazo se o conflito crescer, e queda se a tensão diminuir."
+      },
+      {
+        "mercado": "Dólar e juros",
+        "canal": "Em momentos de risco, investidores costumam buscar dólar e títulos do Tesouro americano.",
+        "pode": "O real tende a sofrer quando o mundo fica mais cauteloso, mas o efeito deste caso sozinho costuma ser pequeno."
+      },
+      {
+        "mercado": "Bolsas",
+        "canal": "Segundo a CBS, as bolsas americanas caíram depois dos ataques. O canal é o medo de uma nova frente militar dos EUA.",
+        "pode": "Empresas de turismo e de cruzeiros no Caribe podem sentir mais; o Ibovespa sente pelo humor global."
+      },
+      {
+        "mercado": "Níquel",
+        "canal": "Cuba tem minas de níquel, e uma empresa canadense parou operações na ilha por falta de combustível, segundo a Wikipedia.",
+        "pode": "A oferta global de níquel depende pouco de Cuba, então o efeito no preço tende a ser limitado."
+      }
+    ],
+    "fatos": [
+      "Os EUA fizeram ataques aéreos contra instalações no porto de Havana em 28 de dezembro de 2026, confirmados pelos dois governos.",
+      "O governo cubano informou uma pessoa ferida.",
+      "Desde janeiro de 2026, os EUA cortaram o petróleo venezuelano para Cuba e ameaçam com tarifas os países que fornecem petróleo à ilha.",
+      "O embargo americano a Cuba existe desde 1962."
+    ],
+    "interpretacoes": [
+      {
+        "quem": "Governo dos EUA",
+        "diz": "Os galpões atingidos guardavam drones militares de ataque."
+      },
+      {
+        "quem": "Governo de Cuba",
+        "diz": "Cuba não tem armas ofensivas contra os EUA e o ataque foi injustificado."
+      },
+      {
+        "quem": "Centro de estudos CSIS, citado pela Al Jazeera",
+        "diz": "Ataques aéreos sozinhos não garantem a queda de um governo, como mostrou o caso do Irã."
+      }
+    ],
+    "duvidas": [
+      "Não há confirmação independente de que os galpões guardavam drones de ataque.",
+      "Não se sabe se haverá novos ataques ou se os EUA vão tentar tirar os líderes cubanos do poder.",
+      "Não se sabe se o Congresso americano vai limitar novas ações militares."
+    ],
+    "cenarios": [
+      {
+        "nome": "A pressão continua sem novos ataques",
+        "se": "Se os EUA mantiverem bloqueio e sanções sem nova ação militar, a crise econômica em Cuba segue, e o risco nos mercados diminui aos poucos.",
+        "sinais": [
+          "Retirada de navios do Caribe",
+          "Retomada de conversas entre os governos"
+        ]
+      },
+      {
+        "nome": "Novos ataques aéreos",
+        "se": "Se houver novos ataques contra defesas aéreas ou centros de comando, a tensão sobe e outros países podem reagir com mais força.",
+        "sinais": [
+          "Novos alertas da embaixada americana",
+          "Reforço de tropas em Guantánamo"
+        ]
+      },
+      {
+        "nome": "Acordo ou saída dos líderes",
+        "se": "Se os dirigentes cubanos aceitarem negociar a saída do poder ou um acordo amplo, as sanções podem começar a cair.",
+        "sinais": [
+          "Mediação do Vaticano ou do México",
+          "Anúncio de libertação de presos ou de eleições"
+        ]
+      }
+    ],
+    "revisao": [
+      {
+        "q": "O que os EUA dizem ter atingido em Havana?",
+        "a": "Quatro galpões no porto que, segundo autoridades americanas, guardavam drones militares."
+      },
+      {
+        "q": "Desde quando existe o embargo americano a Cuba?",
+        "a": "Desde 1962."
+      },
+      {
+        "q": "Por que Cuba ficou sem petróleo em 2026?",
+        "a": "O petróleo da Venezuela foi cortado depois da captura de Maduro, e os EUA passaram a bloquear navios e ameaçar com tarifas quem vendesse petróleo à ilha."
+      },
+      {
+        "q": "O que o governo cubano respondeu?",
+        "a": "Que não tem armas ofensivas contra os EUA e que o ataque foi injustificado."
+      },
+      {
+        "q": "Por que o Congresso americano reclamou?",
+        "a": "Porque a ação militar não teve autorização formal do Congresso."
+      }
+    ],
+    "resumo": [
+      "Os EUA bombardearam instalações no porto de Havana em 28 de dezembro, dizendo que eram depósitos de drones; Cuba nega ter armas ofensivas.",
+      "O ataque veio depois de um ano de bloqueio de combustível, apagões e queda da economia cubana.",
+      "A relação entre os dois países tem mais de um século de intervenções, embargo e tentativas de reaproximação.",
+      "Para os mercados, o canal principal é o risco: petróleo, dólar e bolsas reagem mais se o conflito crescer."
+    ],
+    "fontes": [
+      {
+        "nome": "CBS News",
+        "sobre": "os ataques de 28 de dezembro e as declarações dos governos"
+      },
+      {
+        "nome": "Al Jazeera",
+        "sobre": "a situação até 26 de dezembro e os cenários de analistas"
+      },
+      {
+        "nome": "Wikipedia, verbete sobre o bloqueio de combustível a Cuba em 2026",
+        "sobre": "a cronologia do ano, com as fontes citadas no verbete"
+      },
+      {
+        "nome": "Valor Econômico",
+        "sobre": "o pedido de diálogo do papa em 30 de dezembro"
+      }
+    ]
+  }
+}

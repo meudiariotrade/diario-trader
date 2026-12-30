@@ -94,3 +94,25 @@ test('diagnóstico: mostra os fatos de geopolítica, quantos jornais, se viraram
   const r = await (await m.rotaAulasGeo(new Request('https://w/v1/aulas-geo?diag=1'), env, E, { cache: null, noticias: { eventos: [] } })).json(); assert.equal(r.versao, 1808); assert.equal(r.eventos, 0);
   void H;
 });
+
+test('as 3 primeiras aulas (Cuba, Israel e Irã, China e Taiwan): passam nas regras da IA, sem preço, com vídeo, e entram no D1 uma vez', async () => {
+  const { AULAS_INICIAIS_V1808: A } = await import('../cloudflare/diario-noticias/aulas-geo-iniciais-v1808.mjs'), B = await import('../scripts/aulas-geo-iniciais-v1808.mjs'), g = await G(), m = await N(), { roteiroGeo } = await S();
+  assert.equal(B.texto(B.montar()), ler('cloudflare/diario-noticias/aulas-geo-iniciais-v1808.mjs'), 'arquivo gerado em dia: rode node scripts/aulas-geo-iniciais-v1808.mjs');
+  assert.deepEqual(A.map((a) => a.lugares.join(',')), ['cuba', 'ira,israel', 'china,taiwan']);
+  for (const [i, nome] of ['cuba', 'israel-ira', 'china-taiwan'].entries()) {
+    const a = A[i], fonte = JSON.parse(ler('scripts/geo-iniciais-v1808/' + nome + '.json'));
+    assert.equal(g.motivoRecusa(g.limpar(fonte.resultado)), '', nome + ' passa nas regras da IA (campos, tamanho, juízo de valor)');
+    assert.equal(a.cap.secoes.length, 11, nome + ': 8 seções, revisão, resumo e fontes');
+    assert.ok(!/Último preço|Como os mercados estavam/.test(JSON.stringify(a.cap)), nome + ': sem preço que envelhece');
+    assert.match(JSON.stringify(a.cap.secoes[0]), /Aula montada em 30\/12\/2026 a partir d[aeo]/); assert.equal(a.evento.n, 0, 'não diz "jornais" quando a fonte é instituto');
+    for (const f of a.evento.fontes) assert.match(f.url, /^https:\/\/[a-z0-9.-]+\//);
+    const r = roteiroGeo(a); for (const b of r.blocos) assert.ok(V.texto(b).length <= LIMITE, nome + ': ' + b.t); assert.match(r.blocos[0].f[1].d, /fontes de notícias e de análise/);
+  }
+  assert.match(JSON.stringify(A[2].cap.secoes[0]), /Não houve invasão nem ataque a Taiwan em 2026/, 'o título pedido falava em invasão; a aula diz o que houve de fato');
+  const db = d1(); assert.equal(await m.semearAulasGeo(db), 3); assert.equal(await m.semearAulasGeo(db), 0, 'uma vez só');
+  const E = (x, req, e, st = 200) => new Response(JSON.stringify(x), { status: st });
+  const l = await (await m.rotaAulasGeo(new Request('https://w/v1/aulas-geo'), { HISTORICO: db }, E, { cache: null })).json(); assert.equal(l.aulas.length, 3); assert.equal(l.aulas[0].id, A[0].id, 'Cuba no alto');
+  const ia = async () => ({ ok: true, resultado: g.limpar(resultado()), modelo: 'm', busca: true, sites: [] }), ev = evento({ id: 'ev-ru', titulo: 'Russia launches missile strike on Kyiv', primeiraPublicacao: new Date(T0 + 2 * H).toISOString(), ultimaAtualizacao: new Date(T0 + 3 * H).toISOString() });
+  const r = await m.cronAulasGeo(T0 + 4 * H, { HISTORICO: db }, { ia, noticias: { itens: [], eventos: [ev] }, mercado: null });
+  assert.equal(r.status, 'aula', 'as 3 aulas pedidas não gastam o limite do dia nem o intervalo de 3 h');
+});

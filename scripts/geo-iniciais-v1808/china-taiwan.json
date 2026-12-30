@@ -1,0 +1,260 @@
+{
+  "evento": {
+    "id": "semente-china-taiwan-20261229",
+    "titulo": "China pressiona Taiwan e Trump diz que a ilha é parte da China",
+    "primeiraPublicacao": "2026-11-14T12:00:00Z",
+    "ultimaAtualizacao": "2026-12-30T05:25:00Z",
+    "fontes": [
+      {
+        "nome": "Focus Taiwan",
+        "url": "https://focustaiwan.tw/politics/202612290005",
+        "publicadoEm": "2026-12-29T12:00:00Z"
+      },
+      {
+        "nome": "Taipei Times",
+        "url": "https://www.taipeitimes.com/News/front/archives/2026/11/14/2003867710",
+        "publicadoEm": "2026-11-14T12:00:00Z"
+      },
+      {
+        "nome": "ABC News (Austrália)",
+        "url": "https://www.abc.net.au/news/2026-12-24/china-rewrite-the-rules-on-taiwan-for-reunification-strategy/107523702",
+        "publicadoEm": "2026-12-24T12:00:00Z"
+      },
+      {
+        "nome": "American Enterprise Institute",
+        "url": "https://www.aei.org/commentary/china-taiwan-update-december-18-2026/",
+        "publicadoEm": "2026-12-18T12:00:00Z"
+      }
+    ],
+    "n": 0,
+    "aviso": "Aula montada em 30/12/2026 a partir de reportagens da Focus Taiwan, do Taipei Times (com Reuters) e da ABC News da Austrália, e do resumo semanal do instituto AEI."
+  },
+  "resultado": {
+    "titulo": "China e Taiwan: a pressão militar de 2026 e a fala de Trump sobre a ilha",
+    "subtitulo": "Da guerra civil de 1949 aos exercícios com mais de 100 navios em novembro: o que está em jogo no Estreito de Taiwan e por que os chips importam para o mundo.",
+    "pre": "Ajuda saber que Taiwan fabrica a maior parte dos chips mais avançados do mundo.",
+    "objetivos": [
+      "Saber o que mudou na relação entre China, Taiwan e EUA no fim de 2026",
+      "Entender por que a China considera Taiwan parte do seu território e por que Taiwan se governa sozinha desde 1949",
+      "Conhecer a política de uma só China dos EUA e por que a fala de Trump chamou atenção",
+      "Separar fatos, interpretações e o que ainda não se sabe",
+      "Saber por onde uma crise no Estreito chega aos chips, às bolsas e ao comércio"
+    ],
+    "aconteceu": [
+      "Não houve invasão nem ataque a Taiwan em 2026. O que houve foi aumento da pressão militar e política. No começo de novembro, segundo uma autoridade de segurança de Taiwan ouvida pela agência Reuters e publicada no Taipei Times, a China reuniu mais de 100 navios da marinha e da guarda costeira em torno de Taiwan e no oeste do Pacífico, em exercícios que não foram anunciados. O governo de Taiwan chamou os exercícios de intimidação silenciosa. A China disse que o porta-aviões fazia exercícios de rotina e não mirava nenhum país.",
+      "Em 15 de dezembro, Donald Trump e Xi Jinping se encontraram na reunião do G20 nos EUA. A versão chinesa da conversa disse que os EUA não apoiam as ideias e ações do líder de Taiwan; um funcionário do Departamento de Estado americano chamou esse relato de impreciso e disse que a política dos EUA para Taiwan não mudou, segundo o instituto AEI.",
+      "Entre 27 e 28 de dezembro, Trump escreveu a parlamentares republicanos, segundo o site Axios, que um projeto para restringir a venda de chips à China poderia tornar um ataque chinês a Taiwan inevitável. Na mensagem, ele disse que Taiwan é considerada por todos como parte da China. Em 29 de dezembro, o presidente de Taiwan, Lai Ching-te, respondeu que Taiwan é Taiwan, e o primeiro-ministro Cho Jung-tai disse que o futuro da ilha não deve ser decidido pela geografia, segundo a agência Focus Taiwan."
+    ],
+    "historico": [
+      {
+        "periodo": "1895 a 1949",
+        "texto": "Taiwan foi colônia do Japão de 1895 até 1945, quando, com a derrota japonesa na Segunda Guerra, passou ao controle da República da China, governada pelo partido Kuomintang. Em 1949, o Kuomintang perdeu a guerra civil para o Partido Comunista de Mao Tsé-tung, que fundou a República Popular da China em Pequim. O governo derrotado se mudou para Taiwan e manteve o nome República da China."
+      },
+      {
+        "periodo": "1950 a 1979",
+        "texto": "Nos anos 1950, houve duas crises no Estreito, com bombardeios chineses a ilhas controladas por Taiwan, e os EUA assinaram um tratado de defesa com Taipé. Em 1971, a ONU passou a reconhecer o governo de Pequim como representante da China. Em 1979, os EUA reconheceram Pequim e romperam relações oficiais com Taipé, mas o Congresso aprovou a Lei de Relações com Taiwan, que permite vender armas para a defesa da ilha. Os EUA dizem reconhecer a posição chinesa de que existe uma só China, sem aceitar que Taiwan esteja sob Pequim."
+      },
+      {
+        "periodo": "1987 a 2005",
+        "texto": "Taiwan acabou com a lei marcial em 1987 e virou uma democracia, com eleição direta para presidente desde 1996. Em 1995 e 1996, a China disparou mísseis perto da ilha, e os EUA mandaram porta-aviões à região. Em 2005, a China aprovou a Lei Antissecessão, que prevê meios não pacíficos se Taiwan declarar independência formal."
+      },
+      {
+        "periodo": "2016 a 2024",
+        "texto": "Com a eleição de Tsai Ing-wen, do Partido Democrático Progressista, em 2016, Pequim reduziu os contatos oficiais. Em agosto de 2022, depois da visita da presidente da Câmara dos EUA, Nancy Pelosi, a China fez os maiores exercícios militares em décadas ao redor da ilha. Lai Ching-te, do mesmo partido de Tsai, foi eleito em 2024, e a China fez novos exercícios em grande escala naquele ano."
+      },
+      {
+        "periodo": "2025",
+        "texto": "A China seguiu com exercícios em torno da ilha. No fim de dezembro de 2025, depois de os EUA anunciarem um pacote de venda de armas a Taiwan, Pequim fez os exercícios chamados Missão Justiça 2025, que analistas viram como ensaio de bloqueio, segundo o site Defense News."
+      },
+      {
+        "periodo": "2026",
+        "texto": "Em novembro de 2026, além dos navios em torno de Taiwan, o porta-aviões chinês Liaoning fez sua viagem mais longa desde 2012, segundo o AEI. Xi Jinping fez um discurso em 12 de novembro defendendo a reunificação pacífica, sem falar em força. Taiwan teve eleições locais em 28 de novembro, e autoridades de Taiwan disseram que a interferência chinesa com vídeos feitos por inteligência artificial bateu recorde. Pequim passou a emitir autorizações de residência para taiwaneses no formato da carteira de identidade chinesa, segundo a ABC News."
+      }
+    ],
+    "atores": [
+      {
+        "nome": "Governo da China",
+        "quer": "Diz querer a reunificação, de preferência pacífica, e se opõe à independência de Taiwan",
+        "em_jogo": "O que chama de interesse central, a legitimidade do partido e a relação com os EUA"
+      },
+      {
+        "nome": "Governo de Taiwan",
+        "quer": "Diz querer manter o status atual, a democracia e o governo próprio, sem declarar independência formal",
+        "em_jogo": "A segurança da ilha, a economia e o apoio de outros países"
+      },
+      {
+        "nome": "Governo dos EUA",
+        "quer": "Diz manter a política de uma só China e se opor a mudanças pela força",
+        "em_jogo": "O acesso a chips, a presença militar na Ásia e o comércio com a China"
+      },
+      {
+        "nome": "Japão e vizinhos",
+        "quer": "Querem evitar uma guerra perto dos seus territórios e rotas marítimas",
+        "em_jogo": "Comércio, rotas de navios e bases militares"
+      }
+    ],
+    "argumentos": [
+      {
+        "lado": "Governo da China",
+        "diz": "Afirma que Taiwan é parte da China desde sempre, que o assunto é interno e que a independência é a principal ameaça à paz."
+      },
+      {
+        "lado": "Governo de Taiwan",
+        "diz": "Afirma que a ilha nunca foi governada pela República Popular e que o futuro deve ser decidido pelos taiwaneses."
+      },
+      {
+        "lado": "Defensores do apoio militar a Taiwan nos EUA",
+        "diz": "Dizem que vender armas e manter presença na região desestimula um ataque e protege a produção de chips."
+      },
+      {
+        "lado": "Defensores de mais cautela nos EUA",
+        "diz": "Dizem que provocar Pequim aumenta o risco de guerra e prejudica o comércio, e defendem negociar."
+      }
+    ],
+    "ganha_perde": [
+      {
+        "quem": "China",
+        "efeito": "incerto",
+        "porque": "Aumenta a pressão sem guerra e explora as dúvidas sobre o apoio americano, mas paga com desconfiança de vizinhos e risco de sanções."
+      },
+      {
+        "quem": "Taiwan",
+        "efeito": "perde",
+        "porque": "Sofre mais pressão militar e política e vê dúvidas sobre o apoio dos EUA depois da fala de Trump."
+      },
+      {
+        "quem": "Estados Unidos",
+        "efeito": "incerto",
+        "porque": "Mantém a negociação comercial com a China, mas a fala de Trump gera dúvida entre aliados sobre a política americana."
+      },
+      {
+        "quem": "Fabricantes de chips fora de Taiwan",
+        "efeito": "ganha",
+        "porque": "Quanto maior o risco no Estreito, mais empresas buscam produzir chips em outros países."
+      }
+    ],
+    "outras_leituras": [
+      "Para o analista Bang Xiao, da ABC News, Xi Jinping parece evitar uma escalada militar porque o custo de sanções seria maior que o ganho, e adota uma estratégia de pressão gradual que ele chama de governo pré-reunificação.",
+      "Para o governo dos EUA, segundo o AEI, a política para Taiwan não mudou, apesar das falas de Trump."
+    ],
+    "mercados": [
+      {
+        "mercado": "Chips e tecnologia",
+        "canal": "Taiwan fabrica a maior parte dos chips mais avançados do mundo, usados em celulares, carros e inteligência artificial.",
+        "pode": "Qualquer sinal de bloqueio ou ataque pode derrubar ações de tecnologia no mundo todo."
+      },
+      {
+        "mercado": "Comércio EUA e China",
+        "canal": "A trégua comercial entre os dois países vence em 10 de janeiro, e a China disse em 17 de dezembro que trabalha para estendê-la, segundo o AEI.",
+        "pode": "Uma crise em Taiwan pode derrubar a trégua e trazer tarifas de volta."
+      },
+      {
+        "mercado": "Moedas e bolsas da Ásia",
+        "canal": "Exercícios militares e falas sobre Taiwan mexem com o humor dos investidores na região.",
+        "pode": "Em momentos de tensão, o dólar costuma subir frente às moedas asiáticas e ao real."
+      },
+      {
+        "mercado": "Brasil",
+        "canal": "A China é o maior comprador de minério, soja e petróleo do Brasil.",
+        "pode": "Sanções contra a China ou uma desaceleração chinesa afetariam exportadoras brasileiras como mineradoras e o agronegócio."
+      }
+    ],
+    "fatos": [
+      "Não houve invasão nem ataque militar a Taiwan em 2026.",
+      "Taiwan se governa de forma separada desde 1949 e tem eleições diretas para presidente desde 1996.",
+      "Trump e Xi Jinping se encontraram em 15 de dezembro de 2026 no G20.",
+      "Em 29 de dezembro, o presidente de Taiwan respondeu à fala de Trump dizendo que Taiwan é Taiwan."
+    ],
+    "interpretacoes": [
+      {
+        "quem": "Autoridade de segurança de Taiwan, ouvida pela Reuters",
+        "diz": "Os exercícios de novembro foram maiores em navios que os de dezembro de 2025 e ensaiaram um bloqueio."
+      },
+      {
+        "quem": "Departamento de Estado dos EUA",
+        "diz": "A política americana para Taiwan não mudou."
+      },
+      {
+        "quem": "Bang Xiao, analista da ABC News",
+        "diz": "A reunificação pacífica parece cada vez mais distante, e Pequim aposta em pressão gradual."
+      }
+    ],
+    "duvidas": [
+      "Não se sabe se a fala de Trump vai virar mudança formal na política dos EUA.",
+      "Não se sabe quando a China fará novos exercícios com nome anunciado.",
+      "Não se sabe se a trégua comercial entre EUA e China será estendida depois de 10 de janeiro."
+    ],
+    "cenarios": [
+      {
+        "nome": "Pressão sem guerra",
+        "se": "Se a China seguir com exercícios, navios da guarda costeira e medidas administrativas, sem ataque, o risco fica alto mas controlado.",
+        "sinais": [
+          "Novos exercícios sem nome",
+          "Mais navios da guarda costeira perto das ilhas de Taiwan"
+        ]
+      },
+      {
+        "nome": "Bloqueio ou quarentena",
+        "se": "Se a China tentar controlar o acesso de navios a Taiwan, os chips e o comércio sentiriam de imediato.",
+        "sinais": [
+          "Anúncio de inspeção de navios",
+          "Alerta de seguradoras marítimas para a região"
+        ]
+      },
+      {
+        "nome": "Acordo EUA e China",
+        "se": "Se Washington e Pequim estenderem a trégua comercial e baixarem o tom, a tensão diminui, mas Taiwan pode temer menos apoio.",
+        "sinais": [
+          "Extensão da trégua depois de 10 de janeiro",
+          "Nova reunião entre Trump e Xi"
+        ]
+      }
+    ],
+    "revisao": [
+      {
+        "q": "Houve invasão de Taiwan em 2026?",
+        "a": "Não. Houve exercícios militares e aumento da pressão política."
+      },
+      {
+        "q": "Por que Taiwan se governa separada da China desde 1949?",
+        "a": "O governo derrotado na guerra civil chinesa se mudou para Taiwan e manteve o nome República da China."
+      },
+      {
+        "q": "O que é a política de uma só China dos EUA?",
+        "a": "Os EUA reconhecem o governo de Pequim e a posição chinesa de que há uma só China, sem aceitar que Taiwan esteja sob Pequim, e vendem armas para a defesa da ilha."
+      },
+      {
+        "q": "O que Lai Ching-te respondeu a Trump?",
+        "a": "Que Taiwan é Taiwan."
+      },
+      {
+        "q": "Por que Taiwan importa para os mercados?",
+        "a": "Porque fabrica a maior parte dos chips mais avançados do mundo."
+      }
+    ],
+    "resumo": [
+      "Não houve invasão de Taiwan; houve mais pressão militar, como os exercícios de novembro com mais de 100 navios.",
+      "Trump disse que Taiwan é considerada parte da China, e o governo de Taiwan respondeu que Taiwan é Taiwan.",
+      "A disputa vem da guerra civil chinesa de 1949, e os EUA mantêm uma política ambígua desde 1979.",
+      "Para os mercados, o canal principal são os chips e o comércio entre EUA e China."
+    ],
+    "fontes": [
+      {
+        "nome": "Focus Taiwan",
+        "sobre": "a fala de Trump e as respostas de Lai Ching-te e Cho Jung-tai"
+      },
+      {
+        "nome": "Taipei Times, com Reuters",
+        "sobre": "os exercícios chineses de novembro de 2026"
+      },
+      {
+        "nome": "American Enterprise Institute",
+        "sobre": "o encontro Trump e Xi, as eleições locais e a trégua comercial"
+      },
+      {
+        "nome": "ABC News da Austrália",
+        "sobre": "a estratégia de Pequim e a análise de Bang Xiao"
+      }
+    ]
+  }
+}

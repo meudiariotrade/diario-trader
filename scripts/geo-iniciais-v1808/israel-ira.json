@@ -1,0 +1,269 @@
+{
+  "evento": {
+    "id": "semente-israel-ira-20261223",
+    "titulo": "Israel e Irã: guerra sem acordo e ameaça de novos ataques",
+    "primeiraPublicacao": "2026-12-20T12:00:00Z",
+    "ultimaAtualizacao": "2026-12-30T10:28:00Z",
+    "fontes": [
+      {
+        "nome": "Council on Foreign Relations",
+        "url": "https://www.cfr.org/global-conflict-tracker/conflict/confrontation-between-united-states-and-iran",
+        "publicadoEm": "2026-12-30T09:16:00Z"
+      },
+      {
+        "nome": "JINSA",
+        "url": "https://jinsa.org/wp-content/uploads/2026/12/Iran-War-Update-12.23.2026-1.pdf",
+        "publicadoEm": "2026-12-23T12:00:00Z"
+      },
+      {
+        "nome": "Wikipedia (ataques iranianos a Israel em 2026)",
+        "url": "https://en.wikipedia.org/wiki/2026_Iranian_strikes_on_Israel",
+        "publicadoEm": "2026-12-21T09:15:00Z"
+      },
+      {
+        "nome": "Wikipedia (Gadi Eisenkot)",
+        "url": "https://en.wikipedia.org/wiki/Gadi_Eisenkot",
+        "publicadoEm": "2026-12-28T03:10:00Z"
+      }
+    ],
+    "n": 0,
+    "aviso": "Aula montada em 30/12/2026 a partir do acompanhamento do Council on Foreign Relations, do resumo do instituto JINSA de 23/12 e de verbetes da Wikipedia com as fontes citadas neles."
+  },
+  "resultado": {
+    "titulo": "Israel, Irã e EUA: a guerra de 2026, o novo governo israelense e o risco de nova rodada",
+    "subtitulo": "Da aliança dos anos 1970 à guerra que começou em fevereiro: por que o conflito continua sem acordo e por onde ele chega ao petróleo e aos juros.",
+    "pre": "Ajuda saber onde fica o Estreito de Ormuz, por onde passa uma parte grande do petróleo do mundo.",
+    "objetivos": [
+      "Contar como começou a guerra de 2026 e em que pé ela está no fim de dezembro",
+      "Entender por que Israel e Irã passaram de aliados a inimigos depois de 1979",
+      "Conhecer as posições do novo primeiro-ministro de Israel, Gadi Eisenkot, e do governo Trump",
+      "Separar fatos confirmados, acusações e o que ainda não se sabe",
+      "Saber como o conflito passa para o petróleo, o frete, a inflação e os juros"
+    ],
+    "aconteceu": [
+      "Em 22 de dezembro de 2026, Donald Trump recebeu o novo primeiro-ministro de Israel, Gadi Eisenkot, e disse que os dois não tinham plano imediato de nova ação militar contra o Irã. Segundo o resumo do instituto JINSA, Trump acrescentou que os países vão tomar uma decisão se o Irã não se render ou quase se render. Eisenkot disse que uma campanha só de bombardeios não consegue derrubar o governo iraniano.",
+      "No mesmo período, houve novos choques na região. Em 20 de dezembro, um pesquisador de química iraniano foi morto perto de Teerã; o site Axios informou que ele chefiava o programa de armas químicas do Irã, e ninguém assumiu a autoria. Em 21 de dezembro, segundo uma autoridade americana e a Guarda Revolucionária do Irã, um ataque de drone americano perto de Bagdá matou quatro autoridades iranianas. Em 22 de dezembro, a Guarda Revolucionária disse ter atingido um sistema antimíssil Patriot numa base no Kuwait, e navios-tanque foram atingidos por projéteis no Golfo.",
+      "Em 23 de dezembro, o chefe do Estado-Maior de Israel, Eyal Zamir, disse a pilotos que eles podem ter em breve missões importantes e decisivas, o que foi lido como sinal de possíveis novos ataques. Em 25 de dezembro, a Guarda Revolucionária ameaçou atingir estruturas de inteligência artificial de empresas americanas no Oriente Médio se os ataques ao Irã forem retomados. Não há cessar-fogo valendo: o acordo provisório de junho foi declarado encerrado por Trump em julho, segundo o JINSA."
+    ],
+    "historico": [
+      {
+        "periodo": "1948 a 1979",
+        "texto": "Antes da revolução islâmica, o Irã do xá Reza Pahlavi mantinha relações discretas com Israel. Os dois tinham inimigos em comum entre os governos árabes da época, e o Irã vendia petróleo a Israel. Os EUA eram aliados próximos dos dois."
+      },
+      {
+        "periodo": "1979 a 2000",
+        "texto": "A revolução de 1979 levou o aiatolá Ruhollah Khomeini ao poder, e o novo governo rompeu com Israel e passou a defender o fim do Estado israelense. Nos anos 1980, o Irã ajudou a criar o Hezbollah no Líbano, depois da invasão israelense de 1982. A partir daí, o confronto passou a ser em grande parte indireto, por meio de grupos aliados ao Irã."
+      },
+      {
+        "periodo": "2002 a 2018",
+        "texto": "Em 2002 veio a público que o Irã tinha instalações nucleares não declaradas, como a de Natanz. Israel e EUA passaram a ver o programa como risco de bomba atômica; o Irã diz que o programa é pacífico. Por volta de 2010, o vírus de computador Stuxnet danificou centrífugas iranianas, ação atribuída por especialistas a EUA e Israel. Em 2015, o acordo nuclear limitou o enriquecimento de urânio em troca do fim de sanções. Em 2018, os EUA saíram do acordo, e depois o Irã passou a exceder os limites."
+      },
+      {
+        "periodo": "2020 a 2024",
+        "texto": "Em janeiro de 2020, os EUA mataram o general iraniano Qassem Soleimani no Iraque. Depois do ataque do Hamas a Israel em outubro de 2023 e da guerra em Gaza, o confronto ficou direto: em abril e em outubro de 2024, o Irã lançou mísseis e drones contra Israel, e Israel respondeu com ataques ao território iraniano."
+      },
+      {
+        "periodo": "2025",
+        "texto": "Em 13 de junho de 2025, Israel atacou instalações nucleares e militares do Irã, um dia depois de a agência nuclear da ONU apontar descumprimento iraniano pela primeira vez em 20 anos, segundo o CFR. Em 21 de junho, os EUA bombardearam Fordow, Natanz e Isfahan. O Irã atacou uma base americana no Catar e houve cessar-fogo em 23 de junho. No fim de 2025, protestos tomaram o Irã por causa da crise econômica, e a repressão de janeiro de 2026 matou milhares de pessoas, segundo estimativas citadas pelo CFR."
+      },
+      {
+        "periodo": "Fevereiro a julho de 2026",
+        "texto": "Em 28 de fevereiro de 2026, EUA e Israel atacaram o Irã depois que Teerã recusou a exigência de parar todo o enriquecimento. Os ataques mataram o líder supremo Ali Khamenei, e o filho dele, Mojtaba Khamenei, foi escolhido sucessor. O Irã respondeu com mísseis contra Israel e contra bases americanas e instalações de energia no Golfo, e o Estreito de Ormuz ficou praticamente fechado. Os EUA responderam com um bloqueio naval aos portos iranianos. Houve cessar-fogo em abril e um acordo provisório em junho, mediado pelo Paquistão, que Trump declarou encerrado em 8 de julho, segundo o JINSA."
+      },
+      {
+        "periodo": "Outubro a dezembro de 2026",
+        "texto": "Israel teve eleição em 27 de outubro. O partido de Gadi Eisenkot, ex-chefe do Exército, liderou a oposição a Benjamin Netanyahu, e o governo dele foi aprovado pelo Parlamento em 10 de dezembro. Uma reportagem do site israelense Walla disse que Netanyahu mandou atacar o Irã pouco antes da posse e que a ordem foi cancelada; os envolvidos negam. Nos EUA, segundo a CBS, a guerra com o Irã já matou 23 militares americanos e feriu 871."
+      }
+    ],
+    "atores": [
+      {
+        "nome": "Governo do Irã",
+        "quer": "Diz querer o fim dos ataques e do bloqueio e o direito de manter o programa nuclear",
+        "em_jogo": "A sobrevivência do governo, a economia, com apagões diários no fim de dezembro, e o controle sobre Ormuz"
+      },
+      {
+        "nome": "Governo de Israel",
+        "quer": "Diz querer impedir que o Irã tenha bomba atômica e reduzir a ameaça de mísseis e de grupos aliados ao Irã",
+        "em_jogo": "A segurança da população, que sofreu centenas de mísseis em 2026, e a relação com os EUA"
+      },
+      {
+        "nome": "Governo dos EUA",
+        "quer": "Diz querer acabar com os mísseis, a marinha e o programa nuclear iranianos e cortar o apoio a grupos armados",
+        "em_jogo": "Militares mortos e feridos, o preço da energia e o apoio do Congresso"
+      },
+      {
+        "nome": "Hezbollah e Houthis",
+        "quer": "Dizem agir em apoio ao Irã e aos palestinos",
+        "em_jogo": "Força militar e peso político no Líbano e no Iêmen"
+      },
+      {
+        "nome": "Países do Golfo",
+        "quer": "Querem evitar ataques às suas bases, portos e instalações de petróleo",
+        "em_jogo": "Exportação de petróleo e gás e a segurança dos seus territórios"
+      }
+    ],
+    "argumentos": [
+      {
+        "lado": "Governos dos EUA e de Israel",
+        "diz": "Afirmam que o Irã busca armas nucleares, financia grupos armados e ameaça a navegação, e que só a pressão militar e o bloqueio impedem isso."
+      },
+      {
+        "lado": "Governo do Irã",
+        "diz": "Afirma que o programa nuclear é pacífico, que foi atacado no meio de negociações e que tem direito de se defender."
+      },
+      {
+        "lado": "Críticos da guerra nos EUA e em Israel",
+        "diz": "Dizem que os ataques aéreos não derrubaram o governo iraniano, custaram vidas e mantêm a energia cara, e defendem um acordo."
+      },
+      {
+        "lado": "Mediadores como Paquistão e ONU",
+        "diz": "Defendem retomar a passagem segura por Ormuz e voltar às negociações."
+      }
+    ],
+    "ganha_perde": [
+      {
+        "quem": "Irã",
+        "efeito": "perde",
+        "porque": "Perdeu seu líder supremo, parte das defesas e do programa militar, e enfrenta bloqueio, apagões e economia em crise."
+      },
+      {
+        "quem": "Israel",
+        "efeito": "incerto",
+        "porque": "Enfraqueceu o adversário, mas teve mortos e feridos, segue sob ameaça e trocou de governo no meio do conflito."
+      },
+      {
+        "quem": "Estados Unidos",
+        "efeito": "incerto",
+        "porque": "Pressionou o Irã com força, mas tem baixas, gastos e um conflito sem acordo, que pesou nas eleições de novembro segundo a Al Jazeera."
+      },
+      {
+        "quem": "Exportadores de petróleo fora do Golfo",
+        "efeito": "ganha",
+        "porque": "Com Ormuz instável, o petróleo e o frete ficam mais caros, e quem produz longe da região vende com preço maior."
+      }
+    ],
+    "outras_leituras": [
+      "Parte dos analistas vê a fala de Eisenkot como uma mudança de tom: ele diz que derrubar o governo iraniano pode ser bem-vindo, mas não deve ser objetivo oficial da guerra, ao contrário de Netanyahu.",
+      "Outros lembram que, segundo o site Semafor, há quem no governo americano queira nova ação militar antes da posse do novo Congresso, no começo de janeiro."
+    ],
+    "mercados": [
+      {
+        "mercado": "Petróleo",
+        "canal": "Ormuz é a principal rota de saída do petróleo do Golfo. Bloqueio, ataques a navios-tanque e ameaças a instalações de energia diminuem a oferta e aumentam o risco.",
+        "pode": "Novos ataques tendem a levar o preço para cima; um acordo sobre a passagem segura tende a levar para baixo."
+      },
+      {
+        "mercado": "Frete marítimo",
+        "canal": "Segundo a Reuters, citada pelo JINSA, o frete de grandes petroleiros estava perto de dez vezes a média de 2025 em 21 de dezembro.",
+        "pode": "O frete caro encarece combustíveis e produtos importados mesmo longe do Golfo."
+      },
+      {
+        "mercado": "Inflação e juros",
+        "canal": "Energia cara chega aos preços ao consumidor e dificulta a queda dos juros nos EUA e no Brasil.",
+        "pode": "Se o conflito voltar a esquentar, o mercado pode esperar juros altos por mais tempo."
+      },
+      {
+        "mercado": "Bolsa do Brasil",
+        "canal": "Petroleiras podem ganhar com o petróleo mais caro; empresas aéreas e de transporte perdem com o combustível mais caro.",
+        "pode": "O efeito no Ibovespa depende do peso de cada setor e do humor global."
+      }
+    ],
+    "fatos": [
+      "EUA e Israel atacaram o Irã em 28 de fevereiro de 2026, e o líder supremo Ali Khamenei morreu nos ataques.",
+      "Não há cessar-fogo valendo no fim de dezembro de 2026; o acordo provisório de junho foi declarado encerrado pelos EUA em julho.",
+      "Gadi Eisenkot tomou posse como primeiro-ministro de Israel em 10 de dezembro de 2026.",
+      "Em 22 de dezembro, Trump disse que não havia plano imediato de nova ação militar contra o Irã."
+    ],
+    "interpretacoes": [
+      {
+        "quem": "Gadi Eisenkot, primeiro-ministro de Israel",
+        "diz": "Uma campanha só de bombardeios não consegue derrubar o governo do Irã."
+      },
+      {
+        "quem": "Guarda Revolucionária do Irã",
+        "diz": "Vai atacar estruturas de empresas americanas na região se os ataques ao Irã forem retomados."
+      },
+      {
+        "quem": "Centro de estudos CFR",
+        "diz": "O conflito está piorando, sem acordo sobre o programa nuclear, Ormuz e as sanções."
+      }
+    ],
+    "duvidas": [
+      "Não se sabe quanto do programa nuclear iraniano ainda existe e se há urânio enriquecido escondido.",
+      "Não se sabe se EUA e Israel vão atacar de novo antes de janeiro.",
+      "Não há números completos de mortos civis no Irã, segundo o CFR."
+    ],
+    "cenarios": [
+      {
+        "nome": "Acordo sobre Ormuz",
+        "se": "Se a mediação da ONU garantir passagem segura no estreito, o petróleo e o frete tendem a cair, mesmo sem acordo nuclear.",
+        "sinais": [
+          "Navios voltando a passar por Ormuz sem escolta",
+          "Novas reuniões com o chanceler iraniano"
+        ]
+      },
+      {
+        "nome": "Nova rodada de ataques",
+        "se": "Se Israel e EUA voltarem a bombardear o Irã, a resposta iraniana pode atingir Israel, bases americanas e instalações de energia do Golfo.",
+        "sinais": [
+          "Alertas de defesa civil em Israel",
+          "Ataques a navios-tanque e a bases no Golfo"
+        ]
+      },
+      {
+        "nome": "Conflito em fogo baixo",
+        "se": "Se continuarem ataques pontuais sem guerra aberta, o risco fica alto por mais tempo, e a energia segue cara.",
+        "sinais": [
+          "Ataques de grupos aliados ao Irã",
+          "Bloqueio americano mantido"
+        ]
+      }
+    ],
+    "revisao": [
+      {
+        "q": "Quando começou a guerra de 2026 entre EUA, Israel e Irã?",
+        "a": "Em 28 de fevereiro de 2026."
+      },
+      {
+        "q": "Israel e Irã sempre foram inimigos?",
+        "a": "Não. Antes da revolução de 1979, os dois tinham relações próximas."
+      },
+      {
+        "q": "O que é o Estreito de Ormuz e por que importa?",
+        "a": "É a saída do Golfo Pérsico, por onde passa uma parte grande do petróleo do mundo."
+      },
+      {
+        "q": "O que Eisenkot disse sobre derrubar o governo iraniano?",
+        "a": "Que só bombardeios não conseguem isso e que não deve ser objetivo oficial da guerra."
+      },
+      {
+        "q": "Como o conflito chega aos juros?",
+        "a": "Energia e frete caros aumentam a inflação, e isso dificulta a queda dos juros."
+      }
+    ],
+    "resumo": [
+      "A guerra entre EUA, Israel e Irã começou em 28 de fevereiro de 2026 e segue sem acordo no fim de dezembro.",
+      "O novo primeiro-ministro de Israel, Gadi Eisenkot, e Trump dizem não ter plano imediato de ataque, mas não descartam.",
+      "Israel e Irã foram aliados até 1979; depois disso, o confronto passou de indireto a direto.",
+      "Para os mercados, o canal principal é Ormuz: petróleo, frete, inflação e juros."
+    ],
+    "fontes": [
+      {
+        "nome": "Council on Foreign Relations (CFR)",
+        "sobre": "a cronologia da guerra e a situação no fim de dezembro"
+      },
+      {
+        "nome": "JINSA",
+        "sobre": "o resumo de 22 e 23 de dezembro de 2026"
+      },
+      {
+        "nome": "Wikipedia, verbetes sobre os ataques iranianos a Israel em 2026 e sobre Gadi Eisenkot",
+        "sobre": "os ataques de março a julho e a posse de Eisenkot"
+      },
+      {
+        "nome": "CBS News",
+        "sobre": "o número de militares americanos mortos e feridos"
+      }
+    ]
+  }
+}
