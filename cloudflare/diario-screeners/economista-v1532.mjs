@@ -17,6 +17,12 @@ import {carregarCentralMacroV1551,montarFatiaMacroEspecialistaV1551} from './cen
  */
 const ORIGIN='https://meudiariotrade.github.io';
 export const LIMITE_DIARIO_V1532=120;
+/* v1806: o JSON do economista (até 6.500 letras) não cabia nos 7,5 s por modelo do resumão (feito para clientes de 34 s):
+ * os dois Gemini davam "Timeout do provedor" e a resposta saía em erro depois de uns 40 s. O app espera 170 s (anxCall),
+ * então aqui cada Gemini ganha até 22 s, o mais rápido (Flash-Lite) primeiro, e as reservas com chave até 14 s.
+ * O total (75 s) fica abaixo do limite de 100 s da borda da Cloudflare, mesmo somando a montagem do contexto. */
+export const PRAZO_IA_V1806=Object.freeze({total:75000,gemini:48000,chamada:22000,reserva:14000});
+export const MODELOS_IA_V1806=Object.freeze(['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite']);
 const MAX_BODY=40000;
 const json=(x,status=200)=>Response.json(x,{status,headers:{
  'Content-Type':'application/json','Cache-Control':'private, no-store',
@@ -235,7 +241,7 @@ export async function economistaV1532(request,env,deps={}){
  const sistemaEsp0=resolverSistemaEspecialistaV1534(b.especialista,texto);
  /* v1767: com a ficha do app no contexto, ela vale acima de qualquer outro número do mesmo indicador. */
  const sistemaEsp=/\[FICHA DO APP ·/.test(contextoAux)&&typeof sistemaEsp0==='string'?sistemaEsp0+' '+PROTOCOLO_FICHA_APP_V1767+' O bloco [FICHA DO APP] do contexto é essa ficha.':sistemaEsp0;
- const out=await gen(env,pedido,'economista',respostaValidaV1532,{sistemaMotor:sistemaEsp,json:true});
+ const out=await gen(env,pedido,'economista',respostaValidaV1532,{sistemaMotor:sistemaEsp,json:true,prazo:PRAZO_IA_V1806,modelos:MODELOS_IA_V1806});
  if(!out||out.error)return json({erro:'A IA está indisponível agora ('+(out?.error||'sem resposta')+'). Tente de novo em instantes.'},out?.status===429?429:503);
  let raw=null;try{raw=JSON.parse(out.text)?.resultado}catch{}
  if(!respostaValidaV1532(raw))return json({erro:'A IA respondeu em formato incompatível. Tente de novo.'},502);
