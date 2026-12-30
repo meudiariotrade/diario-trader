@@ -38,6 +38,7 @@ test("v676: termômetro permanece montado após atualizações repetidas de Iní
  await page.route("https://**",r=>r.abort());
  await page.goto(base+"/?demo=1");
  await page.locator("#splash").waitFor({state:"hidden"});
+ await page.clock.setFixedTime(new Date("2026-11-16T11:40:00Z")); // 08:40 BRT (v1805: no pregão o card sai)
  for(const route of ["home","dia","home","dia"]){
    await page.evaluate(route=>{tab=route;render();render();},route);
    const container=page.locator(route==="home"?"#app .v4-panel .v4-page.v4-home":"#app .v4-panel .v4-page.v4-day");
