@@ -22,6 +22,7 @@ import {cronPulsoTelegramV1457,horarioDevido as pulsoDevidoV1457} from './telegr
 import {extremosRotaV1329,extremosCronV1456} from './extremos-v1329.mjs';
 import {historicoRotaV1447} from './historico-v1447.mjs';
 import {cotacoesAtivosRotaV1454} from './cotacoes-ativos-v1454.mjs';
+import {criptoTvRotaV1805} from './cripto-tv-v1805.mjs';
 import {metricasEuaRotaV1510} from './metricas-eua-v1510.mjs';
 import {sazonalidadeRotaV1473} from './sazonalidade-v1473.mjs';
 import {bibliotecaEventosRotaV1473,velasHoraRotaV1473} from './biblioteca-eventos-v1473.mjs';
@@ -135,3 +136,5 @@ const FetchOriginalV1605=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method===
 const FetchOriginalV1618=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/gex-flow')return rotaGexVannaCharmV1618(r,e,E);return FetchOriginalV1618.call(this,r,e,c)};
 /* v1732: aviões ao vivo, busca e alarmes. */
 const FetchOriginalV1732=Qs.fetch;Qs.fetch=async function(r,e,c){if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/avioes')return rotaAvioes(r,e,E);if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/tensao')return rotaTensao(r,e,E);if((r.method==='GET'||r.method==='OPTIONS')&&new URL(r.url).pathname==='/v1/cuba')return rotaCuba(r,e,E);return FetchOriginalV1732.call(this,r,e,c)};
+/* v1805: cripto pelo TradingView (reserva quando a Binance não conecta no aparelho). */
+const FetchOriginalV1805=Qs.fetch;Qs.fetch=async function(r,e,c){if(r.method==='GET'&&new URL(r.url).pathname==='/v1/cripto-tv')return criptoTvRotaV1805(r,e,E);return FetchOriginalV1805.call(this,r,e,c)};
