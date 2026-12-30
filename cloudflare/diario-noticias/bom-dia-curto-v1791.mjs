@@ -113,3 +113,81 @@ export function formatarBomDiaCurtoHtml(b, dia, agora = Date.now(), ctx = null) 
   }
   return html;
 }
+
+/* ============================================================================
+ * v1815 — Bom Dia escrito a partir da pauta única (pauta-v1815.mjs): os mesmos números, nomes e estados que o app
+ * mostra no Jornal, na Rádio, no Pulso e nas Notícias. O texto segue o do v1791; a manchete diz em quantos jornais saiu
+ * e o fechamento de outro dia leva a hora.
+ * ============================================================================ */
+const fatoPorId = (p) => new Map(lista(p?.fatos).map((f) => [f.id, f]));
+/** Um fato com preço no formato do Telegram. Fechamento leva "(fech.)" e, se for de outro dia, a hora. */
+export function fatoCurto(f, nome = null, { marcaFech = true } = {}) {
+  if (!f || !(Number(f.valor) > 0)) return '';
+  let v = '';
+  if (fin(f.variacao)) v = f.unidade === 'pb' ? ` (${sinal(Number(f.variacao), 0)} pb)` : ` (${sinal(Number(f.variacao))}%)`;
+  const fech = marcaFech && f.estado === 'fechado' ? ` <i>(fech.${f.ref ? ' ' + esc(f.ref) : ''})</i>` : '';
+  return `${esc(nome || f.nome)} <code>${f.pre || ''}${nBr(f.valor, f.casas ?? 2)}${f.suf || ''}</code>${v}${fech}`;
+}
+const rotuloEwz = (f) => (f.estado === 'pre' ? 'EWZ no pré-mercado' : f.estado === 'agora' ? (f.sessao === 'post' ? 'EWZ no after' : f.sessao === 'overnight' ? 'EWZ no overnight' : 'EWZ') : `EWZ (último fechamento${f.ref ? ' ' + f.ref : ''})`);
+const jornaisTxt = (m) => (Number(m?.jornais) >= 2 ? ` <i>(${m.jornais} jornais)</i>` : '');
+
+/** Bom Dia curto (HTML do Telegram) a partir da pauta. Retorna '' com menos de 3 cotações. */
+export function formatarBomDiaPautaHtml(p, dia, agora = Date.now()) {
+  if (!p || !Array.isArray(p.fatos)) return '';
+  const F = fatoPorId(p);
+  const cotas = ['es', 'nq', 'spx', 'ixic', 'ewz', 'win', 'usdbrl', 'wdo', 'dxy', 'us10y', 'brent', 'minerio', 'ouro'].filter((k) => F.has(k));
+  if (cotas.length < 3) return '';
+  const L = [`☀️ <b>Bom Dia Mercado</b> · ${esc(diaBr(dia))}`];
+  const man = lista(p.manchetes).filter((n) => n && n.titulo);
+  if (man[0]) L.push('', `<b>${esc(corta(man[0].titulo, 140))}</b>${jornaisTxt(man[0])}`);
+  if (p.superquarta) L.push('⚠️ <b>Superquarta</b>: Fed e Copom decidem os juros hoje.');
+
+  const linha = (pares) => pares.map(([k, n]) => fatoCurto(F.get(k), n)).filter(Boolean).join(' · ');
+  const ext = [linha([['es'], ['nq']]), linha([['dxy'], ['us10y']]), linha([['brent'], ['minerio'], ['ouro']])].filter(Boolean);
+  if (ext.length) L.push('', '<b>🌎 Exterior</b>', ...ext.map((x) => '• ' + x));
+
+  const br = [];
+  const bf = linha([['win'], ['wdo'], ['usdbrl']]);
+  if (bf) br.push(bf);
+  const ewz = F.get('ewz');
+  if (ewz && Number(ewz.valor) > 0) br.push(fatoCurto(ewz, rotuloEwz(ewz), { marcaFech: false }));
+  const s = F.get('selic'), i = F.get('ipca12'), jr = F.get('juroReal');
+  if (s) br.push(`Selic <code>${nBr(s.valor, 2)}%</code>${i ? ` · IPCA 12m <code>${nBr(i.valor, 2)}%</code>` : ''}${jr ? ` · juro real <code>${nBr(jr.valor, 2)}%</code>` : ''}`);
+  const cp = F.get('copom');
+  if (cp?.texto) br.push(esc(corta(cp.texto, 160)));
+  const fl = F.get('fluxo-estrangeiro');
+  if (fl) br.push(esc(corta(`Estrangeiro na B3 (ref. ${fl.ref}): ${fl.valor >= 0 ? 'entrada' : 'saída'} de R$ ${nBr(Math.abs(fl.valor), 2)} bi${fin(fl.mes) ? ` · acumulado no mês: ${fl.mes >= 0 ? '+' : '−'}R$ ${nBr(Math.abs(fl.mes), 2)} bi` : ''}.`, 160)));
+  const ib = F.get('ibov-ontem');
+  if (ib) {
+    const um = (x) => (x ? `${esc(x.tk)} ${sinal(Number(x.pts), 0)}` : '');
+    br.push(`Ibovespa em ${esc(ib.ref)}: <code>${sinal(Number(ib.valor), 0)} pts</code> (${sinal(Number(ib.variacao))}%)${ib.mais ? ` · mais somou ${um(ib.mais)}` : ''}${ib.menos ? ` · mais tirou ${um(ib.menos)}` : ''}`);
+  }
+  if (br.length) L.push('', '<b>🇧🇷 Brasil</b>', ...br.map((x) => '• ' + x));
+
+  // ADRs: só as que negociam no pré-mercado e andaram (fechamento de ontem não entra).
+  const adrs = lista(p.fatos).filter((f) => f.area === 'adr' && f.estado === 'pre' && fin(f.variacao) && Math.abs(Number(f.variacao)) >= 0.05)
+    .sort((a, c) => Math.abs(c.variacao) - Math.abs(a.variacao)).slice(0, 6);
+  if (adrs.length) L.push('', '<b>🏦 ADRs no pré-mercado</b>', '• ' + adrs.map((a) => `${esc(nomeCurto(a.nome))} ${sinal(Number(a.variacao))}%`).join(' · '));
+
+  const outras = man.slice(1, 6);
+  if (outras.length) L.push('', '<b>📰 Manchetes</b>', ...outras.map((n) => '• ' + esc(corta(n.titulo, 130)) + jornaisTxt(n)));
+
+  const ev = lista(p.fatos).filter((f) => f.area === 'agenda').slice(0, 6).map((e) => {
+    const nums = [e.valor != null ? `saiu ${e.valor}` : '', e.esperado ? `esp. ${e.esperado}` : '', e.anterior ? `ant. ${e.anterior}` : ''].filter(Boolean).join(' · ');
+    const h = Date.parse(e.hora || '');
+    return `• <code>${esc(Number.isFinite(h) ? horaSp(h) : '--:--')}</code> ${e.bandeira || ''} ${esc(corta(e.nome, 70))}${e.destaque ? ' <b>[Destaque]</b>' : ''}${nums ? ` (${esc(nums)})` : ''}`.replace(/\s+/g, ' ');
+  });
+  L.push('', '<b>🗓️ Agenda de hoje</b>', ...(ev.length ? ev : ['• Sem indicador de alto impacto no Brasil e nos EUA.']));
+
+  const sent = sentimentoLinha(p.sentimento ? { b3: p.sentimento.b3, eua: p.sentimento.eua, cripto: p.sentimento.cripto } : null);
+  if (sent) L.push('', `<b>🌡️ Medo e Ganância</b>: ${sent}`);
+
+  L.push('', `<i>Cotações com atraso (TradingView), às ${esc(horaSp(agora))} de Brasília. Pauta única do app (v${esc(p.versao || '')}): os mesmos números do Jornal, da Rádio e das Notícias. Informativo, sem recomendação de compra ou venda.</i>`);
+  let html = L.join('\n');
+  while (html.length > LIMITE_BOM_DIA_CURTO && L.length > 6) {
+    const k = L.findLastIndex((x, j) => j > 2 && x.startsWith('• ') && !x.includes('<code>'));
+    if (k < 0) break;
+    L.splice(k, 1); html = L.join('\n');
+  }
+  return html;
+}
