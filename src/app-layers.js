@@ -24568,7 +24568,7 @@ try {
       ],
       GRUPOS596 = {
         est: ["est", "foco", "reg", "ciclo", "edital", "conq", "desemp"],
-        aul: ["aul", "playlists", "econ", "curso"],
+        aul: ["aul", "playlists", "econ", "curso", "geo"],
         liv: ["liv", "cnpi", "fac", "pl", "resumos", "estd"],
         treino: ["treino", "sim", "rpy", "eco"],
         ing: ["ing"],
@@ -25185,13 +25185,13 @@ try {
       </section>`
           : "";
       const tri1688 = w === "estd" ? trilhaAberta1688() : "";
-      const h2Est = w === "est" || w === "curso" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
+      const h2Est = w === "est" || w === "curso" || w === "geo" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
       </div>
       ${sub596()}
-      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? cursoEco1664() + cursosAcademia1670() : ""}${w === "liv" ? livrosCapas1670() : ""}${hoje596}</section>
+      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? (window.DiarioAulasGeo?.secao() || "") + cursoEco1664() + cursosAcademia1670() : ""}${w === "liv" ? livrosCapas1670() : ""}${hoje596}</section>
       <details class="v4-card dt982-tour-foot" style="padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--gold,#C9A66B)">🎬 Tour Guiado do App no PC (Vídeo com Áudio)</summary><div style="margin-top:10px"><video controls playsinline preload="metadata" style="width:100%;max-height:460px;border-radius:10px;background:#000" src="assets/tour-pc.mp4"></video><p class="sm mut" style="margin:8px 0 0">Guia completo narrado em português mostrando cada tela, checklist, lançamento de operações, Research, Conselho de IA e Carteira.</p></div></details>
     </div>`;
     }
@@ -50666,9 +50666,14 @@ return Object.freeze({MODOS,icone,capa,bloco,painel,materialAcademia,materialEco
   }
   function capitulo(curso, id) {
     const c = dados[curso], a = c?.capitulos.find((q) => q.id === id); if (!a) return '';
+    return corpoCap(a, c, curso, id);
+  }
+  /** v1806: capítulo que não pertence a um curso (aula automática de geopolítica), com o mesmo desenho e sem prova. */
+  const avulso = (a) => (a && Array.isArray(a.secoes) ? corpoCap({ obj: [], pre: '', horas: '', paginas: 1, ...a }, { graficos: {}, provas: [] }, '', String(a.id || 'avulso')) : '');
+  function corpoCap(a, c, curso, id) {
     css();
     return '<div class="cap1667 cg-cap" data-capitulo="' + esc(id) + '"><p class="cu-meta">' + a.paginas + ' páginas · ' + esc(a.horas) + ' de estudo</p><details class="cu-idx"><summary>' + IC.lista + 'Neste capítulo</summary><ol>' + a.secoes.map((q, k) => '<li><button type="button" data-curso-sec="' + k + '">' + esc(q.t.replace(/^\d+\. /, '')) + '</button></li>').join('') + (a.card && w.DiarioCardsCurso ? '<li><button type="button" data-curso-sec="mapa">Mapa mental e cards</button></li>' : '') + '</ol></details><div class="cap-box"><h4>Ao terminar, você vai saber</h4><ul>' + a.obj.map((o) => '<li>' + rico(o) + '</li>').join('') + '</ul><h4>Antes deste capítulo</h4><p>' + rico(a.pre) + '</p></div>' +
-      a.secoes.map((s, k) => '<section data-sec="' + k + '"><h3 tabindex="-1">' + esc(s.t) + '</h3>' + s.b.map((b) => bloco(b, c)).join('') + '</section>').join('') + (a.card && w.DiarioCardsCurso ? w.DiarioCardsCurso.secao(id) : '') + provas(curso, a.n) + '</div>';
+      a.secoes.map((s, k) => '<section data-sec="' + k + '"><h3 tabindex="-1">' + esc(s.t) + '</h3>' + s.b.map((b) => bloco(b, c)).join('') + '</section>').join('') + (a.card && w.DiarioCardsCurso ? w.DiarioCardsCurso.secao(id) : '') + (curso ? provas(curso, a.n) : '') + '</div>';
   }
   /* v1692: conteúdo do mapa mental e dos cards. As aulas por setor não são curso: têm um arquivo só com os cards. */
   const SETORES = './src/studies/cursos/setores.json'; let setores = null;
@@ -50816,7 +50821,7 @@ html:root:root:root body #app#app .cu-raiz .cu .cu-ferr .ca-chips{flex-wrap:wrap
     w.document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-prova-abrir],[data-curso-tentar],[data-curso-sec]'); if (!b) return; if (b.dataset.cursoSec) { const h = b.closest('.cg-cap')?.querySelector(b.dataset.cursoSec === 'mapa' ? '.cm-sec h3' : '[data-sec="' + b.dataset.cursoSec + '"] h3'); if (h) { b.closest('details').open = false; h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); } return; } if (b.dataset.cursoTentar) { const id = b.dataset.cursoTentar; pedir(tem(id), id); return; } e.preventDefault(); abrirProva(b.closest('[data-prova]')); });
     w.document.addEventListener('submit', (e) => { if (e.target.closest?.('[data-prova]')) { e.preventDefault(); enviarProva(e.target); } });
   }
-  return Object.freeze({ tem, daTrilha, paraCard, secaoSetor, html, indice, tela, noTopo, fimMod, carregar, svg, bloco, corrigir, notas, gravar, capitulo, media, rsi, obv, dados, ESTILO, MINIMO, CURSOS, dec });
+  return Object.freeze({ tem, daTrilha, paraCard, secaoSetor, html, indice, tela, noTopo, fimMod, carregar, svg, bloco, corrigir, notas, gravar, capitulo, avulso, media, rsi, obv, dados, ESTILO, MINIMO, CURSOS, dec });
 });
 /* Academia de Mercado: currículo original, estático, progresso por conta e sem dependências remotas. */
 ;(function(w,factory){

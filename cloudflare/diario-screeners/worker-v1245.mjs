@@ -4,6 +4,7 @@
 import {WorkerEntrypoint} from 'cloudflare:workers';
 import {cotacoesProfitV1245} from './interno-v1245.mjs';
 import {leituraMacroV1316,leituraSemanaV1317} from './conselho-macro-v1316.mjs';
+import {gerarAulaGeoV1806} from './aula-geopolitica-v1806.mjs';
 export * from './index.mjs';
 export {default} from './index.mjs';
 export class InternoV1245 extends WorkerEntrypoint{
@@ -12,4 +13,6 @@ export class InternoV1245 extends WorkerEntrypoint{
  async leituraMacro(payload,numeros){return leituraMacroV1316(this.env,payload,numeros)}
  // v1317: leitura do Dalio para a semana global da Revista do Fim de Semana
  async leituraSemana(payload,numeros){return leituraSemanaV1317(this.env,payload,numeros)}
+ // v1806: aula automática de geopolítica (Financial Academy › Aulas), pedida pelo cron do diario-trader
+ async aulaGeopolitica(payload){return gerarAulaGeoV1806(this.env,payload)}
 }

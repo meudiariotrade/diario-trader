@@ -2356,7 +2356,7 @@ try {
       ],
       GRUPOS596 = {
         est: ["est", "foco", "reg", "ciclo", "edital", "conq", "desemp"],
-        aul: ["aul", "playlists", "econ", "curso"],
+        aul: ["aul", "playlists", "econ", "curso", "geo"],
         liv: ["liv", "cnpi", "fac", "pl", "resumos", "estd"],
         treino: ["treino", "sim", "rpy", "eco"],
         ing: ["ing"],
@@ -2973,13 +2973,13 @@ try {
       </section>`
           : "";
       const tri1688 = w === "estd" ? trilhaAberta1688() : "";
-      const h2Est = w === "est" || w === "curso" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
+      const h2Est = w === "est" || w === "curso" || w === "geo" || (tri1688 && window.DiarioCursos?.daTrilha(tri1688)) ? "" : `<header class="fa-cab"><h2>${c({ liv: "Livros", ing: "Inglês", cnpi: "CNPI-T", aul: "Vídeo aulas", resumos: "Resumos", playlists: "Playlists", pl: "Planos", sim: "Simulado CNPI-T", juros: "Juros", foco: "Foco", treino: "Leitura de gráfico", pr: "Prompts", fac: "Faculdade", desemp: "Progresso", rpy: "Replay de pregão", eco: "Laboratório", econ: "Economia do zero", estd: "Estúdio de conhecimento", ciclo: "Ciclo", reg: "Registrar estudo", edital: "Edital", conq: "Conquistas", brain: "Cérebro IA" }[w] || "Minha biblioteca")}</h2><button type="button" class="fa-voltar" data-dt397-view="${tri1688 ? "aul" : "est"}" aria-label="Voltar para ${tri1688 ? "Aulas" : "Hoje"}">← ${tri1688 ? "Aulas" : "Hoje"}</button></header>`;
       return `<div class="dt393-page dt397-studies dt399-studies dt-est-interno" data-vista="${c(w)}" aria-label="Central de Estudos">
       <div class="dt401-category-shell v596-shell">
         <nav class="dt397-category" aria-label="Seções de Estudos">${wt()}</nav>
       </div>
       ${sub596()}
-      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? cursoEco1664() + cursosAcademia1670() : ""}${w === "liv" ? livrosCapas1670() : ""}${hoje596}</section>
+      <section class="dt397-native-mount" aria-label="Ferramentas de estudo">${h2Est}${["liv", "cnpi", "fac"].includes(w) ? `<div class="dt397-filtros" role="group" aria-label="Filtrar Biblioteca" style="display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;position:static">${[["liv", "Todos"], ["cnpi", "CNPI-T"], ["fac", "Faculdade"]].map(([id, label]) => `<button type="button" class="dt397-chip ${w === id ? "on" : ""}" data-dt397-view="${id}" aria-pressed="${w === id}"><span>${label}</span></button>`).join("")}<button type="button" class="fa-criar" data-dt397-view="estd">Criar material</button></div>` : ""}${w === "aul" ? (window.DiarioAulasGeo?.secao() || "") + cursoEco1664() + cursosAcademia1670() : ""}${w === "liv" ? livrosCapas1670() : ""}${hoje596}</section>
       <details class="v4-card dt982-tour-foot" style="padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--gold,#C9A66B)">🎬 Tour Guiado do App no PC (Vídeo com Áudio)</summary><div style="margin-top:10px"><video controls playsinline preload="metadata" style="width:100%;max-height:460px;border-radius:10px;background:#000" src="assets/tour-pc.mp4"></video><p class="sm mut" style="margin:8px 0 0">Guia completo narrado em português mostrando cada tela, checklist, lançamento de operações, Research, Conselho de IA e Carteira.</p></div></details>
     </div>`;
     }

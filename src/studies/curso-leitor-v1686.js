@@ -127,9 +127,14 @@
   }
   function capitulo(curso, id) {
     const c = dados[curso], a = c?.capitulos.find((q) => q.id === id); if (!a) return '';
+    return corpoCap(a, c, curso, id);
+  }
+  /** v1806: capítulo que não pertence a um curso (aula automática de geopolítica), com o mesmo desenho e sem prova. */
+  const avulso = (a) => (a && Array.isArray(a.secoes) ? corpoCap({ obj: [], pre: '', horas: '', paginas: 1, ...a }, { graficos: {}, provas: [] }, '', String(a.id || 'avulso')) : '');
+  function corpoCap(a, c, curso, id) {
     css();
     return '<div class="cap1667 cg-cap" data-capitulo="' + esc(id) + '"><p class="cu-meta">' + a.paginas + ' páginas · ' + esc(a.horas) + ' de estudo</p><details class="cu-idx"><summary>' + IC.lista + 'Neste capítulo</summary><ol>' + a.secoes.map((q, k) => '<li><button type="button" data-curso-sec="' + k + '">' + esc(q.t.replace(/^\d+\. /, '')) + '</button></li>').join('') + (a.card && w.DiarioCardsCurso ? '<li><button type="button" data-curso-sec="mapa">Mapa mental e cards</button></li>' : '') + '</ol></details><div class="cap-box"><h4>Ao terminar, você vai saber</h4><ul>' + a.obj.map((o) => '<li>' + rico(o) + '</li>').join('') + '</ul><h4>Antes deste capítulo</h4><p>' + rico(a.pre) + '</p></div>' +
-      a.secoes.map((s, k) => '<section data-sec="' + k + '"><h3 tabindex="-1">' + esc(s.t) + '</h3>' + s.b.map((b) => bloco(b, c)).join('') + '</section>').join('') + (a.card && w.DiarioCardsCurso ? w.DiarioCardsCurso.secao(id) : '') + provas(curso, a.n) + '</div>';
+      a.secoes.map((s, k) => '<section data-sec="' + k + '"><h3 tabindex="-1">' + esc(s.t) + '</h3>' + s.b.map((b) => bloco(b, c)).join('') + '</section>').join('') + (a.card && w.DiarioCardsCurso ? w.DiarioCardsCurso.secao(id) : '') + (curso ? provas(curso, a.n) : '') + '</div>';
   }
   /* v1692: conteúdo do mapa mental e dos cards. As aulas por setor não são curso: têm um arquivo só com os cards. */
   const SETORES = './src/studies/cursos/setores.json'; let setores = null;
@@ -277,5 +282,5 @@ html:root:root:root body #app#app .cu-raiz .cu .cu-ferr .ca-chips{flex-wrap:wrap
     w.document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-prova-abrir],[data-curso-tentar],[data-curso-sec]'); if (!b) return; if (b.dataset.cursoSec) { const h = b.closest('.cg-cap')?.querySelector(b.dataset.cursoSec === 'mapa' ? '.cm-sec h3' : '[data-sec="' + b.dataset.cursoSec + '"] h3'); if (h) { b.closest('details').open = false; h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); } return; } if (b.dataset.cursoTentar) { const id = b.dataset.cursoTentar; pedir(tem(id), id); return; } e.preventDefault(); abrirProva(b.closest('[data-prova]')); });
     w.document.addEventListener('submit', (e) => { if (e.target.closest?.('[data-prova]')) { e.preventDefault(); enviarProva(e.target); } });
   }
-  return Object.freeze({ tem, daTrilha, paraCard, secaoSetor, html, indice, tela, noTopo, fimMod, carregar, svg, bloco, corrigir, notas, gravar, capitulo, media, rsi, obv, dados, ESTILO, MINIMO, CURSOS, dec });
+  return Object.freeze({ tem, daTrilha, paraCard, secaoSetor, html, indice, tela, noTopo, fimMod, carregar, svg, bloco, corrigir, notas, gravar, capitulo, avulso, media, rsi, obv, dados, ESTILO, MINIMO, CURSOS, dec });
 });
