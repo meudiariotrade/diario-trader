@@ -80,7 +80,9 @@ test('v1501 no estado da Caixa real: a taxa digitada vence, a tese manda no venc
   const mem = new Map();
   globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const hoje = new Date().toISOString().slice(0, 10);
-  const fresco = { ...DADO, dataBase: hoje, titulos: DADO.titulos.map((t) => ({ ...t, vencimento: t.vencimento.replace('2026-08-15', '2026-01-15') })) };
+  // v1802: o título de 3 anos acompanha a data de hoje; com a data fixa em 2029-05-15, em 30/12/2026 ele empatava com o de 2030.
+  const tres = String(Number(hoje.slice(0, 4)) + 3) + '-05-15';
+  const fresco = { ...DADO, dataBase: hoje, titulos: DADO.titulos.map((t) => ({ ...t, vencimento: t.vencimento.replace('2026-08-15', '2026-01-15').replace('2029-05-15', tres).replace('2030-08-15', String(Number(hoje.slice(0, 4)) + 5) + '-08-15') })) };
   try {
     const h = { anos: { 2025: { fco: 1.39e9, acoes: 339155766 } } };
     let est = C.montarEstado('MOVI3', h, { valor: 4.3, fonte: 'Focus' }, 2026, fresco);
@@ -89,7 +91,7 @@ test('v1501 no estado da Caixa real: a taxa digitada vence, a tese manda no venc
 
     mem.set('diario-teses-v873', JSON.stringify([{ id: 'a', tk: 'MOVI3', horizonte: '3 anos', status: 'ativa', atualizada: '2026-12-01' }]));
     est = C.montarEstado('MOVI3', h, null, 2026, fresco);
-    assert.equal(est.par.ntnbAuto.vencimento.slice(0, 4), '2029', 'horizonte da tese: 3 anos');
+    assert.equal(est.par.ntnbAuto.vencimento, tres, 'horizonte da tese: 3 anos');
     assert.equal(est.par.ntnbHorizonte, '3 anos');
 
     C.gravar('MOVI3', { ed: {}, par: { ntnb: 6.25 }, cen: null, deb: [] });
