@@ -109,6 +109,11 @@
     + '.ag-card:focus-visible{outline:2px solid var(--gf-ac,#f3f2ee);outline-offset:2px}.ag-card small{font-size:12px;color:var(--gf-tx2,#b8b8b4);font-variant-numeric:tabular-nums}.ag-card b{font-size:15px;line-height:1.3}'
     + '.ag-card span{font-size:13px;line-height:1.4;color:var(--gf-tx2,#b8b8b4);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ag-card em{justify-self:start;font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--gf-bd,rgba(148,163,184,.25));color:var(--gf-tx2,#b8b8b4)}'
     + '.ag-mais{justify-self:start;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--gf-bd,rgba(148,163,184,.25));background:none;color:var(--gf-tx,#f3f2ee);font:inherit;cursor:pointer}.ag-vazio{margin:0;font-size:14px;color:var(--gf-tx2,#b8b8b4)}'
+    /* As regras gerais de botão e de faixa rolável do celular (#app#app) deixavam o cartão numa linha só, cortado. */
+    + 'html:root body #app#app .ag-wrap{width:100%;max-width:100%;overflow:visible}html:root body #app#app .ag-wrap .ag-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;overflow:visible!important;flex-wrap:wrap;width:100%}'
+    + '@media(min-width:760px){html:root body #app#app .ag-wrap .ag-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}'
+    + 'html:root body #app#app .ag-wrap .ag-card{width:100%!important;max-width:100%!important;min-width:0!important;white-space:normal!important;height:auto!important;flex:none!important}html:root body #app#app .ag-wrap .ag-card :is(b,span,small){white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip}'
+    + 'html:root body #app#app .ag-wrap .fa-cv-head{flex-wrap:wrap;min-width:0}'
     + '.ag-aula .ag-ia{margin:0}.ag-fontes h3{font-size:18px;margin:0 0 8px}.ag-fontes ul{margin:0;padding-left:20px;display:grid;gap:6px}.ag-fontes a{color:var(--gf-tx,#f3f2ee);text-decoration:underline;text-underline-offset:3px}.ag-fontes small{color:var(--gf-tx2,#b8b8b4)}</style>';
 
   /* ---------- ligação com o app ---------- */

@@ -36,6 +36,8 @@ for (const [nome, vp, claro] of [['celular', { width: 390, height: 844 }, false]
   assert.equal(await p.locator('.ag-card').count(), 6, 'seis na tela, o resto em "Ver as 8 aulas"');
   assert.equal(await p.locator('[data-fa-abrir-trilha]').count() > 0, true, 'os cursos continuam em Aulas');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sem rolagem lateral na lista');
+  for (const sel of ['.ag-card', '.ag-wrap .fa-cv-head small']) { const c = await p.locator(sel).first().boundingBox(); assert.ok(c.x >= 0 && c.x + c.width <= vp.width + 1, sel + ' cabe na tela (' + Math.round(c.x + c.width) + ' de ' + vp.width + ')'); }
+  const lado = await p.locator('.ag-card').evaluateAll((l) => l.slice(0, 2).map((e) => e.getBoundingClientRect().top)); if (vp.width < 700) assert.ok(lado[1] > lado[0], 'no celular, um cartão embaixo do outro');
   await foto(p, 'v1806-lista-' + nome);
   await p.locator('[data-ag-mais]').click(); assert.equal(await p.locator('.ag-card').count(), 8);
   await p.locator('.ag-card').first().click();
