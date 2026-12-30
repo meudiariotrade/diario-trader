@@ -2935,6 +2935,12 @@ function cqRolagemV1054(n){
   }
   return n;
 }
+/* v1805: a borda às vezes responde de um cache mais velho (e, ao recarregar, a lista guardada é de antes):
+   item com horário mais velho que o que já está na tela fica com o da lista anterior. Regra em DiarioPreco.mesclarItens. */
+function cqMesclaV1805(aba,n){
+  try{const f=window.DiarioPreco?.mesclarItens,a=CQ.d[aba]?.itens;if(typeof f==="function"&&Array.isArray(a)&&Array.isArray(n?.itens))n.itens=f(a,n.itens);}catch(_){}
+  return n;
+}
 function cqCancelarV1022(){
   for(const ctl of cqControllersV1022.values())ctl.abort();
 }
@@ -2959,6 +2965,7 @@ function cqCarrega(e,t){
       if(ctl.signal.aborted)return;
       if(!r.ok||!Array.isArray(n.itens)||(!n.itens.length&&CQ.d[e]?.itens?.length))throw new Error(n.error||n.erro||"Cloudflare: cotação indisponível ("+r.status+")");
       cqRolagemV1054(n);
+      cqMesclaV1805(e,n);
       CQ.d[e]=n;CQ.ts[e]=Date.now();CQ.err="";CQ.errors[e]="";
       return n;
     }catch(o){

@@ -210,8 +210,19 @@
   }catch{}
   return null;
  }
+ /* v1805: a mesma chave nunca volta no tempo. Lista da borda vinda de um cache mais velho, linha recusada que
+  * cai na reserva de ontem (20:50) ou recarga com a lista guardada: fica a cotação de horário mais novo já entregue. */
+ const entregue=new Map();
+ const horaQ=q=>{const t=Date.parse(q?.horarioPreco||q?.priceAt||q?.dadoEm||'');return Number.isFinite(t)?t:null;};
  function get(s){
   const k=key(s);if(!k||w.DIARIO_DEMO)return null;
+  const q=ler(k),a=entregue.get(k);
+  if(!q)return null;
+  const hq=horaQ(q),ha=horaQ(a);
+  if(a&&ha&&hq&&hq<ha-1000)return a.live&&Date.now()-ha>180000?Object.freeze({...a,live:false}):a;
+  entregue.set(k,q);return q;
+ }
+ function ler(k){
   if(k==='WIN'||k==='WDO')return miniMercado(k);
   if(k==='EWZ'){try{
    // v1673: fica a leitura mais nova entre o radar de ADRs e a lista de ADRs (AMEX:EWZ em tempo real).
