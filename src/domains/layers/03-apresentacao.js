@@ -13,7 +13,11 @@ try {
       const fmt0 = (x, d) => Number(x).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
       const hhmm = (t) => { const ms = typeof t === "number" ? t : Date.parse(t || ""); return Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : ""; };
       const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-      const futuro = (k) => { try { const q = w0.DiarioMarketData?.get?.(k); return q && n0(q.px) > 0 ? { px: n0(q.px), d1: n0(q.d1), fonte: String(q.fonte || "").startsWith("Profit") ? "Profit" : q.fonte || "", em: q.priceAt || q.horarioPreco || "" } : null; } catch { return null; } };
+      const futuro = (k) => { try { const q = w0.DiarioMarketData?.get?.(k); return q && n0(q.px) > 0 ? { px: n0(q.px), d1: n0(q.d1), fonte: String(q.fonte || "").startsWith("Profit") ? "Profit" : q.fonte || "", em: q.priceAt || q.horarioPreco || "", atrasoSeg: n0(q.atrasoSeg) || 0 } : null; } catch { return null; } };
+      /* v1805: "ao vivo" só com cotação de até 3 min e sem atraso declarado; o resto mostra há quanto tempo é. */
+      const idadeMin = (q) => { const ms = typeof q?.em === "number" ? q.em : Date.parse(q?.em || ""); return Number.isFinite(ms) && ms > 0 ? Math.max(0, Math.round((Date.now() - ms) / 6e4)) : null; };
+      const fresco = (q) => { const i = idadeMin(q); return i != null && i <= 3 && !(q.atrasoSeg > 0); };
+      const pregao = (() => { try { const st = w0.DiarioSessoes?.session?.("WIN")?.state; return st ? st === "regular" : true; } catch { return true; } })();
       const di = () => {
         const ano = Number(hoje.slice(2, 4));
         const vale = (k) => { const m = /^DI1F(\d{2})$/.exec(k); return m && Number(m[1]) > ano; };
@@ -36,8 +40,9 @@ try {
       const deHoje = !!(e && String(e.dia || "").slice(0, 10) === hoje);
       const rm = deHoje && e.radar_mesa && typeof e.radar_mesa === "object" ? e.radar_mesa : null;
       const var0 = (d) => (d === null ? "" : ` · <b class="${d > 0 ? "g" : d < 0 ? "r" : ""}">${d > 0 ? "+" : ""}${fmt0(d, 2)}%</b>`);
-      const origem = (q) => { const h = hhmm(q.em); return q.fonte || h ? ` <small>${esc1465([q.fonte, h && "às " + h].filter(Boolean).join(" "))}</small>` : ""; };
+      const origem = (q) => { const h = hhmm(q.em), i = idadeMin(q), velho = !pregao ? "" : !fresco(q) && i != null && i > 3 ? `atrasado ${i >= 60 ? Math.floor(i / 60) + " h" : i + " min"}` : !fresco(q) && q.atrasoSeg > 0 ? `atraso de ${Math.round(q.atrasoSeg / 60)} min` : ""; return q.fonte || h || velho ? ` <small>${esc1465([q.fonte, h && "às " + h, velho && "· " + velho].filter(Boolean).join(" "))}</small>` : ""; };
       const qWin = futuro("WIN"), qWdo = futuro("WDO"), qDi = di();
+      const vivos = [qWin, qWdo, qDi].filter(Boolean), todosVivos = vivos.every(fresco);
       const linhas = [
         ["WIN · Índice", qWin ? `<b>${fmt0(qWin.px, 0)}</b> pts${var0(qWin.d1)}${origem(qWin)}` : "", rm?.win],
         ["WDO · Dólar", qWdo ? `<b>${fmt0(qWdo.px, 1)}</b>${var0(qWdo.d1)}${origem(qWdo)}` : "", rm?.wdo],
@@ -46,7 +51,7 @@ try {
       const abrir = '<button type="button" class="dt975-pill-glass" data-v4mkt="jr">Abrir o Jornal do Pregão</button>';
       if (!linhas.length)
         return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><p class="dt1465-vazio">Ainda não tem o Radar da Mesa: sem cotação de WIN, WDO e DI neste aparelho agora.</p>${abrir}</div>`;
-      return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><div class="dt1465-rh"><b>Radar da Mesa · ao vivo</b>${rm ? "<span>Leitura da edição de hoje</span>" : ""}</div>${linhas.map(([k, vivo, txt]) => `<div class="dt1465-rc"><i>${esc1465(k)}</i>${vivo ? `<p class="dt1469-vivo">${vivo}</p>` : ""}${txt ? `<p>${esc1465(txt)}</p>` : ""}</div>`).join("")}${abrir}</div>`;
+      return `<div class="dt1465-radar" role="region" aria-label="Radar da Mesa"><div class="dt1465-rh"><b>Radar da Mesa${!pregao ? " · último pregão" : todosVivos ? " · ao vivo" : " · com atraso"}</b>${rm ? "<span>Leitura da edição de hoje</span>" : ""}</div>${linhas.map(([k, vivo, txt]) => `<div class="dt1465-rc"><i>${esc1465(k)}</i>${vivo ? `<p class="dt1469-vivo">${vivo}</p>` : ""}${txt ? `<p>${esc1465(txt)}</p>` : ""}</div>`).join("")}${abrir}</div>`;
     };
     /* v1469: repinta o Radar aberto junto do ciclo da barra de cotações (sem rede), só quando muda. */
     window.__dt1465Radar = radar1465;
@@ -996,11 +1001,20 @@ try {
                 .sort((w, k) => String(w.em).localeCompare(String(k.em)))
             : [];
         }, []);
-      let z = H.filter(
+      /* v1805: Agenda do dia — Brasil e EUA primeiro; de outros países só o que ainda vai sair. Com mais de 4 de BR/EUA,
+         saem primeiro os que já passaram. */
+      const agoraAg = Date.now(),
+        brus = (c) => /^(BR|US)$/.test(String(c.p || "").toUpperCase()),
+        doDia = H.filter(
           (c) =>
             String(c.em).slice(0, 10) === t ||
             f(() => agDia(c.em) === agDia(new Date().toISOString()), !1),
-        ).slice(0, 4),
+        ),
+        principais = doDia.filter(brus);
+      while (principais.length > 4 && Date.parse(principais[0].em) <= agoraAg) principais.shift();
+      let z = principais
+          .concat(doDia.filter((c) => !brus(c) && Date.parse(c.em) > agoraAg))
+          .slice(0, 4),
         B = !1;
       z.length ||
         ((z = H.filter(
@@ -1154,6 +1168,14 @@ try {
         const g = hora589();
         return g < 540 ? "pre" : g < 1020 ? "during" : "post";
       },
+      /* v1805: Rotina › EUA segue a NYSE (fase e contagem), não o relógio da B3. */
+      faseUS1805 = () => f(() => { const ph = window.DiarioSessoes.session("NYSE").phase; return ["pre", "during", "post"].includes(ph) ? ph : "post"; }, fase589()),
+      abreUS1805 = (dia) => f(() => {
+        const base = Date.parse(dia + "T14:30:00Z"),
+          g = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(base)),
+          N = (O) => +(g.find((vt) => vt.type === O) || {}).value || 0;
+        return base + (570 - (N("hour") * 60 + N("minute"))) * 6e4;
+      }, 0),
       dia589 = (g) => f(() => S.days[g] || (S.days[g] = { chk: {} }), {}),
       enviado589 = new Map();
     let fila589 = null;
@@ -1524,7 +1546,8 @@ try {
         r = lt(a, R),
         n = yt(),
         l = Yt(),
-        s = St(),
+        /* v1805: sem perda máxima no preparo, vale o limite de risco que o checklist e Trades já mostram (DiarioRisco). */
+        s = St() ?? f(() => { const v = +window.DiarioRisco?.hoje?.()?.limite; return v > 0 ? v : null; }, null),
         o = Ct(),
         u = ct().filter((g) => String(g.dt || "").slice(0, 10) === t),
         i = e.pl2 || {},
@@ -1552,7 +1575,7 @@ try {
         $ = P.filter((g) => A[g.id]).length,
         I = P.length ? Math.round(($ / P.length) * 100) : 0,
         Z = Ft(),
-        H = qt || ({pre:"pre",pregao:"during",pos:"post"}[Ft()] || fase589()),
+        H = qt || (Tt() ? faseUS1805() : {pre:"pre",pregao:"during",pos:"post"}[Ft()] || fase589()),
         z = { pre: "Pré-mercado", during: "Durante", post: "Pós-mercado" },
         B = ["pre", "during", "post"]
           .map((g) => {
@@ -1570,6 +1593,7 @@ try {
         hoje589 = t === V(),
         dRaiz = f(() => S.days[t] || {}, {}),
         abre589 = f(() => {
+          if (Tt()) { const g = abreUS1805(t); return hoje589 && !preOk && f(() => window.DiarioSessoes.tradingDay("US", t) !== !1, !0) && g > Date.now() ? g : 0; }
           const g = new Date(t + "T09:00:00-03:00").getTime();
           return hoje589 && !preOk && f(() => pregaoB3(t), !/s[áa]b|dom/i.test(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date()))) && g > Date.now() ? g : 0;
         }, 0),
@@ -1592,7 +1616,7 @@ try {
             ? `<div class="v598-trava" role="note"><b>${b(nomeE)}:</b> risco máximo de hoje reduzido de ${G(reduzido)} para ${G(St())}.</div>`
             : `<div class="v598-trava" role="note"><b>${b(nomeE)}:</b> considere reduzir o risco máximo de hoje em 50%${lim ? ` (de ${G(lim)} para ${G(lim / 2)})` : ""}.${lim ? ` <button type="button" data-v598-reduz="${t}">Reduzir hoje</button>` : ""}</div>`;
         }, ""),
-        emo589 = `<section class="v4-emo" aria-label="Estado emocional agora"><div class="v4-emo-head"><b>Como você está agora?</b>${abre589 ? `<span class="v4-countdown" data-v589-abertura="${abre589}" role="timer" aria-label="Tempo até a abertura do pregão">Abertura em <b>${cont589(abre589)}</b></span>` : ""}</div><div class="v4-emo-row" role="radiogroup" aria-label="Estado emocional">${EMO589.map(([g, N]) => `<button type="button" role="radio" aria-checked="${dRaiz.emocao === g}" class="${dRaiz.emocao === g ? "on" : ""}" data-v589-emo="${g}" data-v589-dia="${t}">${N}</button>`).join("")}</div>${trava598}${hist589}</section>`,
+        emo589 = `<section class="v4-emo" aria-label="Estado emocional agora"><div class="v4-emo-head"><b>Como você está agora?</b>${abre589 ? `<span class="v4-countdown" data-v589-abertura="${abre589}" role="timer" aria-label="Tempo até a abertura do pregão">${Tt() ? "Abertura de NY em" : "Abertura em"} <b>${cont589(abre589)}</b></span>` : ""}</div><div class="v4-emo-row" role="radiogroup" aria-label="Estado emocional">${EMO589.map(([g, N]) => `<button type="button" role="radio" aria-checked="${dRaiz.emocao === g}" class="${dRaiz.emocao === g ? "on" : ""}" data-v589-emo="${g}" data-v589-dia="${t}">${N}</button>`).join("")}</div>${trava598}${hist589}</section>`,
         critPre = preL.filter((g) => g.crit),
         critPend = critPre.filter((g) => !A[g.id]).length,
         emoAlerta = ["ansioso", "cansado"].includes(dRaiz.emocao),
@@ -1605,7 +1629,7 @@ try {
               txt: critPend > 0 ? "BLOQUEADO" : "ATENÇÃO",
               sub: critPend > 0
                 ? `${critPend} regra(s) crítica(s) pendente(s) no Pré`
-                : `Faltam ${preL.length - preL.filter((g) => A[g.id]).length} item(ns) no Pré`,
+                : `Faltam ${preL.length - preL.filter((g) => A[g.id]).length} de ${preL.length} regra(s) do Pré`,
             };
           if (!preOk || emoAlerta)
             return {
@@ -8323,7 +8347,21 @@ try {
         o = new Date(e);
       return { h: o.getHours(), m: o.getMinutes(), d: o };
     }
+    /* v1805: Rotina › EUA — fase pela NYSE, horários no relógio de Brasília e sem o modelo WIN/WDO. */
+    const US = () => p(() => typeof MDM < "u" && MDM === "us", !1),
+      hUS = (minNY) => p(() => {
+        const base = Date.parse(new Date().toISOString().slice(0, 10) + "T12:00:00Z"),
+          par = (tz) => { const g = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(base)), N = (O) => +(g.find((vt) => vt.type === O) || {}).value || 0; return N("hour") * 60 + N("minute"); },
+          m = (minNY + par("America/Sao_Paulo") - par("America/New_York") + 1440) % 1440;
+        return Math.floor(m / 60) + "h" + (m % 60 ? String(m % 60).padStart(2, "0") : "");
+      }, ""),
+      MUS = () => ({
+        pre: ["Pré-mercado NY", "antes das " + hUS(570) + " (Brasília) · prepare o dia"],
+        during: ["Durante", hUS(570) + " às " + hUS(960) + " (Brasília) · antes de cada entrada"],
+        post: ["Pós-mercado NY", "depois das " + hUS(960) + " (Brasília) · feche o dia"],
+      });
     function k() {
+      if (US() && window.DiarioSessoes) { const ph = p(() => window.DiarioSessoes.session("NYSE").phase, "post"); return ["pre", "during", "post"].includes(ph) ? ph : "post"; }
       if(window.DiarioSessoes)return window.DiarioSessoes.context().phase;
       const { h: e, m: o } = T(),
         t = e * 60 + o;
@@ -8396,6 +8434,9 @@ try {
       if (+e.maxP > 0) return +e.maxP;
       const o = p(() => +S.prop.perdaDia, 0);
       if (o > 0) return o;
+      /* v1805: mesmo limite do Plano do dia e de Trades (DiarioRisco), antes de procurar texto na tela. */
+      const lr = p(() => +window.DiarioRisco?.hoje?.()?.limite, 0);
+      if (lr > 0) return lr;
       const t = [...i.querySelectorAll("#app *")].find(
           (a) =>
             a.children.length === 0 &&
@@ -8696,18 +8737,19 @@ html body #app .card.g2:has(> textarea.v505-rt):not(#v505a):not(#v505b){grid-tem
         ((a = i.createElement("div")),
         (a.className = "v505-fase"),
         e.before(a));
-      const n = M[r] || M.pre,
+      const MM = US() ? MUS() : M,
+        n = MM[r] || MM.pre,
         b = k() === r ? " · <b>agora</b>" : "",
         x = `<b>${n[0]}</b> — ${n[1]}${b}`;
       a.innerHTML !== x && (a.innerHTML = x);
-      const s = p(() => S.rules, []);
+      const s = p(() => (US() && Array.isArray(S.rulesUS) ? S.rulesUS : S.rules), []);
       e.querySelectorAll(".dt393-checkitem").forEach((c) => {
         const y = c.querySelector("input[data-chk]");
         if (!y) return;
         const h = s.find((ne) => ne.id === y.dataset.chk);
         let u = c.querySelector(".v505-auto");
         const _ = h ? (typeof h.v505 == "string" ? h.v505 : oe(h.t)) : null,
-          B = _ ? N(_) : null;
+          B = _ && !(US() && (_ === "venc" || _ === "risco")) ? N(_) : null;
         if (!B) {
           u && u.remove();
           return;
@@ -8726,7 +8768,7 @@ html body #app .card.g2:has(> textarea.v505-rt):not(#v505a):not(#v505b){grid-tem
           (u.className = "v505-auto " + (v === "?" ? "q" : v)),
           u.innerHTML !== Z && (u.innerHTML = Z));
       });
-      const l = C();
+      const l = US() ? [] : C();
       let d = e.parentElement.querySelector(":scope > .v505-modelo");
       if (l.length >= 4) {
         d ||
