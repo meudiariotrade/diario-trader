@@ -204,5 +204,55 @@
   }
   const atual = (chave) => guardado(chave);
 
-  return Object.freeze({ VERSAO, HORARIO, alinhar, correlacao, matriz, volHora, ciclosSelic, payrollDatas, eventos, horas, atual, _limpar: () => memo.clear() });
+  /* ---------- v1805: histórico diário sem login ----------
+   * A série "hist" vem da função "terminal" do Supabase, que só responde com login. Sem login o Pulso ficava
+   * "Carregando…" para sempre. Mesma base (Yahoo, fechamentos diários) pela rota pública do Cloudflare.
+   * Fica só na memória: 7 séries de até 10 anos não cabem no localStorage (CLAUDE.md §8.2). */
+  const HIST_PUB = Object.freeze([
+    ['IBOV', 'Ibovespa', '1d10a'], ['USDBRL', 'Dólar', '1d10a'], ['SPX', 'S&P 500', '1d5a'], ['BRENT', 'Petróleo Brent', '1d5a'],
+    ['OURO', 'Ouro', '1d5a'], ['DXY', 'Índice do dólar', '1d5a'], ['VIX', 'VIX', '1d5a'],
+  ]);
+  /** Velas [ts, o, h, l, c, v] → { d: AAAA-MM-DD, c: fechamento }, um ponto por dia (igual a leSerieY do Supabase). */
+  function serieDeVelas(velas) {
+    const d = [], c = [];
+    for (const v of velas || []) {
+      if (!Array.isArray(v) || !fin(v[0]) || !(v[4] > 0)) continue;
+      const k = new Date(v[0] * 1000).toISOString().slice(0, 10);
+      if (d[d.length - 1] === k) c[c.length - 1] = v[4];
+      else { d.push(k); c.push(v[4]); }
+    }
+    return { d, c };
+  }
+  let histPubMemo = null, histPubVoo = null;
+  function historicoPublico(opts = {}) {
+    const agora = opts.agora || Date.now();
+    if (histPubMemo && !opts.forcar && agora - histPubMemo.ts < TTL) return Promise.resolve(histPubMemo.v);
+    if (histPubVoo) return histPubVoo;
+    const f = opts.fetch || root.fetch;
+    histPubVoo = (async () => {
+      const series = {}, falhas = [];
+      await Promise.all(HIST_PUB.map(async ([k, n, iv]) => {
+        try {
+          const r = await f(PUB + '/v1/candles?ativo=' + k + '&intervalo=' + iv, { signal: opts.signal });
+          const j = await r.json().catch(() => null);
+          if (!r.ok || !j) throw new Error('HTTP ' + r.status);
+          const s = serieDeVelas(j.candles);
+          if (s.c.length > 50) series[k] = { n, ...s }; else falhas.push(n);
+        } catch { falhas.push(n); }
+      }));
+      let hr = null;
+      try {
+        const h = await horas('IBOV', { fetch: f, agora, signal: opts.signal });
+        if (h && h.v && Array.isArray(h.v.horas) && h.v.horas.length) hr = { ibov: h.v.horas };
+        else falhas.push('volatilidade por hora');
+      } catch { falhas.push('volatilidade por hora'); }
+      if (!Object.keys(series).length) throw new Error('Histórico público sem resposta agora.');
+      const v = { gerado: new Date(agora).toISOString(), fonte: 'Yahoo Finance pela rota pública do app (fechamentos diários, até 10 anos)', series, selic: null, horas: hr, falhas, publico: true };
+      histPubMemo = { ts: agora, v };
+      return v;
+    })().finally(() => { histPubVoo = null; });
+    return histPubVoo;
+  }
+
+  return Object.freeze({ VERSAO, HORARIO, alinhar, correlacao, matriz, volHora, ciclosSelic, payrollDatas, eventos, horas, atual, HIST_PUB, serieDeVelas, historicoPublico, _limpar: () => { memo.clear(); histPubMemo = null; } });
 });

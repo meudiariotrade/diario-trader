@@ -4392,6 +4392,9 @@
   }
 
   // CEN: o mercado de hoje parece com qual cenário? Compara o sentido do dia do motor e das reações típicas.
+  // Mínimo (em %) para o dia contar como "forte" no motor do cenário. US10Y: % da taxa (4,20 → 4,26 = +1,4%).
+  const CEN_MIN = { USDBRL: 0.5, US10Y: 1.5, BRENT: 1.5, SPX: 1, VIX: 5, OURO: 1 };
+  const CEN_DO_APP = { us10y_sobe: 'us10y_alta', us10y_cai: 'us10y_queda', dolar_sobe: 'dolar_alta', dolar_cai: 'dolar_queda', brent_sobe: 'petroleo_alta', brent_cai: 'petroleo_queda', spx_cai: 'spx_queda', vix_sobe: 'vix_alta', ouro_sobe: 'ouro_alta', selic_corte: 'selic_corte' };
   const CEN_DRIVER = { us10y_alta: ['US10Y', 1], us10y_queda: ['US10Y', -1], dolar_alta: ['USDBRL', 1], dolar_queda: ['USDBRL', -1], petroleo_alta: ['BRENT', 1], petroleo_queda: ['BRENT', -1], spx_queda: ['SPX', -1], vix_alta: ['VIX', 1], ouro_alta: ['OURO', 1], selic_corte: ['IBOV', 0] };
   function quoteDia(tk) {
     const bySym = buildQuoteIndex(extractMarketRows());
@@ -4412,8 +4415,12 @@
         tot++;
         if ((cls === 'up' && d > 0) || (cls === 'dn' && d < 0)) ok++;
       }
-      const motorOk = sent === 0 ? null : dDrv == null ? null : Math.sign(dDrv) === sent;
-      return { id: c.id, nome: c.nome, drv, dDrv, motorOk, ok, tot };
+      /* v1805: o motor só "bate" quando anda no sentido do cenário E acima do mínimo de um dia forte
+         (antes VIX +0,26% punha "VIX dispara" em 1º, e Dólar sobe/cai mostravam o mesmo gatilho). */
+      const lim = CEN_MIN[drv] ?? 0;
+      const sentido = sent === 0 || dDrv == null || dDrv === 0 ? null : Math.sign(dDrv) === sent;
+      const motorOk = sentido == null ? null : sentido && Math.abs(dDrv) >= lim ? true : false;
+      return { id: c.id, nome: c.nome, drv, dDrv, sentido, lim, motorOk, ok, tot };
     });
   }
 
@@ -5687,10 +5694,10 @@
               ${(() => {
                 const rad = cenRadar(CENARIOS).filter((r) => r.tot > 0 || r.dDrv != null);
                 if (!rad.length) return '';
-                rad.sort((a, b) => (b.motorOk === true) - (a.motorOk === true) || (b.tot ? b.ok / b.tot : 0) - (a.tot ? a.ok / a.tot : 0));
+                rad.sort((a, b) => (b.motorOk === true) - (a.motorOk === true) || (b.sentido === true) - (a.sentido === true) || (b.tot ? b.ok / b.tot : 0) - (a.tot ? a.ok / a.tot : 0));
                 return `<div class="dt-pc-only" style="padding:8px 10px;border-top:1px solid var(--line-hi)"><div class="hs-stats-title" style="margin-bottom:6px">Radar · o dia de hoje parece com</div>
-                  <table class="bbg-tbl"><thead><tr><th>Cenário</th><th class="num">Motor hoje</th><th class="num">Reações</th></tr></thead><tbody>${rad.map((r) => `<tr class="row-click" data-cen-id="${E(r.id)}"><td class="tk" style="white-space:normal">${E(r.nome)}</td><td class="num ${r.motorOk === true ? 'up' : r.motorOk === false ? 'flat' : 'flat'}">${r.drv && r.dDrv != null ? E(r.drv) + ' ' + fmtPct(r.dDrv, 2) : '—'}</td><td class="num ${r.tot && r.ok / r.tot >= 0.75 ? 'up' : 'flat'}">${r.tot ? r.ok + ' de ' + r.tot : '—'}</td></tr>`).join('')}</tbody></table>
-                  <div class="mut v1630-nota">Compara o sentido da variação de hoje do motor e de cada ativo com a reação típica do cenário. É uma leitura do dia, não uma previsão.</div></div>`;
+                  <table class="bbg-tbl"><thead><tr><th>Cenário</th><th class="num">Motor hoje</th><th class="num">Reações</th></tr></thead><tbody>${rad.map((r) => `<tr class="row-click" data-cen-id="${E(r.id)}"><td class="tk" style="white-space:normal">${E(r.nome)}</td><td class="num ${r.motorOk === true ? 'up' : 'flat'}">${!r.drv || r.dDrv == null ? 'sem cotação' : r.sentido === false ? 'contrário' : E(r.drv) + ' ' + fmtPct(r.dDrv, 2) + (r.motorOk === true ? '' : ' (fraco)')}</td><td class="num ${r.tot && r.ok / r.tot >= 0.75 ? 'up' : 'flat'}">${r.tot ? r.ok + ' de ' + r.tot : '—'}</td></tr>`).join('')}</tbody></table>
+                  <div class="mut v1630-nota">Compara o sentido da variação de hoje do motor e de cada ativo com a reação típica do cenário. "Fraco": no sentido certo, mas abaixo de um dia forte (dólar 0,5%, US10Y 1,5% da taxa, Brent 1,5%, S&amp;P 1%, VIX 5%, ouro 1%). É uma leitura do dia, não uma previsão.</div></div>`;
               })()}</div>
           </section>
         </div>
@@ -5722,14 +5729,16 @@
                   <tbody>${sel.impacto.map(([nm, rx, cls, tk]) => `<tr>
                     <td class="tk">${E(nm)}</td>
                     <td class="${cls}">${E(rx)}</td>
-                    <td class="num ${clsChg(tk === 'COPOM' ? null : quoteDia(tk))}">${tk === 'COPOM' ? '—' : (quoteDia(tk) != null ? E(tk) + ' ' + fmtPct(quoteDia(tk), 2) : '—')}</td>
+                    <td class="num ${clsChg(tk === 'COPOM' ? null : quoteDia(tk))}">${tk === 'COPOM' ? 'ver COPOM' : (quoteDia(tk) != null ? E(tk) + ' ' + fmtPct(quoteDia(tk), 2) : 'sem cotação')}</td>
                     <td>${tk === 'COPOM' ? '<button type="button" class="pbtn" data-fn="COPOM">COPOM</button>' : `<button type="button" class="pbtn" data-open-tk="${E(tk)}">GIP ${E(tk)}</button>`}</td>
                   </tr>`).join('')}</tbody>
                 </table>
                 ${(() => {
                   const drv = (CEN_DRIVER[sel.id] || [])[0];
                   const rows = drv ? (state.cache.cenVelas?.[drv] || []) : [];
-                  if (rows.length < 20) return drv ? '<div class="empty-msg" style="padding:10px">Carregando 6 meses do motor do cenário…</div>' : '';
+                  /* v1805: depois da consulta (mesmo sem resposta) diz que não veio, em vez de "Carregando…" para sempre. */
+                  const veio = !!(drv && state.cache.cenVelas && drv in state.cache.cenVelas);
+                  if (rows.length < 20) return drv ? `<div class="empty-msg" style="padding:10px">${veio ? 'Sem 6 meses de preço de ' + E(drv) + ' agora.' : 'Carregando 6 meses do motor do cenário…'}</div>` : '';
                   const b = rows[0].t, e = rows[rows.length - 1].t;
                   const fmtD = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
                   return `<div class="dt-pc-only" style="margin-top:12px"><div class="hs-stats-title" style="margin-bottom:6px">Motor do cenário · ${E(drv)} em 6 meses</div>${svgLinhas([{ rot: drv, cor: '#ffa028', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 330, rotY: (v) => fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
@@ -5980,7 +5989,7 @@
         await Promise.allSettled([
           ensureValuationCrises(), ensureCotacoes(force),
           ensureB3Quotes(['VALE3', 'LREN3', 'SUZB3', 'PETR4', 'PRIO3', 'RENT3', 'AXIA3'], force),
-          drv ? loadCandles(drv, '6M', force).then((cd) => { (state.cache.cenVelas || (state.cache.cenVelas = {}))[drv] = slicePeriod(cd?.all || [], '6M'); }) : null
+          drv ? loadCandles(drv, '6M', force).then((cd) => { (state.cache.cenVelas || (state.cache.cenVelas = {}))[drv] = slicePeriod(cd?.all || [], '6M'); }, () => { const cv = state.cache.cenVelas || (state.cache.cenVelas = {}); if (!cv[drv]) cv[drv] = []; }) : null
         ]);
       } else if (state.fn === 'PESQ') {
         const tksP = state.pesqTks.length ? state.pesqTks : ['PETR4', 'PRIO3', 'VALE3'];
@@ -6093,7 +6102,8 @@
     if (params.mapaModo === 'rotas' || params.mapaModo === 'macro') state.mapaModo = params.mapaModo;
     if (params.tk) state.tk = normTicker(params.tk);
     if (params.est) state.bibId = String(params.est).toLowerCase();
-    if (params.cen) state.cenKey = String(params.cen).toLowerCase();
+    /* v1805: o Pulso manda os nomes do app (dolar_sobe…); sem a tradução o CEN abria sempre o 1º cenário (juros americanos). */
+    if (params.cen) { const ck = String(params.cen).toLowerCase(); state.cenKey = CEN_DO_APP[ck] || ck; }
     if (params.tks) state.pesqTks = String(params.tks).split(/[\s,;]+/).map(normTicker).filter(Boolean).slice(0, 6);
     if (params.a) state.hsA = normTicker(params.a);
     if (params.b) state.hsB = normTicker(params.b);
