@@ -45,7 +45,8 @@ for (const [antes,depois] of [["const pr = /OpenDownloadDocumentos\\(\\s*'(\\d+)
 {
   const antes = "    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : null,\n    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432).";
   if (!corpo.includes(antes)) throw Error('Contrato da Sazonalidade mudou (copom/fontes)');
-  corpo = corpo.replace(antes, "    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : szCopom(ativos, ib, serieSelicDasDecisoes(), hoje),\n    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432; " + "quando o SGS não responde, decisões oficiais do Copom guardadas no app, de 2014 em diante).");
+  // v1805: sem PTAX, o dólar vem do Yahoo (BRL=X) e a fonte diz isso.
+  corpo = corpo.replace(antes, "    copom: selic.length ? szCopom(ativos, ib, selic, hoje) : szCopom(ativos, ib, serieSelicDasDecisoes(), hoje),\n    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: ' + (dolarNome === 'Dólar (PTAX)' ? 'PTAX venda' : 'à vista no Yahoo Finance (BRL=X, desde dez/2003, porque a PTAX não respondeu)') + ' e Selic meta: Banco Central (SGS 1 e 432; " + "quando o SGS não responde, decisões oficiais do Copom guardadas no app, de 2014 em diante).");
 }
 // v1593: expande Se.us (+60 grandes ações S&P 100 / Nasdaq 100) exclusivamente na borda Cloudflare.
 {
