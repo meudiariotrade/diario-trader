@@ -148,7 +148,7 @@ try {
           s.push({
             k: "regras",
             fase: "dur",
-            txt: e.regrasTot - e.regrasOk + " regra(s) sem marcar",
+            txt: e.regrasTot - e.regrasOk + " de " + e.regrasTot + " regra(s) sem marcar",
           }),
         e.semStop &&
           s.push({
@@ -1884,7 +1884,7 @@ html[data-v508-semmesa] [data-dt414-go="mesa"]{display:none!important}
                 )),
           j && u.push(j),
           (m =
-            `<h3>${ee} <small>${$.length} ${$.length === 1 ? "item" : "itens"} · disciplina ${Math.round(r.disc * 100)}%</small></h3>` +
+            `<h3>${ee} <small>${$.length} ${$.length === 1 ? "pendência" : "pendências"} · disciplina ${Math.round(r.disc * 100)}%</small></h3>` +
             Object.values(v)
               .filter((g) => g[1].length)
               .map(
