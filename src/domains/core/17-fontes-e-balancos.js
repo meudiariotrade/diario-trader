@@ -18858,7 +18858,7 @@ Validação do app: atenção a ` +
       return `<div class="pfg pfg3">${Se(`${he(we.des, 16)} Evolução patrimonial`, le, Y, "pfs2")}${Se("Alocação por classe", Ce(q, "100%", I(V.v)))}</div>
   <div class="pfg pfg3">${Se("Distribuição por setor", Ce(L, L.length + "", L.length === 1 ? "setor" : "setores"))}${Se("Distribuição geográfica e moeda", Qe(F) + '<div class="pfsep"></div>' + Qe(O))}${Se("Melhores e piores", ge)}</div>
   <div class="pfg pfg3">${Se("Alertas relevantes", je, '<button class="pflk" data-pf="aba|radar">Ver todos →</button>')}${Se(`${he(we.ia, 16)} Markowitz · Carteira`, He, '<button class="pflk" data-pf="aba|ia">Abrir →</button>', "pfia")}${Se("Risco e concentração", Le(V, ae))}</div>
-  <div class="pfg pfg3">${Se("Portfolio Intelligence Scorecard", ke(V), '<span class="pfsm pfmut">por peso na carteira</span>', "pfs2")}${Se(
+  <div class="pfg pfg3">${Se("Placar da carteira", ke(V), '<span class="pfsm pfmut">por peso na carteira</span>', "pfs2")}${Se(
     "Maiores posições",
     V.pos
       .slice(0, 6)
