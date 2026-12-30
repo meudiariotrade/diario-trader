@@ -60,7 +60,7 @@
     if (x.aba === 'ind' && FK) return FK.htmlIndicadores(r, cx);
     if (x.aba === 'res' && FK) return FK.htmlResultados(r, cx);
     if (x.aba === 'prov') return (w.DiarioProventos?.doAtivo?.(x.tk) ? '<section class="ap-card"><h3>Próximos proventos</h3>' + w.DiarioProventos.doAtivo(x.tk) + '</section>' : '') + (FK?.htmlProventos?.(x.tk, r.preco, cx.spl) || '<p class="ap-mut">Sem histórico de proventos.</p>');
-    if (x.aba === 'emp') return (FK?.htmlEmpresa?.(x.tk) || '') || '<p class="ap-mut">Sem cadastro da empresa.</p>';
+    if (x.aba === 'emp') return (FK?.htmlEmpresa?.(x.tk, r) || '') || '<p class="ap-mut">Sem cadastro da empresa.</p>'; /* v1817: Sobre completo e linha do tempo, as mesmas da ficha */
     return A.resumo?.(x.tk, r) || '';
   }
   function janela(x, i, n) {

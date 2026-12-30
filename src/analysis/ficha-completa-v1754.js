@@ -1,11 +1,12 @@
-/* v1754 — Ficha completa da ação da B3: abas Indicadores e Resultados, "quanto rendeu", histórico de proventos e cadastro da empresa.
+/* v1817: a aba Empresa passa pelo DiarioFichaEmpresa (Sobre completo com fonte por campo e linha do tempo da CVM e das notícias).
+ * v1754 — Ficha completa da ação da B3: abas Indicadores e Resultados, "quanto rendeu", histórico de proventos e cadastro da empresa.
  * Nenhuma conta nova de indicador nasce aqui: os números de hoje vêm da linha certificada (DiarioCatalogo) e os anuais, dos balanços da CVM
  * com as mesmas fórmulas do motor. Lê só arquivos públicos do próprio app. Dado que a fonte não traz aparece com o motivo, nunca estimado. */
 (function (root, factory) {
   const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioFichaCompleta = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (w) {
   'use strict';
-  const ARQ = { cad: 'cadastro-br.json', prov: 'proventos-historico-br.json', seg: 'receita-segmentos-br.json', rf: 'rf-series.json', sobre: 'empresas-sobre-br.json' /* v1790 */ };
+  const ARQ = { cad: 'cadastro-br.json', prov: 'proventos-historico-br.json', seg: 'receita-segmentos-br.json', rf: 'rf-series.json', sobre: 'empresas-sobre-br.json' /* v1790 */, fatos: 'fatos-cvm-br.json' /* v1817 */ };
   const D = {}, voo = {}, S = { per: 'anual', anos: 5, tab: 'dre', px: {} }; let avisar = () => {};
   const E = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (x) => (x === null || x === undefined || x === '' || typeof x === 'boolean' || !Number.isFinite(Number(x)) ? null : Number(x));
@@ -153,11 +154,32 @@
     return card('Sobre a empresa', (x.resumo ? '<p class="fic-sobre">' + E(x.resumo) + '</p>' : x.desc ? '<p>' + E(x.desc) + '</p>' : '') + kv([x.sede && ['Sede', E(x.sede)], x.ceo?.length && ['Presidente', L(x.ceo)], x.fund?.length && ['Fundadores', L(x.fund)]]) +
       (x.link && /^https:\/\/pt\.wikipedia\.org\//.test(x.link) ? '<p><a class="ap-link" href="' + E(x.link) + '" target="_blank" rel="noopener">Ler na Wikipédia ↗</a></p>' : '') + fonte('Wikipédia em português (texto CC BY-SA 4.0) e Wikidata; empresa achada pelo CNPJ'), 'sobre');
   }
-  function htmlEmpresa(tk) {
+  function htmlDonos(c) {
+    const P = c?.don || [], so = P.some((d) => num(d.pn) > 0); if (!P.length) return '';
+    return card('Quem são os donos', tabela(['Acionista', 'ON', ...(so ? ['PN'] : []), 'Total'], P.map((d) => '<tr><th scope="row">' + E(d.n) + (d.c ? ' <small class="fic-ctl">controlador</small>' : '') + '</th><td class="ap-n">' + pc(d.on, 2) + '</td>' + (so ? '<td class="ap-n">' + pc(d.pn, 2) + '</td>' : '') + '<td class="ap-n"><b>' + pc(d.t, 2) + '</b></td></tr>'), 'Principais acionistas') + fonte('CVM (Formulário de Referência)'), 'don');
+  }
+  function htmlEmpresa0(tk) {
     const sobre = htmlSobre(tk);
-    if (!pronto('cad')) return sobre + espera('cadastro da empresa'); const c = empresa('cad', tk); if (!c) return sobre; const ta = c.nivel ? tagAlong(c.nivel, tk) : null, site = /^https?:\/\//i.test(c.site || '') ? c.site : c.site ? 'https://' + c.site : null, P = c.don || [], so = P.some((d) => num(d.pn) > 0);
-    return sobre + card('A empresa', (c.ativ ? '<p>' + E(c.ativ) + '</p>' : '') + kv([c.nivel && ['Segmento de listagem', E(c.nivel)], ta && ['Tag along mínimo', E(ta)], c.ctl && ['Controle', E(c.ctl.replace(' Holding', ' (holding)'))], c.fund && ['Fundação', E(c.fund.slice(0, 4))], c.b3 && ['Na bolsa desde', E(c.b3.slice(0, 4))], num(c.func) != null && ['Funcionários' + (c.func_ano ? ' (' + c.func_ano + ')' : ''), nf(c.func, 0)], num(c.pf) != null && ['Investidores pessoa física', nf(c.pf, 0)], c.tks?.length && ['Códigos', E(c.tks.join(', '))]]) + (site ? '<p><a class="ap-link" href="' + E(site) + '" target="_blank" rel="noopener">Site da empresa ↗</a></p>' : '') + (ta ? '<p class="ap-mut">Tag along: quanto do preço pago ao controlador o minoritário recebe se a empresa for vendida. É o piso do segmento; o estatuto pode dar mais.</p>' : '') + fonte('CVM (FCA e FRE)'), 'emp') +
-      (P.length ? card('Quem são os donos', tabela(['Acionista', 'ON', ...(so ? ['PN'] : []), 'Total'], P.map((d) => '<tr><th scope="row">' + E(d.n) + (d.c ? ' <small class="fic-ctl">controlador</small>' : '') + '</th><td class="ap-n">' + pc(d.on, 2) + '</td>' + (so ? '<td class="ap-n">' + pc(d.pn, 2) + '</td>' : '') + '<td class="ap-n"><b>' + pc(d.t, 2) + '</b></td></tr>'), 'Principais acionistas') + fonte('CVM (Formulário de Referência)'), 'don') : '');
+    if (!pronto('cad')) return sobre + espera('cadastro da empresa'); const c = empresa('cad', tk); if (!c) return sobre; const ta = c.nivel ? tagAlong(c.nivel, tk) : null, site = /^https?:\/\//i.test(c.site || '') ? c.site : c.site ? 'https://' + c.site : null;
+    return sobre + card('A empresa', (c.ativ ? '<p>' + E(c.ativ) + '</p>' : '') + kv([c.nivel && ['Segmento de listagem', E(c.nivel)], ta && ['Tag along mínimo', E(ta)], c.ctl && ['Controle', E(c.ctl.replace(' Holding', ' (holding)'))], c.fund && ['Fundação', E(c.fund.slice(0, 4))], c.b3 && ['Na bolsa desde', E(c.b3.slice(0, 4))], num(c.func) != null && ['Funcionários' + (c.func_ano ? ' (' + c.func_ano + ')' : ''), nf(c.func, 0)], num(c.pf) != null && ['Investidores pessoa física', nf(c.pf, 0)], c.tks?.length && ['Códigos', E(c.tks.join(', '))]]) + (site ? '<p><a class="ap-link" href="' + E(site) + '" target="_blank" rel="noopener">Site da empresa ↗</a></p>' : '') + (ta ? '<p class="ap-mut">Tag along: quanto do preço pago ao controlador o minoritário recebe se a empresa for vendida. É o piso do segmento; o estatuto pode dar mais.</p>' : '') + fonte('CVM (FCA e FRE)'), 'emp') + htmlDonos(c);
+  }
+  /** v1817: pares do mesmo subsetor da B3 (um código por empresa), para as notícias do setor. */
+  function paresSetor(tk, FCx, FE) {
+    const br = FCx?.dados?.br, eu = br?.tickers?.[tk], sub = String(br?.empresas?.[eu]?.seg || '').split(' / ')[1]; if (!sub || !br?.tickers) return [];
+    const vistos = new Set([eu]), out = [];
+    for (const [t, c] of Object.entries(br.tickers)) { if (vistos.has(c) || String(br.empresas?.[c]?.seg || '').split(' / ')[1] !== sub) continue; vistos.add(c); out.push(FE.alvo(t, '', [])); if (out.length >= 20) break; }
+    return out;
+  }
+  /** v1817: Sobre completo (campo a campo, com fonte ou "Conferir"), donos e linha do tempo (CVM + notícias). Sem o módulo novo, fica o desenho anterior. */
+  function htmlEmpresa(tk, r) {
+    const FE = w.DiarioFichaEmpresa; if (!FE?.htmlSobre) return htmlEmpresa0(tk);
+    FE.quando((k) => avisar(k)); pronto('cad', 'sobre', 'seg', 'fatos');
+    const FCx = w.DiarioFichasCompletas; if (FCx?.preparar && FCx.dados?.br === undefined) FCx.preparar(['br'], () => avisar('br'));
+    const c = empresa('cad', tk), sb = D.sobre, cs = sb?.tickers?.[tk], mot = cs ? sb?.motivos?.[cs] : null, eb = FCx?.empresaBr?.(tk) || null, seg = eb?.seg || '';
+    const sobre = D.cad === undefined ? espera('cadastro da empresa') : FE.htmlSobre(tk, { cad: c, sobre: empresa('sobre', tk), seg, receita: empresa('seg', tk), tagAlong, motivoWiki: mot ? sb.motivos_texto?.[mot] || '' : '' });
+    const cn = FCx?.dados?.br?.tickers?.[tk], tks = c?.tks?.length ? c.tks : cn ? Object.entries(FCx.dados.br.tickers).filter(([, x]) => x === cn).map(([t]) => t) : [tk];
+    const tempo = FE.htmlLinhaTempo(tk, { fatos: empresa('fatos', tk), carregando: D.fatos === undefined, ev: eb?.ev || null, seg, nome: r?.empresa || '', tks, pares: paresSetor(tk, FCx, FE) });
+    return sobre + htmlDonos(c) + tempo;
   }
 
   if (w?.document?.addEventListener) w.document.addEventListener('click', (ev) => { const b = ev.target?.closest?.('[data-fic]'); if (!b) return; const [k, v] = b.dataset.fic.split(':'); S[k] = k === 'anos' ? +v : v; avisar('op'); });
