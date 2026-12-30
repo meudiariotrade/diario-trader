@@ -83,7 +83,7 @@ test('cron: uma aula por rodada, guarda no D1, respeita 3 h e 2 por dia; falha d
   assert.equal((await m.cronAulasGeo(T0, {}, { ia })).status, 'sem_d1');
   let r = await m.cronAulasGeo(T0, env, { ia, noticias, mercado: MERC }); assert.equal(r.status, 'aula'); assert.equal(chamadas, 1);
   assert.equal((await m.cronAulasGeo(T0 + 30 * 6e4, env, { ia, noticias, mercado: MERC })).status, 'cedo');
-  const ev2 = evento({ id: 'ev-ira', titulo: 'Irã ameaça fechar o Estreito de Ormuz após sanções' });
+  const ev2 = evento({ id: 'ev-ira', titulo: 'Irã ataca navios no Estreito de Ormuz após sanções' });
   r = await m.cronAulasGeo(T0 + 3.5 * H, env, { ia, noticias: { itens: [], eventos: [evento(), ev2].map((e) => ({ ...e, ultimaAtualizacao: new Date(T0 + 3 * H).toISOString() })) }, mercado: null });
   assert.equal(r.status, 'aula'); assert.equal(r.evento, 'ev-ira', 'Cuba já tem aula: vai o Irã');
   const ev3 = evento({ id: 'ev-ru', titulo: 'Russia launches missile strike on Kyiv', ultimaAtualizacao: new Date(T0 + 7 * H).toISOString() });
