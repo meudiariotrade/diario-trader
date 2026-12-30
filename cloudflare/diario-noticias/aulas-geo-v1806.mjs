@@ -7,6 +7,7 @@
  * Nada vai para o KV nem para o Supabase. A rota /v1/aulas-geo lista as aulas e entrega uma por id. */
 import { lerQuente } from './kv-quente-v1791.mjs';
 
+import { AULAS_INICIAIS_V1808 } from './aulas-geo-iniciais-v1808.mjs';
 export const VERSAO = 1806;
 const H = 36e5, DIA = 24 * H;
 export const LIMITE_DIA = 2, INTERVALO = 3 * H, TENTATIVAS = 2;
@@ -86,8 +87,8 @@ const marca = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.i
 export function montarAula(g, ev, mercado, ms) {
   const r = g.resultado, s = [];
   const sec = (t, b) => { const bb = b.filter((x) => x && Object.values(x).some((v) => (Array.isArray(v) ? v.length : v))); if (bb.length) s.push({ t: (s.length + 1) + '. ' + t, b: bb }); };
-  const n = jornais(ev);
-  sec('O que aconteceu', [...r.aconteceu.map((p) => ({ p })), { av: 'Fato noticiado por ' + n + ' jornais diferentes entre ' + quando(ev.primeiraPublicacao) + ' e ' + quando(ev.ultimaAtualizacao) + '.' }]);
+  const n = Number.isInteger(ev.n) ? ev.n : jornais(ev); // v1808: aula pedida à mão traz n = 0 e o próprio aviso das fontes
+  sec('O que aconteceu', [...r.aconteceu.map((p) => ({ p })), { av: ev.aviso ? String(ev.aviso).slice(0, 400) : 'Fato noticiado por ' + n + ' jornais diferentes entre ' + quando(ev.primeiraPublicacao) + ' e ' + quando(ev.ultimaAtualizacao) + '.' }]);
   sec('Como chegamos aqui', r.historico.flatMap((x) => [{ h: x.periodo }, { p: x.texto }]));
   sec('Quem está envolvido', [{ tb: [['Quem', 'O que diz querer', 'O que tem em jogo'], ...r.atores.map((a) => [a.nome, a.quer || '—', a.em_jogo || '—'])] }]);
   sec('O argumento de cada lado', [{ p: 'Cada argumento abaixo é de quem o defende. A aula não diz qual lado está certo.' }, { ul: r.argumentos.map((a) => '**' + a.lado + ':** ' + a.diz) }]);
@@ -113,15 +114,24 @@ const TAB = ['CREATE TABLE IF NOT EXISTS aulas_geo_v1806 (id TEXT PRIMARY KEY, e
 let pronto = null;
 async function prepara(db) { if (pronto === db) return; for (const t of TAB) await db.prepare(t).run(); pronto = db; }
 
+/** v1808: as três primeiras aulas, pedidas à mão em 30/12/2026, entram no D1 uma vez só. Não contam no limite do dia. */
+export async function semearAulasGeo(db, aulas = AULAS_INICIAIS_V1808) {
+  if (!db?.prepare || !aulas?.length) return 0; await prepara(db);
+  const tem = new Set(((await db.prepare('SELECT id FROM aulas_geo_v1806 WHERE evento_id LIKE ?1').bind('semente-%').all())?.results || []).map((x) => x.id)); let n = 0;
+  for (const a of aulas) if (!tem.has(a.id)) { await db.prepare('INSERT OR IGNORE INTO aulas_geo_v1806 (id, em, evento_id, evento_titulo, titulo, subtitulo, jornais, minutos, busca, lugares, json) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)').bind(a.id, a.em, a.evento.id, String(a.evento.titulo).slice(0, 300), a.titulo, a.subtitulo || '', a.evento.n || 0, a.cap.horas, a.busca ? 1 : 0, a.lugares.join(','), JSON.stringify(a)).run(); n++; }
+  return n;
+}
+const semente = (a) => String(a?.evento_id || '').startsWith('semente-');
+
 /** Uma rodada: escolhe no máximo um fato, pede a aula e guarda. Devolve o que fez (para testes e diagnóstico). */
 export async function cronAulasGeo(ms, env, deps = {}) {
   const db = env?.HISTORICO; if (!db?.prepare) return { status: 'sem_d1' };
   const ia = deps.ia || (env?.CONSELHO?.aulaGeopolitica ? (p) => env.CONSELHO.aulaGeopolitica(p) : null); if (!ia) return { status: 'sem_ia' };
-  await prepara(db);
-  const aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || [];
-  const hoje = new Date(ms - 3 * H).toISOString().slice(0, 10), deHoje = aulas.filter((a) => new Date(a.em - 3 * H).toISOString().slice(0, 10) === hoje);
+  await prepara(db); if (deps.semear ?? !deps.ia) await semearAulasGeo(db).catch(() => 0); // nos testes, só quando pedido
+  const aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || [], auto = aulas.filter((a) => !semente(a));
+  const hoje = new Date(ms - 3 * H).toISOString().slice(0, 10), deHoje = auto.filter((a) => new Date(a.em - 3 * H).toISOString().slice(0, 10) === hoje);
   if (deHoje.length >= LIMITE_DIA) return { status: 'limite_do_dia' };
-  if (aulas[0] && ms - aulas[0].em < INTERVALO) return { status: 'cedo' };
+  if (auto[0] && ms - auto[0].em < INTERVALO) return { status: 'cedo' };
   const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length) return { status: 'sem_noticias' };
   const tentativas = (await db.prepare('SELECT id, em, n FROM aulas_geo_tentativa_v1806 WHERE em >= ?1').bind(ms - 3 * DIA).all())?.results || [];
   const ev = candidatos(noticias.eventos, aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
@@ -135,17 +145,34 @@ export async function cronAulasGeo(ms, env, deps = {}) {
   return { status: 'aula', id: a.id, evento: ev.id, busca: a.busca, palavras: a.cap.palavras };
 }
 
+/** v1808 — GET /v1/aulas-geo?diag=1: por que saiu ou não saiu aula. Só títulos de notícia e o motivo de cada tentativa. */
+export async function diagnostico(env, deps = {}, ms = Date.now()) {
+  const o = { versao: 1808, agora: new Date(ms).toISOString(), ia: !!(deps.ia || env?.CONSELHO?.aulaGeopolitica), d1: !!env?.HISTORICO?.prepare };
+  try {
+    const db = env?.HISTORICO; let aulas = [], tent = [];
+    if (db?.prepare) { await prepara(db); aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || []; tent = (await db.prepare('SELECT id, em, n, erro FROM aulas_geo_tentativa_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 3 * DIA).all())?.results || []; }
+    o.aulas7d = aulas.length; o.tentativas = tent.slice(0, 10).map((t) => ({ evento: t.id, em: new Date(t.em).toISOString(), n: t.n, erro: t.erro ? String(t.erro).slice(0, 300) : null }));
+    const not = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null), evs = not?.eventos || [];
+    o.eventos = evs.length; const geo = evs.filter(ehGeopolitico).sort((a, b) => jornais(b) - jornais(a)), cands = candidatos(evs, aulas, tent, ms);
+    o.geopoliticos = geo.slice(0, 10).map((e) => ({ titulo: String(e.titulo || '').slice(0, 160), jornais: jornais(e), prioridade: e.prioridade || '', ultima: e.ultimaAtualizacao, candidato: cands.some((c) => c.id === e.id) }));
+    o.candidatos = cands.length;
+  } catch (e) { o.erro = String(e?.message || e).slice(0, 120); }
+  return o;
+}
+
 /** GET /v1/aulas-geo (lista) e /v1/aulas-geo?id=... (a aula inteira). */
 export async function rotaAulasGeo(req, env, E, deps = {}) {
   if (req.method === 'OPTIONS') return E({ ok: true }, req, env);
   const u = new URL(req.url), id = (u.searchParams.get('id') || '').slice(0, 80), db = env?.HISTORICO, cache = deps.cache === undefined ? globalThis.caches?.default : deps.cache;
   if (id && !/^geo-\d{8}-[a-z0-9-]+$/.test(id)) return E({ erro: 'id_invalido' }, req, env, 400, 'no-store');
+  if (u.searchParams.get('diag') === '1') return E(await diagnostico(env, deps, Date.now()), req, env, 200, 'public, max-age=120');
   const k = new Request(u.origin + '/v1/aulas-geo?v=' + VERSAO + (id ? '&id=' + id : ''));
   if (cache) { const r = await cache.match(k).catch(() => null); if (r) return E(await r.json(), req, env, 200, 'public, max-age=300'); }
   try {
     if (!db?.prepare) return E({ erro: 'sem_d1' }, req, env, 503, 'no-store'); await prepara(db); let o;
     if (id) { const g = await db.prepare('SELECT json FROM aulas_geo_v1806 WHERE id = ?1').bind(id).first(); if (!g) return E({ erro: 'nao_achei' }, req, env, 404, 'public, max-age=120'); o = { versao: VERSAO, aula: JSON.parse(g.json) }; }
     else {
+      if (deps.semear ?? deps.cache === undefined) await semearAulasGeo(db).catch(() => 0);
       const l = (await db.prepare('SELECT id, em, titulo, subtitulo, jornais, minutos, busca FROM aulas_geo_v1806 ORDER BY em DESC LIMIT 30').all())?.results || [];
       o = { versao: VERSAO, aulas: l.map((a) => ({ id: a.id, em: a.em, titulo: a.titulo, subtitulo: a.subtitulo, jornais: a.jornais, minutos: a.minutos, busca: !!a.busca })) };
     }

@@ -9,6 +9,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { guardarGeo } from './videoaula-geo.mjs';
 const roda = promisify(execFile), V = createRequire(import.meta.url)('../src/studies/videoaula-v1718.js');
 const RAIZ = path.resolve(import.meta.dirname, '..'), AULAS = path.join(RAIZ, 'src/studies/videoaulas'), URL_VOZ = process.env.URL_VOZ || 'https://diario-screeners-quant.lucianosilva43567.workers.dev/v1/voz-aula', RESERVA = 'pt-BR-AntonioNeural';
 
@@ -27,7 +28,10 @@ export async function insiste(f, esperas = [15e3, 45e3, 90e3]) { for (let i = 0;
 
 async function main() {
   const pasta = path.resolve(process.argv[2] || 'aulas-voz'), arq = path.join(pasta, 'indice.json'), minutos = Number(process.env.MINUTOS || 40), fim = Date.now() + minutos * 6e4, limite = fim + Number(process.env.MINUTOS_RESERVA || 45) * 6e4;
-  const aulas = Object.fromEntries(fs.readdirSync(AULAS).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(AULAS, f), 'utf8'))]));
+  /* v1808: aulas de geopolítica em vídeo. O roteiro fica no próprio ramo (geo/<id>.json) e vai antes, porque o assunto envelhece. */
+  const geo = await guardarGeo(pasta, { fs, path, log: (...x) => console.log(...x) });
+  if (geo.novos && process.env.ENVIAR === '1') try { const git = (...a) => execFileSync('git', a, { cwd: pasta, stdio: ['ignore', 'pipe', 'pipe'] }).toString(); git('add', 'geo'); git('commit', '-qm', 'voz: roteiros das aulas de geopolítica'); git('push', '-q', 'origin', 'HEAD:refs/heads/aulas-voz'); } catch (e) { console.log('envio dos roteiros adiado:', String(e.stderr || e.message).slice(-160)); }
+  const aulas = { ...geo.aulas, ...Object.fromEntries(fs.readdirSync(AULAS).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(AULAS, f), 'utf8'))])) };
   const antes = fs.existsSync(arq) ? JSON.parse(fs.readFileSync(arq, 'utf8')).aulas : {}, medidas = Object.fromEntries(Object.entries(antes).map(([id, a]) => [id, { ...a.v }])), reservas = Object.fromEntries(Object.entries(antes).map(([id, a]) => [id, { ...a.rp, ...a.r }])); let novas = 0, guardadas = 0, parou = '';
   const pega = async (id, b, so) => { const r = await fetch(`${URL_VOZ}?id=${id}&b=${b}${so ? '&so=guardada' : ''}`, { signal: AbortSignal.timeout(150000) }); return r.ok ? { wav: Buffer.from(await r.arrayBuffer()) } : { erro: r.status + ' ' + (await r.text()).slice(0, 160) }; };
   const salva = (id, m, letras, wav, onde = medidas, pre = '') => {
@@ -37,7 +41,7 @@ async function main() {
   };
   /* v1760: guarda e envia aos poucos. Antes só no fim: a rotina que passava do limite do GitHub perdia tudo e gastava a cota. */
   const fecha = () => {
-    const ind = indiceDe(aulas, medidas, reservas); for (const id of fs.readdirSync(pasta)) { const dir = path.join(pasta, id); if (id.startsWith('.') || !fs.statSync(dir).isDirectory()) continue; for (const f of fs.readdirSync(dir)) if (f.endsWith('.mp3') && !(f.startsWith('r-') ? (ind[id]?.r || ind[id]?.rp)?.[f.slice(2, -4)] : ind[id]?.v?.[f.slice(0, -4)])) fs.unlinkSync(path.join(dir, f)); }
+    const ind = indiceDe(aulas, medidas, reservas); for (const id of fs.readdirSync(pasta)) { const dir = path.join(pasta, id); if (id.startsWith('.') || id === 'geo' || !fs.statSync(dir).isDirectory()) continue; for (const f of fs.readdirSync(dir)) if (f.endsWith('.mp3') && !(f.startsWith('r-') ? (ind[id]?.r || ind[id]?.rp)?.[f.slice(2, -4)] : ind[id]?.v?.[f.slice(0, -4)])) fs.unlinkSync(path.join(dir, f)); }
     const s = JSON.stringify({ versao: 1742, voz: 'Gemini, Charon', aulas: ind }); if (!fs.existsSync(arq) || fs.readFileSync(arq, 'utf8') !== s) fs.writeFileSync(arq, s);
     if (process.env.ENVIAR === '1') try { const git = (...a) => execFileSync('git', a, { cwd: pasta, stdio: ['ignore', 'pipe', 'pipe'] }).toString(); git('add', '-A'); if (git('status', '--porcelain').trim()) git('commit', '-qm', 'voz: partes das videoaulas'); git('push', '-q', 'origin', 'HEAD:refs/heads/aulas-voz'); } catch (e) { console.log('envio adiado:', String(e.stderr || e.message).slice(-160)); }
     guardadas = novas; return ind;

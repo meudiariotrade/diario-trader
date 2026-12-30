@@ -1,7 +1,8 @@
 /* v1742 — Voz das videoaulas, gerada uma vez e guardada para sempre.
  * GET /v1/voz-aula?id=<aula>&b=<parte>: só fala texto que está publicado no repositório, então dispensa login e não serve para outra coisa.
+ * v1808: aula de geopolítica (id geo-...) fala o roteiro guardado no ramo aulas-voz (geo/<id>.json), feito do texto da aula por scripts/videoaula-geo.mjs.
  * O áudio fica 3 dias no KV, tempo de scripts/vozes-aulas.mjs convertê-lo e gravá-lo no ramo aulas-voz, de onde o app toca. */
-const RAIZ='https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/src/studies/videoaulas/',GUARDADAS='https://raw.githubusercontent.com/meudiariotrade/diario-trader/aulas-voz/indice.json',DIAS=3*86400,VOZ='Charon';
+const RAIZ='https://raw.githubusercontent.com/meudiariotrade/diario-trader/main/src/studies/videoaulas/',RAIZ_GEO='https://raw.githubusercontent.com/meudiariotrade/diario-trader/aulas-voz/geo/',GUARDADAS='https://raw.githubusercontent.com/meudiariotrade/diario-trader/aulas-voz/indice.json',DIAS=3*86400,VOZ='Charon';
 async function chave(texto,voz){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(voz+'|'+texto));return 'vozaula:'+[...new Uint8Array(h)].slice(0,20).map(b=>b.toString(16).padStart(2,'0')).join('')}
 /** A mesma marca de src/studies/videoaula-v1718.js (o teste confere as duas). */
 export function marcaV1742(t){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (b>>>0).toString(16).padStart(8,'0')+(a>>>0).toString(16).padStart(8,'0')}
@@ -12,8 +13,9 @@ export async function guardarVozV1742(env,texto,voz,bytes){
 }
 export async function vozAulaV1742(url,env,request,tts,json){
  const id=url.searchParams.get('id')||'',b=Number(url.searchParams.get('b'));
- if(request.method!=='GET'||!/^[a-z0-9-]{3,40}$/.test(id)||!Number.isInteger(b)||b<0||b>60)return json({error:'parte_invalida'},400);
- const r=await fetch(RAIZ+id+'.json',{signal:AbortSignal.timeout(10000)});if(!r.ok)return json({error:'aula_nao_publicada'},404);
+ const geo=/^geo-\d{8}-[a-z0-9-]{1,50}$/.test(id);
+ if(request.method!=='GET'||!(geo||/^[a-z0-9-]{3,40}$/.test(id))||!Number.isInteger(b)||b<0||b>60)return json({error:'parte_invalida'},400);
+ const r=await fetch((geo?RAIZ_GEO:RAIZ)+id+'.json',{signal:AbortSignal.timeout(10000)});if(!r.ok)return json({error:'aula_nao_publicada'},404);
  const f=(await r.json())?.blocos?.[b]?.f;if(!Array.isArray(f))return json({error:'parte_invalida'},404);
  const texto=f.map(x=>x.f||x.d).join(' ').replace(/\s+/g,' ').trim();if(texto.length<2||texto.length>2500)return json({error:'parte_invalida'},400);
  const h={'Content-Type':'audio/wav','Cache-Control':'no-store'},k=await chave(texto,VOZ),tem=env.SCREENER_CACHE?await env.SCREENER_CACHE.get(k,'arrayBuffer'):null;
