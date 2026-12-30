@@ -196,7 +196,7 @@ function report(){
  function precoVivo1696(av){const m=av?.moeda||'R$',v=Number(av?.preco||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),A=w.DiarioPreco?.attrs;
   return A&&av?.ticker&&m==='R$'?'<span'+A(av.ticker,'BR','px',{cur:'R$'})+'>R$ '+v+'</span>':E(m+' '+v)}
  function pedirPreco1696(tks){const k=tks.join(','),n=Date.now();if(px1696.k===k&&n-px1696.em<30000)return;px1696.k=k;px1696.em=n;
-  void w.DiarioAnalisesPlus?.precosAgora?.(tks)?.then?.(novo=>{if(novo&&(conselhoModo==='duelo'||conselhoModo==='mesa'))update()})}
+  void w.DiarioAnalisesPlus?.precosAgora?.(tks)?.then?.(novo=>{if(novo&&(conselhoModo==='duelo'||conselhoModo==='mesa'||conselhoModo==='especialistas'&&['graham','livermore','munger'].includes(conselhoId)))update()})}
  function notaPreco1696(...l){const t=l.map(x=>x?.precoEm).filter(Boolean).sort()[0],tec=l.map(x=>x?.tecnicoEm).filter(Boolean).sort()[0];return t?'Preço de '+hora1696(t)+(l[0]?.precoFonte?' ('+E(l[0].precoFonte)+')':'')+(tec?'. RSI da coleta de '+hora1696(tec):'')+'. ':''}
  function dueloCard(){
   pedirPreco1696([dueloA,dueloB]);
@@ -357,6 +357,9 @@ function report(){
   const br=w.DiarioAnalisesPlus?.briefing?.();
   if(!br)return '<section class="an-section an-briefing"><p class="mut">Carregando levantamento automático do mercado…</p></section>';
   const isTec=id==='livermore';
+  /* v1805: o briefing pede o preço dos destaques ao módulo central, como Rankings, Mesa e Duelo. Sem isso, ativo sem
+     cotação carregada (WIZC3) ficava no retrato do screener (R$ 5,74, DY 23,8%) enquanto Rankings já mostrava 5,94 e 23,0%. */
+  pedirPreco1696([...new Set([...br.graham.avaliar,...br.graham.cautela,...br.livermore.alta,...br.livermore.alertas].map(x=>x.ticker))]);
   const fPx=v=>v==null?'—':'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   /* Etapa 1: o mesmo ativo não pode ter dois preços sem explicação. Usa a cotação viva
      (a mesma do ticker); sem ela, mostra o preço do snapshot com a data da referência. */
@@ -367,7 +370,10 @@ function report(){
   const topTks=(isTec?br.livermore.alta:br.graham.avaliar).slice(0,3).map(x=>x.ticker);
   const fullCmd=isTec?(topTks[0]?'TÉCNICO '+topTks[0]:'TÉCNICO PETR4'):(topTks.length>=2?'COMPARE '+topTks.join(' '):'ANALISE '+(topTks[0]||'PETR4'));
   const fsBtn=(id==='livermore'||id==='munger')?'<button type="button" class="btn s" data-an-aurea-prompt="@'+id+' Aplique o Fear-Setting (Tim Ferriss: 1. Definir pior cenário 1-10, 2. Prevenir, 3. Reparar, 4. Custo da inação) para o destaque de hoje: '+E(topTks[0]||'PETR4')+'">Fear-Setting ('+(id==='livermore'?'Livermore':'Munger')+')</button>':'';
-  const rotHtml=!isTec&&(br.graham.setoresFortes.length||br.graham.setoresFracos.length)?'<div class="an-br-rot"><div><span>Setores em alta (1M):</span> '+br.graham.setoresFortes.map(s=>'<b>'+E(s.setor)+' <em class="an-up">+'+Number(s.m1).toFixed(1)+'%</em></b>').join(' · ')+'</div><div><span>Setores pressionados (1M):</span> '+br.graham.setoresFracos.map(s=>'<b>'+E(s.setor)+' <em class="an-dn">'+Number(s.m1).toFixed(1)+'%</em></b>').join(' · ')+'</div></div>':'';
+  // v1805: sinal e vírgula do português; setor que caiu não aparece como "em alta" (dava "Telecom +-1.9%").
+  const pctSetor=v=>(v>0?'+':'')+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  const rotLista=(l,cls,vazio)=>l.length?l.map(s=>'<b>'+E(s.setor)+' <em class="'+cls+'">'+pctSetor(s.m1)+'</em></b>').join(' · '):'<b>'+vazio+'</b>';
+  const rotHtml=!isTec&&(br.graham.setoresFortes.length||br.graham.setoresFracos.length)?'<div class="an-br-rot"><div><span>Setores em alta (1M):</span> '+rotLista(br.graham.setoresFortes,'an-up','nenhum setor subiu no mês')+'</div><div><span>Setores pressionados (1M):</span> '+rotLista(br.graham.setoresFracos,'an-dn','nenhum setor caiu no mês')+'</div></div>':'';
   return '<section class="an-section an-briefing"><header class="an-br-head"><div><p class="an-kicker">LEVANTAMENTO AUTOMÁTICO · '+br.total+' ATIVOS B3</p><h3>'+(isTec?'Briefing Técnico de Livermore':'Briefing Fundamentalista de '+(id==='munger'?'Munger':'Graham'))+'</h3><p class="mut">'+(isTec?'Cruzamento instantâneo de tendência, MM200, momentum e RSI do universo monitorado.':'Cruzamento instantâneo de Rankings, Radar, nota do app, preço justo e Rotação Setorial.')+'</p></div>'+
    '<div class="an-br-acts"><button type="button" class="btn s an-br-cer" data-an-cerebro="'+id+'"'+(cerebroBusy?' disabled':'')+'>'+(cerebroBusy?'Consultando Cérebro…':'Aplicar livros do Cérebro')+'</button>'+fsBtn+'<button type="button" class="btn s" data-an-br-cmd="'+E(fullCmd)+'">'+(isTec?'Leitura técnica do destaque':'Relatório com notícias e fatos')+'</button></div></header>'+
    '<div class="an-br-grid"><div><h4>'+(isTec?'Tendência saudável':'Bons para avaliar hoje')+'</h4>'+listHtml(isTec?br.livermore.alta:br.graham.avaliar,isTec?'TÉCNICO':'ANALISE','ok')+'</div>'+
