@@ -1,8 +1,9 @@
 {
   "versao": 1,
-  "gerado_em": "2026-12-26T02:19:17.936Z",
-  "fonte": "Fundamentus FIIs (B3) + CVM (Informe Mensal e Trimestral) e B3 (rendimentos) · referência NTN-B 7,3% a.a.",
-  "ntnb_ref": 7.31,
+  "gerado_em": "2026-12-30T23:19:02.309Z",
+  "fonte": "Fallback CVM/B3 + snapshot anterior (Fundamentus HTTP 403) · referência NTN-B 7,4% a.a.",
+  "fonte_aviso": "Fundamentus HTTP 403",
+  "ntnb_ref": 7.4,
   "total": 220,
   "rows": [
     {
@@ -21,7 +22,7 @@
       "cap_rate": 10.79,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 17.45,
+      "spread_ntnb": 17.36,
       "selos": [
         "Vacância baixa"
       ],
@@ -49,7 +50,7 @@
       "cap_rate": 8.71,
       "vacancia": 3.97,
       "score": 85,
-      "spread_ntnb": -0.34,
+      "spread_ntnb": -0.43,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -75,7 +76,7 @@
       "cap_rate": 11.02,
       "vacancia": 90,
       "score": 25,
-      "spread_ntnb": -7.31,
+      "spread_ntnb": -7.4,
       "selos": [],
       "alertas": [
         "Negociado com ágio",
@@ -101,7 +102,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 92,
-      "spread_ntnb": 5.74,
+      "spread_ntnb": 5.65,
       "selos": [
         "Qualidade"
       ],
@@ -126,7 +127,7 @@
       "cap_rate": 18.2,
       "vacancia": 0,
       "score": 73,
-      "spread_ntnb": 7.11,
+      "spread_ntnb": 7.02,
       "selos": [],
       "alertas": [
         "Negociado com ágio"
@@ -151,7 +152,7 @@
       "cap_rate": 108.94,
       "vacancia": 0,
       "score": 70,
-      "spread_ntnb": 10.76,
+      "spread_ntnb": 10.67,
       "selos": [
         "Desconto raro"
       ],
@@ -169,25 +170,25 @@
       "cotacao": 91.03,
       "ffo_yield": 9.34,
       "dy": 11.86,
-      "p_vp": 0.869,
+      "p_vp": 0.8647,
       "valor_mercado": 6177590000,
       "liquidez": 25415400,
       "qtd_imoveis": 19,
       "preco_m2": 4264.4,
       "aluguel_m2": 425.45,
       "cap_rate": 9.98,
-      "vacancia": 91.8,
-      "score": 94,
-      "spread_ntnb": 4.55,
+      "vacancia": null,
+      "score": 100,
+      "spread_ntnb": 4.46,
       "selos": [
+        "Qualidade",
         "Desconto raro"
       ],
-      "alertas": [
-        "Vacância alta (91,8%)"
-      ],
+      "alertas": [],
       "segmento_declarado": "Shoppings",
-      "vp_cota": 104.7579,
-      "fonte_oficial": "CVM/B3"
+      "vp_cota": 105.2745,
+      "fonte_oficial": "CVM/B3",
+      "vacancia_snapshot": 91.8
     },
     {
       "ticker": "BTLG11",
@@ -205,7 +206,7 @@
       "cap_rate": 8.72,
       "vacancia": 10.12,
       "score": 100,
-      "spread_ntnb": 2.57,
+      "spread_ntnb": 2.48,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -231,7 +232,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.16,
+      "spread_ntnb": 6.07,
       "selos": [
         "Qualidade"
       ],
@@ -256,7 +257,7 @@
       "cap_rate": 9.98,
       "vacancia": 2.45,
       "score": 100,
-      "spread_ntnb": 1.8,
+      "spread_ntnb": 1.71,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -282,7 +283,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 88,
-      "spread_ntnb": -4.42,
+      "spread_ntnb": -4.51,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -308,7 +309,7 @@
       "cap_rate": 10.74,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": -1.44,
+      "spread_ntnb": -1.53,
       "selos": [
         "Vacância baixa"
       ],
@@ -335,7 +336,7 @@
       "cap_rate": 9.45,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 7.15,
+      "spread_ntnb": 7.06,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -361,7 +362,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 4.34,
+      "spread_ntnb": 4.25,
       "selos": [
         "Qualidade"
       ],
@@ -386,7 +387,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.86,
+      "spread_ntnb": 5.77,
       "selos": [
         "Qualidade"
       ],
@@ -411,7 +412,7 @@
       "cap_rate": 1.15,
       "vacancia": 0,
       "score": 62,
-      "spread_ntnb": -0.62,
+      "spread_ntnb": -0.71,
       "selos": [
         "Vacância baixa"
       ],
@@ -438,7 +439,7 @@
       "cap_rate": 9.67,
       "vacancia": 3.66,
       "score": 100,
-      "spread_ntnb": 4.11,
+      "spread_ntnb": 4.02,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -464,7 +465,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 8.67,
+      "spread_ntnb": 8.58,
       "selos": [
         "High Yield"
       ],
@@ -491,7 +492,7 @@
       "cap_rate": 12.52,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.14,
+      "spread_ntnb": 5.05,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -517,7 +518,7 @@
       "cap_rate": 8.69,
       "vacancia": 5.84,
       "score": 100,
-      "spread_ntnb": 2.3,
+      "spread_ntnb": 2.21,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -543,7 +544,7 @@
       "cap_rate": 7.77,
       "vacancia": 0.07,
       "score": 99,
-      "spread_ntnb": 1.18,
+      "spread_ntnb": 1.09,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -569,7 +570,7 @@
       "cap_rate": 9.16,
       "vacancia": 1.6,
       "score": 100,
-      "spread_ntnb": 3.17,
+      "spread_ntnb": 3.08,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -595,7 +596,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.08,
+      "spread_ntnb": 5.99,
       "selos": [
         "Qualidade"
       ],
@@ -620,7 +621,7 @@
       "cap_rate": 10.24,
       "vacancia": 31.94,
       "score": 59,
-      "spread_ntnb": 0.29,
+      "spread_ntnb": 0.2,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -646,7 +647,7 @@
       "cap_rate": 10.76,
       "vacancia": 5.05,
       "score": 100,
-      "spread_ntnb": 3.94,
+      "spread_ntnb": 3.85,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -672,7 +673,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 96,
-      "spread_ntnb": 7.31,
+      "spread_ntnb": 7.22,
       "selos": [
         "Qualidade",
         "High Yield"
@@ -698,7 +699,7 @@
       "cap_rate": 9.69,
       "vacancia": 0.81,
       "score": 100,
-      "spread_ntnb": 2.76,
+      "spread_ntnb": 2.67,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -724,7 +725,7 @@
       "cap_rate": 9.12,
       "vacancia": 0.75,
       "score": 100,
-      "spread_ntnb": 6.33,
+      "spread_ntnb": 6.24,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -750,7 +751,7 @@
       "cap_rate": 3.11,
       "vacancia": 4.32,
       "score": 61,
-      "spread_ntnb": -4.96,
+      "spread_ntnb": -5.05,
       "selos": [
         "Vacância baixa"
       ],
@@ -777,7 +778,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 46,
-      "spread_ntnb": 11.08,
+      "spread_ntnb": 10.99,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -803,7 +804,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 7.76,
+      "spread_ntnb": 7.67,
       "selos": [
         "High Yield"
       ],
@@ -827,7 +828,7 @@
       "cap_rate": 11.4,
       "vacancia": 3.92,
       "score": 100,
-      "spread_ntnb": 1.86,
+      "spread_ntnb": 1.77,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -853,7 +854,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.9,
+      "spread_ntnb": 5.81,
       "selos": [
         "Qualidade"
       ],
@@ -878,7 +879,7 @@
       "cap_rate": 9.54,
       "vacancia": 0,
       "score": 81,
-      "spread_ntnb": -2.42,
+      "spread_ntnb": -2.51,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -904,7 +905,7 @@
       "cap_rate": 12.07,
       "vacancia": null,
       "score": 100,
-      "spread_ntnb": 3.31,
+      "spread_ntnb": 3.22,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -931,7 +932,7 @@
       "cap_rate": 9.08,
       "vacancia": 3.61,
       "score": 100,
-      "spread_ntnb": 4.6,
+      "spread_ntnb": 4.51,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -954,7 +955,7 @@
       "cap_rate": 0,
       "vacancia": 100,
       "score": 46,
-      "spread_ntnb": 12.56,
+      "spread_ntnb": 12.47,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -980,7 +981,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 98,
-      "spread_ntnb": 8.11,
+      "spread_ntnb": 8.02,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1005,8 +1006,8 @@
       "aluguel_m2": 1057.91,
       "cap_rate": 13.68,
       "vacancia": 2.39,
-      "score": 98,
-      "spread_ntnb": 2.58,
+      "score": 92,
+      "spread_ntnb": 2.49,
       "selos": [
         "Vacância baixa"
       ],
@@ -1033,7 +1034,7 @@
       "cap_rate": 9.89,
       "vacancia": 0,
       "score": 90,
-      "spread_ntnb": 9.24,
+      "spread_ntnb": 9.15,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -1059,7 +1060,7 @@
       "cap_rate": 12.25,
       "vacancia": 11.63,
       "score": 49,
-      "spread_ntnb": 11.39,
+      "spread_ntnb": 11.3,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -1084,7 +1085,7 @@
       "cap_rate": 7.43,
       "vacancia": 0.43,
       "score": 99,
-      "spread_ntnb": 3.18,
+      "spread_ntnb": 3.09,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -1110,7 +1111,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 65,
-      "spread_ntnb": 9.77,
+      "spread_ntnb": 9.68,
       "selos": [
         "High Yield"
       ],
@@ -1137,7 +1138,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 46,
-      "spread_ntnb": 10.33,
+      "spread_ntnb": 10.24,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -1163,7 +1164,7 @@
       "cap_rate": 9.44,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 1.52,
+      "spread_ntnb": 1.43,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1189,7 +1190,7 @@
       "cap_rate": 10.22,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 2.93,
+      "spread_ntnb": 2.84,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1215,7 +1216,7 @@
       "cap_rate": -1.43,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": -1.43,
+      "spread_ntnb": -1.52,
       "selos": [
         "Vacância baixa"
       ],
@@ -1240,7 +1241,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 7.18,
+      "spread_ntnb": 7.09,
       "selos": [
         "Qualidade"
       ],
@@ -1265,7 +1266,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.86,
+      "spread_ntnb": 5.77,
       "selos": [
         "Qualidade"
       ],
@@ -1290,7 +1291,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 99,
-      "spread_ntnb": 7.04,
+      "spread_ntnb": 6.95,
       "selos": [
         "Qualidade"
       ],
@@ -1315,7 +1316,7 @@
       "cap_rate": 9.62,
       "vacancia": 3.3,
       "score": 100,
-      "spread_ntnb": 0.73,
+      "spread_ntnb": 0.64,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1341,7 +1342,7 @@
       "cap_rate": 6.57,
       "vacancia": 0,
       "score": 45,
-      "spread_ntnb": 20.59,
+      "spread_ntnb": 20.5,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -1367,7 +1368,7 @@
       "cap_rate": 11.01,
       "vacancia": 0.4,
       "score": 100,
-      "spread_ntnb": 3.28,
+      "spread_ntnb": 3.19,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1393,7 +1394,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.48,
+      "spread_ntnb": 5.39,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1419,7 +1420,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 46,
-      "spread_ntnb": 10.44,
+      "spread_ntnb": 10.35,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -1445,7 +1446,7 @@
       "cap_rate": 1.8,
       "vacancia": 0,
       "score": 93,
-      "spread_ntnb": 7.67,
+      "spread_ntnb": 7.58,
       "selos": [
         "Vacância baixa"
       ],
@@ -1472,7 +1473,7 @@
       "cap_rate": 11.31,
       "vacancia": 5.81,
       "score": 100,
-      "spread_ntnb": 3.06,
+      "spread_ntnb": 2.97,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1498,7 +1499,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 71,
-      "spread_ntnb": 9.33,
+      "spread_ntnb": 9.24,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -1521,7 +1522,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 62,
-      "spread_ntnb": 19.34,
+      "spread_ntnb": 19.25,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -1546,7 +1547,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 45,
-      "spread_ntnb": 12.31,
+      "spread_ntnb": 12.22,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -1572,7 +1573,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 99,
-      "spread_ntnb": 5.48,
+      "spread_ntnb": 5.39,
       "selos": [
         "Qualidade"
       ],
@@ -1597,7 +1598,7 @@
       "cap_rate": 13.25,
       "vacancia": 6.88,
       "score": 100,
-      "spread_ntnb": 6.59,
+      "spread_ntnb": 6.5,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1623,7 +1624,7 @@
       "cap_rate": 31.08,
       "vacancia": 0,
       "score": 65,
-      "spread_ntnb": 24.77,
+      "spread_ntnb": 24.68,
       "selos": [
         "Vacância baixa"
       ],
@@ -1650,7 +1651,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 71,
-      "spread_ntnb": 7.35,
+      "spread_ntnb": 7.26,
       "selos": [
         "High Yield"
       ],
@@ -1677,7 +1678,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 71,
-      "spread_ntnb": 8.54,
+      "spread_ntnb": 8.45,
       "selos": [
         "High Yield"
       ],
@@ -1704,7 +1705,7 @@
       "cap_rate": 10.13,
       "vacancia": 1.64,
       "score": 100,
-      "spread_ntnb": 6.93,
+      "spread_ntnb": 6.84,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1730,7 +1731,7 @@
       "cap_rate": 10.12,
       "vacancia": 0,
       "score": 87,
-      "spread_ntnb": 9.22,
+      "spread_ntnb": 9.13,
       "selos": [
         "Qualidade",
         "High Yield"
@@ -1756,7 +1757,7 @@
       "cap_rate": 10.94,
       "vacancia": 5.62,
       "score": 100,
-      "spread_ntnb": 4.8,
+      "spread_ntnb": 4.71,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1782,7 +1783,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 8.34,
+      "spread_ntnb": 8.25,
       "selos": [
         "High Yield"
       ],
@@ -1809,7 +1810,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 9.9,
+      "spread_ntnb": 9.81,
       "selos": [
         "High Yield"
       ],
@@ -1834,7 +1835,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 95,
-      "spread_ntnb": 4.58,
+      "spread_ntnb": 4.49,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -1860,7 +1861,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 79,
-      "spread_ntnb": 6.81,
+      "spread_ntnb": 6.72,
       "selos": [
         "Qualidade"
       ],
@@ -1885,7 +1886,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 4.29,
+      "spread_ntnb": 4.2,
       "selos": [],
       "alertas": [
         "Ágio elevado para FII de Papel"
@@ -1910,7 +1911,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 91,
-      "spread_ntnb": 7.48,
+      "spread_ntnb": 7.39,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1936,7 +1937,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 8.9,
+      "spread_ntnb": 8.81,
       "selos": [
         "Qualidade",
         "High Yield"
@@ -1962,7 +1963,7 @@
       "cap_rate": 14.76,
       "vacancia": 1.19,
       "score": 87,
-      "spread_ntnb": 4.69,
+      "spread_ntnb": 4.6,
       "selos": [
         "Vacância baixa"
       ],
@@ -1989,7 +1990,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 45,
-      "spread_ntnb": 12.24,
+      "spread_ntnb": 12.15,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -2014,7 +2015,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 39,
-      "spread_ntnb": 11.51,
+      "spread_ntnb": 11.42,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -2040,7 +2041,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 67,
-      "spread_ntnb": 8.3,
+      "spread_ntnb": 8.21,
       "selos": [
         "High Yield"
       ],
@@ -2064,7 +2065,7 @@
       "cap_rate": 12.08,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 3.49,
+      "spread_ntnb": 3.4,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2090,7 +2091,7 @@
       "cap_rate": 12.51,
       "vacancia": 12.76,
       "score": 41,
-      "spread_ntnb": 10.67,
+      "spread_ntnb": 10.58,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -2115,7 +2116,7 @@
       "cap_rate": 16.25,
       "vacancia": 3.64,
       "score": 100,
-      "spread_ntnb": 1.6,
+      "spread_ntnb": 1.51,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2141,7 +2142,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 98,
-      "spread_ntnb": 2.66,
+      "spread_ntnb": 2.57,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -2167,7 +2168,7 @@
       "cap_rate": 17.6,
       "vacancia": 0.31,
       "score": 94,
-      "spread_ntnb": 4.99,
+      "spread_ntnb": 4.9,
       "selos": [
         "Vacância baixa"
       ],
@@ -2194,7 +2195,7 @@
       "cap_rate": 14.75,
       "vacancia": 2.46,
       "score": 100,
-      "spread_ntnb": 7.95,
+      "spread_ntnb": 7.86,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2217,7 +2218,7 @@
       "cap_rate": 9.14,
       "vacancia": 0,
       "score": 94,
-      "spread_ntnb": 4.81,
+      "spread_ntnb": 4.72,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2243,7 +2244,7 @@
       "cap_rate": 14.2,
       "vacancia": null,
       "score": 69,
-      "spread_ntnb": 4.81,
+      "spread_ntnb": 4.72,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -2270,7 +2271,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 79,
-      "spread_ntnb": 7,
+      "spread_ntnb": 6.91,
       "selos": [
         "Qualidade"
       ],
@@ -2295,7 +2296,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 39,
-      "spread_ntnb": 12.39,
+      "spread_ntnb": 12.3,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -2321,7 +2322,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 95,
-      "spread_ntnb": 6.86,
+      "spread_ntnb": 6.77,
       "selos": [
         "Qualidade"
       ],
@@ -2346,7 +2347,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 97,
-      "spread_ntnb": 5.18,
+      "spread_ntnb": 5.09,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2372,7 +2373,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 92,
-      "spread_ntnb": 5.83,
+      "spread_ntnb": 5.74,
       "selos": [
         "Qualidade"
       ],
@@ -2397,7 +2398,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 92,
-      "spread_ntnb": 8.14,
+      "spread_ntnb": 8.05,
       "selos": [
         "Qualidade",
         "High Yield"
@@ -2423,7 +2424,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 6.68,
+      "spread_ntnb": 6.59,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Outros",
@@ -2446,7 +2447,7 @@
       "cap_rate": 10.12,
       "vacancia": 0.66,
       "score": 97,
-      "spread_ntnb": 1.8,
+      "spread_ntnb": 1.71,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -2474,7 +2475,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 73,
-      "spread_ntnb": 8.98,
+      "spread_ntnb": 8.89,
       "selos": [
         "High Yield"
       ],
@@ -2499,7 +2500,7 @@
       "cap_rate": 14.42,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.8,
+      "spread_ntnb": 6.71,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2525,7 +2526,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 79,
-      "spread_ntnb": 6.03,
+      "spread_ntnb": 5.94,
       "selos": [
         "Qualidade"
       ],
@@ -2550,7 +2551,7 @@
       "cap_rate": 8.99,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.29,
+      "spread_ntnb": 6.2,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2576,7 +2577,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 84.05,
+      "spread_ntnb": 83.96,
       "selos": [],
       "alertas": [
         "Ágio elevado para FII de Papel",
@@ -2602,7 +2603,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 97,
-      "spread_ntnb": 6.79,
+      "spread_ntnb": 6.7,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2628,7 +2629,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 39,
-      "spread_ntnb": 11.05,
+      "spread_ntnb": 10.96,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -2654,7 +2655,7 @@
       "cap_rate": 15.9,
       "vacancia": 0,
       "score": 78,
-      "spread_ntnb": 7.48,
+      "spread_ntnb": 7.39,
       "selos": [
         "Vacância baixa"
       ],
@@ -2681,7 +2682,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 17.95,
+      "spread_ntnb": 17.86,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -2707,7 +2708,7 @@
       "cap_rate": 12.2,
       "vacancia": 0,
       "score": 95,
-      "spread_ntnb": 3.13,
+      "spread_ntnb": 3.04,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -2733,7 +2734,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": 14.44,
+      "spread_ntnb": 14.35,
       "selos": [
         "Vacância baixa"
       ],
@@ -2761,7 +2762,7 @@
       "cap_rate": 11.99,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.25,
+      "spread_ntnb": 5.16,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2787,7 +2788,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 8.1,
+      "spread_ntnb": 8.01,
       "selos": [
         "High Yield"
       ],
@@ -2814,7 +2815,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 9.73,
+      "spread_ntnb": 9.64,
       "selos": [
         "High Yield"
       ],
@@ -2839,7 +2840,7 @@
       "cap_rate": 16.94,
       "vacancia": 6.65,
       "score": 85,
-      "spread_ntnb": 6.23,
+      "spread_ntnb": 6.14,
       "selos": [
         "Qualidade"
       ],
@@ -2864,7 +2865,7 @@
       "cap_rate": 10.24,
       "vacancia": 0,
       "score": 85,
-      "spread_ntnb": 2.07,
+      "spread_ntnb": 1.98,
       "selos": [
         "Vacância baixa"
       ],
@@ -2891,7 +2892,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 94,
-      "spread_ntnb": 7.02,
+      "spread_ntnb": 6.93,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2917,7 +2918,7 @@
       "cap_rate": 16.32,
       "vacancia": 0,
       "score": 38,
-      "spread_ntnb": 14.66,
+      "spread_ntnb": 14.57,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -2943,7 +2944,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 7.42,
+      "spread_ntnb": 7.33,
       "selos": [
         "High Yield"
       ],
@@ -2970,7 +2971,7 @@
       "cap_rate": 32.64,
       "vacancia": 51.84,
       "score": 44,
-      "spread_ntnb": -7.31,
+      "spread_ntnb": -7.4,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -2995,7 +2996,7 @@
       "cap_rate": 5.14,
       "vacancia": 17.34,
       "score": 61,
-      "spread_ntnb": -4.81,
+      "spread_ntnb": -4.9,
       "selos": [
         "Desconto raro"
       ],
@@ -3020,7 +3021,7 @@
       "cap_rate": 11.12,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 4.54,
+      "spread_ntnb": 4.45,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -3046,7 +3047,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 50,
-      "spread_ntnb": 16.39,
+      "spread_ntnb": 16.3,
       "selos": [
         "Vacância baixa"
       ],
@@ -3074,7 +3075,7 @@
       "cap_rate": 14.58,
       "vacancia": 96.54,
       "score": 32,
-      "spread_ntnb": 12.77,
+      "spread_ntnb": 12.68,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)",
@@ -3100,7 +3101,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 11.83,
+      "spread_ntnb": 11.74,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3126,7 +3127,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 70,
-      "spread_ntnb": 8.91,
+      "spread_ntnb": 8.82,
       "selos": [
         "High Yield"
       ],
@@ -3151,7 +3152,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 6.5,
+      "spread_ntnb": 6.41,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -3174,7 +3175,7 @@
       "cap_rate": 18.26,
       "vacancia": 54.63,
       "score": 24,
-      "spread_ntnb": -4.35,
+      "spread_ntnb": -4.44,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -3200,7 +3201,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 66,
-      "spread_ntnb": 9.04,
+      "spread_ntnb": 8.95,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -3225,7 +3226,7 @@
       "cap_rate": 11.4,
       "vacancia": 12.77,
       "score": 67,
-      "spread_ntnb": 6.86,
+      "spread_ntnb": 6.77,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -3250,7 +3251,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 16.17,
+      "spread_ntnb": 16.08,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3276,7 +3277,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 5.64,
+      "spread_ntnb": 5.55,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -3299,7 +3300,7 @@
       "cap_rate": 15.14,
       "vacancia": 0,
       "score": 83,
-      "spread_ntnb": 8.53,
+      "spread_ntnb": 8.44,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -3325,7 +3326,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 25.38,
+      "spread_ntnb": 25.29,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3351,7 +3352,7 @@
       "cap_rate": 13.58,
       "vacancia": 1.37,
       "score": 81,
-      "spread_ntnb": 5.7,
+      "spread_ntnb": 5.61,
       "selos": [
         "Vacância baixa"
       ],
@@ -3378,7 +3379,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 7.72,
+      "spread_ntnb": 7.63,
       "selos": [
         "High Yield"
       ],
@@ -3405,7 +3406,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 10.43,
+      "spread_ntnb": 10.34,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3431,7 +3432,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 10.33,
+      "spread_ntnb": 10.24,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -3456,7 +3457,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 10.56,
+      "spread_ntnb": 10.47,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3482,7 +3483,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 8.94,
+      "spread_ntnb": 8.85,
       "selos": [
         "High Yield"
       ],
@@ -3509,7 +3510,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 32,
-      "spread_ntnb": 20.01,
+      "spread_ntnb": 19.92,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -3535,7 +3536,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 8.5,
+      "spread_ntnb": 8.41,
       "selos": [
         "High Yield"
       ],
@@ -3562,7 +3563,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 9.03,
+      "spread_ntnb": 8.94,
       "selos": [
         "High Yield"
       ],
@@ -3589,7 +3590,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 18.61,
+      "spread_ntnb": 18.52,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3615,7 +3616,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 20.37,
+      "spread_ntnb": 20.28,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3641,7 +3642,7 @@
       "cap_rate": 11.86,
       "vacancia": 3.02,
       "score": 78,
-      "spread_ntnb": 3.69,
+      "spread_ntnb": 3.6,
       "selos": [
         "Vacância baixa"
       ],
@@ -3668,7 +3669,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 12.82,
+      "spread_ntnb": 12.73,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3694,7 +3695,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 32,
-      "spread_ntnb": 13.86,
+      "spread_ntnb": 13.77,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -3720,7 +3721,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 9.3,
+      "spread_ntnb": 9.21,
       "selos": [
         "High Yield"
       ],
@@ -3745,7 +3746,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 52,
-      "spread_ntnb": 9.27,
+      "spread_ntnb": 9.18,
       "selos": [
         "High Yield"
       ],
@@ -3772,7 +3773,7 @@
       "cap_rate": 16.41,
       "vacancia": 0,
       "score": 82,
-      "spread_ntnb": 6.07,
+      "spread_ntnb": 5.98,
       "selos": [
         "Vacância baixa"
       ],
@@ -3796,7 +3797,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 11.41,
+      "spread_ntnb": 11.32,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -3821,7 +3822,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 89,
-      "spread_ntnb": 2.61,
+      "spread_ntnb": 2.52,
       "selos": [
         "Qualidade"
       ],
@@ -3846,7 +3847,7 @@
       "cap_rate": 11.89,
       "vacancia": 0,
       "score": 94,
-      "spread_ntnb": 4.89,
+      "spread_ntnb": 4.8,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -3874,7 +3875,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 10.99,
+      "spread_ntnb": 10.9,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3900,7 +3901,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 52,
-      "spread_ntnb": 9.64,
+      "spread_ntnb": 9.55,
       "selos": [
         "High Yield"
       ],
@@ -3927,7 +3928,7 @@
       "cap_rate": 10.98,
       "vacancia": 0,
       "score": 89,
-      "spread_ntnb": 3.84,
+      "spread_ntnb": 3.75,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -3953,7 +3954,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 80,
-      "spread_ntnb": 7.63,
+      "spread_ntnb": 7.54,
       "selos": [
         "Qualidade",
         "High Yield"
@@ -3979,7 +3980,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 44,
-      "spread_ntnb": -6.93,
+      "spread_ntnb": -7.02,
       "selos": [
         "Vacância baixa"
       ],
@@ -4006,7 +4007,7 @@
       "cap_rate": 22.69,
       "vacancia": 8.69,
       "score": 64,
-      "spread_ntnb": 10.11,
+      "spread_ntnb": 10.02,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -4031,7 +4032,7 @@
       "cap_rate": 18.77,
       "vacancia": 8.61,
       "score": 76,
-      "spread_ntnb": 5.71,
+      "spread_ntnb": 5.62,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -4056,7 +4057,7 @@
       "cap_rate": 7.28,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 4.64,
+      "spread_ntnb": 4.55,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -4082,7 +4083,7 @@
       "cap_rate": 1.01,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.04,
+      "spread_ntnb": 5.95,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -4108,7 +4109,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 6.03,
+      "spread_ntnb": 5.94,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)"
@@ -4133,7 +4134,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 6.32,
+      "spread_ntnb": 6.23,
       "selos": [
         "Qualidade"
       ],
@@ -4158,7 +4159,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 11.16,
+      "spread_ntnb": 11.07,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4184,7 +4185,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 8.72,
+      "spread_ntnb": 8.63,
       "selos": [
         "High Yield"
       ],
@@ -4211,7 +4212,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 44,
-      "spread_ntnb": 22.3,
+      "spread_ntnb": 22.21,
       "selos": [
         "Vacância baixa"
       ],
@@ -4239,7 +4240,7 @@
       "cap_rate": 10.93,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 4.53,
+      "spread_ntnb": 4.44,
       "selos": [
         "Vacância baixa"
       ],
@@ -4254,10 +4255,10 @@
       "ticker": "GZIT11",
       "segmento": "Tijolo diversificado",
       "tipo": "Tijolo",
-      "cotacao": 30.28,
+      "cotacao": 35.99,
       "ffo_yield": 16.12,
-      "dy": 19.28,
-      "p_vp": 0.3488,
+      "dy": 16.22,
+      "p_vp": 0.4146,
       "valor_mercado": 705458000,
       "liquidez": 261885,
       "qtd_imoveis": 5,
@@ -4265,18 +4266,19 @@
       "aluguel_m2": 1276.39,
       "cap_rate": 19.4,
       "vacancia": 2.54,
-      "score": 51,
-      "spread_ntnb": 11.97,
+      "score": 79,
+      "spread_ntnb": 8.82,
       "selos": [
         "Vacância baixa"
       ],
       "alertas": [
-        "P/VP muito baixo (checar risco estrutural)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "P/VP muito baixo (checar risco estrutural)"
       ],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 86.8132,
-      "fonte_oficial": "CVM/B3"
+      "fonte_oficial": "CVM/B3",
+      "cotacao_snapshot": 30.28,
+      "cotacao_fonte": "Yahoo (conferência)"
     },
     {
       "ticker": "GAME11",
@@ -4294,7 +4296,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 7.44,
+      "spread_ntnb": 7.35,
       "selos": [
         "High Yield"
       ],
@@ -4319,7 +4321,7 @@
       "cap_rate": 15.88,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 6.17,
+      "spread_ntnb": 6.08,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -4345,7 +4347,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 12.94,
+      "spread_ntnb": 12.85,
       "selos": [],
       "alertas": [
         "Possível Yield Trap (DY > 17,5%)"
@@ -4370,7 +4372,7 @@
       "cap_rate": 0,
       "vacancia": 21.81,
       "score": 91,
-      "spread_ntnb": 4.5,
+      "spread_ntnb": 4.41,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -4396,7 +4398,7 @@
       "cap_rate": 4.26,
       "vacancia": 0,
       "score": 88,
-      "spread_ntnb": 2.26,
+      "spread_ntnb": 2.17,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -4424,7 +4426,7 @@
       "cap_rate": 11.17,
       "vacancia": 5.76,
       "score": 42,
-      "spread_ntnb": 11.04,
+      "spread_ntnb": 10.95,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -4450,7 +4452,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 5.3,
+      "spread_ntnb": 5.21,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Outros",
@@ -4473,7 +4475,7 @@
       "cap_rate": 40.14,
       "vacancia": 31.78,
       "score": 18,
-      "spread_ntnb": 16.7,
+      "spread_ntnb": 16.61,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -4499,7 +4501,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 12.69,
+      "spread_ntnb": 12.6,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4525,7 +4527,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 21.46,
+      "spread_ntnb": 21.37,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4551,7 +4553,7 @@
       "cap_rate": 8.27,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": -1.56,
+      "spread_ntnb": -1.65,
       "selos": [
         "Vacância baixa"
       ],
@@ -4578,7 +4580,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 14.37,
+      "spread_ntnb": 14.28,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4604,7 +4606,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 68,
-      "spread_ntnb": 7.25,
+      "spread_ntnb": 7.16,
       "selos": [
         "High Yield"
       ],
@@ -4631,7 +4633,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 13.7,
+      "spread_ntnb": 13.61,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4657,7 +4659,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 11.38,
+      "spread_ntnb": 11.29,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4683,7 +4685,7 @@
       "cap_rate": 6.95,
       "vacancia": 100,
       "score": 55,
-      "spread_ntnb": 7.76,
+      "spread_ntnb": 7.67,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
@@ -4708,7 +4710,7 @@
       "cap_rate": 8.91,
       "vacancia": null,
       "score": 56,
-      "spread_ntnb": 0.16,
+      "spread_ntnb": 0.07,
       "selos": [
         "Desconto raro"
       ],
@@ -4736,7 +4738,7 @@
       "cap_rate": 16.5,
       "vacancia": 0.84,
       "score": 70,
-      "spread_ntnb": 5.72,
+      "spread_ntnb": 5.63,
       "selos": [
         "Vacância baixa"
       ],
@@ -4764,7 +4766,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 12.5,
+      "spread_ntnb": 12.41,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4790,7 +4792,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 11.66,
+      "spread_ntnb": 11.57,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4816,7 +4818,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 24,
-      "spread_ntnb": -7.31,
+      "spread_ntnb": -7.4,
       "selos": [],
       "alertas": [
         "Ágio elevado para FII de Papel",
@@ -4839,7 +4841,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 24,
-      "spread_ntnb": -6.18,
+      "spread_ntnb": -6.27,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4865,7 +4867,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 14.02,
+      "spread_ntnb": 13.93,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4891,7 +4893,7 @@
       "cap_rate": 10.29,
       "vacancia": 0.69,
       "score": 61,
-      "spread_ntnb": 1.37,
+      "spread_ntnb": 1.28,
       "selos": [
         "Vacância baixa"
       ],
@@ -4918,7 +4920,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 17.38,
+      "spread_ntnb": 17.29,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4944,7 +4946,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": -0.96,
+      "spread_ntnb": -1.05,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
@@ -4966,7 +4968,7 @@
       "cap_rate": 12.57,
       "vacancia": 7.45,
       "score": 64,
-      "spread_ntnb": 4.97,
+      "spread_ntnb": 4.88,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
@@ -4991,7 +4993,7 @@
       "cap_rate": 15.19,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 5.63,
+      "spread_ntnb": 5.54,
       "selos": [
         "Vacância baixa"
       ],
@@ -5015,7 +5017,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 70.14,
+      "spread_ntnb": 70.05,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -5041,7 +5043,7 @@
       "cap_rate": 16.13,
       "vacancia": 0,
       "score": 53,
-      "spread_ntnb": 1.08,
+      "spread_ntnb": 0.99,
       "selos": [
         "Vacância baixa"
       ],
@@ -5066,7 +5068,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 68,
-      "spread_ntnb": 7.53,
+      "spread_ntnb": 7.44,
       "selos": [
         "High Yield"
       ],
@@ -5093,7 +5095,7 @@
       "cap_rate": 14.41,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 5.94,
+      "spread_ntnb": 5.85,
       "selos": [
         "Vacância baixa"
       ],
@@ -5120,7 +5122,7 @@
       "cap_rate": 16.37,
       "vacancia": 0,
       "score": 88,
-      "spread_ntnb": 6.16,
+      "spread_ntnb": 6.07,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5148,7 +5150,7 @@
       "cap_rate": 14.36,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": -5.18,
+      "spread_ntnb": -5.27,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5177,7 +5179,7 @@
       "cap_rate": 24.78,
       "vacancia": 0,
       "score": 32,
-      "spread_ntnb": 11.75,
+      "spread_ntnb": 11.66,
       "selos": [
         "Vacância baixa"
       ],
@@ -5205,7 +5207,7 @@
       "cap_rate": 9.58,
       "vacancia": 0,
       "score": 71,
-      "spread_ntnb": 1.97,
+      "spread_ntnb": 1.88,
       "selos": [
         "Vacância baixa"
       ],
@@ -5233,7 +5235,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 46,
-      "spread_ntnb": 8.32,
+      "spread_ntnb": 8.23,
       "selos": [
         "High Yield"
       ],
@@ -5261,7 +5263,7 @@
       "cap_rate": 9.95,
       "vacancia": 0.23,
       "score": 89,
-      "spread_ntnb": 8.01,
+      "spread_ntnb": 7.92,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5289,7 +5291,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 52,
-      "spread_ntnb": 5.47,
+      "spread_ntnb": 5.38,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -5315,7 +5317,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 47,
-      "spread_ntnb": 0.62,
+      "spread_ntnb": 0.53,
       "selos": [
         "Vacância baixa"
       ],
@@ -5343,7 +5345,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 21,
-      "spread_ntnb": -4.55,
+      "spread_ntnb": -4.64,
       "selos": [],
       "alertas": [
         "Ágio elevado para FII de Papel",
@@ -5369,7 +5371,7 @@
       "cap_rate": 4.95,
       "vacancia": 100,
       "score": 48,
-      "spread_ntnb": -1.58,
+      "spread_ntnb": -1.67,
       "selos": [
         "Desconto raro"
       ],
@@ -5396,7 +5398,7 @@
       "cap_rate": 46.27,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": 5.44,
+      "spread_ntnb": 5.35,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -5422,7 +5424,7 @@
       "cap_rate": 21.96,
       "vacancia": 0,
       "score": 26,
-      "spread_ntnb": 12.18,
+      "spread_ntnb": 12.09,
       "selos": [
         "Vacância baixa"
       ],
@@ -5450,7 +5452,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 24,
-      "spread_ntnb": -7.31,
+      "spread_ntnb": -7.4,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -5476,7 +5478,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 38,
-      "spread_ntnb": -1.04,
+      "spread_ntnb": -1.13,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
@@ -5501,7 +5503,7 @@
       "cap_rate": 8.41,
       "vacancia": 2.42,
       "score": 65,
-      "spread_ntnb": -0.56,
+      "spread_ntnb": -0.65,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5530,7 +5532,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 62,
-      "spread_ntnb": 9.32,
+      "spread_ntnb": 9.23,
       "selos": [
         "High Yield"
       ],
@@ -5554,7 +5556,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 33,
-      "spread_ntnb": 0.79,
+      "spread_ntnb": 0.7,
       "selos": [],
       "alertas": [
         "Ágio elevado para FII de Papel",
@@ -5580,7 +5582,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 41.62,
+      "spread_ntnb": 41.53,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -5606,7 +5608,7 @@
       "cap_rate": 15.69,
       "vacancia": 10.93,
       "score": 74,
-      "spread_ntnb": 8.12,
+      "spread_ntnb": 8.03,
       "selos": [
         "Desconto raro"
       ],
@@ -5633,7 +5635,7 @@
       "cap_rate": 15.34,
       "vacancia": 45.36,
       "score": 14,
-      "spread_ntnb": -1.16,
+      "spread_ntnb": -1.25,
       "selos": [],
       "alertas": [
         "Negociado com ágio",
@@ -5659,7 +5661,7 @@
       "cap_rate": 5.7,
       "vacancia": 4.26,
       "score": 32,
-      "spread_ntnb": -7.11,
+      "spread_ntnb": -7.2,
       "selos": [
         "Vacância baixa"
       ],
@@ -5684,7 +5686,7 @@
       "cap_rate": 12.65,
       "vacancia": 4,
       "score": 54,
-      "spread_ntnb": 2.46,
+      "spread_ntnb": 2.37,
       "selos": [
         "Vacância baixa"
       ],
@@ -5712,7 +5714,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 46,
-      "spread_ntnb": -2.28,
+      "spread_ntnb": -2.37,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
