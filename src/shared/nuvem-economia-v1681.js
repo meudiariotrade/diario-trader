@@ -84,7 +84,7 @@
 
   /* ---- última leitura pública, no aparelho (nunca com sessão) ---- */
   const COFRE = 'diario-nuvem-v1681', VALIDADE = 4 * 864e5, salvos = new Map();
-  const GUARDA = /^\/v1\/(macro|noticias|mercado|panorama|juros|fluxo|agenda|adrs|sentimento|extras|candles|cotacoes-ativos|focus-ipca)\b/;
+  const GUARDA = /^\/v1\/(macro|noticias|mercado|panorama|juros|fluxo|agenda|adrs|sentimento|extras|candles|cotacoes-ativos|focus-ipca|pauta)\b/; /* v1815: pauta única */
   const guardavel = (u) => { const x = new URL(u); return GUARDA.test(x.pathname) && u.length < 600; };
   async function guarda(url, texto) {
     lembra(url, texto);
@@ -96,7 +96,7 @@
   }
   /* ---- v1683: piso por rota com o mercado fechado ---- */
   const LISTA_PISO = { cri: [300, 600], fut: [120, 900], idx: [120, 900], fx: [120, 900], cmd: [120, 900] }; /* o resto: 15 min */
-  const ROTA_PISO = { noticias: [120, 300], adrs: [300, 900], 'dados-saiu': [120, 900], 'cripto-tv': [300, 600], 'aulas-geo': [900, 1800] }; /* v1805: cripto pelo TradingView */
+  const ROTA_PISO = { noticias: [120, 300], adrs: [300, 900], 'dados-saiu': [120, 900], 'cripto-tv': [300, 600], 'aulas-geo': [900, 1800], pauta: [300, 900], 'placar-jornal': [1800, 3600], 'cvm-docs': [900, 1800] }; /* v1805: cripto pelo TradingView; v1815: pauta única; v1816: velas do Placar do Jornal; v1817: CVM dos 7 dias na aba Empresa da ficha */
   const LONGAS = /^\/v1\/(cotacoes-ativos|candles|tecnico-candles|sentimento|juros|fluxo|agenda|panorama|mercado|extras|ewz|indices-b3|cripto|sazonalidade|series|historico-preco|macro-fiscal|extremos|focus-ipca)$/;
   const mem = new Map(), MAX_MEM = 90;
   let nCache = null, livreAte = 0, toque = Date.now();

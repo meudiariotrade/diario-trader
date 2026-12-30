@@ -73,7 +73,8 @@ function tokensTit(s) {
   );
 }
 
-function titSimilar(a, b) {
+/** v1815: exportada para a pauta (mesmo fato, uma manchete só). */
+export function titSimilar(a, b) {
   const ta = tokensTit(a);
   const tb = tokensTit(b);
   if (!ta.size || !tb.size) return String(a || '').slice(0, 28).toLowerCase() === String(b || '').slice(0, 28).toLowerCase();
@@ -120,7 +121,8 @@ export const ADR_LISTA_PADRAO = Object.freeze([
   'EWZ', 'ITUB', 'PBR', 'VALE', 'GGB', 'BBD', 'ABEV', 'SID', 'SUZ', 'WEGZY', 'BBSEY', 'BDORY',
 ]);
 
-const ADR_NOMES_PT = Object.freeze({
+/** v1815: tabela única de nomes das ADRs (a pauta, o Bom Dia, a Rádio e o app leem daqui). */
+export const ADR_NOMES_PT = Object.freeze({
   EWZ: 'EWZ (Brasil em NY)',
   ITUB: 'Itaú (ITUB)',
   PBR: 'Petrobras (PBR)',
@@ -605,7 +607,7 @@ export function explicarAgendaBomDia(eventos, dia, juros, max = 8) {
       const dEv = diaSp(ts);
       const nome = traduzTituloAgenda(e.t, e.p);
       const meta = metadadosIndicadorAgenda(nome, e.p);
-      const exp = e.esp ?? e.prev ?? e.forecast ?? e.consenso ?? null;
+      const exp = e.esp ?? e.prev ?? e.forecast ?? e.consenso ?? e.proj ?? null; // v1815: /v1/agenda manda a projeção em proj
       const ant = e.ant ?? e.previous ?? null;
       return {
         dia: dEv,
@@ -613,6 +615,8 @@ export function explicarAgendaBomDia(eventos, dia, juros, max = 8) {
         pais: e.p,
         bandeira: e.p === 'BR' ? '🇧🇷' : '🇺🇸',
         nome: corta(nome, 95),
+        em: new Date(ts).toISOString(), // v1815: hora do evento para a pauta
+        atual: e.atual != null && String(e.atual).trim() !== '' ? String(e.atual).trim() : null,
         expectativa: exp != null && String(exp).trim() !== '' ? String(exp).trim() : null,
         anterior: ant != null && String(ant).trim() !== '' ? String(ant).trim() : null,
         ...meta,
@@ -634,6 +638,8 @@ export function explicarAgendaBomDia(eventos, dia, juros, max = 8) {
       pais: 'BR',
       bandeira: '🇧🇷',
       nome: 'Decisão do Copom (Selic)',
+      em: new Date(Date.parse(dia + 'T18:30:00-03:00')).toISOString(),
+      atual: null,
       expectativa: expCopom,
       anterior: Number(juros?.selic?.v) > 0 ? `${nBr(juros.selic.v, 2)}%` : null,
       ...meta,
@@ -671,7 +677,8 @@ export function explicarAgendaBomDia(eventos, dia, juros, max = 8) {
  * ============================================================================ */
 
 export function analisarMercadosBomDia(cots, adrsLista = []) {
-  const comVar = cots.filter((c) => daSessaoCorrente(c));
+  // v1815: taxa (Treasury) anda em pontos-base e não "lidera em alta": fica fora de altas e baixas.
+  const comVar = cots.filter((c) => daSessaoCorrente(c) && c.tipo !== 'taxa');
   const subindo = comVar.filter((c) => c.d1 > 0.1).sort((a, b) => b.d1 - a.d1);
   const caindo = comVar.filter((c) => c.d1 < -0.1).sort((a, b) => a.d1 - b.d1);
   const byKey = Object.fromEntries(cots.map((c) => [c.key, c]));

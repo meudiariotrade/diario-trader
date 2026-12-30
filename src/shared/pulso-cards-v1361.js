@@ -701,6 +701,8 @@
   }
 
   function htmlAbaImpactoMercado(dados, claro) {
+    /* v1818: de quando é cada número fiscal (mês de referência e atualização do arquivo); passou do prazo, VELHO. */
+    const MD1818 = w.DiarioMacroData, ref1818 = (id, o) => (MD1818 ? '<div style="font-size:11px;margin-top:2px">' + MD1818.html(MD1818.rotulo({ id, ref: o?.iso ?? o?.data ?? null, atualizado: dados?.gerado_em })) + '</div>' : '');
     const escH = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const bcb = dados?.realidade_bcb || {};
     const imp = dados?.impacto_mercado || {};
@@ -807,12 +809,12 @@
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">DBGG (% PIB · SGS 13762)</div>
           <div style="font-size:19px;font-weight:900;color:var(--gf-amb-tx,#D97706);margin:3px 0">${fmtN(bcb?.divida_bruta_pib?.valor)}</div>
-          <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_bruta_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}</div>
+          <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_bruta_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}</div>${ref1818('divida_bruta', bcb?.divida_bruta_pib)}
         </div>
         <div style="background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 12px">
           <div style="font-size:10px;font-weight:800;color:${mut};text-transform:uppercase">DLSP (% PIB · SGS 4513)</div>
           <div style="font-size:19px;font-weight:900;color:${claro ? '#2563EB' : '#60A5FA'};margin:3px 0">${fmtN(bcb?.divida_liquida_pib?.valor)}</div>
-          <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_liquida_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}</div>
+          <div style="font-size:11px;color:${mut}">Mês: ${fmtS(bcb?.divida_liquida_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}</div>${ref1818('divida_liquida', bcb?.divida_liquida_pib)}
         </div>
       </div>
 
@@ -937,11 +939,13 @@
     const KY = 72;
     roundRect(ctx, 40, KY, 1120, 96, 12);
     ctx.fillStyle = '#F8FAFC'; ctx.fill(); ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1; ctx.stroke();
+    /* v1818: no PNG, o mês de referência no lugar da variação do mês (a do ano fica); VELHO quando passou do prazo. */
+    const ref1818t = (id, o) => { const M = w.DiarioMacroData; if (!M) return 'Mês: ' + fmtS(o?.var_mensal, ' p.p.'); const r = M.rotulo({ id, ref: o?.iso ?? o?.data ?? null }); return r.st === 'sem_data' ? 'data a conferir' : 'Ref. ' + r.refTxt + (r.velho ? ' · VELHO' : ''); };
     const kpis = [
       ['RESULTADO NOMINAL (12M · BCB)', `${fmtS(bcb?.resultado_nominal_12m_pib?.valor)} PIB`, `Primário SP (12m): ${fmtS(bcb?.primario_sp_12m_pib?.valor)} · ${bcb?.resultado_nominal_12m_pib?.periodo || ''}`, '#DC2626'],
       ['JUROS NOMINAIS (12M · BCB)', `${fmtN(bcb?.juros_nominais_12m_pib?.valor)} PIB`, `Var. 12m: ${fmtS(bcb?.juros_nominais_12m_pib?.var_12m, ' p.p.')} · Juro real: ${fmtN(imp?.juro_real_expost)}`, '#EA580C'],
-      ['DBGG (% PIB · SGS 13762)', fmtN(bcb?.divida_bruta_pib?.valor), `Mês: ${fmtS(bcb?.divida_bruta_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}`, '#D97706'],
-      ['DLSP (% PIB · SGS 4513)', fmtN(bcb?.divida_liquida_pib?.valor), `Mês: ${fmtS(bcb?.divida_liquida_pib?.var_mensal, ' p.p.')} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}`, '#2563EB'],
+      ['DBGG (% PIB · SGS 13762)', fmtN(bcb?.divida_bruta_pib?.valor), `${ref1818t('divida_bruta', bcb?.divida_bruta_pib)} · 12m: ${fmtS(bcb?.divida_bruta_pib?.var_12m, ' p.p.')}`, '#D97706'],
+      ['DLSP (% PIB · SGS 4513)', fmtN(bcb?.divida_liquida_pib?.valor), `${ref1818t('divida_liquida', bcb?.divida_liquida_pib)} · 12m: ${fmtS(bcb?.divida_liquida_pib?.var_12m, ' p.p.')}`, '#2563EB'],
     ];
     kpis.forEach(([lbl, val, sub, cor], i) => {
       const kx = 40 + i * 280;

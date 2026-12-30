@@ -1,7 +1,7 @@
 'use strict';
 // v1754 — Cadastro e histórico longo de proventos das ações da B3. Só fontes públicas oficiais (sem Supabase).
-//  cadastro-br.json             CVM FCA (fundação, atividade, controle, site, segmento de listagem, início na bolsa)
-//                               CVM FRE (funcionários, acionistas com % de ON e de PN, número de investidores)
+//  cadastro-br.json             CVM FCA (fundação, atividade, controle, site, segmento de listagem, início na bolsa; v1817: setor e cidade da sede)
+//                               CVM FRE (funcionários, acionistas com % de ON e de PN, número de investidores; v1817: free float, ações, executivos)
 //  proventos-historico-br.json  B3 Empresas Listadas: todos os proventos em dinheiro publicados, por classe
 // Nunca inventa valor: o que a fonte não traz fica fora. Falhou uma fonte: vale a rodada anterior daquele bloco.
 const fs = require('node:fs'), path = require('node:path');
@@ -30,6 +30,58 @@ function geral(texto, em) {
     fund: L.dataIso(r.Data_Constituicao), ativ: String(r.Descricao_Atividade || '').replace(/\s+/g, ' ').trim().slice(0, 400), ctl: String(r.Especie_Controle_Acionario || '').trim().slice(0, 40),
     site: (/^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/[\w./-]*)?$/i.exec(String(r.Pagina_Web || '').trim()) || [''])[0],
   }));
+}
+/* v1817: "Sobre a empresa" completo. Só o que os dados abertos da CVM trazem: o FRE aberto não tem o texto dos itens 1.1 e 1.2
+ * (histórico e atividades); a descrição curta vem do FCA (Descricao_Atividade). Colunas achadas pelo nome, sem posição fixa. */
+/** FCA geral: setor de atividade declarado à CVM. */
+function setorCvm(texto, em) {
+  const cab = L.cabecalho(texto), k = L.coluna(cab, /^setor.?atividade/); if (!k) return;
+  for (const r of novas(texto)) { const v = String(r[k] || '').replace(/\s+/g, ' ').trim(); if (v && !/^-+$/.test(v)) em(cnpj(r.CNPJ_Companhia)).setor = v.slice(0, 80); }
+}
+/** FCA endereço: cidade, UF e país da sede (só a cidade; rua e telefone ficam de fora). */
+function sedeCvm(texto, em) {
+  const cab = L.cabecalho(texto), C = { tipo: L.coluna(cab, /^tipo.?endereco/), cid: L.coluna(cab, /^(cidade|municipio)/), uf: L.coluna(cab, /(^|_)(sigla.?)?uf$|^estado/), pais: L.coluna(cab, /^pais/) };
+  if (!C.cid) return;
+  for (const r of novas(texto)) {
+    if (C.tipo && !/sede/.test(norm(r[C.tipo]))) continue;
+    const cid = String(r[C.cid] || '').replace(/\s+/g, ' ').trim(); if (!cid) continue;
+    const t = (s) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase());
+    const uf = String(r[C.uf] || '').trim().toUpperCase(), pais = String(r[C.pais] || '').trim();
+    em(cnpj(r.CNPJ_Companhia)).sede = (t(cid) + (/^[A-Z]{2}$/.test(uf) ? '/' + uf : '') + (pais && !/^brasil$/i.test(norm(pais)) ? ' · ' + t(pais) : '')).slice(0, 80);
+  }
+}
+/** FRE distribuição do capital: ações em circulação (free float pela regra da CVM: fora controlador, administradores e tesouraria). */
+function circulacao(texto, em) {
+  const cab = L.cabecalho(texto), kp = L.coluna(cab, /^percentual.?total.?acoes.?circulacao/), kq = L.coluna(cab, /^quantidade.?total.?acoes.?circulacao/);
+  for (const r of novas(texto)) { const e = em(cnpj(r.CNPJ_Companhia)), p = kp ? numero(r[kp]) : null, q = kq ? numero(r[kq]) : null; if (p > 0 && p <= 100) e.ff = r2(p); if (q > 0) e.circ = Math.round(q); }
+}
+/** FRE capital social: quantidade de ações (integralizado; sem ele, subscrito ou emitido). */
+function capitalSocial(texto, em) {
+  const cab = L.cabecalho(texto), C = { tipo: L.coluna(cab, /^tipo.?capital/), on: L.coluna(cab, /^quantidade.?acoes.?ordinarias/), pn: L.coluna(cab, /^quantidade.?acoes.?preferenciais/), t: L.coluna(cab, /^quantidade.?total.?acoes/) };
+  if (!C.t && !C.on) return;
+  const ORDEM = ['integralizado', 'subscrito', 'emitido'], m = new Map();
+  for (const r of novas(texto)) {
+    const tipo = norm(r[C.tipo] || ''), o = ORDEM.findIndex((x) => tipo.includes(x)); if (C.tipo && o < 0) continue;
+    const on = numero(r[C.on]) || 0, pn = numero(r[C.pn]) || 0, t = numero(r[C.t]) || on + pn, c = cnpj(r.CNPJ_Companhia), ant = m.get(c);
+    if (t > 0 && (!ant || o < ant.o)) m.set(c, { o, v: limpa({ on: on || undefined, pn: pn || undefined, t: Math.round(t) }) });
+  }
+  for (const [c, x] of m) em(c).acoes = x.v;
+}
+/** FRE administradores: diretor-presidente, diretor financeiro, relações com investidores e presidente do conselho. Só nome e cargo. */
+const CARGOS = [['Diretor-presidente', /diretor.?presidente|presidente.?(da )?diretoria|\bceo\b|diretor geral/], ['Diretor financeiro', /financeir|\bcfo\b/], ['Relações com investidores', /relac\w* com investidores|\bdri\b/], ['Presidente do conselho', /presidente do conselho( de administracao)?$|presidente do conselho de administracao/]];
+function executivos(texto) {
+  const cab = L.cabecalho(texto), C = { nome: L.coluna(cab, /^nome$|^nome.?(do.?)?(administrador|membro|conselheiro)/), cargo: L.coluna(cab, /^cargo.?eletivo/), comp: L.coluna(cab, /complemento.?cargo|descricao.?(outro.?)?cargo/), org: L.coluna(cab, /^orgao/) };
+  const m = new Map(); if (!C.nome || !(C.cargo || C.comp)) return m;
+  for (const r of novas(texto)) {
+    const nome = String(r[C.nome] || '').replace(/\s+/g, ' ').trim(); if (!nome) continue;
+    const txt = norm([r[C.cargo], r[C.comp]].filter(Boolean).join(' ')), org = norm(r[C.org] || ''), c = cnpj(r.CNPJ_Companhia), l = m.get(c) || m.set(c, []).get(c);
+    for (const [rot, re] of CARGOS) {
+      if (!re.test(txt) || (rot === 'Presidente do conselho' && /fiscal/.test(txt + ' ' + org)) || (rot === 'Presidente do conselho' && /vice/.test(txt)) || (rot === 'Diretor-presidente' && /vice|conselho/.test(txt))) continue;
+      if (!l.some((x) => x.c === rot)) l.push({ n: nome.slice(0, 70), c: rot });
+    }
+  }
+  for (const l of m.values()) l.sort((a, b) => CARGOS.findIndex((x) => x[0] === a.c) - CARGOS.findIndex((x) => x[0] === b.c));
+  return m;
 }
 function papeis(texto, em) {
   for (const r of novas(texto)) {
@@ -116,12 +168,19 @@ async function main() {
   const passo = async (nome, fn) => { try { await fn(); } catch (e) { adv.push(nome + ': ' + e.message); } };
   // Do ano anterior para o atual: quem ainda não entregou o formulário novo fica com o do ano passado.
   for (const a of [ano - 1, ano]) {
-    await passo('FCA ' + a, async () => { const z = await L.baixarZip(DOC + '/FCA/DADOS/fca_cia_aberta_' + a + '.zip'); geral(z.ler('fca_cia_aberta_geral_' + a + '.csv', 'windows-1252'), em); papeis(z.ler('fca_cia_aberta_valor_mobiliario_' + a + '.csv', 'windows-1252'), em); });
+    await passo('FCA ' + a, async () => {
+      const z = await L.baixarZip(DOC + '/FCA/DADOS/fca_cia_aberta_' + a + '.zip'), g = z.ler('fca_cia_aberta_geral_' + a + '.csv', 'windows-1252');
+      geral(g, em); papeis(z.ler('fca_cia_aberta_valor_mobiliario_' + a + '.csv', 'windows-1252'), em);
+      await passo('FCA setor ' + a, async () => setorCvm(g, em)); // v1817
+      await passo('FCA sede ' + a, async () => sedeCvm(z.ler('fca_cia_aberta_endereco_' + a + '.csv', 'windows-1252'), em)); // v1817
+    });
     await passo('FRE ' + a, async () => {
       const z = await L.baixarZip(DOC + '/FRE/DADOS/fre_cia_aberta_' + a + '.zip'), t = (n) => z.ler('fre_cia_aberta_' + n + '_' + a + '.csv', 'windows-1252');
       await passo('FRE funcionários ' + a, async () => funcionarios(t('empregado_posicao_faixa_etaria'), em));
       await passo('FRE acionistas ' + a, async () => donosSaida(donos(t('posicao_acionaria'), em), em));
-      await passo('FRE investidores ' + a, async () => investidores(t('distribuicao_capital'), em));
+      await passo('FRE investidores ' + a, async () => { const d = t('distribuicao_capital'); investidores(d, em); circulacao(d, em); });
+      await passo('FRE capital social ' + a, async () => capitalSocial(t('capital_social'), em)); // v1817
+      await passo('FRE administradores ' + a, async () => { for (const [c, l] of executivos(t('administrador_membro_conselho_fiscal'))) if (l.length) em(c).adm = l.slice(0, 5); }); // v1817
     });
   }
   for (const c of Object.keys(out)) if (!listados.has(c)) delete out[c];
@@ -145,13 +204,13 @@ async function main() {
   for (const [c, l] of Object.entries(antP?.empresas || {})) if (!prov[c] && listados.has(c)) prov[c] = l;
   let seg = {}; if (!process.env.CADASTRO_AMOSTRA) await passo('receita por negócio e região', async () => { seg = await segmentos(tickers); });
   { const v = ler('receita-segmentos-br.json')?.empresas || {}; for (const [c, x] of Object.entries(v)) if (!seg[c] && listados.has(c)) seg[c] = x; }
-  const n = (k) => Object.values(out).filter((x) => x[k]).length, resumo = { empresas: Object.keys(out).length, fundacao: n('fund'), nivel: n('nivel'), funcionarios: n('func'), acionistas: n('don'), proventos: Object.keys(prov).length, b3_responderam: ok, receita_negocio: Object.values(seg).filter((x) => x.n).length, receita_regiao: Object.values(seg).filter((x) => x.r).length };
+  const n = (k) => Object.values(out).filter((x) => x[k]).length, resumo = { empresas: Object.keys(out).length, fundacao: n('fund'), nivel: n('nivel'), funcionarios: n('func'), acionistas: n('don'), sede: n('sede'), setor_cvm: n('setor'), free_float: n('ff'), acoes: n('acoes'), executivos: n('adm'), proventos: Object.keys(prov).length, b3_responderam: ok, receita_negocio: Object.values(seg).filter((x) => x.n).length, receita_regiao: Object.values(seg).filter((x) => x.r).length };
   console.log(JSON.stringify(resumo), adv.join(' | '));
   if (resumo.empresas < 200 || resumo.nivel < 150) throw Error('Cadastro incompleto: ' + JSON.stringify(resumo) + ' · ' + adv.join(' | '));
   const cab = { versao: 1754, gerado_em: agora.toISOString() }, tk = Object.fromEntries(Object.entries(tickers).filter(([, c]) => out[c] || prov[c]));
-  fs.writeFileSync(path.join(DADOS, 'cadastro-br.json'), JSON.stringify({ ...cab, fonte: 'CVM · FCA e FRE', campos: { fund: 'fundação', b3: 'início na bolsa', nivel: 'segmento de listagem', ctl: 'controle', func: 'funcionários (FRE)', pf: 'investidores pessoa física', don: 'acionistas: n nome, on/pn/t % das ordinárias, preferenciais e do total, c controlador' }, resumo, advertencias: adv, tickers: tk, empresas: out }) + '\n');
+  fs.writeFileSync(path.join(DADOS, 'cadastro-br.json'), JSON.stringify({ ...cab, fonte: 'CVM · FCA e FRE', campos: { fund: 'fundação', b3: 'início na bolsa', nivel: 'segmento de listagem', ctl: 'controle', func: 'funcionários (FRE)', pf: 'investidores pessoa física', don: 'acionistas: n nome, on/pn/t % das ordinárias, preferenciais e do total, c controlador', setor: 'setor de atividade (FCA)', sede: 'cidade da sede (FCA endereço)', ff: '% das ações em circulação (FRE)', circ: 'ações em circulação (FRE)', acoes: 'ações do capital: on, pn, t (FRE capital social)', adm: 'executivos: n nome, c cargo (FRE)' }, resumo, advertencias: adv, tickers: tk, empresas: out }) + '\n');
   if (Object.keys(seg).length >= 200) fs.writeFileSync(path.join(DADOS, 'receita-segmentos-br.json'), JSON.stringify({ ...cab, fonte: 'TradingView (notas explicativas dos balanços anuais)', formato: 'n negócio, r região: [[ano, [[nome, R$ milhões], …]], …]', tickers: tk, empresas: seg }) + '\n');
   fs.writeFileSync(path.join(DADOS, 'proventos-historico-br.json'), JSON.stringify({ ...cab, fonte: 'B3 · Empresas Listadas', formato: '[data com, tipo (D dividendo, J juros sobre capital, R rendimento, O outro), classe, R$ por ação]', tickers: tk, empresas: prov }) + '\n');
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { novas, nivel, papeis, geral, funcionarios, donos, donosSaida, provento, serieSeg };
+module.exports = { novas, nivel, papeis, geral, funcionarios, donos, donosSaida, provento, serieSeg, setorCvm, sedeCvm, circulacao, capitalSocial, executivos };

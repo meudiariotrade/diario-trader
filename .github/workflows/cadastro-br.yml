@@ -1,5 +1,6 @@
 name: Cadastro, donos, proventos antigos e receita por negócio (B3)
 # v1754: alimenta a ficha completa. Terça e sexta, depois das fichas completas. Só dados públicos, sem Supabase.
+# v1817: também setor e sede (FCA), free float, ações e executivos (FRE) para o Sobre da ficha.
 on:
   schedule:
     - cron: '40 8 * * 2,5'

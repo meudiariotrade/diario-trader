@@ -53,6 +53,7 @@
       }
       if (!r.ok || !j.capa) throw new Error(j.erro || ('Erro ' + r.status));
       M.v = j;
+      placarRegistra(j); // v1816: guarda a previsão desta edição para o Placar do Jornal
       M.err = j.desatualizado ? j.avisoAtualizacao || 'Exibindo a edição salva enquanto a atualização está indisponível.' : '';
       try { localStorage.setItem(LS, JSON.stringify(j)); } catch (x) { /* cheio */ }
     } catch (x) {
@@ -137,6 +138,9 @@
       '<blockquote class="m562-psi">' + t(a.psicologia) + '</blockquote>' +
       '<p class="m562-aviso">' + t(v.aviso) + '</p></section>';
   }
+  // v1816: Placar do Jornal (o que o plano disse × o que WIN e WDO fizeram). Regras em src/shared/placar-jornal-v1816.js.
+  function placarRegistra(v) { try { if (v && window.DiarioPlacarJornalUI) window.DiarioPlacarJornalUI.registrar(v); } catch (x) { /* placar é opcional */ } }
+  function placar() { try { return window.DiarioPlacarJornalUI ? window.DiarioPlacarJornalUI.secao() : ''; } catch (x) { return ''; } }
   function dataBR(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : '–'; }
 
   var falando = false;
@@ -219,11 +223,12 @@
       var msg = M.busy ? 'Montando o Jornal do Pregão a partir da edição de hoje…' : M.err ? e(M.err) : sessao() ? 'O Jornal do Pregão aparece aqui assim que a edição do dia estiver pronta.' : 'Entre na sua conta para ver o Jornal do Pregão.';
       return bar + '<p class="m562-estado" role="status">' + msg + '</p>';
     }
+    if (M.v) placarRegistra(M.v);
     var ed = edAtual(), velha = !!M.v && ed && v.dia && ed.dia && (ed.dia !== v.dia || (ed.edicao && v.edicao && ed.edicao !== v.edicao));
     var ctaPdf = '<div class="m562-pdf-cta"><div><b>Leitura completa no PDF</b><p class="sm mut">Baixe o PDF da edição para ler todas as matérias, painel técnico EUA/cripto, fluxo EWZ, setores e fontes conferidas.</p></div><button type="button" class="btn" data-jrpdf="1">📄 Abrir PDF</button></div>';
     return bar + (M.err ? '<p class="m562-estado erro" role="alert">' + e(M.err) + '</p>' : '') +
       (velha && !M.busy ? '<p class="m562-estado">Há uma edição mais nova do Jornal. <button type="button" class="lnk" data-m562="rf">Montar agora</button></p>' : '') +
-      capa(v) + plano(v) + macro(v) + radar(v) + agenda(v) + ctaPdf;
+      capa(v) + plano(v) + placar() + macro(v) + radar(v) + agenda(v) + ctaPdf;
   }
 
   var pintando = false;

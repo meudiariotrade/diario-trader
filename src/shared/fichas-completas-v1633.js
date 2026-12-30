@@ -154,6 +154,7 @@
 
   const TIPO_CLASSE = { Recompra: 'st-ativa', 'Cancelamento de ações': 'st-ativa', Proventos: '', Desdobramento: '', Grupamento: '', Bonificação: '', Subscrição: 'st-invalidada' };
   function htmlEventos(tk) {
+    if (w?.document && w.DiarioFichaEmpresa?.htmlLinhaTempo) return ''; /* v1817: os eventos entram na Linha do tempo da aba Empresa */
     if (dados.br === undefined) return carregandoHtml('eventos da empresa');
     const ev = empresaBr(tk)?.ev; if (!ev?.length) return '';
     const lin = ev.slice(0, 15).map((x) => [data(x.d), '<span class="ap-tag ' + (TIPO_CLASSE[x.tipo] || '') + '">' + E(x.tipo) + '</span>', E(x.txt || x.cat || ''), x.link ? '<a class="ap-link" href="' + E(x.link) + '" target="_blank" rel="noopener">Documento ↗</a>' : '']);

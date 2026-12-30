@@ -237,6 +237,9 @@
           st.em = Date.now();
         } finally { clearTimeout(tm); }
       }
+      /* v1815: os números da pauta única (os mesmos do Bom Dia, do Jornal e da Rádio) vão primeiro; sem ela, segue como antes. */
+      let pautaTxt = '';
+      try { const P = root.DiarioPauta; if (P?.garantir) { await P.garantir(signal); pautaTxt = P.contextoIA() || ''; } } catch {}
       const agora = Date.now();
       const dtBr = new Date(agora).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
       const evs = (st.agenda?.eventos || []).filter(e => (e.imp | 0) >= 2 && Math.abs(agora - Date.parse(e.em)) <= 36 * 3600000);
@@ -245,7 +248,7 @@
       const proximos = evs.filter(e => (e.atual == null || String(e.atual).trim() === '') && Date.parse(e.em) >= agora - 30 * 60000)
         .sort((x, y) => Date.parse(x.em) - Date.parse(y.em)).slice(0, 5);
       const noticias = (st.mesa?.itens || []).filter(it => (it.nota | 0) >= 45).slice(0, 6);
-      if (!divulgados.length && !proximos.length && !noticias.length) return '';
+      if (!divulgados.length && !proximos.length && !noticias.length) return pautaTxt;
       const linhas = [`[DADOS AO VIVO DO APP (${dtBr} BRT) — Agenda Econômica (/v1/agenda) e Mesa de Notícias (/v1/mesa) da Cloudflare. Use os valores já divulgados abaixo como fatos reais publicados hoje; NÃO diga que não tem acesso à internet se o dado estiver listado aqui.]`];
       if (divulgados.length) {
         linhas.push('Indicadores já divulgados: ' + divulgados.map(e => {
@@ -264,7 +267,8 @@
           return `(${it.nota}) ${t}${res}${reac}`;
         }).join(' | '));
       }
-      return linhas.join('\n').slice(0, 2200);
+      const vivo = linhas.join('\n').slice(0, 2200);
+      return pautaTxt ? pautaTxt + '\n' + vivo : vivo;
     } catch { return ''; }
   }
 
@@ -589,10 +593,14 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
       evento: `${e.p || ''} · ${e.t}` + (e.atual ? ` — ${e.atual}` : ''),
       por_que: e.proj ? `Projeção ${e.proj}` + (e.ant ? ` · anterior ${e.ant}` : '') : '',
     }));
+    /* v1815: cotações da pauta única (as mesmas do Bom Dia e da Rádio), com estado e hora; sem pauta, a edição sai sem elas, como antes. */
+    const P = root.DiarioPauta, pauta = P?.atual?.() || null;
+    const cotacoes = pauta && pauta.dia === hoje ? P.cotacoesJornal(8) : [];
     return {
       dia: hoje, edicao, nome,
       gerado: st.mesa?.atualizadoEm || new Date().toISOString(),
       manchete: toMat(itens[0]), em_poucas_linhas: emPoucas, materias: materiasItens.map(toMat), agenda: ag, fonte_cloudflare: true,
+      ...(cotacoes.length ? { cotacoes, pauta: { versao: pauta.versao, gerado: pauta.gerado } } : {}),
     };
   }
 
@@ -629,7 +637,7 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
       titulo = 'Jornal do Pregão';
       const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
       const edVivo = gerarEdicaoJornal();
-      if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje)) JRN.v = edVivo;
+      if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje || (JRN.v.fonte_cloudflare && edVivo.pauta && !JRN.v.pauta))) JRN.v = edVivo; /* v1815: a reserva ganha as cotações da pauta quando ela chega */
       corpo = typeof jrCorpo === 'function'
         ? `<div class="mtv-jr-inline">${jrCorpo()}</div>`
         : '<p class="sm mut">Carregando edição de hoje do Jornal do Pregão…</p>';
@@ -659,6 +667,10 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
 </aside>`;
   }
 
+  /* v1815: bloco "Fatos do dia" da pauta única (DiarioPauta) dentro das telas que já existem. Sem pauta, não aparece. */
+  const pautaNt = () => g(() => root.DiarioPauta?.bloco?.({ areas: ['exterior', 'brasil', 'juros'], max: 10 }), '') || '';
+  const pautaPulso = () => g(() => root.DiarioPauta?.bloco?.({ ids: ['es', 'nq', 'ewz', 'win', 'usdbrl', 'us10y'], manchete: false, titulo: 'Fatos do dia · bolsa e câmbio' }), '') || '';
+
   function blocoCentralNoticiasDesktop(ctx) {
     const { todos, filtrados, cart, dados, prox, nCart, nCvm, fds } = ctx;
     const empDrv = DRIVERS.find(x => x.id === 'emp');
@@ -678,6 +690,7 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
 </div>`;
 
     const colEditorial = `<div class="mtv-dcol">
+  ${pautaNt()}
   <div class="mtv-dcard">
     <div class="mtv-dcard-hd"><b>Bom Dia Mercado</b><span class="sm mut">Abertura</span></div>
     <ul class="mtv-dbullets">${resumoBulletsEditorial(todos, 'bomdia')}</ul>
@@ -785,7 +798,7 @@ ${itens.length ? itens.map(it => card(it, st.aberto === it.id, cart, true)).join
     } else if (st.ntModo === 'jornal') {
       const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
       const edVivo = gerarEdicaoJornal();
-      if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje)) JRN.v = edVivo;
+      if (edVivo && typeof JRN !== 'undefined' && (!JRN.v || JRN.v.dia < hoje || (JRN.v.fonte_cloudflare && edVivo.pauta && !JRN.v.pauta))) JRN.v = edVivo; /* v1815: a reserva ganha as cotações da pauta quando ela chega */
       const bannerFds = fds
         ? '<div class="card" style="margin-bottom:10px;border-color:rgba(245,158,11,.38);background:linear-gradient(135deg,rgba(245,158,11,.12),rgb(var(--gf-nv3,15 23 42)/0.4))"><div class="top"><div><b>✦ Revista de Fim de Semana</b><p class="sm mut" style="margin:2px 0 0">Estudos técnicos, cenários para a abertura e PDF completo.</p></div><button type="button" class="btn s" data-mtv-modo="revista">Abrir Revista</button></div></div>'
         : '';
@@ -838,6 +851,7 @@ ${ehFeed ? `<div class="mtv-strip">
 </div>` : ''}
 ${ehFeed && (st.ntBuscaOn || st.ntBusca) ? `<div class="mtv-fbar"><input type="search" class="mtv-busca" data-mtv-busca="1" value="${esc(st.ntBusca)}" placeholder="Buscar ticker, Copom, Payroll, Trabuco…" autocomplete="off">${st.ntBusca ? '<button type="button" data-mtv-busca-clr="1">✕</button>' : ''}</div>` : ''}
 <div class="mtv-mob-body">
+${['mesa', 'carteira', 'jornal', 'bomdia', 'fechamento'].includes(st.ntModo) ? pautaNt() : ''}
 ${ehFeed && (dados.length || prox.length) ? `<div class="mtv-dados">${dados.map(e => { const s = surpresa(e); return `<div class="mtv-dado"><span class="mtv-pais">${esc(e.p)}</span> <b>${esc(e.t)}</b> <span class="num">${esc(e.atual)}</span>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}${e.ant ? ` <span class="sm mut">ant. ${esc(e.ant)}</span>` : ''}${s ? ` <span class="chip ${s.dif > 0 ? 'g' : s.dif < 0 ? 'r' : ''}">${esc(s.txt)}</span>` : ''} <span class="sm mut">${esc(hora(e.em))}</span></div>`; }).join('')}${prox.map(e => `<div class="mtv-dado is-prox"><span class="mtv-pais">⏰ ${esc(hora(e.em))}</span> <b>${esc(e.p)} · ${esc(e.t)}</b>${e.proj ? ` <span class="sm mut">proj. ${esc(e.proj)}</span>` : ''}</div>`).join('')}</div>` : ''}
 ${corpoHtml}
 ${ehFeed ? linhaDoTempo() : ''}
@@ -964,6 +978,10 @@ ${faixa ? `<div class="mtv-faixa" aria-label="Manchetes"><div>${faixa}</div></di
     // 2) Mercado > Notícias — Central Editorial Única (oculta a barra redundante .m406-section-switch via classe no body)
     const emNt = tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt';
     doc.body?.classList.toggle('mtv-nt-active', !!emNt);
+    // v1815: um pedido da pauta por abertura de Notícias ou do Pulso (a DiarioNuvem segura com o mercado fechado).
+    const emPulsoTela = tabAtual() === 'mercado' && ['lab', 'saz', 'se', 'sazus'].includes(g(() => MKT.tab, ''));
+    const PA = root.DiarioPauta;
+    if (PA) { if (emNt) PA.abrir('mercado:nt'); else PA.fechar('mercado:nt'); if (emPulsoTela) PA.abrir('mercado:pulso'); else PA.fechar('mercado:pulso'); }
     if (emNt) {
       // v1467: quem pediu o Jornal (Radar da Mesa, menus, aviso) chega na aba Jornal da Central.
       const pedido = root.__dtNtModo;
@@ -1260,6 +1278,7 @@ ${tabelaAno('2026')}${tabelaAno('2027')}
   </div>
 </div>
 ${alertasHtml}${criptoHtml}
+${pautaPulso()}
 <div class="mtv-plinks"><span>Ir para</span><button type="button" class="mtv-plink" data-dt1563-open="PULSO">Pulso no Terminal ↗</button><button type="button" class="mtv-plink" data-dt1563-open="MAPA">Mapa Mundial ↗</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="nt">Notícias ›</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ag">Agenda ›</button><button type="button" class="mtv-plink" data-mtv-ir-mkt="ls">Long &amp; Short ›</button></div>
 </section>`;
   }
@@ -1436,6 +1455,8 @@ ${alertasHtml}${criptoHtml}
   root.addEventListener?.('diario:dados-saiu', () => { if (st.agModo === 'dados') pinta(); });
   // v1647: quando o Wire termina de buscar (portais, X, Finnhub), a lista Ao Vivo já inclui as notícias novas.
   doc.addEventListener('diario:noticias', () => { if (tabAtual() === 'mercado' && g(() => MKT.tab, '') === 'nt') pinta(); });
+  /* v1815: chegou a pauta única: redesenha Notícias e Pulso (uma vez por leitura nova). */
+  root.addEventListener?.('diario:pauta', () => { if (tabAtual() === 'mercado' && ['nt', 'lab', 'saz', 'se', 'sazus'].includes(g(() => MKT.tab, ''))) pinta(); });
   doc.addEventListener('click', e => {
     const delc = e.target.closest?.('[data-mtv-delc]');
     if (delc) {

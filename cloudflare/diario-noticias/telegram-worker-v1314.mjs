@@ -8,7 +8,8 @@
  */
 import { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml } from './bom-dia-editorial-v1413.mjs';
 import { blocosContexto, htmlBlocos } from './editorial-contexto-v1493.mjs';
-import { formatarBomDiaCurtoHtml } from './bom-dia-curto-v1791.mjs';
+import { formatarBomDiaPautaHtml } from './bom-dia-curto-v1791.mjs';
+import { montarPauta, fatosDeCotacao } from './pauta-v1815.mjs';
 export { ADR_LISTA_PADRAO, extrairAdrsPreMercado, gerarBriefingEditorialBomDia, formatarBomDiaEditorialHtml };
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -54,6 +55,21 @@ export function linhasCotacoes(mercado, agora, max = 12) {
     const t = Date.parse(x.horarioPreco || x.priceAt || '');
     const quando = Number.isFinite(t) ? (diaSp(t) === diaSp(agora) ? horaSp(t) : diaSemSp(t) + ' ' + horaSp(t)) : '';
     out.push(`• ${esc(nome)}: <code>${pre}${nBr(px, c)}${suf}</code>${Number.isFinite(d1) ? ` (${sinal(d1)}%)` : ''}${quando ? ` <i>${esc(quando)}</i>` : ''}`);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** v1815: linhas de cotação a partir da pauta única: o mesmo nome, número e estado do Bom Dia e do app.
+ * Taxa (Treasury) vai em pontos-base; o que não é de hoje leva o dia e a hora. */
+export function linhasCotacoesPauta(pauta, agora, max = 12) {
+  const out = [];
+  for (const f of fatosDeCotacao(pauta)) {
+    if (!(Number(f.valor) > 0)) continue;
+    const t = Date.parse(f.hora || '');
+    const quando = Number.isFinite(t) ? (diaSp(t) === diaSp(agora) ? horaSp(t) : diaSemSp(t) + ' ' + horaSp(t)) : '';
+    const v = f.variacao == null ? '' : f.unidade === 'pb' ? ` (${sinal(Number(f.variacao), 0)} pb)` : ` (${sinal(Number(f.variacao))}%)`;
+    out.push(`• ${esc(f.nome)}: <code>${f.pre || ''}${nBr(f.valor, f.casas ?? 2)}${f.suf || ''}</code>${v}${quando ? ` <i>${esc(quando)}</i>` : ''}`);
     if (out.length >= max) break;
   }
   return out;
@@ -138,8 +154,10 @@ const CAPA_BASE_URL = 'https://meudiariotrade.github.io/diario-trader/assets/cap
 export function escolherCapaTelegram(tipo, d, dia, agora = Date.now()) {
   const itens = lista(d?.mercado?.mercados?.grupos).flatMap((g) => lista(g?.itens));
   const find = (re) => itens.find((i) => re.test(String(i?.s || '')));
-  const ewzAdr = extrairAdrsPreMercado(d?.adrs, agora).ewz;
-  const sp = find(/^(CME_MINI:ES1!|SP:SPX)$/), ewz = ewzAdr || find(/^AMEX:EWZ$/), dol = find(/^FX_IDC:USDBRL$/), btc = find(/^(BINANCE:BTCUSDT|CRYPTO:BTCUSD)$/);
+  // v1815: S&P, EWZ e dólar da legenda saem da pauta única (o mesmo número e estado do texto da edição).
+  const P = new Map(lista(montarPauta(d, dia, agora)?.fatos).map((f) => [f.id, f]));
+  const doFato = (f) => (f && Number(f.valor) > 0 ? { px: f.valor, d1: f.variacao, ehPreMercado: f.estado === 'pre' } : null);
+  const sp = doFato(P.get('es')) || doFato(P.get('spx')), ewz = doFato(P.get('ewz')), dol = doFato(P.get('usdbrl')), btc = find(/^(BINANCE:BTCUSDT|CRYPTO:BTCUSD)$/);
   const topNoticia = lista(d?.mesa?.itens)
     .sort((a, b) => (Number(b?.nota) || 0) - (Number(a?.nota) || 0))
     .map((x) => String(x?.ia?.titulo_pt || x?.titulo || '').trim())
@@ -200,14 +218,15 @@ const rodape = (agora) => `<i>Montado pelo código às ${esc(horaSp(agora))} (Br
 
 /** tipo: 'bomdia' | 'fechamento' | 'fds'. dia: AAAA-MM-DD (Brasília). Retorna '' sem conteúdo mínimo. */
 export function montarTelegramV1314(tipo, d, dia, agora = Date.now()) {
-  const cot = linhasCotacoes(d?.mercado, agora);
+  // v1815: as cotações das três edições saem da pauta única (nomes, números e estados iguais aos do app).
+  const pauta = montarPauta(d, dia, agora);
+  const cot = linhasCotacoesPauta(pauta, agora);
   if (cot.length < 3) return '';
   const L = [];
   const ju = linhasJuros(d?.juros), fl = linhaFluxo(d?.fluxo), mt = linhasMaquinaTempo(d?.extremos);
   if (tipo === 'bomdia') {
-    // v1791: Bom Dia curto, numa mensagem só (o longo virava 3 mensagens com prosa repetida). O briefing segue o mesmo.
-    const briefing = gerarBriefingEditorialBomDia(d, dia, agora);
-    return briefing ? formatarBomDiaCurtoHtml(briefing, dia, agora, d?.contexto) : '';
+    // v1791: Bom Dia curto, numa mensagem só. v1815: escrito a partir da pauta (o briefing segue alimentando a Rádio).
+    return formatarBomDiaPautaHtml(pauta, dia, agora);
   } else if (tipo === 'fechamento') {
     L.push(`🔔 <b>Fechamento do Pregão</b> · ${esc(diaBr(dia))}`, '', '<b>📈 Como fechou</b>', ...cot);
     for (const [t, l] of blocosContexto('fechamento', d?.contexto, dia)) L.push('', `<b>${esc(t)}</b>`, ...l); // v1493

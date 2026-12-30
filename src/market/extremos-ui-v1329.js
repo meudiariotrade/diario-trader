@@ -627,7 +627,10 @@
         <p class="sm mut" style="margin:8px 0 0">Amostra de ${HVP.length} casos: mostra o que já aconteceu, não é probabilidade. As linhas tracejadas 1–3 no gráfico dos Termômetros mostram onde cada semana fica.</p>
       </div>` : '';
 
+    // v1818: cenário macro (juros, inflação e fiscal → DI, dólar e WIN), medido no histórico, no alto desta mesma sub-aba.
+    const cenario1818 = w.DiarioCenarioMacro ? w.DiarioCenarioMacro.html({ aoCarregar: () => { if (ST.modo === 'cenarios') repinta(); } }) : '';
     return `
+      ${cenario1818}
       <section class="v4-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <div>

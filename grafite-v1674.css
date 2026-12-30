@@ -203,3 +203,17 @@ html.gf1674[data-v427-tema=claro]:not(#g1):not(#g2):not(#g3):not(#g4):not(#g5):n
 label.ck:has(>input[data-al]){display:flex;align-items:flex-start;gap:8px;min-height:40px;padding-top:10px}
 label.ck:has(>input[data-al])>input[type=checkbox]{margin:1px 0 0;flex:none;min-height:0!important;height:18px}
 label.ck:has(>input[data-al])>span{margin:0;padding:0;line-height:20px}
+/* v1816: Placar do Jornal (Mercado › Notícias › Jornal), logo abaixo do Plano do pregão. */
+#app .pjr .pjr-tot{display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.45;color:var(--gf-tx2)}
+#app .pjr .pjr-tot b,#app .pjr .pjr-sem td{font-variant-numeric:tabular-nums}
+#app .pjr .pjr-tot b{color:var(--gf-tx)}
+#app .pjr .pjr-big{font-family:var(--gf-mono);font-size:14px;color:var(--gf-tx)}
+#app .pjr .pjr-rot{display:block;border:1px solid var(--gf-bd);background:var(--gf-l2);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--gf-tx2)}
+#app .pjr .pjr-sem{width:100%;border-collapse:collapse;font-size:13px;min-width:0}
+#app .pjr .pjr-sem th,#app .pjr .pjr-sem td{padding:8px 6px;border-bottom:1px solid var(--gf-bd);vertical-align:top;text-align:left;color:var(--gf-tx2)}
+#app .pjr .pjr-sem thead th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gf-mut)}
+#app .pjr .pjr-sem tbody th{white-space:nowrap;color:var(--gf-tx);font-weight:600}
+#app .pjr .pjr-sem .l{display:block}
+#app .pjr .pjr-sem .mut{color:var(--gf-mut)}
+#app .pjr .pjr-regras summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--gf-tx2);font-size:13px}
+#app .pjr .pjr-regras ul{margin:4px 0 0 18px;padding:0;font-size:13px;line-height:1.5;color:var(--gf-tx2)}

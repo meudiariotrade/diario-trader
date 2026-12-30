@@ -2273,6 +2273,8 @@
           '</div>'+
           '<div style="font-size:13.5px;font-weight:700;margin-bottom:2px">'+escape(progMeta.nome)+'</div>'+
           '<div class="mut sm" style="font-size:12px;margin-bottom:8px">'+escape(state.radioManchete||progMeta.desc)+'</div>'+
+          /* v1815: fatos da pauta única (os mesmos números do Bom Dia e das Notícias); sem pauta, não aparece. */
+          (()=>{try{w.DiarioPauta?.abrir?.('home');return w.DiarioPauta?.bloco?.({areas:['exterior','brasil','juros'],max:8})||'';}catch(_){return '';}})()+
           '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px" role="group" aria-label="Programação da Rádio">'+progPills+'</div>'+
           '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'+
             '<div data-aurea-seek="1" style="flex:1;height:6px;border-radius:999px;background:rgba(128,128,128,.24);overflow:hidden;cursor:pointer"><div data-radio-fill="1" style="height:100%;width:'+pctProg.toFixed(1)+'%;background:'+(aoVivo?'#10B981':'#C9A66B')+';transition:width .2s linear"></div></div>'+
@@ -2362,6 +2364,7 @@
       }
     }catch(_){}
     if(route!==state.route) {
+      if(state.route==='home')try{w.DiarioPauta?.fechar?.('home');}catch(_){}/* v1815: a próxima abertura do Início lê a pauta de novo */
       state.abort?.abort();state.loadingNews=false;state.loadingMarket=false;state.flowBusy=false;
       state.abort=route?new AbortController():null;
       state.route=route;
@@ -2789,6 +2792,8 @@
   function noticiasDo(tk){const t=String(tk||'').toUpperCase(),base=t.replace(/\d+$/,'');return timeline().filter(e=>(e.relacoes?.diretos||[]).includes(t)||ligar(e).some(l=>l.tk===t&&l.tipo!=='hipotese')||new RegExp('\\b'+base,'i').test(String(e.titulo||''))).slice(0,6).map(e=>when(e.ultimaAtualizacao)+' · '+tit(e))}
   w.DiarioInteligenciaEtapa1=Object.freeze({montar:mount,porQue,noticiasDo,sentimento,minha,pontosDoDia,meusAtivos,mercadoPlan,relacionados,todosEventos:timeline,refresh,atualizarPulso:atualizarPulsoV1027,inspect:()=>({route:state.route,newsAt:state.newsAt,marketAt:state.marketAt})});
   mount();
+  /* v1815: pauta única chegou: redesenha a tela da inteligência (Rádio no Início) uma vez. */
+  w.addEventListener?.('diario:pauta',()=>{try{repaint();}catch(_){}});
 })(window);
 
 /* v1608: atualiza Humor Global no Início automaticamente ao receber novas cotações (corrigido escopo window + função real atualizarPulso). */
