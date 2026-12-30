@@ -350,7 +350,7 @@
       hist.querySelectorAll('[data-aurea-message]').forEach(function (a) {
         var id = a.getAttribute('data-aurea-message');
         var nova = !!pedido && !mensagensVistas.has(id);
-        if (nova) { mensagensVistas.add(id); encerrarEtapas(p); }
+        if (nova) { mensagensVistas.add(id); encerrarEtapas(p, a.hasAttribute('data-aurea-falhou') ? 'sem resposta' : ''); } // v1806
         tratarResposta(a, nova);
       });
     }).observe(hist, { childList: true });

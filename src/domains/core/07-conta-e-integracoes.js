@@ -3748,6 +3748,7 @@ const AUREA_QUALIDADE_V1007 = "Atue como investigadora antes de concluir: toda a
 function aureaFiltrarHistV1534(lista, rotaTickers, opt = {}) {
   const tksAtuais = new Set((Array.isArray(rotaTickers) ? rotaTickers : []).map((x) => String(x || "").trim().toUpperCase()).filter(Boolean));
   return (Array.isArray(lista) ? lista : []).filter((s) => {
+    if (s.falhou) return false; // v1806: pergunta sem resposta não vira contexto
     if ((s.privado && !opt.dadosPrivados) || (s.livros && !opt.livros)) return false;
     const tksItem = (Array.isArray(s.tickers) ? s.tickers : []).map((x) => String(x || "").trim().toUpperCase()).filter(Boolean);
     if (tksAtuais.size > 0) return tksItem.some((tk) => tksAtuais.has(tk));
@@ -5256,6 +5257,7 @@ async function ecoPergunta(e, opt) {
     // v1663: "Ver conhecimento utilizado" — trechos da biblioteca que entraram nesta resposta (só na conversa aberta).
     resposta=aureaFinalizarV1767(resposta,F1767,rota.id); // v1767: mostra a ficha usada e guarda o retrato para a próxima comparação
     if(opt.livros===true&&resposta&&typeof resposta==="object")resposta.conhecimento_v1663=(livros||[]).slice(0,6).map(t=>({obra:String(t?.obra||"").slice(0,90),trecho:String(t?.trecho||"").slice(0,320)})).filter(t=>t.obra);
+    ECO.l=ECO.l.filter(m=>!(m.falhou&&m.q===q)); // v1806: respondida, a tentativa que falhou sai do histórico
     ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:resposta,por:rota.id,
       modo:window.DiarioAureaUI?.modoConselho?.()||"objetivo",
       motivo:rota.motivo,tickers:rota.tickers,privado:!!opt.dadosPrivados,livros:livros.length>0,...(opt.imagem?{imagens:(Array.isArray(opt.imagem)?opt.imagem:[opt.imagem]).map(x=>x.url)}:{})});
@@ -5266,6 +5268,10 @@ async function ecoPergunta(e, opt) {
     if(ECO.geracao===geracao&&syncOwner()===titular){
       ECO.err=controller.signal.aborted?"A análise demorou demais. Tente novamente.":String(o.message||o);
       ECO.rascunho=q;
+      /* v1806: a pergunta não some do histórico quando a IA falha; fica marcada como sem resposta e fora do contexto da IA. */
+      ECO.l=ECO.l.filter(m=>!(m.falhou&&m.q===q));
+      ECO.l.push({id:Date.now().toString(36),q,em:new Date().toISOString(),r:{titulo:"Sem resposta",resumo:ECO.err},por:rota.id,falhou:1,tickers:rota.tickers,privado:!!opt.dadosPrivados,livros:false});
+      ECO.l=ECO.l.slice(-20);
     }
   }finally{
     if(timer)clearTimeout(timer);
@@ -5292,6 +5298,7 @@ const ECO_DIR = {
   incerto: ["?", "am", "incerto"],
 };
 function ecoResp(e) {
+  if (e.falhou) return `<div class="card eco-it" data-eco-id="${esc(e.id)}" data-eco-falhou="1"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><p class="eco-p" role="note"><b>Sem resposta:</b> ${esc(e.r?.resumo || "a IA não respondeu.")} Envie de novo para tentar.</p><div class="eco-ac"><span class="sm mut">${esc(new Date(e.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span><span><button class="btn s" data-eco="del" data-v="${esc(e.id)}" aria-label="Apagar">🗑</button></span></div></div>`; // v1806
   if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
   const t = e.r || {},
     a = (o) =>
