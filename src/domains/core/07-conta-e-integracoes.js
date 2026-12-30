@@ -2846,6 +2846,12 @@ function agPaint() {
   const e = window.scrollY;
   (render(), window.scrollTo(0, e));
 }
+/* v1805: valor "Atual" da agenda só aparece depois do horário do evento. */
+function agAtualV1805(e, agora = Date.now()) {
+  if (!e || e.atual == null || e.atual === "") return "";
+  const t = Date.parse(e.em);
+  return Number.isFinite(t) && t > agora ? "" : e.atual;
+}
 function agFiltra(e) {
   const t = String(MKT.ct || ""),
     a = t.split(",").length > 3,
@@ -2906,13 +2912,15 @@ function agHtml() {
   });
   const l = Object.keys(r).sort(),
     d = (p) => {
+      /* v1805: "Atual" só depois do horário do evento (o EIA de 12h30 saiu com o anterior às 10h30). */
+      const atualV = agAtualV1805(p, o);
       const u =
-          (Date.parse(p.em) < o - 3e5 && !p.atual) || Date.parse(p.em) < o - 3e5
+          (Date.parse(p.em) < o - 3e5 && !atualV) || Date.parse(p.em) < o - 3e5
             ? " pas"
             : "",
         m = [
-          p.atual
-            ? `<span><span class="mut">Atual</span> <b>${esc(p.atual)}</b></span>`
+          atualV
+            ? `<span><span class="mut">Atual</span> <b>${esc(atualV)}</b></span>`
             : "",
           p.proj
             ? `<span><span class="mut">Proj.</span> ${esc(p.proj)}</span>`
@@ -2927,7 +2935,7 @@ function agHtml() {
         afH = af.length
           ? `<div class="ag-af sm"><span class="mut">Seus ativos:</span> ${af.map((tk) => `<button type="button" class="ag-afb" data-fa-abrir="${esc(tk)}">${esc(tk)}</button>`).join(" ")}</div>`
           : "";
-      const reading=window.DiarioInterpretacao?.calendarSurprise(p,e.em);
+      const reading=window.DiarioInterpretacao?.calendarSurprise({...p,atual:atualV||undefined},e.em);
       const surprise=reading?`<div class="sm mut">Surpresa: ${reading.delta.toLocaleString('pt-BR',{maximumFractionDigits:4})} ${esc(reading.unit)} (${esc(reading.direction)} do consenso). ${esc(reading.note)}</div>`:'';
       return `<div class="ag-ev${u}${n && p === n ? " prox" : ""}${af.length ? " meu" : ""}"><div class="ag-h">${agHora(p.em)}</div><div class="ag-fl">${AG_FL[p.p] || ""}</div><div class="ag-tx"><div><b>${esc(AG_NM[p.p] || p.p)}:</b> ${esc(p.t)}${p.per ? ` <span class="mut">(${esc(p.per)})</span>` : ""} ${agImp(p.imp)}${n && p === n ? ' <span class="ag-tag">próximo</span>' : ""}</div>${m ? `<div class="ag-n sm">${m}</div>` : ""}${surprise}${afH}</div></div>`;
     },

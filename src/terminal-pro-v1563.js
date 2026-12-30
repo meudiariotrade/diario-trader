@@ -2630,6 +2630,13 @@
     }).join('')}</div>`;
   }
 
+  /** v1805: "Atual" da agenda só depois do horário do evento (antes, o TradingView trazia o anterior). */
+  function atualAgV1805(ev) {
+    const t = Date.parse(ev?.em || '');
+    if (Number.isFinite(t) && t > Date.now()) return '—';
+    return ev?.atual ?? '—';
+  }
+
   function renderEcoHtml() {
     const evs = state.cache.agenda || [];
     if (!evs.length) return '<div class="empty-msg">Carregando Agenda Econômica (ECO)…</div>';
@@ -2641,7 +2648,7 @@
       const hr = ev.h || ev.hora || (ev.em ? fmtDt(ev.em, true) : '');
       const p = ev.p || ev.pais || '';
       const t = ev.t || ev.titulo || ev.evento || '';
-      return `<tr><td class="num amb">${E(hr)}</td><td class="tk">${E(p)}</td><td>${E(t)}</td><td class="num">${E(ev.atual ?? '—')}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td><td class="num flat">${E(ev.ant ?? '—')}</td></tr>`;
+      return `<tr><td class="num amb">${E(hr)}</td><td class="tk">${E(p)}</td><td>${E(t)}</td><td class="num">${E(atualAgV1805(ev))}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td><td class="num flat">${E(ev.ant ?? '—')}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th class="num">Hora</th><th>País</th><th>Evento</th><th class="num">Atual</th><th class="num">Proj.</th><th class="num">Ant.</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
@@ -3056,7 +3063,7 @@
     };
     const re = /eia|petr[oó]leo|crude|oil|gasolin|diesel|g[aá]s natural|natural gas|usda|wasde|conab|safra|crop|export sales|cftc|\bcot\b|opep|opec|caf[eé]|milho|soja|corn|soy|boi|cattle|a[cç][uú]car|sugar|min[eé]rio|ouro|gold|cobre|copper/i;
     const evs = (state.cache.agenda || []).filter((ev) => re.test(String(ev?.t || ev?.titulo || ev?.evento || ''))).filter((ev) => !ev.em || Date.parse(ev.em) > agora.getTime() - 3600000).slice(0, 12);
-    const linhasAg = evs.map((ev) => `<tr><td class="num amb">${E(ev.em ? fmtDt(ev.em, true) : (ev.h || ''))}</td><td class="tk">${E(ev.p || ev.pais || '')}</td><td>${E(ev.t || ev.titulo || ev.evento || '')}</td><td class="num">${E(ev.atual ?? '—')}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td></tr>`).join('');
+    const linhasAg = evs.map((ev) => `<tr><td class="num amb">${E(ev.em ? fmtDt(ev.em, true) : (ev.h || ''))}</td><td class="tk">${E(ev.p || ev.pais || '')}</td><td>${E(ev.t || ev.titulo || ev.evento || '')}</td><td class="num">${E(atualAgV1805(ev))}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td></tr>`).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Próxima divulgação (Brasília)</th><th>Relatório</th><th>Mercado</th><th>Impacto</th></tr></thead><tbody>
         ${semanais.map(([d, nom, mkt, imp]) => `<tr><td class="num amb">${E(fmtQuando(d))}</td><td class="tk">${E(nom)}</td><td>${E(mkt)}</td><td class="${imp === 'Alto' ? 'amb' : ''}">${E(imp)}</td></tr>`).join('')}
         <tr><td class="num">Mensal (dia 9 a 12, 14h)</td><td class="tk">USDA · WASDE</td><td>Oferta e demanda mundial</td><td class="amb">Crítico</td></tr>
