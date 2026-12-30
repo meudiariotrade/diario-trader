@@ -49,7 +49,7 @@ for (const [nome, vp, claro] of [['celular', { width: 390, height: 844 }, false]
   assert.equal(await p.locator('.ag-fontes a[target="_blank"][rel="noopener noreferrer"]').count(), 4);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sem rolagem lateral na aula');
   await foto(p, 'v1806-aula-' + nome);
-  await p.locator('.ag-aula .cg-cap section[data-sec="5"]').scrollIntoViewIfNeeded(); await foto(p, 'v1806-mercados-' + nome);
+  /* a demonstração às vezes redesenha a tela sozinha: rola pelo seletor, não por um elemento guardado */ await p.waitForFunction(() => { const e = document.querySelector('.ag-aula .cg-cap section[data-sec="5"]'); if (e) e.scrollIntoView({ block: 'start' }); return !!e; }); await foto(p, 'v1806-mercados-' + nome);
   await p.locator('[data-ag-lida]').click(); assert.equal(await p.locator('[data-ag-lida]').getAttribute('aria-pressed'), 'true');
   await p.locator('.ag-aula .cu-volta[data-dt397-view="aul"]').click();
   await p.locator('.ag-card.lida').first().waitFor(); assert.equal(await p.evaluate(() => ESV), 'aul');
