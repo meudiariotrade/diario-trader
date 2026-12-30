@@ -48,8 +48,12 @@
     const t = c.nivel ? ta(c.nivel, tk) : null; add('tag', 'Tag along mínimo', t, F.reg);
     if (c.b3) add('b3', 'Na bolsa desde', c.b3.slice(0, 4), F.fca, { obrig: false });
     add('func', 'Funcionários', num(c.func) != null ? nf(c.func, 0) + (c.func_ano ? ' (' + c.func_ano + ')' : '') : null, F.fre + ano(c.func_ano));
-    const A = c.acoes || {}; add('acoes', 'Quantidade de ações', num(A.t) ? grande(A.t) + (num(A.on) && num(A.pn) ? ' (ON ' + grande(A.on) + ' · PN ' + grande(A.pn) + ')' : '') : null, F.fre + ' · capital social');
-    add('ff', 'Free float', num(c.ff) != null ? nf(c.ff, 1) + '%' + (num(c.circ) ? ' · ' + grande(c.circ) + ' ações' : '') : null, F.fre + ' · ações em circulação');
+    const A = c.acoes || {}, X = f.extra || {}, mesAnoX = (d) => (/^\d{4}-\d{2}/.test(String(d || '')) ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(String(d).slice(5, 7)) - 1] + '/' + String(d).slice(2, 4) : '');
+    /* v1819: sem o capital social do FRE, a mesma quantidade (ITR) e o mesmo free float (FRE) da Auditoria & Perfil desta aba. */
+    if (num(A.t)) add('acoes', 'Quantidade de ações', grande(A.t) + (num(A.on) && num(A.pn) ? ' (ON ' + grande(A.on) + ' · PN ' + grande(A.pn) + ')' : ''), F.fre + ' · capital social');
+    else add('acoes', 'Quantidade de ações', num(X.acoes) ? grande(X.acoes) : null, 'CVM · ITR' + (mesAnoX(X.acoesData) ? ' ' + mesAnoX(X.acoesData) : ''));
+    if (num(c.ff) != null) add('ff', 'Free float', nf(c.ff, 1) + '%' + (num(c.circ) ? ' · ' + grande(c.circ) + ' ações' : ''), F.fre + ' · ações em circulação');
+    else add('ff', 'Free float', num(X.ff) != null ? nf(X.ff, 1) + '%' : null, F.fre);
     if (num(c.pf) != null) add('pf', 'Investidores pessoa física', nf(c.pf, 0), F.fre, { obrig: false });
     const adm = Array.isArray(c.adm) && c.adm.length ? c.adm.map((x) => x.c + ': ' + x.n).join('; ') : null;
     add('adm', 'Executivos', adm || (s.ceo?.length ? 'Presidente: ' + s.ceo.join(', ') : null), adm ? F.fre : F.wd);

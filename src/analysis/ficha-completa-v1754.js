@@ -148,6 +148,10 @@
   /** Quanto a lei e o regulamento garantem ao minoritário na venda do controle. O estatuto pode dar mais. */
   function tagAlong(nivel, tk) { const cl = (/(\d+)$/.exec(tk) || [])[1]; if (/Novo Mercado|Nível 2|Bovespa Mais/.test(nivel || '')) return '100%'; if (cl === '3') return '80% (lei)'; return cl === '11' ? null : 'sem garantia na lei'; }
   /** v1790: resumo da Wikipédia e dados do Wikidata, achados pelo CNPJ (scripts/empresas-sobre.mjs). Sem arquivo, nada aparece. */
+  /* v1819: o mesmo free float e a mesma quantidade de ações que a Auditoria & Perfil da própria aba já mostra (DiarioFichasExtras), para o Sobre não dizer "Conferir" ao lado do número. */
+  function extraFicha1819(tk) {
+    try { const f = w.DiarioFichasExtras, k = f?.tickers?.[tk], e = k ? f.empresas?.[k] : null; if (!e) return null; return { ff: Number.isFinite(Number(e.ff?.pct)) ? Number(e.ff.pct) : null, acoes: Number(e.acoes?.n) > 0 ? Number(e.acoes.n) : null, acoesData: e.acoes?.data || null }; } catch (_) { return null; }
+  }
   function htmlSobre(tk) {
     if (D.sobre === undefined) { carregar('sobre'); return ''; } const x = empresa('sobre', tk); if (!x) return '';
     const L = (a) => (a || []).map(E).join(', ');
@@ -176,7 +180,7 @@
     FE.quando((k) => avisar(k)); pronto('cad', 'sobre', 'seg', 'fatos');
     const FCx = w.DiarioFichasCompletas; if (FCx?.preparar && FCx.dados?.br === undefined) FCx.preparar(['br'], () => avisar('br'));
     const c = empresa('cad', tk), sb = D.sobre, cs = sb?.tickers?.[tk], mot = cs ? sb?.motivos?.[cs] : null, eb = FCx?.empresaBr?.(tk) || null, seg = eb?.seg || '';
-    const sobre = D.cad === undefined ? espera('cadastro da empresa') : FE.htmlSobre(tk, { cad: c, sobre: empresa('sobre', tk), seg, receita: empresa('seg', tk), tagAlong, motivoWiki: mot ? sb.motivos_texto?.[mot] || '' : '' });
+    const sobre = D.cad === undefined ? espera('cadastro da empresa') : FE.htmlSobre(tk, { cad: c, sobre: empresa('sobre', tk), seg, receita: empresa('seg', tk), tagAlong, motivoWiki: mot ? sb.motivos_texto?.[mot] || '' : '', extra: extraFicha1819(tk) });
     const cn = FCx?.dados?.br?.tickers?.[tk], tks = c?.tks?.length ? c.tks : cn ? Object.entries(FCx.dados.br.tickers).filter(([, x]) => x === cn).map(([t]) => t) : [tk];
     const tempo = FE.htmlLinhaTempo(tk, { fatos: empresa('fatos', tk), carregando: D.fatos === undefined, ev: eb?.ev || null, seg, nome: r?.empresa || '', tks, pares: paresSetor(tk, FCx, FE) });
     return sobre + htmlDonos(c) + tempo;
