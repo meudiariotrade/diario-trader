@@ -4332,12 +4332,15 @@
     const consec = (a, b) => String(a[0]).slice(0, 7) === mesAnt(b[0]);
     const mom = (s) => s.slice(1).map((p, i) => (consec(s[i], p) ? [p[0], (p[1] / s[i][1] - 1) * 100] : null)).filter(Boolean);
     const dif = (s) => s.slice(1).map((p, i) => (consec(s[i], p) ? [p[0], p[1] - s[i][1]] : null)).filter(Boolean);
-    const linhaE = (nome, s, fmt, fonte, inverter = false) => {
+    /* v1818: a coluna Ref. diz de quando é o número (mês, trimestre ou dia) e marca VELHO quando passou do prazo da série. */
+    const MD1818 = root.DiarioMacroData;
+    const refCel1818 = (md, bruto) => (MD1818 ? MD1818.html(MD1818.rotulo(md), { curto: true }) : E(dataCurta(bruto)));
+    const linhaE = (nome, s, fmt, fonte, inverter = false, freq = 'mensal') => {
       if (!s.length) return '';
       const u = s[s.length - 1], a = s.length > 1 ? s[s.length - 2] : null;
       const dlt = a ? u[1] - a[1] : null;
       const cls = dlt == null ? 'flat' : (inverter ? clsChg(-dlt) : clsChg(dlt));
-      return `<tr><td class="tk">${E(nome)}</td><td class="num amb">${E(fmt(u[1]))}</td><td class="num flat">${a ? E(fmt(a[1])) : '—'}</td><td class="num ${cls}">${dlt != null ? (dlt > 0 ? '▲' : dlt < 0 ? '▼' : '■') : ''}</td><td class="num flat">${E(dataCurta(u[0]))}</td><td>${spark(s.slice(-24).map((p) => p[1]))}</td><td class="flat" style="font-size:10px">${E(fonte)}</td></tr>`;
+      return `<tr><td class="tk">${E(nome)}</td><td class="num amb">${E(fmt(u[1]))}</td><td class="num flat">${a ? E(fmt(a[1])) : '—'}</td><td class="num ${cls}">${dlt != null ? (dlt > 0 ? '▲' : dlt < 0 ? '▼' : '■') : ''}</td><td class="num flat">${refCel1818({ freq, ref: u[0], atualizado: state.cache.fredEua?.gerado_em }, u[0])}</td><td>${spark(s.slice(-24).map((p) => p[1]))}</td><td class="flat" style="font-size:10px">${E(fonte)}</td></tr>`;
     };
     const p1 = (v) => fmtN(v, 1) + '%', p2 = (v) => fmtN(v, 2) + '%';
     const cpi = serieFred('CPIAUCSL'), core = serieFred('CPILFESL'), pce = serieFred('PCEPILFE'), ahe = serieFred('CES0500000003');
@@ -4369,24 +4372,25 @@
       linhaE('Salário por hora (12 meses)', yoy(ahe), p1, 'BLS · FRED'),
       linhaE('Desemprego', serieFred('UNRATE'), p1, 'BLS · FRED', true),
       linhaE('Vagas criadas no mês (mil)', pay, (v) => (v > 0 ? '+' : '') + fmtN(v, 0), 'BLS · FRED'),
-      linhaE('Pedidos de seguro-desemprego', serieFred('ICSA'), (v) => fmtN(v / 1000, 0) + ' mil', 'DOL · FRED', true),
-      linhaE('PIB (tri. anualizado)', serieFred('A191RL1Q225SBEA'), p1, 'BEA · FRED'),
+      linhaE('Pedidos de seguro-desemprego', serieFred('ICSA'), (v) => fmtN(v / 1000, 0) + ' mil', 'DOL · FRED', true, 'semanal'),
+      linhaE('PIB (tri. anualizado)', serieFred('A191RL1Q225SBEA'), p1, 'BEA · FRED', false, 'trimestral'),
       linhaE('Vendas no varejo (mês)', mom(serieFred('RSAFS')), p1, 'Census · FRED'),
       linhaE('Produção industrial (mês)', mom(serieFred('INDPRO')), p1, 'Fed · FRED'),
       linhaE('Confiança do consumidor (Michigan)', serieFred('UMCSENT'), (v) => fmtN(v, 1), 'U. Michigan · FRED'),
-      linhaE('Fed Funds (faixa da meta)', fedMeio, (v) => fedTxt.get(v) || p2(v), 'Fed · FRED (contas pelo meio da faixa)'), // v1652
-      linhaE('Fed Funds (taxa efetiva)', serieFred('EFFR'), p2, 'NY Fed · FRED'), // v1652: efetiva rotulada, não é "o Fed"
-      linhaE('Treasury 2 anos', t2.s, p2, t2.fonte), // v1652
-      linhaE('Treasury 10 anos', t10.s, p2, t10.fonte) // v1652
+      linhaE('Fed Funds (faixa da meta)', fedMeio, (v) => fedTxt.get(v) || p2(v), 'Fed · FRED (contas pelo meio da faixa)', false, 'diaria'), // v1652
+      linhaE('Fed Funds (taxa efetiva)', serieFred('EFFR'), p2, 'NY Fed · FRED', false, 'diaria'), // v1652: efetiva rotulada, não é "o Fed"
+      linhaE('Treasury 2 anos', t2.s, p2, t2.fonte, false, 'diaria'), // v1652
+      linhaE('Treasury 10 anos', t10.s, p2, t10.fonte, false, 'diaria') // v1652
     ].join('');
     const br = state.cache.macroFiscal?.brasil || {};
     const ptData = (d) => { const m = String(d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d || ''); };
-    const linhaB = (nome, o, fmt, fonte, inverter = false) => {
+    const linhaB = (nome, o, fmt, fonte, inverter = false, md = {}) => {
       const v = num(o?.valor ?? o), a = num(o?.anterior);
       if (v == null) return '';
       const dlt = a != null ? v - a : null;
       const cls = dlt == null ? 'flat' : (inverter ? clsChg(-dlt) : clsChg(dlt));
-      return `<tr><td class="tk">${E(nome)}</td><td class="num amb">${E(fmt(v))}</td><td class="num flat">${a != null ? E(fmt(a)) : '—'}</td><td class="num ${cls}">${dlt != null ? (dlt > 0 ? '▲' : dlt < 0 ? '▼' : '■') : ''}</td><td class="num flat">${E(dataCurta(ptData(o?.data)))}</td><td></td><td class="flat" style="font-size:10px">${E(fonte)}</td></tr>`;
+      const ref = 'ref' in md ? md.ref : (o && typeof o === 'object' ? o.data : null);
+      return `<tr><td class="tk">${E(nome)}</td><td class="num amb">${E(fmt(v))}</td><td class="num flat">${a != null ? E(fmt(a)) : '—'}</td><td class="num ${cls}">${dlt != null ? (dlt > 0 ? '▲' : dlt < 0 ? '▼' : '■') : ''}</td><td class="num flat">${refCel1818({ ...md, ref, atualizado: state.cache.macroFiscal?.gerado_em }, ptData(o?.data))}</td><td></td><td class="flat" style="font-size:10px">${E(fonte)}</td></tr>`;
     };
     // v1648: descarta o mês corrente (ainda incompleto) e posteriores, no fuso de São Paulo
     const mesHojeBr = brtDateKey(Date.now()).slice(0, 7);
@@ -4410,20 +4414,20 @@
     const ipcaLinha = ipcaU && br.ipca_12m && typeof br.ipca_12m === 'object' ? { ...br.ipca_12m, valor: ipcaU.v } : (ipcaU ? { valor: ipcaU.v, data: ipcaU.data } : br.ipca_12m);
     const isoParaPt = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : d; };
     const brasil = [
-      linhaB('Selic meta', selicLinha, p2, 'BCB', true),
-      cdiU ? linhaB('CDI (taxa atual, a.a.)', { valor: cdiU.v, data: isoParaPt(cdiU.data) }, p2, 'BCB') : '', // v1652
-      cdi12 != null ? `<tr><td class="tk">CDI acumulado 12 meses</td><td class="num amb">${p2(cdi12)}</td><td class="num flat">—</td><td></td><td class="num flat">${E(dataCurta(cdi[cdi.length - 1][0]))}</td><td>${spark(cdi.slice(-24).map((p) => num(p[1])))}</td><td class="flat" style="font-size:10px">BCB</td></tr>` : '',
-      linhaB('IPCA (12 meses)', ipcaLinha, p2, 'IBGE · BCB', true), // v1652
-      linhaB('IPCA (mês)', br.ipca_mes, p2, 'IBGE · BCB', true),
-      linhaB('IGP-M (12 meses)', br.igpm_12m, p2, 'FGV · BCB', true),
-      linhaB('Focus 12 meses: IPCA à frente', br.focus_ipca_12m, p2, 'BCB Focus', true), // v1652: horizonte de 12 meses (o COPOM mostra o Focus por ano)
-      linhaB('Juro real ex-ante', br.juro_real_exante, p2, 'cálculo: Selic × Focus'),
-      linhaB('Desemprego (PNAD)', br.desemprego_pnad, p1, 'IBGE', true),
-      linhaB('IBC-Br (mês × mesmo mês do ano anterior)', br.ibc_br_12m, p2, 'BCB'), // v1648: bcbYoY(24363) é variação de 1 mês contra o mesmo mês do ano anterior
-      linhaB('Dívida bruta / PIB', br.divida_bruta_pib, p1, 'BCB', true),
-      linhaB('Dívida líquida / PIB', br.divida_liquida_pib, p1, 'BCB', true),
-      linhaB('Reservas internacionais', br.reservas_usd_bi, (v) => 'US$ ' + fmtN(v, 1) + ' bi', 'BCB'),
-      linhaB('Dólar PTAX', br.dolar_ptax, (v) => 'R$ ' + fmtN(v, 4), 'BCB')
+      linhaB('Selic meta', selicLinha, p2, 'BCB', true, { id: 'selic', ref: selicU?.data ?? (/^\d{2}\/\d{2}\/\d{4}$/.test(String(selicLinha?.data || '')) ? selicLinha.data : br.selic_meta?.mudou_em ?? null) }),
+      cdiU ? linhaB('CDI (taxa atual, a.a.)', { valor: cdiU.v, data: isoParaPt(cdiU.data) }, p2, 'BCB', false, { id: 'cdi' }) : '', // v1652
+      cdi12 != null ? `<tr><td class="tk">CDI acumulado 12 meses</td><td class="num amb">${p2(cdi12)}</td><td class="num flat">—</td><td></td><td class="num flat">${refCel1818({ id: 'cdi_mensal', ref: cdi[cdi.length - 1][0], atualizado: state.cache.macroFiscal?.gerado_em }, cdi[cdi.length - 1][0])}</td><td>${spark(cdi.slice(-24).map((p) => num(p[1])))}</td><td class="flat" style="font-size:10px">BCB</td></tr>` : '',
+      linhaB('IPCA (12 meses)', ipcaLinha, p2, 'IBGE · BCB', true, { id: 'ipca12' }), // v1652
+      linhaB('IPCA (mês)', br.ipca_mes, p2, 'IBGE · BCB', true, { id: 'ipca_mes' }),
+      linhaB('IGP-M (12 meses)', br.igpm_12m, p2, 'FGV · BCB', true, { id: 'igpm12' }),
+      linhaB('Focus 12 meses: IPCA à frente', br.focus_ipca_12m, p2, 'BCB Focus', true, { id: 'focus12m' }), // v1652: horizonte de 12 meses (o COPOM mostra o Focus por ano)
+      linhaB('Juro real ex-ante', br.juro_real_exante, p2, 'cálculo: Selic × Focus', false, { id: 'juro_real_exante', ref: br.juro_real_exante?.data_expectativa ?? null }),
+      linhaB('Desemprego (PNAD)', br.desemprego_pnad, p1, 'IBGE', true, { id: 'desemprego' }),
+      linhaB('IBC-Br (mês × mesmo mês do ano anterior)', br.ibc_br_12m, p2, 'BCB', false, { id: 'ibc_br' }), // v1648: bcbYoY(24363) é variação de 1 mês contra o mesmo mês do ano anterior
+      linhaB('Dívida bruta / PIB', br.divida_bruta_pib, p1, 'BCB', true, { id: 'divida_bruta' }),
+      linhaB('Dívida líquida / PIB', br.divida_liquida_pib, p1, 'BCB', true, { id: 'divida_liquida' }),
+      linhaB('Reservas internacionais', br.reservas_usd_bi, (v) => 'US$ ' + fmtN(v, 1) + ' bi', 'BCB', false, { id: 'reservas' }),
+      linhaB('Dólar PTAX', br.dolar_ptax, (v) => 'R$ ' + fmtN(v, 4), 'BCB', false, { id: 'ptax' })
     ].join('');
     const cab = '<thead><tr><th>Indicador</th><th class="num">Último</th><th class="num">Anterior</th><th class="num"></th><th class="num">Ref.</th><th>24 leituras</th><th>Fonte</th></tr></thead>';
     return `<div class="dt-desk-grid" style="grid-template-columns:1fr 1fr">
