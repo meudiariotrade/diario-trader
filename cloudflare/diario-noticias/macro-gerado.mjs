@@ -1123,13 +1123,13 @@ export function szCopom(ativos           , cal         , selic         , hoje   
 }
 
 // ---------- coleta ----------
-async function szYahoo(sym        )                   {
+async function szYahoo(sym        , horasData = -3)                   {
   const p2 = Math.floor(Date.now() / 1000);
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=946684800&period2=${p2}&interval=1d`, { headers: { 'User-Agent': SZ_UA }, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error('Yahoo ' + sym + ' ' + r.status);
   const R = (await r.json())?.chart?.result?.[0], ts           = R?.timestamp || [], c                    = R?.indicators?.adjclose?.[0]?.adjclose || R?.indicators?.quote?.[0]?.close || [];
   const out          = [];
-  ts.forEach((t, i) => { const v = c[i]; if (typeof v === 'number' && v > 0) out.push({ d: new Date((t - 3 * 3600) * 1000).toISOString().slice(0, 10), v /* data em Brasília: o pregão é de dia, o antigo horário de verão não muda a data */ }); });
+  ts.forEach((t, i) => { const v = c[i]; if (typeof v === 'number' && v > 0) out.push({ d: new Date((t + horasData * 3600) * 1000).toISOString().slice(0, 10), v /* data em Brasília: o pregão é de dia, o antigo horário de verão não muda a data */ }); });
   return out.filter((p, i, a) => i === a.length - 1 || a[i + 1].d !== p.d);
 }
 async function szBcb(n        , desde = 2000)                   {
@@ -1153,10 +1153,15 @@ export async function sazonalidade() {
     ...tks.map((t) => szYahoo(t + '.SA').catch(() => []           )),
   ]);
   if (ib.length < 1000) throw new Error('Histórico do Ibovespa indisponível agora. Tente de novo em alguns minutos.');
+  /* v1805: o Banco Central recusa o servidor da Cloudflare e a PTAX vinha vazia: a coluna Dólar ficava "—" em todos os anos.
+     Sem PTAX, o dólar à vista do Yahoo (BRL=X, desde dez/2003); antes disso continua "—".
+     A vela diária de câmbio do Yahoo marca 0 h de Londres (23 h UTC no verão de lá): +3 h cai no dia certo. */
+  let dolar          = ptax, dolarNome = 'Dólar (PTAX)';
+  if (dolar.length < 1000) { const y = await szYahoo('BRL=X', 3).catch(() => []           ); if (y.length > dolar.length) { dolar = y; dolarNome = 'Dólar (Yahoo)'; } }
   const por                          = {}; tks.forEach((t, i) => (por[t] = acoes[i]));
   const ativos            = [
     { k: 'ibov', n: 'Ibovespa', s: ib },
-    ...(ptax.length ? [{ k: 'dolar', n: 'Dólar (PTAX)', s: ptax }] : []),
+    ...(dolar.length ? [{ k: 'dolar', n: dolarNome, s: dolar }] : []),
     ...SZ_SETORES.map((s) => ({ k: s.k, n: s.n, cesta: s.tks.map((t) => por[t]).filter((x) => x.length > 100), membros: s.tks.filter((t) => por[t].length > 100) })),
   ];
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -1165,7 +1170,7 @@ export async function sazonalidade() {
     ativos: ativos.map((a) => ({ k: a.k, n: a.n, membros: a.membros || null })),
     mes: szMesAMes(ativos, ib, hoje), fim_ano: szFimDeAno(ativos, ib, hoje), eleicoes: szEleicoes(ativos, ib, hoje),
     copom: selic.length ? szCopom(ativos, ib, selic, hoje) : szCopom(ativos, ib, serieSelicDasDecisoes(), hoje),
-    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: PTAX venda e Selic meta: Banco Central (SGS 1 e 432; quando o SGS não responde, decisões oficiais do Copom guardadas no app, de 2014 em diante). Setores: média das ações de cada cesta. Sem custos. Passado não garante resultado futuro.',
+    fontes: 'Ibovespa e ações: Yahoo Finance (fechamento ajustado); dólar: ' + (dolarNome === 'Dólar (PTAX)' ? 'PTAX venda' : 'à vista no Yahoo Finance (BRL=X, desde dez/2003, porque a PTAX não respondeu)') + ' e Selic meta: Banco Central (SGS 1 e 432; quando o SGS não responde, decisões oficiais do Copom guardadas no app, de 2014 em diante). Setores: média das ações de cada cesta. Sem custos. Passado não garante resultado futuro.',
   };
   cSaz = { ts: Date.now(), v };
   return v;

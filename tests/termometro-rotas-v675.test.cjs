@@ -3,14 +3,14 @@ const assert = require("node:assert/strict");
 const { expect } = require("playwright/test");
 const { withApp } = require("./helpers/app.cjs");
 
-test("v675: termômetro visível em Início e Meu dia no renderizador V4 real, inclusive após 09:00", {timeout:120000}, async()=>withApp(async(browser,base)=>{
+test("v675: termômetro visível em Início e Meu dia no renderizador V4 real (pré-abertura; v1805: sai no pregão)", {timeout:120000}, async()=>withApp(async(browser,base)=>{
  for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.route("https://**",r=>r.abort());
   await page.goto(base+"/?demo=1");
   await page.locator("#splash").waitFor({state:"hidden"});
-  await page.clock.setFixedTime(new Date("2026-11-16T13:40:00Z")); // 10:40 BRT
+  await page.clock.setFixedTime(new Date("2026-11-16T11:40:00Z")); // 08:40 BRT (v1805: no pregão o card sai)
   await page.evaluate(()=>{tab="home";render();});
   const home=page.locator("#app .v4-panel .v4-page.v4-home");
   await expect(home).toBeVisible();
@@ -38,6 +38,7 @@ test("v676: termômetro permanece montado após atualizações repetidas de Iní
  await page.route("https://**",r=>r.abort());
  await page.goto(base+"/?demo=1");
  await page.locator("#splash").waitFor({state:"hidden"});
+ await page.clock.setFixedTime(new Date("2026-11-16T11:40:00Z")); // 08:40 BRT (v1805: no pregão o card sai)
  for(const route of ["home","dia","home","dia"]){
    await page.evaluate(route=>{tab=route;render();render();},route);
    const container=page.locator(route==="home"?"#app .v4-panel .v4-page.v4-home":"#app .v4-panel .v4-page.v4-day");

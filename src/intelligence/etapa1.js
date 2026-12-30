@@ -374,7 +374,12 @@
     if(/\b(juros futuros|curva de juros|curva di|\bdi1?\b|selic|copom|ipca|infla[cç][aã]o|taxas)\b/i.test(titulo))
       return 'Altera a precificação da curva de juros (DI): taxas mais altas encarecem o crédito e pressionam varejo, construção e múltiplos da bolsa (WIN), enquanto influenciam o diferencial de juros e o dólar (WDO).';
     if(/\b(d[oó]lar|c[aâ]mbio|usd\/?brl|real brasileiro)\b/i.test(titulo))
-      return 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em queda tende a aliviar a curva DI e dar fôlego ao Ibovespa (WIN).';
+      /* v1805: o texto segue a direção do título (antes "Dólar sobe" vinha com a explicação do dólar em queda). */
+      return /\b(sobe|subiu|sobem|alta|avan[cç]a|dispara|forte|valoriza|rises?|climbs?|jumps?)\b/i.test(titulo)&&!/\b(cai|caiu|queda|recua|recuou|perde|fraco|desvaloriza|falls?|drops?|slips?)\b/i.test(titulo)
+        ? 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em alta tende a pressionar a curva DI e pesar no Ibovespa (WIN).'
+        : /\b(cai|caiu|queda|recua|recuou|perde|fraco|desvaloriza|falls?|drops?|slips?)\b/i.test(titulo)
+          ? 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em queda tende a aliviar a curva DI e dar fôlego ao Ibovespa (WIN).'
+          : 'Mexe no custo de importação, na inflação implícita e na receita em reais das exportadoras (SUZB3, VALE3, frigoríficos); dólar em alta pressiona a curva DI e o Ibovespa (WIN), dólar em queda alivia.';
     if(/\b(trabuco|banco|bancos|bradesco|ita[uú]|santander|btg|cr[eé]dito|inadimpl[eê]ncia|bbas3|itub4|bbdc4)\b/i.test(titulo))
       return 'Impacta expectativas sobre spreads, inadimplência, margem financeira e custo de capital do setor bancário (ITUB4, BBDC4, BBAS3), que tem alto peso no Ibovespa (WIN) e na curva de juros.';
     if(/\b(fiscal|or[cç]amento|d[ií]vida p[uú]blica|arcabou[cç]o|governo|tribut|imposto|fazenda|bc\b|banco central)\b/i.test(titulo))
@@ -415,7 +420,9 @@
   };
   function ligar(e) {
     const txt=String(e?.titulo||'')+' '+String(e?.tema||''),out=[],vistos=new Set();
-    for(const [re,tk,porque] of LIGA)if(re.test(txt)&&!vistos.has(tk)){vistos.add(tk);out.push({tk,porque,tipo:'regra'});}
+    /* v1805: notícia de ouro/prata que cita o dólar não é notícia da Suzano. */
+    const metal=/\b(ouro|gold|prata|silver)\b/i.test(String(e?.titulo||''));
+    for(const [re,tk,porque] of LIGA)if(re.test(txt)&&!vistos.has(tk)&&!(metal&&tk==='SUZB3')){vistos.add(tk);out.push({tk,porque,tipo:'regra'});}
     const rel=e?.relacoes,diretos=new Set(rel?.diretos||(e?.tickers||[]).filter(t=>!['WIN','WDO','DI'].includes(t)));
     for(const tk of (e?.tickers||[])){if(vistos.has(tk))continue;vistos.add(tk);
       if(diretos.has(tk)){out.push({tk,porque:'O título cita '+tk+' diretamente.',tipo:'direto'});continue}
@@ -425,8 +432,12 @@
   /* v838: tom da notícia para o ativo (positiva · negativa · neutra), por regras fixas em PT e EN, sem IA. */
   const SENT_POS=/\b(alta|sobe|subiu|dispara|disparou|avan[cç]a|recorde|lucro (cresce|sobe|recorde)|supera|acima do esperado|eleva|aumenta (dividendo|produ)|aprova|compra de a[cç][oõ]es|recompra|upgrade|rally|surge|soar|beat|beats|raises|record)\b/i;
   const SENT_NEG=/\b(queda|cai|caiu|despenca|desaba|recua|recuou|preju[ií]zo|abaixo do esperado|rebaixa|corta|reduz|suspende|multa|investiga[cç][aã]o|greve|acidente|rompimento|downgrade|plunge|falls|drops|miss|misses|cuts|probe|lawsuit|recall)\b/i;
+  /* v1805: "dólar sobe", "juros sobem", "inflação acelera" não são boa notícia por si: depende do ativo (Neutra). */
+  const SENT_MACRO=/\b(d[oó]lar|c[aâ]mbio|juros|treasur\w*|yields?|infla[cç][aã]o|dxy|dollar|rates?)\b/i;
   function sentimento(e) {
-    const t=String(e?.titulo||''),p=SENT_POS.test(t),n=SENT_NEG.test(t);
+    const t=String(e?.titulo||'');
+    if(SENT_MACRO.test(t))return 'neu';
+    const p=SENT_POS.test(t),n=SENT_NEG.test(t);
     return p&&!n?'pos':n&&!p?'neg':'neu';
   }
   const SENT_TXT={pos:'Positiva',neg:'Negativa',neu:'Neutra'};
@@ -562,6 +573,21 @@
       '<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="border-bottom:1px solid rgba(255,255,255,.1)"><th style="text-align:left;padding:4px 6px">Ação (ADR)</th><th style="text-align:right;padding:4px 6px">Fech. B3</th><th style="text-align:right;padding:4px 6px">Teórico</th><th style="text-align:right;padding:4px 6px">Gap</th></tr></thead><tbody>'+trs+'</tbody></table></div>'+
       '<p class="mut sm" style="margin:6px 0 0">Cálculo: <b>(ADR em US$ ÷ equivalência) × USD/BRL</b> vs fechamento B3 ('+(comB3?'fechamento oficial':'variação ADR+dólar')+'). PETR4 ajustada pelo spread PETR4/PETR3 sobre PBR.</p></details></div>';
   }
+  /* v1805: o % de hoje dos pares vem da mesma leitura do ticker (DiarioMarketData), nunca do candle diário do servidor,
+     que chegava com o fechamento de ontem. Sem as duas cotações vivas o par não aparece; a regra de "quebrou" é a do servidor. */
+  const PAR_ATIVOS={'petr-oleo':['PETR4','CL=F'],'vale-minerio':['VALE3','TIO=F'],'ibov-ewz':['^BVSP','EWZ'],'dolar-dxy':['BRL=X','DX-Y.NYB']};
+  function paresVivos(pares){
+    const md=w.DiarioMarketData;
+    return (Array.isArray(pares)?pares:[]).map(p=>{
+      const ks=p&&PAR_ATIVOS[p.id];if(!ks||!md)return null;
+      const qa=md.get(ks[0]),qb=md.get(ks[1]);
+      const da=qa&&qa.d1!=null&&Number.isFinite(Number(qa.d1))?Number(qa.d1):null,db=qb&&qb.d1!=null&&Number.isFinite(Number(qb.d1))?Number(qb.d1):null;
+      if(da==null||db==null)return null;
+      const c=Number(p.correlacao60);
+      const quebrou=Number.isFinite(c)&&c>=.3&&Math.abs(da)>=1&&Math.abs(db)>=1&&Math.sign(da)!==Math.sign(db);
+      return {...p,hojeA:Math.round(da*100)/100,hojeB:Math.round(db*100)/100,quebrou};
+    }).filter(Boolean);
+  }
   /* v835: sinais entre mercados — expectativa de abertura do Ibovespa (B3) e pares que se separaram hoje. */
   function sinaisHtml() {
     const x=state.extras;
@@ -570,7 +596,7 @@
     const gapTitulo=c?.mode==='cripto_macro'||c?.mode==='b3_fechada'?'Expectativa de abertura da B3 na próxima sessão':'Expectativa de abertura do Ibovespa (B3)';
     const paridade=b3!=='regular'?paridadeAdrsHtml():'';
     const gap=(x?.gap||paridade)&&b3!=='regular'?'<div class="i835-bloco"><b>'+gapTitulo+'</b>'+(x?.gap?'<p class="sm">'+escape(x.gap.texto)+'</p>':'')+paridade+'</div>':'';
-    const q=(x?.pares||[]).filter(p=>p.quebrou);
+    const q=paresVivos(x?.pares).filter(p=>p.quebrou);
     const pares=q.length?'<div class="i835-bloco"><b>Correlação quebrada hoje</b>'+q.map(p=>'<p class="sm"><b>'+escape(p.a)+' '+pct(p.hojeA)+'</b> × <b>'+escape(p.b)+' '+pct(p.hojeB)+'</b> — costumam andar juntos (correlação de 60 dias '+escape(String(p.correlacao60).replace('.',','))+'). '+escape(p.porque)+'</p>').join('')+'</div>':'';
     if(!gap&&!pares)return '';
     return '<header><h2>Sinais entre mercados</h2><span class="ui-badge">Referência externa</span></header>'+gap+pares+'<p class="mut sm">Leitura automática de dados públicos; não é recomendação.</p>';
@@ -584,18 +610,26 @@
     const prox=evs.filter(e=>e&&e.imp>=1&&/^(BR|US)$/.test(e.p)&&Date.parse(e.em)>agora-36e5).sort((a,b)=>Date.parse(a.em)-Date.parse(b.em)).slice(0,6);
     if(!prox.length)return '';
     const pct=v=>(v>0?'+':'')+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
-    return '<div class="i835-bloco"><b>Como o Ibovespa reagiu nas vezes anteriores</b>'+prox.map(e=>{
-      const h=rx[chaveEvento(e.t)]||[];
-      return '<p class="sm"><span class="n">'+escape(new Date(Date.parse(e.em)).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}))+'</span> · '+escape(e.t)+' — '+
-        (h.length?h.slice(0,6).map(x=>'<b class="'+(x.ibov>=0?'ui-g':'ui-r')+'">'+pct(x.ibov)+'</b>').join(' '):'<span class="mut">histórico começa a ser gravado a partir deste evento</span>')+'</p>';
-    }).join('')+'</div>';
+    /* v1805: o número é a variação do Ibovespa no DIA do evento. Eventos que saem no mesmo dia (Payroll e
+       desemprego, JOLTS e ISM) têm o mesmo histórico: viram uma linha só, em vez de parecer um número por evento. */
+    const grupos=[];
+    prox.forEach(e=>{
+      const h=rx[chaveEvento(e.t)]||[],k=h.length?h.slice(0,6).map(x=>x.data+':'+x.ibov).join('|'):'';
+      const dia=new Date(Date.parse(e.em)).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      const g=k&&grupos.find(x=>x.k===k&&x.dia===dia);
+      if(g){if(!g.nomes.includes(e.t))g.nomes.push(e.t);}else grupos.push({k,dia,e,h,nomes:[e.t]});
+    });
+    return '<div class="i835-bloco"><b>Como o Ibovespa reagiu nas vezes anteriores</b>'+grupos.map(({e,h,nomes})=>{
+      return '<p class="sm"><span class="n">'+escape(new Date(Date.parse(e.em)).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}))+'</span> · '+escape(nomes.join(' + '))+' — '+
+        (h.length?h.slice(0,6).map(x=>'<b class="'+(x.ibov>=0?'ui-g':'ui-r')+'"'+(x.data?' title="'+escape(String(x.data).split('-').reverse().join('/'))+'"':'')+'>'+pct(x.ibov)+'</b>').join(' '):'<span class="mut">histórico começa a ser gravado a partir deste evento</span>')+'</p>';
+    }).join('')+'<p class="mut sm">Variação do Ibovespa no dia de cada divulgação anterior (a mais recente primeiro). Eventos do mesmo dia dividem o mesmo número.</p></div>';
   }
   /* v835: por que o ativo mexeu — notícias ligadas, motivo do setor e o par de referência. */
   function porQue(tk) {
     tk=String(tk||'').toUpperCase();if(!tk)return '';
     const evs=timeline().filter(e=>ligar(e).some(l=>l.tk===tk)||String(e.titulo||'').toUpperCase().includes(tk)).slice(0,3);
     const regra=LIGA.find(r=>r[1]===tk);
-    const par=(state.extras?.pares||[]).find(p=>p.a===tk);
+    const par=paresVivos(state.extras?.pares).find(p=>p.a===tk);
     const pct=v=>v==null?'—':(v>0?'+':'')+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
     if(!evs.length&&!regra&&!par)return '<p class="mut sm">Sem notícia ligada a '+escape(tk)+' nas fontes carregadas.</p>';
     return (regra?'<p class="sm"><b>O que costuma mexer:</b> '+escape(regra[2])+'</p>':'')+
@@ -1109,6 +1143,16 @@
     return {br:brU,us:usU,futuros:futU,cripto:crU,texto,textoAbertos,textoFechados,abertos:ab,riskScore,riskLabel,riskContext,divergencia};
   }
   function sinalNum(v){return (v>=0?'+':'')+Number(v).toFixed(2).replace('.',',')+'%';}
+  /* v1805: a Interpretação não contradiz o Humor do mesmo cartão. O viés conta quantos ativos sobem; o humor pesa os
+     ativos de risco (S&P, Nasdaq, dólar, DXY). Quando discordam, o texto diz as duas coisas em vez de um viés seco. */
+  function nomeCoerente(nome,pulso){
+    const s=pulso&&Number.isFinite(pulso.riskScore)?pulso.riskScore:null;
+    if(s==null||!/^Viés (Comprador|Vendedor)$/.test(nome||''))return nome;
+    const compra=/Comprador/.test(nome),h=(s>0?'+':'')+s;
+    if(compra&&s>=25||!compra&&s<=-25)return nome;
+    const maioria=compra?'maioria dos ativos em alta':'maioria dos ativos em queda';
+    return (s>-25&&s<25?'Misto: '+maioria+', mas humor de risco neutro ('+h+')':'Divergente: '+maioria+', mas humor de risco '+(s>0?'comprador':'vendedor')+' ('+h+')');
+  }
   function aureaPulsoV1027(pulso,m){
     const ab=pulso.abertos||(typeof mercadosAbertosAgora==='function'?mercadosAbertosAgora():{b3Aberto:true,usAberto:true,futurosAberto:true,criptoAberto:true,ewzAdrsAbertos:true,apenasCripto:false,abertos:['B3','NYSE/Nasdaq','Futuros EUA','Cripto 24/7']});
     const riskTit=pulso.riskContext==='Cripto 24/7'?'Humor (Cripto 24/7)':pulso.riskContext==='Futuros EUA & Cripto'?'Humor (Futuros & Cripto)':'Humor Global (Abertos)';
@@ -1129,7 +1173,7 @@
     const resumo=semLeitura?tag('indisponivel')+'Dados insuficientes nos mercados abertos agora ('+escape(baseTxt)+').':
       ab.apenasCripto
         ?tag('interpretacao')+'Base exclusiva no mercado aberto (Cripto 24/7): '+escape(m.nome)+'. Bolsas e futuros fechados — sem projeção de abertura pelo pregão anterior.'
-        :tag('interpretacao')+'Base nos mercados abertos ('+escape(baseTxt)+'): '+escape(m.nome)+'.';
+        :tag('interpretacao')+'Base nos mercados abertos ('+escape(baseTxt)+'): '+escape(nomeCoerente(m.nome,pulso))+'.';
     return {risk:riskBar+divLine,chips:doisMkts,summary:'<b>'+resumo+'</b>'+(atualizado!==null?' · última cotação '+when(atualizado):'')};
   }
   function atualizarPulsoV1027(){
@@ -2062,7 +2106,10 @@
         foco:futUS.aberto?'Futuros americanos (CME Globex) já estão abertos! Acompanhe S&P 500, Nasdaq, commodities e cripto (24/7) como termômetro para a abertura da B3 amanhã.':'B3 e Wall Street fechados. Acompanhe cripto (24/7), o último fechamento e a agenda da próxima semana.',
         cta:futUS.aberto?'✦ Analisar abertura dos Futuros & semana com a Áurea':'✦ Preparar a semana com a Áurea'
       },
-      manha:{rot:'🌅 Manhã',titulo:'Edição da Manhã · Pré-abertura B3 & EUA',foco:'Preparação antes dos pregões: exterior, futuros EUA, dólar, agenda macro e ativos da sua carteira.',cta:'✦ Gerar resumão da Manhã com a Áurea'},
+      /* v1805: com a B3 já em pregão, a Manhã não se chama mais "Pré-abertura" (o título segue a sessão de agora). */
+      manha:(()=>{const b3=context?.b3?.state,us=context?.us?.state,b3Ab=b3==='regular'||b3==='leilao',usAb=us==='regular';
+        return {rot:'🌅 Manhã',titulo:b3Ab?(usAb?'Edição da Manhã · B3 & EUA em pregão':'Edição da Manhã · B3 aberta & pré-mercado EUA'):'Edição da Manhã · Pré-abertura B3 & EUA',
+          foco:b3Ab?'B3 já em negociação: primeira hora do pregão, exterior, futuros EUA, dólar, agenda macro e ativos da sua carteira.':'Preparação antes dos pregões: exterior, futuros EUA, dólar, agenda macro e ativos da sua carteira.',cta:'✦ Gerar resumão da Manhã com a Áurea'};})(),
       meiodia:{rot:'☀️ Meio-dia',titulo:'Edição do Meio-dia · Pulso B3 & Wall Street',foco:'B3 e EUA em negociação simultânea: direção intraday, fluxo e notícias que estão mexendo.',cta:'✦ Gerar resumão do Meio-dia com a Áurea'},
       fechamento:{rot:'🌙 Fechamento',titulo:'Edição de Fechamento · Balanço B3 & EUA',foco:'Resumo do dia nos dois mercados e o que já entra no radar para a próxima sessão.',cta:'✦ Gerar resumão de Fechamento com a Áurea'}
     };
@@ -2247,6 +2294,8 @@
     const content=box.querySelector('[data-intel-content]');
     const html=({home:briefing,dia:meuDia,agenda,noticias,term:terminal}[route])();
     if(content.innerHTML!==html)content.innerHTML=html;
+    /* v1805: manchete em inglês da Agenda também passa pela tradução da aba Notícias (antes só o Início traduzia). */
+    if(route==='agenda')traduzirTitulos(timeline().filter(e=>e.tema==='politica_economica').slice(0,10),()=>{if(state.route!=='agenda'||!content.isConnected)return;const h=agenda();if(content.innerHTML!==h)content.innerHTML=h;});
     if(route==='home')cardsInicio(app);
     armSession();
     if(!state.abort?.signal.aborted)refresh();
@@ -2504,7 +2553,7 @@
       const futUS=futurosEuaStatus();
       const nomes={
         fimdesemana:futUS.aberto?'Edição de Fim de Semana · Futuros EUA (CME) Abertos':'Edição de Fim de Semana (Preparação da Semana)',
-        manha:'Edição da Manhã (Pré-abertura)',
+        manha:/^(regular|leilao)$/.test(w.DiarioSessoes?.context?.()?.b3?.state||'')?'Edição da Manhã (B3 em pregão)':'Edição da Manhã (Pré-abertura)',
         meiodia:'Edição do Meio-dia (Meio do pregão)',
         fechamento:'Edição de Fechamento (Pós-pregão)'
       };

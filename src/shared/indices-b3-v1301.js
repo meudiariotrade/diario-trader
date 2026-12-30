@@ -314,11 +314,13 @@ function pinta() {
 }
 
 /** v1472: chamado no ciclo da barra de cotações; com o Profit aberto, refaz a conta sem rede. */
-let vivoAntes = false;
+let vivoAntes = false, vivoEm = 0;
 function vivo() {
   if (!d.getElementById('ib1301') || !cart) return;
   const n = mapaAtual(cot?.mapa).n;
-  if (!n && !vivoAntes) return; // sem Profit: fica a leitura da rede, sem refazer a conta
+  /* v1805: sem Profit, a conta segue o preço único a cada 10 s (o mesmo da fita); antes ficava "ATRASADO de 10:03" às 10:39. */
+  if (!n && !vivoAntes && Date.now() - vivoEm < 10e3) return;
+  vivoEm = Date.now();
   vivoAntes = n > 0; // quando o Profit fecha, redesenha uma vez com a outra fonte
   pinta();
 }

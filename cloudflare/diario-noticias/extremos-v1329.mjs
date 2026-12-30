@@ -192,7 +192,7 @@ export function calcularBtcCapitulation(btc) {
   return {
     id: 'btc_cap',
     categoria: 'Cripto',
-    titulo: 'Capitulation Pressure Index · Bitcoin',
+    titulo: 'Índice de Pressão de Capitulação · Bitcoin',
     subtitulo: `Termômetro semanal de estresse e venda forçada no BTC (${anoIni}–hoje)`,
     valor: rd(atual.v, 1),
     unidade: ' pts',
@@ -204,7 +204,7 @@ export function calcularBtcCapitulation(btc) {
     crises,
     serie: compactarSerie(serie, crises),
     _full: serie,
-    texto: montarTexto('Capitulation Pressure Index (Bitcoin)', atual.v, ' pts', pct, crises, `BTC a US$ ${nBr(pxAtual, 0)}`),
+    texto: montarTexto('Índice de Pressão de Capitulação (Bitcoin)', atual.v, ' pts', pct, crises, `BTC a US$ ${nBr(pxAtual, 0)}`),
   };
 }
 

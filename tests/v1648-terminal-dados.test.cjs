@@ -72,7 +72,7 @@ test('v1648 ECO: projeção do worker (proj) com unidade, agenda a partir de ago
   assert.match(SRC, /String\(it\?\.escala \|\| ''\)/);
   assert.match(SRC, /!ev\?\.rotina/);
   assert.match(SRC, /Date\.now\(\) - 2 \* 3600e3/);
-  assert.match(SRC, /'período ' \+ E\(dataCurta\(ult\.fim\)\)/);
+  assert.match(SRC, /período \$\{E\(dataBrCompleta\(x\.fim\)\)\}/); // v1805: fim do período fiscal, dd/mm/aaaa
 });
 
 test('v1648 REL: correlação com datas de preço em comum antes dos retornos', () => {

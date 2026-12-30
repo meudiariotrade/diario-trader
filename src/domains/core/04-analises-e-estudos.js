@@ -1833,8 +1833,8 @@ function mkPaint() {
           : (/^https:\/\/[^\s"'<>]+$/.test(String(n.img || "")) ? String(n.img) : "");
         const wImp = (r || /fed|copom|cpi|ipca|payroll|guerra|tarifa|urgente|dispara|despenca/.test(wTxt))
           ? '<span class="mtv-ebadge vol">⚡ Gatilho de Volatilidade</span>'
-          : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Impacto Alta</span>'
-          : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Impacto Baixa</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
+          : (/alta|sobe|recorde|lucro|supera|rally|dividendo/.test(wTxt) ? '<span class="mtv-ebadge up">▲ Tom positivo</span>'
+          : (/queda|cai|recua|prejuizo|crise|risco|pressao/.test(wTxt) ? '<span class="mtv-ebadge dn">▼ Tom negativo</span>' : '<span class="mtv-ebadge neu">Leitura Neutra</span>'));
         return `<a class="card wire1599-card" href="${esc(urlSegura(n.l))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--tx);margin:6px 0"><div class="mtv-ecard-row"><div class="mtv-ecard-body">${topRow}<div style="margin-bottom:4px">${wImp}</div><div class="wire1599-title" style="font-weight:600;line-height:1.35">${r ? '<span class="wire1599-urg" style="color:var(--r);font-size:11px;font-weight:800;margin-right:6px">URGENTE</span>' : ""}${esc(n.t)}</div><div class="sm mut" style="margin-top:5px">${esc(mkAgo(n.d))}</div></div>${wThumb ? `<img class="mtv-ethumb" src="${esc(wThumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">` : ""}</div></a>`;
       })
       .join("") +

@@ -91,9 +91,22 @@
   // Sem os módulos (testes que carregam só este arquivo) cada tela cai no cálculo antigo.
   const dadosUnicos = () => root.DiarioDados || null;
   const macroUnico = (nome) => { try { const f = dadosUnicos()?.macro?.[nome]; return typeof f === 'function' ? f() : null; } catch { return null; } };
+  /* v1805: Terminal aberto pelo app (janela, quadro ou painel): a cotação sai do mesmo lugar central do app
+     (DiarioMarketData e DiarioPreco de lá), para a fita, o Início e o Terminal mostrarem o mesmo número. */
+  function appCentral() {
+    const vistos = new Set();
+    for (const f of [() => root.opener, () => root.parent, () => root.parent?.opener, () => root.top?.opener]) {
+      let w = null;
+      try { w = f(); } catch { w = null; }
+      if (!w || w === root || vistos.has(w)) continue;
+      vistos.add(w);
+      try { if (!w.closed && w.location.origin === root.location.origin && w.DiarioMarketData && typeof w.DiarioMarketData.get === 'function') return w; } catch {}
+    }
+    return null;
+  }
   /** v1652: preço único de uma ação (B3 ou EUA) no formato que as telas do Terminal usam: {px, ant, d1, fonte, at}. */
   function precoUnico(tk, mk) {
-    const P = root.DiarioPreco;
+    const P = (typeof appCentral === 'function' ? appCentral()?.DiarioPreco : null) || root.DiarioPreco; // v1805
     if (!P || typeof P.get !== 'function') return undefined; // undefined = módulo ausente (usa o caminho antigo)
     let q = null;
     try { q = P.get(tk, mk); } catch { q = null; }
@@ -114,7 +127,7 @@
     DJI: { cf: 'DJI', nome: 'Dow Jones Industrial', dec: 2 },
     DAX: { cf: 'GER40', nome: 'DAX 40 Alemanha', dec: 2 },
     VIX: { cf: 'VIX', nome: 'CBOE Volatility Index', dec: 2 },
-    DXY: { cf: 'DXY', nome: 'US Dollar Index Spot', dec: 3 },
+    DXY: { cf: 'DXY', nome: 'Índice do dólar (DXY)', dec: 3 },
     USDBRL: { cf: 'USDBRL', nome: 'Dólar / Real (Spot)', dec: 4 },
     'USD/BRL': { cf: 'USDBRL', nome: 'Dólar / Real (Spot)', dec: 4 },
     WDO: { cf: 'WDO', nome: 'Dólar Futuro (Ref. Spot)', dec: 2 },
@@ -1096,8 +1109,11 @@
                 if (it?.s) trackTick(it.s, p);
               }
             }
-            out[abas[i]] = r.value.itens;
-            out.all.push(...r.value.itens);
+            // v1805: item mais velho que o da leitura anterior não volta no tempo (cache mais velho da borda)
+            const mesclar = root.DiarioPreco?.mesclarItens;
+            const itens = typeof mesclar === 'function' ? mesclar(state.cache.cotacoes?.[abas[i]] || [], r.value.itens) : r.value.itens;
+            out[abas[i]] = itens;
+            out.all.push(...itens);
             okCount++;
           } else if (state.cache.cotacoes?.[abas[i]]?.length) {
             out[abas[i]] = state.cache.cotacoes[abas[i]];
@@ -1872,6 +1888,24 @@
     }
   }
 
+  // v1805: posições do eixo X com um ano só uma vez, sem encostar no rótulo anterior (minPx).
+  // v1805: nome do termômetro de capitulação em português (o arquivo antigo do Worker ainda pode chegar em inglês).
+  const ptExtremo = (t) => String(t ?? '').replace(/Capitulation Pressure Index/g, 'Índice de Pressão de Capitulação');
+  function rotulosAnoEixo(serie, xAt, minPx = 40) {
+    const out = [];
+    let ultAno = '', ultX = -Infinity;
+    (Array.isArray(serie) ? serie : []).forEach((p, i) => {
+      const ano = String(p?.d || '').slice(0, 4);
+      if (!/^\d{4}$/.test(ano) || ano === ultAno) return;
+      ultAno = ano;
+      const x = xAt(i);
+      if (x - ultX < minPx) return;
+      ultX = x;
+      out.push({ i, ano });
+    });
+    return out;
+  }
+
   /* ---------- Canvas COPOM / WIRP ---------- */
   function paintCopomCanvas() {
     const canvas = doc.getElementById('copom-canvas');
@@ -1965,15 +1999,9 @@
       ctx.fillText(fmtN(v, 0), W - padR + 6, y + 3);
     }
 
-    // Eixo X (anos)
-    const maxXLbl = Math.max(3, Math.floor(plotW / 54));
-    const step = Math.max(1, Math.floor((serie.length - 1) / maxXLbl));
+    // Eixo X (anos). v1805: um rótulo por ano, na primeira semana dele; antes o passo fixo repetia "2018 2018".
     ctx.textAlign = 'center';
-    for (let i = 0; i < serie.length; i += step) {
-      const x = xAt(i);
-      const yr = String(serie[i].d || '').slice(0, 4);
-      if (yr) ctx.fillText(yr, x, H - 7);
-    }
+    for (const { i, ano } of rotulosAnoEixo(serie, xAt, 40)) ctx.fillText(ano, xAt(i), H - 7);
 
     // Área + linha ciano/cor do termômetro
     const lineCol = sel.cor || '#22d3ee';
@@ -2018,6 +2046,22 @@
   }
 
   /* ---------- Renderizadores de Componentes ---------- */
+  // v1805: o mapa-múndi traz o nome em inglês; o título do país sai em português (código ISO numérico → região → Intl).
+  const ISO_NUM_A2 = '004AF,008AL,010AQ,012DZ,016AS,020AD,024AO,028AG,031AZ,032AR,036AU,040AT,044BS,048BH,050BD,051AM,052BB,056BE,060BM,064BT,068BO,070BA,072BW,074BV,076BR,084BZ,086IO,090SB,092VG,096BN,100BG,104MM,108BI,112BY,116KH,120CM,124CA,132CV,136KY,140CF,144LK,148TD,152CL,156CN,158TW,162CX,166CC,170CO,174KM,175YT,178CG,180CD,184CK,188CR,191HR,192CU,196CY,203CZ,204BJ,208DK,212DM,214DO,218EC,222SV,226GQ,231ET,232ER,233EE,234FO,238FK,239GS,242FJ,246FI,248AX,250FR,254GF,258PF,260TF,262DJ,266GA,268GE,270GM,275PS,276DE,288GH,292GI,296KI,300GR,304GL,308GD,312GP,316GU,320GT,324GN,328GY,332HT,334HM,336VA,340HN,344HK,348HU,352IS,356IN,360ID,364IR,368IQ,372IE,376IL,380IT,384CI,388JM,392JP,398KZ,400JO,404KE,408KP,410KR,414KW,417KG,418LA,422LB,426LS,428LV,430LR,434LY,438LI,440LT,442LU,446MO,450MG,454MW,458MY,462MV,466ML,470MT,474MQ,478MR,480MU,484MX,492MC,496MN,498MD,499ME,500MS,504MA,508MZ,512OM,516NA,520NR,524NP,528NL,531CW,533AW,534SX,535BQ,540NC,548VU,554NZ,558NI,562NE,566NG,570NU,574NF,578NO,580MP,581UM,583FM,584MH,585PW,586PK,591PA,598PG,600PY,604PE,608PH,612PN,616PL,620PT,624GW,626TL,630PR,634QA,638RE,642RO,643RU,646RW,652BL,654SH,659KN,660AI,662LC,663MF,666PM,670VC,674SM,678ST,682SA,686SN,688RS,690SC,694SL,702SG,703SK,704VN,705SI,706SO,710ZA,716ZW,724ES,728SS,729SD,732EH,740SR,744SJ,748SZ,752SE,756CH,760SY,762TJ,764TH,768TG,772TK,776TO,780TT,784AE,788TN,792TR,795TM,796TC,798TV,800UG,804UA,807MK,818EG,826GB,831GG,832JE,833IM,834TZ,840US,850VI,854BF,858UY,860UZ,862VE,876WF,882WS,887YE,894ZM';
+  let isoNumA2 = null, nomesRegiao = null;
+  function nomePaisPt(id, mgd, nomeEn) {
+    const k = String(id ?? '').padStart(3, '0');
+    const n = mgd?.paises?.[k]?.n || MAP_COUNTRIES[k]?.n;
+    if (n) return n;
+    try {
+      if (!isoNumA2) isoNumA2 = new Map(ISO_NUM_A2.split(',').map((x) => [x.slice(0, 3), x.slice(3)]));
+      if (!nomesRegiao) nomesRegiao = new Intl.DisplayNames(['pt-BR'], { type: 'region' });
+      const a2 = isoNumA2.get(k) || (/kosovo/i.test(String(nomeEn || '')) ? 'XK' : null);
+      const pt = a2 ? nomesRegiao.of(a2) : null;
+      if (pt && pt !== a2) return pt;
+    } catch {}
+    return String(nomeEn || '');
+  }
   function renderMapHtml(fullMode) {
     const MG = root.DiarioMacroGlobal;
     const mgd = macroGlobalComFed(state.cache.macroGlobal); // v1652: EUA = Fed único
@@ -2053,7 +2097,7 @@
         const meta = MAP_COUNTRIES[p.id];
         const col = meta ? colorOf(p.id) : { c: '#161b24', txt: '' };
         const sel = state.mapSel === p.id ? ' sel' : '';
-        return `<path d="${p.d}" fill="${col.c}" class="${meta ? 'clickable' : ''}${sel}"${meta ? ` data-map-sel="${p.id}"` : ''}><title>${E(meta ? meta.n : p.n)} ${E(col.txt || '')}</title></path>`;
+        return `<path d="${p.d}" fill="${col.c}" class="${meta ? 'clickable' : ''}${sel}"${meta ? ` data-map-sel="${p.id}"` : ''}><title>${E(nomePaisPt(p.id, mgd, p.n))} ${E(col.txt || '')}</title></path>`;
       }).join('')}</svg></div>`;
     } else {
       const list = Object.values(MAP_COUNTRIES).filter((c) => state.mapReg === 'mundo' || c.reg === state.mapReg);
@@ -2070,7 +2114,9 @@
     const linhas0 = (MG && mgd && MG.linhasPais) ? MG.linhasPais(mgd, sel.iso) : [];
     // v1652: nos EUA a linha de juros mostra a faixa do Fed (ex.: 4,00–4,25%), a mesma das outras telas
     const fedTxt = sel.iso === '840' ? mgd?.paises?.['840']?.juros?.txt : null;
-    const linhas = fedTxt ? linhas0.map((l, i) => (i === 0 ? [l[0], fedTxt, l[2], l[3], 'Fed (FRED)'] : l)) : linhas0;
+    const linhas1 = fedTxt ? linhas0.map((l, i) => (i === 0 ? [l[0], fedTxt, l[2], l[3], 'Fed (FRED)'] : l)) : linhas0;
+    // v1805: o ciclo é o que o banco central já fez (BIS, 6 e 12 meses), não a aposta da próxima reunião (essa fica no COPOM e na Agenda)
+    const linhas = linhas1.map((l) => (/^Ciclo:/.test(l[0]) ? [l[0], String(l[1]).replace('(6m)', 'nos últimos 6 meses'), String(l[2]).replace('(12m)', 'em 12 meses'), l[3], 'movimentos já feitos, BIS · não é previsão'] : l));
     const raioX = linhas.length
       ? `<table class="bbg-tbl"><thead><tr><th>Indicador</th><th class="num">Atual</th><th class="num">Ant.</th><th>Per.</th></tr></thead><tbody>${linhas.map((l) =>
           `<tr><td>${E(l[0])} <small class="flat">${E(l[4] || '')}</small></td><td class="num amb">${E(l[1])}</td><td class="num flat">${E(l[2])}</td><td class="flat">${E(l[3])}</td></tr>`
@@ -2142,6 +2188,34 @@
       if (k === 'WINFUT' && !bySym.has('WIN')) bySym.set('WIN', merged);
       if (k === 'WDOFUT' && !bySym.has('WDO')) bySym.set('WDO', merged);
     }
+    return typeof cotacaoCentral === 'function' ? cotacaoCentral(bySym) : bySym; // v1805
+  }
+  /** v1805: com o app aberto, cada símbolo que o app conhece usa a cotação central dele (a mesma da fita e do
+   *  Início), quando ela é tão nova quanto a do Terminal. Taxas (juros) ficam com a lista do Terminal. */
+  const horaDe1805 = (q) => { const t = Date.parse(q?.horarioPreco || q?.priceAt || q?.dadoEm || q?.em || ''); return Number.isFinite(t) ? t : null; };
+  function cotacaoCentral(bySym) {
+    const app = appCentral();
+    const md = app?.DiarioMarketData;
+    if (!md || app.DIARIO_DEMO) return bySym;
+    const lidas = new Map();
+    for (const [k, base] of [...bySym]) {
+      if (isTaxaQuote(k, base)) continue;
+      let ck = null;
+      try { ck = md.key(k); } catch { ck = null; }
+      if (!ck) continue;
+      if (!lidas.has(ck)) { let q = null; try { q = md.get(ck); } catch { q = null; } lidas.set(ck, q); }
+      const q = lidas.get(ck), px = num(q?.px);
+      if (!(px > 0)) continue;
+      const hb = horaDe1805(base), hq = horaDe1805(q);
+      if (hb && hq && hq < hb - 1000) continue;
+      const ant = num(q.fechamentoAnterior);
+      const d1 = num(q.d1 ?? q.chg);
+      bySym.set(k, Object.assign({}, base, {
+        px, preco: px, d1: d1 ?? base.d1, dabs: ant > 0 ? px - ant : base.dabs,
+        fechamentoAnterior: ant ?? base.fechamentoAnterior, horarioPreco: q.horarioPreco || base.horarioPreco,
+        fonte: q.fonte || base.fonte, atrasoSeg: q.atrasoSeg ?? base.atrasoSeg, central: true
+      }));
+    }
     return bySym;
   }
 
@@ -2200,7 +2274,7 @@
       { grp: 'Europa & Ásia', tk: 'DAX', nm: 'DAX 40 Alemanha', keys: ['DAX', 'XETR:DAX'] },
       { grp: 'Europa & Ásia', tk: 'UKX', nm: 'FTSE 100 Londres', keys: ['UKX', 'TVC:UKX'] },
       { grp: 'Europa & Ásia', tk: 'N225', nm: 'Nikkei 225 Japão', keys: ['N225', 'TVC:NI225'] },
-      { grp: 'Global & Macro', tk: 'DXY', nm: 'Dollar Index DXY', keys: ['DXY', 'TVC:DXY'] },
+      { grp: 'Global & Macro', tk: 'DXY', nm: 'Índice do dólar (DXY)', keys: ['DXY', 'TVC:DXY'] },
       { grp: 'Global & Macro', tk: 'US10Y', nm: 'US Treasury 10Y', keys: ['US10A', 'TVC:US10Y', 'US10Y'] },
       { grp: 'Global & Macro', tk: 'USDBRL', nm: 'Dólar / Real', keys: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'] },
       { grp: 'Global & Macro', tk: 'BTC', nm: 'Bitcoin / USD', keys: ['BTC', 'BTCUSD', 'BITSTAMP:BTCUSD'] }
@@ -2210,7 +2284,10 @@
     const rows = defaults.map((d) => {
       let hit = null;
       for (const k of d.keys) { if (bySym.has(k)) { hit = bySym.get(k); break; } }
-      if (!hit) hit = fredFallbackQuote(d.tk);
+      // v1805: linha da lista sem preço (US10Y "— —") não esconde a taxa única do ECST/WB nem a reserva do FRED
+      const semPx = (q) => !q || num(q.px ?? q.preco ?? q.ultimo ?? q.v) == null;
+      if (semPx(hit) && d.tk === 'US10Y') { const t = macroUnico('us10y'); if (t && num(t.v) != null) hit = { px: num(t.v), d1: null, dabs: null, un: '%', dp: 2, fonte: t.fonte, fred: /FRED/.test(String(t.fonte || '')), data: t.data }; }
+      if (semPx(hit)) hit = fredFallbackQuote(d.tk) || hit;
       const px = hit ? num(hit.px ?? hit.preco ?? hit.ultimo ?? hit.v) : null;
       const chg = hit ? num(hit.d1 ?? hit.var ?? hit.variacao ?? hit.chgPct) : null;
       const dec = hit && Number.isFinite(hit.dp) ? hit.dp : resolveSymbol(d.tk).dec;
@@ -2288,7 +2365,7 @@
       { grp: 'Brasil & LatAm', tk: 'EURBRL', nm: 'Euro / Real (BRL)', iso: 'XM', keys: ['EURBRL', 'EUR/BRL', 'FX_IDC:EURBRL'], dec: 4 },
       { grp: 'Brasil & LatAm', tk: 'USDMXN', nm: 'Dólar / Peso MXN', iso: '484', keys: ['USDMXN', 'USD/MXN', 'FX_IDC:USDMXN'], dec: 4 },
       { grp: 'Brasil & LatAm', tk: 'USDCLP', nm: 'Dólar / Peso CLP', iso: '152', keys: ['USDCLP', 'USD/CLP', 'FX_IDC:USDCLP'], dec: 2 },
-      { grp: 'G10 Principais', tk: 'DXY', nm: 'Dollar Index (DXY)', iso: '840', keys: ['DXY', 'TVC:DXY'], dec: 2 },
+      { grp: 'G10 Principais', tk: 'DXY', nm: 'Índice do dólar (DXY)', iso: '840', keys: ['DXY', 'TVC:DXY'], dec: 2 },
       { grp: 'G10 Principais', tk: 'EURUSD', nm: 'Euro / Dólar', iso: 'XM', keys: ['EURUSD', 'EUR/USD', 'FX:EURUSD'], dec: 4 },
       { grp: 'G10 Principais', tk: 'GBPUSD', nm: 'Libra / Dólar', iso: '826', keys: ['GBPUSD', 'GBP/USD', 'FX:GBPUSD'], dec: 4 },
       { grp: 'G10 Principais', tk: 'USDJPY', nm: 'Dólar / Iene (JPY)', iso: '392', keys: ['USDJPY', 'USD/JPY', 'FX:USDJPY'], dec: 2 },
@@ -2630,6 +2707,13 @@
     }).join('')}</div>`;
   }
 
+  /** v1805: "Atual" da agenda só depois do horário do evento (antes, o TradingView trazia o anterior). */
+  function atualAgV1805(ev) {
+    const t = Date.parse(ev?.em || '');
+    if (Number.isFinite(t) && t > Date.now()) return '—';
+    return ev?.atual ?? '—';
+  }
+
   function renderEcoHtml() {
     const evs = state.cache.agenda || [];
     if (!evs.length) return '<div class="empty-msg">Carregando Agenda Econômica (ECO)…</div>';
@@ -2641,12 +2725,22 @@
       const hr = ev.h || ev.hora || (ev.em ? fmtDt(ev.em, true) : '');
       const p = ev.p || ev.pais || '';
       const t = ev.t || ev.titulo || ev.evento || '';
-      return `<tr><td class="num amb">${E(hr)}</td><td class="tk">${E(p)}</td><td>${E(t)}</td><td class="num">${E(ev.atual ?? '—')}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td><td class="num flat">${E(ev.ant ?? '—')}</td></tr>`;
+      return `<tr><td class="num amb">${E(hr)}</td><td class="tk">${E(p)}</td><td>${E(t)}</td><td class="num">${E(atualAgV1805(ev))}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td><td class="num flat">${E(ev.ant ?? '—')}</td></tr>`;
     }).join('');
     return `<table class="bbg-tbl"><thead><tr><th class="num">Hora</th><th>País</th><th>Evento</th><th class="num">Atual</th><th class="num">Proj.</th><th class="num">Ant.</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   /* ---------- Views Principais ---------- */
+  // v1805: faixa do cabeçalho do GIP. No 1D as barras são diárias de um ano: Ab/Mx/Mn vêm da última barra (o dia).
+  function gipFaixaDia(rows, per) {
+    if (!Array.isArray(rows) || !rows.length) return { ab: null, hi: null, lo: null };
+    const base = per === '1D' ? [rows[rows.length - 1]] : rows;
+    return {
+      ab: base[0].o > 0 ? base[0].o : base[0].c,
+      hi: Math.max(...base.map((r) => r.h)),
+      lo: Math.min(...base.map((r) => (r.l > 0 ? r.l : r.c)))
+    };
+  }
   function renderGipPanelHtml() {
     const sym = resolveSymbol(state.tk);
     const cd = state.chartData;
@@ -2663,8 +2757,9 @@
     const prev = cd?.prevClose || (rows.length > 1 ? rows[0].o : null);
     const chg = (gipPx != null && prev) ? (gipPx - prev) : null;
     const chgPct = (gipPx != null && prev && prev !== 0) ? ((gipPx - prev) / prev) * 100 : null;
-    const hi = rows.length ? Math.max(...rows.map((r) => r.h)) : null;
-    const lo = rows.length ? Math.min(...rows.map((r) => (r.l > 0 ? r.l : r.c))) : null;
+    // v1805: no 1D (velas diárias de um ano) abertura, máxima e mínima são as do último pregão, não as do ano
+    const faixa = gipFaixaDia(rows, state.per);
+    const hi = faixa.hi, lo = faixa.lo;
     const avg = rows.length ? rows.reduce((a, r) => a + r.c, 0) / rows.length : null;
     const dec = sym.dec ?? 2;
     // v1648: fora do diário, a base é o fechamento antes do início da janela → rótulos de período
@@ -2697,7 +2792,7 @@
         <span class="gip-name">${E(sym.nome)}</span>
         <span class="gip-px ${gipFlash}">${gipPx != null ? fmtN(gipPx, dec) : '…'}</span>
         <span class="gip-chg ${clsChg(chg)} ${gipFlash}">${baseDiaria ? '' : 'Var. período '}${chg != null ? (chg > 0 ? '+' : '') + fmtN(chg, dec) : ''} (${fmtPct(chgPct)})</span>
-        <span class="gip-kv">Ab <b>${rows[0] ? fmtN(rows[0].o, dec) : '—'}</b></span>
+        <span class="gip-kv">Ab <b>${faixa.ab != null ? fmtN(faixa.ab, dec) : '—'}</b></span>
         <span class="gip-kv">Mx <b>${hi != null ? fmtN(hi, dec) : '—'}</b></span>
         <span class="gip-kv">Mn <b>${lo != null ? fmtN(lo, dec) : '—'}</b></span>
         <span class="gip-kv">${rotBaseCurto} <b>${prev != null ? fmtN(prev, dec) : '—'}</b></span>
@@ -3056,7 +3151,7 @@
     };
     const re = /eia|petr[oó]leo|crude|oil|gasolin|diesel|g[aá]s natural|natural gas|usda|wasde|conab|safra|crop|export sales|cftc|\bcot\b|opep|opec|caf[eé]|milho|soja|corn|soy|boi|cattle|a[cç][uú]car|sugar|min[eé]rio|ouro|gold|cobre|copper/i;
     const evs = (state.cache.agenda || []).filter((ev) => re.test(String(ev?.t || ev?.titulo || ev?.evento || ''))).filter((ev) => !ev.em || Date.parse(ev.em) > agora.getTime() - 3600000).slice(0, 12);
-    const linhasAg = evs.map((ev) => `<tr><td class="num amb">${E(ev.em ? fmtDt(ev.em, true) : (ev.h || ''))}</td><td class="tk">${E(ev.p || ev.pais || '')}</td><td>${E(ev.t || ev.titulo || ev.evento || '')}</td><td class="num">${E(ev.atual ?? '—')}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td></tr>`).join('');
+    const linhasAg = evs.map((ev) => `<tr><td class="num amb">${E(ev.em ? fmtDt(ev.em, true) : (ev.h || ''))}</td><td class="tk">${E(ev.p || ev.pais || '')}</td><td>${E(ev.t || ev.titulo || ev.evento || '')}</td><td class="num">${E(atualAgV1805(ev))}</td><td class="num flat">${E(ev.prev ?? ev.proj ?? '—')}</td></tr>`).join('');
     return `<table class="bbg-tbl"><thead><tr><th>Próxima divulgação (Brasília)</th><th>Relatório</th><th>Mercado</th><th>Impacto</th></tr></thead><tbody>
         ${semanais.map(([d, nom, mkt, imp]) => `<tr><td class="num amb">${E(fmtQuando(d))}</td><td class="tk">${E(nom)}</td><td>${E(mkt)}</td><td class="${imp === 'Alto' ? 'amb' : ''}">${E(imp)}</td></tr>`).join('')}
         <tr><td class="num">Mensal (dia 9 a 12, 14h)</td><td class="tk">USDA · WASDE</td><td>Oferta e demanda mundial</td><td class="amb">Crítico</td></tr>
@@ -3604,6 +3699,32 @@
     </div>`;
   }
 
+  // v1805: Balanços do ECO. CVM: o mais novo primeiro, um por documento, título cortado com reticências.
+  // SEC: serie_receita vem do mais novo para o mais velho; vale o maior fim, e período com mais de 18 meses não entra.
+  function balancosRecentes(cvmRel, secFund, agora = Date.now()) {
+    const RESULTADO = /resultado|desempenho|release|ITR|DFP|demonstra|balan[çc]o|[1-4]T\d{2}/i;
+    const vistos = new Set(), cvmTodos = [];
+    for (const [tk, it] of Object.entries(cvmRel?.itens || {})) {
+      const rel = Array.isArray(it?.releases) ? it.releases[0] : it;
+      if (!rel) continue;
+      const chave = rel.link || (rel.titulo || '') + '|' + (rel.data || '');
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      let titulo = String(rel.titulo || rel.ref || 'Release CVM').trim();
+      if (titulo.length >= 138) titulo = titulo.replace(/[\s·|,;:–—-]+$/, '') + '…';
+      cvmTodos.push({ tk, titulo, data: String(rel.data || ''), resultado: RESULTADO.test(titulo) });
+    }
+    const ord = (a, b) => b.data.localeCompare(a.data);
+    const so = cvmTodos.filter((x) => x.resultado).sort(ord);
+    const cvm = (so.length ? so : cvmTodos.sort(ord)).slice(0, 8);
+    const limite = new Date(agora - 548 * 864e5).toISOString().slice(0, 10);
+    const sec = Object.entries(secFund?.tickers || {}).map(([tk, it]) => {
+      const fins = (Array.isArray(it?.serie_receita) ? it.serie_receita : []).map((r) => String(r?.fim || '')).filter((f) => /^\d{4}-\d{2}-\d{2}/.test(f));
+      return { tk, setor: it?.sic_descricao || 'SEC', fim: fins.length ? fins.reduce((a, b) => (b > a ? b : a)) : '' };
+    }).filter((x) => x.fim && x.fim >= limite).sort((a, b) => b.fim.localeCompare(a.fim)).slice(0, 6);
+    return { cvm, sec };
+  }
+
   function renderEcoDesktop() {
     const ds = state.cache.dadosSaiu || {};
     const dsItens = Array.isArray(ds.itens) ? ds.itens.slice(0, 10) : [];
@@ -3623,18 +3744,10 @@
       <td class="num mut">${E(fmtDado(it.ant ?? it.anterior, it))}</td>
     </tr>`).join('');
 
-    const cvmObj = state.cache.cvmReleases?.itens || {};
-    const cvmList = Object.keys(cvmObj).slice(0, 8).map((tk) => {
-      const rel = Array.isArray(cvmObj[tk]?.releases) ? cvmObj[tk].releases[0] : cvmObj[tk];
-      return `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(tk)}">${E(tk)}</button></td><td>${E(rel?.titulo || rel?.ref || 'Release CVM')}</td><td class="num">${E(rel?.data || '—')}</td></tr>`;
-    }).join('');
-
-    const secObj = state.cache.secFund?.tickers || {};
-    const secList = Object.keys(secObj).slice(0, 6).map((tk) => {
-      const it = secObj[tk] || {};
-      const ult = Array.isArray(it.serie_receita) && it.serie_receita.length ? it.serie_receita[it.serie_receita.length - 1] : null;
-      return `<tr><td class="tk">${E(tk)}</td><td>${E(it.sic_descricao || 'SEC')}</td><td class="num">${ult?.fim ? 'período ' + E(dataCurta(ult.fim)) : '—'}</td></tr>`; // v1648: ult.fim é o fim do período fiscal, não a data de entrega
-    }).join('');
+    const { cvm: cvmLinhas, sec: secLinhas } = balancosRecentes(state.cache.cvmReleases, state.cache.secFund);
+    const cvmList = cvmLinhas.map((x) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(x.tk)}">${E(x.tk)}</button></td><td>${E(x.titulo)}</td><td class="num">${E(dataBrCompleta(x.data) || '—')}</td></tr>`).join('');
+    // v1648: fim é o fim do período fiscal, não a data de entrega
+    const secList = secLinhas.map((x) => `<tr><td class="tk">${E(x.tk)}</td><td>${E(x.setor)}</td><td class="num">período ${E(dataBrCompleta(x.fim))}</td></tr>`).join('');
 
     return `<div class="dt-desk-grid" style="grid-template-columns:50% 1fr">
       <div class="dt-desk-col">
@@ -3784,7 +3897,7 @@
     const lista = [...new Set((tks || []).map((t) => String(t || '').toUpperCase()).filter(tkB3))];
     // v1652: com o DiarioPreco, a busca é a mesma do app (garantir → /v1/cotacoes-ativos) e o mapa sai da regra única
     if (root.DiarioPreco && typeof root.DiarioPreco.garantir === 'function') {
-      try { await root.DiarioPreco.garantir(lista, 'BR'); } catch {}
+      try { await ((typeof appCentral === 'function' ? appCentral()?.DiarioPreco : null) || root.DiarioPreco).garantir(lista, 'BR'); } catch {} // v1805: mesma memória que o app lê
       for (const t of lista) { const q = precoUnico(t, 'BR'); if (q) cache.map[t] = q; }
       cache.ts = Date.now();
       return cache.map;
@@ -3810,7 +3923,7 @@
     const lista = [...new Set((tks || []).map((t) => String(t || '').toUpperCase()).filter(Boolean))];
     // v1652: mesma busca e mesma regra de preço do app (DiarioPreco) para ações dos EUA
     if (root.DiarioPreco && typeof root.DiarioPreco.garantir === 'function') {
-      try { await root.DiarioPreco.garantir(lista, 'US'); } catch {}
+      try { await ((typeof appCentral === 'function' ? appCentral()?.DiarioPreco : null) || root.DiarioPreco).garantir(lista, 'US'); } catch {} // v1805
       for (const t of lista) { const q = precoUnico(t, 'US'); if (q) cache.map[t] = q; }
       cache.ts = Date.now();
       return cache.map;
@@ -3930,6 +4043,17 @@
   };
   // v1648: data de coleta em horário de Brasília (o ISO em UTC depois das 21h mostrava o dia seguinte)
   const dataBrIso = (iso) => { const t = Date.parse(String(iso || '')); return Number.isFinite(t) ? brtDateKey(t / 1000) : String(iso || '').slice(0, 10); };
+  // v1805: data ISO (aaaa-mm-dd) → dd/mm/aaaa; o que não é ISO passa como veio.
+  const dataBrCompleta = (s) => { const m = String(s ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s ?? ''); };
+  // v1805: chance do próximo Copom pela curva de DI (/v1/juros → copom_prob), a mesma que a Agenda › Bancos centrais mostra.
+  function copomProximo(juros) {
+    const hoje = brtDateKey(Date.now());
+    const r = (juros?.copom_prob?.reunioes || []).find((x) => String(x?.decisao || '') >= hoje);
+    const cs = [...(r?.cenarios || r?.chances || [])].filter((c) => Number.isFinite(c?.prob) && Number.isFinite(c?.mov_pb)).sort((a, b) => b.prob - a.prob);
+    if (!r || !cs.length) return null;
+    const rot = (m) => (Math.abs(m) < 3 ? 'Manter' : (m > 0 ? 'Subir ' : 'Cortar ') + fmtN(Math.abs(m) / 100, 2));
+    return { data: r.decisao, top: rot(cs[0].mov_pb) + ' ' + Math.round(cs[0].prob) + '%', resto: cs.slice(1).map((c) => rot(c.mov_pb) + ' ' + Math.round(c.prob) + '% · ').join('') };
+  }
   const dataCurta = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/); return m ? (m[3] ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : `${m[2]}/${m[1].slice(2)}`) : String(s || ''); };
 
   // Correlação dos retornos diários (Pearson), alinhados por data comum de cada par.
@@ -4062,8 +4186,9 @@
     const c = ibovCalc();
     if (!c) return `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">MOST · Destaques do Ibovespa</div></div><div class="pane-body"><div class="empty-msg" style="padding:14px">Carregando a carteira do Ibovespa (B3) e as cotações…</div></div></section>`;
     const ok = c.ok;
-    const altas = [...ok].sort((a, b) => b.v - a.v).filter((x) => x.v > 0).slice(0, 28);
-    const baixas = [...ok].sort((a, b) => a.v - b.v).filter((x) => x.v < 0).slice(0, 28);
+    // v1805: mesma régua do placar "▲ · ▼" (±0,005%) e sem corte em 28, para a lista bater com a contagem
+    const altas = [...ok].sort((a, b) => b.v - a.v).filter((x) => x.v > 0.005);
+    const baixas = [...ok].sort((a, b) => a.v - b.v).filter((x) => x.v < -0.005);
     const pos = [...ok].sort((a, b) => b.pts - a.pts).filter((x) => x.pts > 0).slice(0, 12);
     const neg = [...ok].sort((a, b) => a.pts - b.pts).filter((x) => x.pts < 0).slice(0, 12);
     const ibq = buildQuoteIndex(extractMarketRows()).get('IBOV');
@@ -4392,6 +4517,9 @@
   }
 
   // CEN: o mercado de hoje parece com qual cenário? Compara o sentido do dia do motor e das reações típicas.
+  // Mínimo (em %) para o dia contar como "forte" no motor do cenário. US10Y: % da taxa (4,20 → 4,26 = +1,4%).
+  const CEN_MIN = { USDBRL: 0.5, US10Y: 1.5, BRENT: 1.5, SPX: 1, VIX: 5, OURO: 1 };
+  const CEN_DO_APP = { us10y_sobe: 'us10y_alta', us10y_cai: 'us10y_queda', dolar_sobe: 'dolar_alta', dolar_cai: 'dolar_queda', brent_sobe: 'petroleo_alta', brent_cai: 'petroleo_queda', spx_cai: 'spx_queda', vix_sobe: 'vix_alta', ouro_sobe: 'ouro_alta', selic_corte: 'selic_corte' };
   const CEN_DRIVER = { us10y_alta: ['US10Y', 1], us10y_queda: ['US10Y', -1], dolar_alta: ['USDBRL', 1], dolar_queda: ['USDBRL', -1], petroleo_alta: ['BRENT', 1], petroleo_queda: ['BRENT', -1], spx_queda: ['SPX', -1], vix_alta: ['VIX', 1], ouro_alta: ['OURO', 1], selic_corte: ['IBOV', 0] };
   function quoteDia(tk) {
     const bySym = buildQuoteIndex(extractMarketRows());
@@ -4412,8 +4540,12 @@
         tot++;
         if ((cls === 'up' && d > 0) || (cls === 'dn' && d < 0)) ok++;
       }
-      const motorOk = sent === 0 ? null : dDrv == null ? null : Math.sign(dDrv) === sent;
-      return { id: c.id, nome: c.nome, drv, dDrv, motorOk, ok, tot };
+      /* v1805: o motor só "bate" quando anda no sentido do cenário E acima do mínimo de um dia forte
+         (antes VIX +0,26% punha "VIX dispara" em 1º, e Dólar sobe/cai mostravam o mesmo gatilho). */
+      const lim = CEN_MIN[drv] ?? 0;
+      const sentido = sent === 0 || dDrv == null || dDrv === 0 ? null : Math.sign(dDrv) === sent;
+      const motorOk = sentido == null ? null : sentido && Math.abs(dDrv) >= lim ? true : false;
+      return { id: c.id, nome: c.nome, drv, dDrv, sentido, lim, motorOk, ok, tot };
     });
   }
 
@@ -4956,6 +5088,8 @@
         return mx;
       })();
       const focusDt = focusDtSer || focus.gerado || focus.atualizadoEm || '';
+      const cdiVal = dadosUnicos() ? num(macroUnico('cdi')?.v) : num(juros.cdi?.v);
+      const copomProx = copomProximo(juros);
       ws.innerHTML = `<div class="split-h">
         <div class="split-pane" style="flex:0 0 60%">
           <section class="pane">
@@ -4974,9 +5108,10 @@
             <div class="pane-hd"><div class="pane-title">Boletim Focus &amp; Termômetro Fiscal</div></div>
             <div class="pane-body">
               <div class="card-grid">
-                <div class="kpi-card"><div class="kpi-lbl">Selic Meta</div><div class="kpi-val amb">${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</div><div class="kpi-sub">Banco Central</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Selic Meta</div><div class="kpi-val amb">${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</div><div class="kpi-sub">${cdiVal != null ? `CDI ${fmtN(cdiVal, 2)}% · o DI curto acompanha o CDI (Selic − 0,10), não indica corte` : 'Banco Central'}</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Próximo Copom${copomProx ? ' · ' + E(dataBrCompleta(copomProx.data)) : ''}</div><div class="kpi-val">${copomProx ? E(copomProx.top) : '—'}</div><div class="kpi-sub">${copomProx ? E(copomProx.resto) + 'curva de DI, a mesma conta da Agenda' : 'Sem a chance da curva de DI agora'}</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Termômetro Fiscal${arcabouco?.rtn_mudou ? ' · NOVO' : ''}</div><div class="kpi-val ${term?.score >= 60 ? 'dn' : 'amb'}">${term?.score != null ? term.score + '/100' : '—'}</div><div class="kpi-sub">${E(term?.faixa || 'Dívida & Primário')}</div></div>
-                <div class="kpi-card"><div class="kpi-lbl">Focus Atualizado</div><div class="kpi-val" style="font-size:13px">${E(focusDt ? String(focusDt).slice(0, 10) : '—')}</div><div class="kpi-sub">BCB Olinda</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Focus Atualizado</div><div class="kpi-val" style="font-size:13px">${E(focusDt ? dataBrCompleta(String(focusDt).slice(0, 10)) : '—')}</div><div class="kpi-sub">BCB Olinda</div></div>
               </div>
               ${(() => {
                 const fSer = focus?.series || {};
@@ -5036,7 +5171,7 @@
             <div class="pane-hd"><div class="pane-title">FLUXO · Investidor Estrangeiro na B3 (R$ mi)</div><span class="pane-badge">${E(fl.sentido || 'B3')} · ${E(fl.dias_seguidos ?? '—')}d seguidos</span></div>
             <div class="pane-body">
               <div class="card-grid">
-                <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último · ${E(flUlt.d || flUlt.data || '—')})</div><div class="kpi-val ${clsChg(flUlt.est)}">${flUlt.est != null ? (flUlt.est > 0 ? '+' : '') + fmtN(flUlt.est, 1) + ' mi' : '—'}</div><div class="kpi-sub">B3 à vista</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último · ${E(dataBrCompleta(flUlt.d || flUlt.data || '—'))})</div><div class="kpi-val ${clsChg(flUlt.est)}">${flUlt.est != null ? (flUlt.est > 0 ? '+' : '') + fmtN(flUlt.est, 1) + ' mi' : '—'}</div><div class="kpi-sub">B3 à vista</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Saldo no Mês</div><div class="kpi-val ${clsChg(fl.mes)}">${fl.mes != null ? (fl.mes > 0 ? '+' : '') + fmtN(fl.mes, 1) + ' mi' : '—'}</div><div class="kpi-sub">${fl.dias_no_mes != null ? E(fl.dias_no_mes) + ' pregões no mês' : (fl.dias_seguidos != null ? E(fl.dias_seguidos) + ' dias seguidos no mesmo sentido' : '—')}</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Institucional (Último)</div><div class="kpi-val ${clsChg(flUlt.inst)}">${flUlt.inst != null ? (flUlt.inst > 0 ? '+' : '') + fmtN(flUlt.inst, 1) + ' mi' : '—'}</div><div class="kpi-sub">Pessoa Física: ${flUlt.pf != null ? fmtN(flUlt.pf, 1) + ' mi' : '—'}</div></div>
               </div>
@@ -5168,14 +5303,14 @@
                   ${extList.map((x) => `<button type="button" class="pbtn${x.id === extSel.id ? ' on' : ''}" data-ext-id="${E(x.id)}">${E(x.categoria)} · ${fmtN(x.valor, 1)} (P${Math.round(x.percentil || 0)})</button>`).join('')}
                 </div>
                 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
-                  <b style="font-size:12px;color:var(--txt)">${E(extSel.titulo)}</b>
+                  <b style="font-size:12px;color:var(--txt)">${E(ptExtremo(extSel.titulo))}</b>
                   <span class="tag-pill amb">${fmtN(extSel.valor, 1)}${E(extSel.unidade || '')} · P${Math.round(extSel.percentil || 0)} · ${E(extSel.status?.rot || '')}</span>
                 </div>
                 <div style="height:190px;position:relative;border:1px solid var(--line-hi);border-radius:4px;overflow:hidden"><canvas id="extremos-canvas" style="width:100%;height:100%;display:block"></canvas></div>
-                ${Array.isArray(extSel.texto) && extSel.texto[0] ? `<p style="font-size:11.5px;color:var(--txt-dim);margin:6px 0 0;line-height:1.45">${E(extSel.texto[0])}</p>` : ''}
+                ${Array.isArray(extSel.texto) && extSel.texto[0] ? `<p style="font-size:11.5px;color:var(--txt-dim);margin:6px 0 0;line-height:1.45">${E(ptExtremo(extSel.texto[0]))}</p>` : ''}
               </div>` : ''}
               <div style="padding:8px 10px;border-top:1px solid var(--line-hi);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                <span class="mut" style="font-size:11.5px">Fluxo Estrangeiro B3 (${E(flUlt?.d || 'Último')}: <b class="${clsChg(flUlt?.est)}">${fmtMi(flUlt?.est)}</b> · Mês: <b class="${clsChg(fluxo.mes)}">${fmtMi(fluxo.mes)}</b>) &amp; EWZ (${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'})</span>
+                <span class="mut" style="font-size:11.5px">Fluxo Estrangeiro B3 (${E(flUlt?.d ? dataBrCompleta(flUlt.d) : 'Último')}: <b class="${clsChg(flUlt?.est)}">${fmtMi(flUlt?.est)}</b> · Mês: <b class="${clsChg(fluxo.mes)}">${fmtMi(fluxo.mes)}</b>) &amp; EWZ (${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'})</span>
                 <button type="button" class="pbtn" data-fn="FLUXO">Abrir Painel FLUXO →</button>
               </div>
               <div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
@@ -5687,10 +5822,10 @@
               ${(() => {
                 const rad = cenRadar(CENARIOS).filter((r) => r.tot > 0 || r.dDrv != null);
                 if (!rad.length) return '';
-                rad.sort((a, b) => (b.motorOk === true) - (a.motorOk === true) || (b.tot ? b.ok / b.tot : 0) - (a.tot ? a.ok / a.tot : 0));
+                rad.sort((a, b) => (b.motorOk === true) - (a.motorOk === true) || (b.sentido === true) - (a.sentido === true) || (b.tot ? b.ok / b.tot : 0) - (a.tot ? a.ok / a.tot : 0));
                 return `<div class="dt-pc-only" style="padding:8px 10px;border-top:1px solid var(--line-hi)"><div class="hs-stats-title" style="margin-bottom:6px">Radar · o dia de hoje parece com</div>
-                  <table class="bbg-tbl"><thead><tr><th>Cenário</th><th class="num">Motor hoje</th><th class="num">Reações</th></tr></thead><tbody>${rad.map((r) => `<tr class="row-click" data-cen-id="${E(r.id)}"><td class="tk" style="white-space:normal">${E(r.nome)}</td><td class="num ${r.motorOk === true ? 'up' : r.motorOk === false ? 'flat' : 'flat'}">${r.drv && r.dDrv != null ? E(r.drv) + ' ' + fmtPct(r.dDrv, 2) : '—'}</td><td class="num ${r.tot && r.ok / r.tot >= 0.75 ? 'up' : 'flat'}">${r.tot ? r.ok + ' de ' + r.tot : '—'}</td></tr>`).join('')}</tbody></table>
-                  <div class="mut v1630-nota">Compara o sentido da variação de hoje do motor e de cada ativo com a reação típica do cenário. É uma leitura do dia, não uma previsão.</div></div>`;
+                  <table class="bbg-tbl"><thead><tr><th>Cenário</th><th class="num">Motor hoje</th><th class="num">Reações</th></tr></thead><tbody>${rad.map((r) => `<tr class="row-click" data-cen-id="${E(r.id)}"><td class="tk" style="white-space:normal">${E(r.nome)}</td><td class="num ${r.motorOk === true ? 'up' : 'flat'}">${!r.drv || r.dDrv == null ? 'sem cotação' : r.sentido === false ? 'contrário' : E(r.drv) + ' ' + fmtPct(r.dDrv, 2) + (r.motorOk === true ? '' : ' (fraco)')}</td><td class="num ${r.tot && r.ok / r.tot >= 0.75 ? 'up' : 'flat'}">${r.tot ? r.ok + ' de ' + r.tot : '—'}</td></tr>`).join('')}</tbody></table>
+                  <div class="mut v1630-nota">Compara o sentido da variação de hoje do motor e de cada ativo com a reação típica do cenário. "Fraco": no sentido certo, mas abaixo de um dia forte (dólar 0,5%, US10Y 1,5% da taxa, Brent 1,5%, S&amp;P 1%, VIX 5%, ouro 1%). É uma leitura do dia, não uma previsão.</div></div>`;
               })()}</div>
           </section>
         </div>
@@ -5722,14 +5857,16 @@
                   <tbody>${sel.impacto.map(([nm, rx, cls, tk]) => `<tr>
                     <td class="tk">${E(nm)}</td>
                     <td class="${cls}">${E(rx)}</td>
-                    <td class="num ${clsChg(tk === 'COPOM' ? null : quoteDia(tk))}">${tk === 'COPOM' ? '—' : (quoteDia(tk) != null ? E(tk) + ' ' + fmtPct(quoteDia(tk), 2) : '—')}</td>
+                    <td class="num ${clsChg(tk === 'COPOM' ? null : quoteDia(tk))}">${tk === 'COPOM' ? 'ver COPOM' : (quoteDia(tk) != null ? E(tk) + ' ' + fmtPct(quoteDia(tk), 2) : 'sem cotação')}</td>
                     <td>${tk === 'COPOM' ? '<button type="button" class="pbtn" data-fn="COPOM">COPOM</button>' : `<button type="button" class="pbtn" data-open-tk="${E(tk)}">GIP ${E(tk)}</button>`}</td>
                   </tr>`).join('')}</tbody>
                 </table>
                 ${(() => {
                   const drv = (CEN_DRIVER[sel.id] || [])[0];
                   const rows = drv ? (state.cache.cenVelas?.[drv] || []) : [];
-                  if (rows.length < 20) return drv ? '<div class="empty-msg" style="padding:10px">Carregando 6 meses do motor do cenário…</div>' : '';
+                  /* v1805: depois da consulta (mesmo sem resposta) diz que não veio, em vez de "Carregando…" para sempre. */
+                  const veio = !!(drv && state.cache.cenVelas && drv in state.cache.cenVelas);
+                  if (rows.length < 20) return drv ? `<div class="empty-msg" style="padding:10px">${veio ? 'Sem 6 meses de preço de ' + E(drv) + ' agora.' : 'Carregando 6 meses do motor do cenário…'}</div>` : '';
                   const b = rows[0].t, e = rows[rows.length - 1].t;
                   const fmtD = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
                   return `<div class="dt-pc-only" style="margin-top:12px"><div class="hs-stats-title" style="margin-bottom:6px">Motor do cenário · ${E(drv)} em 6 meses</div>${svgLinhas([{ rot: drv, cor: '#ffa028', pts: rows.map((x) => [(x.t - b) / Math.max(1, e - b), x.c]) }], { altura: 330, rotY: (v) => fmtN(v, v >= 1000 ? 0 : 2), rotX: [[0, fmtD(b)], [0.5, fmtD((b + e) / 2)], [1, fmtD(e)]] })}</div>`;
@@ -5860,6 +5997,7 @@
           ensureMapaSvg(),
           ensureCotacoes(force),
           ensureCommodities(),
+          state.fn === 'GIP' ? ensureFred() : null, // v1805: reserva do US10Y no Monitor Global (WEI)
           state.fn === 'FICHA' ? ensureFichasBr() : null,
           state.fn === 'FICHA' ? ensureFundBr() : null,
           state.fn === 'FICHA' ? ensureFiis() : null,
@@ -5980,7 +6118,7 @@
         await Promise.allSettled([
           ensureValuationCrises(), ensureCotacoes(force),
           ensureB3Quotes(['VALE3', 'LREN3', 'SUZB3', 'PETR4', 'PRIO3', 'RENT3', 'AXIA3'], force),
-          drv ? loadCandles(drv, '6M', force).then((cd) => { (state.cache.cenVelas || (state.cache.cenVelas = {}))[drv] = slicePeriod(cd?.all || [], '6M'); }) : null
+          drv ? loadCandles(drv, '6M', force).then((cd) => { (state.cache.cenVelas || (state.cache.cenVelas = {}))[drv] = slicePeriod(cd?.all || [], '6M'); }, () => { const cv = state.cache.cenVelas || (state.cache.cenVelas = {}); if (!cv[drv]) cv[drv] = []; }) : null
         ]);
       } else if (state.fn === 'PESQ') {
         const tksP = state.pesqTks.length ? state.pesqTks : ['PETR4', 'PRIO3', 'VALE3'];
@@ -6093,7 +6231,8 @@
     if (params.mapaModo === 'rotas' || params.mapaModo === 'macro') state.mapaModo = params.mapaModo;
     if (params.tk) state.tk = normTicker(params.tk);
     if (params.est) state.bibId = String(params.est).toLowerCase();
-    if (params.cen) state.cenKey = String(params.cen).toLowerCase();
+    /* v1805: o Pulso manda os nomes do app (dolar_sobe…); sem a tradução o CEN abria sempre o 1º cenário (juros americanos). */
+    if (params.cen) { const ck = String(params.cen).toLowerCase(); state.cenKey = CEN_DO_APP[ck] || ck; }
     if (params.tks) state.pesqTks = String(params.tks).split(/[\s,;]+/).map(normTicker).filter(Boolean).slice(0, 6);
     if (params.a) state.hsA = normTicker(params.a);
     if (params.b) state.hsB = normTicker(params.b);
@@ -6438,7 +6577,7 @@
     ['ITUB4', 'Itaú Unibanco PN · B3'],
     ['WEGE3', 'WEG ON · B3'],
     ['IBOV', 'Índice Bovespa'],
-    ['DXY', 'US Dollar Index Spot'],
+    ['DXY', 'Índice do dólar (DXY)'],
     ['US10Y - US02Y HS', 'Spread Treasury 10A vs 2A'],
     ['IBOV / USDBRL HS', 'Ibovespa Dolarizado']
   ];
@@ -6498,12 +6637,17 @@
     saveSplits();
     renderWorkspace();
   });
-  doc.getElementById('bbg-back-diario')?.addEventListener('click', () => {
-    if (root.opener && !root.opener.closed) {
-      try { root.opener.focus(); return; } catch {}
-    }
-    root.location.assign('./index.html');
-  });
+  // v1805: o navegador quase sempre ignora o foco na outra janela (opener.focus) e o botão parecia morto.
+  // Tenta a janela do Diário; se esta continuar com o foco, abre o app aqui mesmo.
+  doc.getElementById('bbg-back-diario')?.addEventListener('click', () => voltarAoDiario());
+  function voltarAoDiario() {
+    const ir = () => root.location.assign('./index.html');
+    let op = null;
+    try { op = root.opener && !root.opener.closed ? root.opener : null; } catch { op = null; }
+    if (!op) { ir(); return; }
+    try { op.focus(); } catch { ir(); return; }
+    setTimeout(() => { try { if (doc.hasFocus()) ir(); } catch { ir(); } }, 250);
+  }
 
   // Relógio BRT ao vivo
   function tickClock() {

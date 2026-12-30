@@ -28,6 +28,22 @@
   const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : null; };
   const hora = (o) => { const t = Date.parse(o?.at || o?.horarioPreco || o?.priceAt || o?.em || o?.dado_em || ''); return Number.isFinite(t) ? t : null; };
   const cq = () => { try { return typeof CQ !== 'undefined' && CQ ? CQ : root.CQ || null; } catch { return root.CQ || null; } };
+  /* v1805: cotação mais velha nunca substitui a mais nova. Vale para a memória da rota, as listas de Cotações
+   * (CQ.d) e as do Terminal: a borda pode responder de um cache mais antigo e o número voltava no tempo. */
+  /** true se `nova` pode entrar no lugar de `atual`: só fica a antiga quando as duas têm horário e a nova é mais velha. */
+  function maisNova(atual, nova) {
+    if (!atual || !(num(atual.px) > 0)) return true;
+    if (!nova || !(num(nova.px) > 0)) return false;
+    const ha = hora(atual), hn = hora(nova);
+    return !(ha && hn && hn < ha - 1000);
+  }
+  /** Lista nova de cotações com cada item mais velho trocado pelo da lista anterior (mesmo símbolo). */
+  function mesclarItens(antigos, novos) {
+    if (!Array.isArray(novos) || !Array.isArray(antigos) || !antigos.length) return novos;
+    const id = (x) => String(x?.s || x?.c || x?.tk || '').toUpperCase();
+    const ant = new Map(antigos.filter((x) => id(x)).map((x) => [id(x), x]));
+    return novos.map((x) => { const a = ant.get(id(x)); return a && !maisNova(a, x) ? a : x; });
+  }
 
   function deProfit(tk, agora) {
     const p = cq()?.pf?.[tk];
@@ -91,7 +107,7 @@
       const br = l.filter((k) => k.startsWith('BR:')).map((k) => k.slice(3)), us = l.filter((k) => k.startsWith('US:')).map((k) => k.slice(3));
       return fetch(ROTA + '?br=' + br.join(',') + '&us=' + us.join(','), { credentials: 'omit' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => { const lido = Date.now(); for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido, abe: num(q.abe), max: num(q.max), min: num(q.min), vol: num(q.vol) }; /* v1675: dia completo para a caixinha */ return true; })
+        .then((j) => { const lido = Date.now(); for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) { if (!maisNova(memo[k], q)) { memo[k].lido = lido; continue; } memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido, abe: num(q.abe), max: num(q.max), min: num(q.min), vol: num(q.vol) }; } /* v1675: dia completo para a caixinha; v1805: resposta mais velha não volta o preço */ return true; })
         .catch(() => false);
     })).then((r) => r.some(Boolean));
   }
@@ -138,7 +154,7 @@
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
       .then((j) => {
         const lido = Date.now();
-        for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido, abe: num(q.abe), max: num(q.max), min: num(q.min), vol: num(q.vol) }; // v1675: dia completo para a caixinha
+        for (const [k, q] of Object.entries(j?.itens || {})) if (num(q?.px) > 0) { if (!maisNova(memo[k], q)) { memo[k].lido = lido; continue; } memo[k] = { px: num(q.px), d1: num(q.d1), ant: num(q.ant), at: q.at || null, fonte: q.fonte || 'TradingView', lido, abe: num(q.abe), max: num(q.max), min: num(q.min), vol: num(q.vol) }; } // v1675: dia completo para a caixinha; v1805: resposta mais velha não volta o preço
         falhas = 0;
         return true;
       })
@@ -242,5 +258,5 @@
     }
   } catch {}
 
-  root.DiarioPreco = Object.freeze({ get, garantir, ciclo, pintar, buscar, attrs, chave, mercado, _memo: memo, _quer: quer, _pedidos: pedidos, _naTela: naTela, versao: 1652 });
+  root.DiarioPreco = Object.freeze({ get, garantir, ciclo, pintar, buscar, attrs, chave, mercado, maisNova, mesclarItens, _memo: memo, _quer: quer, _pedidos: pedidos, _naTela: naTela, versao: 1652 });
 })(typeof window !== 'undefined' ? window : globalThis);
