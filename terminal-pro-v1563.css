@@ -1,4 +1,4 @@
-/* Gerado de src/terminal-pro-v1563.css · SHA256 568153cf62b07ed2bb313300f276d22b1c6a93ea0b84907e9312a0fee10f339a */
+/* Gerado de src/terminal-pro-v1563.css · SHA256 9b64101dd51aeb1d644a8a503afa54883c2e3cac56da74840f28057b9a348430 */
 /* Diário de Trader v1563 — Terminal Bloomberg Independente
  * Layout 100vw x 100vh, fundo pitch-black, divisórias arrastáveis, zero menus do Diário.
  */
@@ -622,3 +622,6 @@ body.bbg-pane .bbg-top{display:none}
 #bbg-workspace .v1630-barras{padding:2px 8px}
 @media(min-width:901px){#bbg-workspace :is(.nv30-abas,.eua-abas,.t30-seg,.nv30-seg,.rc-seg,.tv-g,.vv [role=tablist],.t30,.mt-b) button{min-height:28px!important}#bbg-workspace .nv30 :is(input:not([type=range]),select),#bbg-workspace .mt-b :is(input,select){min-height:30px;font-size:13px}#bbg-workspace .nv30-abas{padding:4px 6px}}
 @media(max-width:600px){#bbg-workspace .nv30 .cp-est li,#bbg-workspace .nv30 .cp-est li *{font-size:10px!important;letter-spacing:-.5px;hyphens:auto;-webkit-hyphens:auto}}
+/* v1818: data de todo número macro. Referência em letra de máquina; VELHO em faixa laranja com texto preto, canto reto. */
+#bbg-workspace .md1818{color:var(--txt-dim);font-family:inherit;font-style:normal;white-space:nowrap}#bbg-workspace .md1818-conferir{color:var(--amber)}
+#bbg-workspace .md1818-velho{display:inline-block;margin-left:4px;padding:0 3px;border:0;border-radius:0;background:var(--amber);color:#000;font-size:9px;font-weight:700;letter-spacing:.06em;line-height:13px;vertical-align:1px}
