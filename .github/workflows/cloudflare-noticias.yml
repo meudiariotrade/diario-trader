@@ -7,6 +7,8 @@ on:
       - 'cloudflare/diario-noticias/tensao-v1733.mjs'
       - 'cloudflare/diario-noticias/cuba-v1762.mjs'
       - 'cloudflare/diario-noticias/aulas-geo-v1806.mjs'
+      - 'cloudflare/diario-noticias/pauta-v1815.mjs'
+      - 'tests/v1815-pauta.test.cjs'
       - 'cloudflare/diario-noticias/aulas-geo-iniciais-v1808.mjs'
       - 'scripts/geo-iniciais-v1808/**'
       - 'tests/v1806-aulas-geo.test.cjs'
@@ -160,6 +162,7 @@ jobs:
       - run: node --check cloudflare/diario-noticias/copom-di-v1310.mjs && node --test tests/v1310-copom-di.test.cjs
       - run: node --check cloudflare/diario-noticias/ewz-tv-v1311.mjs && node --test tests/v1311-ewz-tv.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-worker-v1314.mjs && node --test tests/v1314-telegram-worker.test.cjs tests/v1298-telegram-jornais.test.cjs
+      - run: node --check cloudflare/diario-noticias/pauta-v1815.mjs && node --test tests/v1815-pauta.test.cjs tests/v1791-estabilidade.test.cjs tests/bom-dia-editorial-v1413.test.cjs
       - run: node --check cloudflare/diario-noticias/telegram-jornal-v1451.mjs && node --test tests/v1451-jornal-2.test.cjs
       - run: node --test tests/v1485-seguranca.test.cjs
       - run: node --check cloudflare/diario-noticias/aulas-geo-v1806.mjs && node --check cloudflare/diario-screeners/aula-geopolitica-v1806.mjs && node --check scripts/videoaula-geo.mjs && node scripts/aulas-geo-iniciais-v1808.mjs --check && node --test tests/v1806-aulas-geo.test.cjs tests/v1808-aulas-geo-video.test.cjs tests/v1809-aulas-geo-grupos.test.cjs tests/v1810-aulas-geo-sem-espera.test.cjs
