@@ -882,9 +882,14 @@ ${blocoCentralNoticiasDesktop({ todos, filtrados, cart, dados, prox, nCart, nCvm
     }
   }
 
+  /* v1805: "AO VIVO" da Mesa também pega cobertura minuto a minuto (live blog do Guardian: "Kering shares… – business live").
+     A legenda "Fala/coletiva" só sai quando o título fala de discurso, coletiva, entrevista ou depoimento. */
+  const FALA_V1805 = /\b(fala|falou|discursa|discurso|coletiva|entrevista|depoimento|audiencia|sabatina|pronunciamento|speech|speaks|spoke|press conference|testimony|testifies|remarks)\b/;
+  const LIVEBLOG_V1805 = /\b(business live|live blog|live updates?|as it happened|markets live|minuto a minuto|acompanhe)\b/;
+  const ehFalaV1805 = (x) => { const t = sem((x?.titulo || '') + ' ' + (x?.ia?.titulo_pt || '')); return FALA_V1805.test(t) && !LIVEBLOG_V1805.test(t); };
   function blocoTV() {
     const canais = listaCanais(), c = canalAtivo(), agora = agendaAgora();
-    const vivo = (st.mesa?.itens || []).find(x => x.aoVivo && Date.now() - Date.parse(x.ultima) < 3 * 3600000);
+    const vivo = (st.mesa?.itens || []).find(x => x.aoVivo && ehFalaV1805(x) && Date.now() - Date.parse(x.ultima) < 3 * 3600000);
     const faixa = (st.mesa?.itens || []).filter(x => x.nota >= 50).slice(0, 6).map(x => esc(fmtTit(x.ia?.titulo_pt || x.titulo))).join('   •   ');
     const tocar = st.tocando || !celular();
     const src = urlCanal(c, st.comSom);

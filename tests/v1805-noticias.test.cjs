@@ -122,3 +122,16 @@ test('item 32: "Impacto Alta" saiu (era o tom das palavras, não a nota) e minia
   assert.doesNotMatch(mesa, /class="mtv-ethumb"[^>]*onerror=/);
   assert.match(mesa, /addEventListener\('error', \(e\) => \{ const im = e\.target; if \(im && im\.tagName === 'IMG' && im\.classList\?\.contains\('mtv-ethumb'\)\)/);
 });
+
+/* ---------- item 17: legenda da TV ---------- */
+test('item 17: live blog do Guardian não vira "Fala/coletiva" na TV; discurso de verdade continua', () => {
+  const src = fs.readFileSync('src/navigation/mesa-tv-v1244.js', 'utf8');
+  const pega = (nome) => new Function('return ' + new RegExp('const ' + nome + ' = (/.+/);').exec(src)[1])();
+  const FALA = pega('FALA_V1805'), LIVE = pega('LIVEBLOG_V1805');
+  const sem = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const eh = (x) => { const t = sem((x.titulo || '') + ' ' + (x.ia?.titulo_pt || '')); return FALA.test(t) && !LIVE.test(t); };
+  assert.equal(eh({ titulo: 'Kering shares slide as luxury group warns on sales – business live', ia: { titulo_pt: 'Ações do grupo de luxo Kering caem' } }), false);
+  assert.equal(eh({ titulo: 'Powell speaks at press conference after Fed decision' }), true);
+  assert.equal(eh({ titulo: 'Galípolo fala em coletiva após o Copom' }), true);
+  assert.match(src, /x\.aoVivo && ehFalaV1805\(x\)/);
+});
