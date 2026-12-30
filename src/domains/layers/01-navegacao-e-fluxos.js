@@ -3476,6 +3476,8 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         return "";
       }
       function e(M) {
+        /* v1806: pergunta que ficou sem resposta continua no histórico, com o motivo. */
+        if (M.falhou) return `<article class="wf-chat-message wf-chat-falhou" data-aurea-message="${s(String(M.id||""))}" data-aurea-falhou="1"><p class="wf-chat-question">${s(M.q)}</p><p role="note"><b>Sem resposta:</b> ${s(M.r?.resumo || "a IA não respondeu.")} Envie de novo para tentar.</p><small>${s(new Date(M.em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}))}</small></article>`;
         const E = M.r || {};
         const tituloLimpo = txtAureaV1421(E.titulo) || "Resposta da Áurea";
         const resumoLimpo = txtAureaV1421(E.resumo);
