@@ -43,48 +43,32 @@ const jaccard = (a, b) => { const x = fichas(a), y = fichas(b); let c = 0; for (
 /** Jornais diferentes do fato (o agrupador guarda até 8 links; um jornal pode repetir). */
 export const jornais = (ev) => new Set((Array.isArray(ev?.fontes) ? ev.fontes : []).map((f) => normal(f?.nome).replace(/\s*·.*$/, '').trim()).filter((x) => x && !/google (noticias|news)/.test(x))).size;
 
-/** Já existe aula sobre o mesmo assunto nos últimos 3 dias? */
+/** Já existe aula sobre o mesmo assunto, sem notícia nova depois dela?
+ * v1810 (pedido de 30/12/2026): sem espera de 3 dias. Lugar que já tem aula ganha outra sempre que 4 jornais diferentes
+ * publicarem sobre ele depois da última aula. O limite de 2 aulas por dia e 3 h entre elas continua. */
 export function jaCoberto(ev, aulas, ms) {
-  const lg = Array.isArray(ev.lugares) && ev.lugares.length ? ev.lugares : lugares(ev.titulo);
-  return (aulas || []).some((a) => a.evento_id === ev.id || (ms - a.em < 3 * DIA && (() => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && (comum === l2.length || ev.grupo)) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); })()));
+  void ms; const lg = Array.isArray(ev.lugares) && ev.lugares.length ? ev.lugares : lugares(ev.titulo);
+  const mesmo = (a) => { const l2 = String(a.lugares || '').split(',').filter(Boolean); const comum = lg.filter((x) => l2.includes(x)).length; return (comum && comum === lg.length && (comum === l2.length || ev.grupo)) || (comum && jaccard(ev.titulo, a.evento_titulo || a.titulo) >= 0.2); };
+  if ((aulas || []).some((a) => a.evento_id === ev.id)) return true;
+  const ult = Math.max(0, ...(aulas || []).filter(mesmo).map((a) => a.em || 0)); if (!ult) return false;
+  return jornais({ fontes: (ev.fontes || []).filter((f) => Date.parse(f.publicadoEm) > ult) }) < 4;
 }
-
-/* v1810 — Aula automática só para fato grave (pedido de 30/12/2026): ataque, captura ou prisão de líder, invasão, golpe,
- * bloqueio naval, teste nuclear. Ameaça, sanção e reunião não bastam. Assunto que já tem aula só volta com fato novo. */
-export const GRAVE = /\b(ataca\w*|ataque\w*|atacou|bombarde\w*|strikes?|struck|airstrikes?|attack\w*|invas\w*|invad\w*|captur\w*|sequestr\w*|prend\w*|preso|presa|arrest\w*|assassin\w*|golpe de estado|coup|declara guerra|declares? war|bloqueio naval|naval blockade|quarentena|quarantine|teste nuclear|nuclear test|missil|misseis|missiles?)\b/;
-export const MAIOR = /\b(captur\w*|sequestr\w*|prend\w*|preso|presa|arrest\w*|assassin\w*|invas\w*|invad\w*|golpe de estado|coup|declara guerra|declares? war|bloqueio naval|naval blockade|quarentena|quarantine|teste nuclear|nuclear test)\b/;
-const NOVO = /\b(novo|nova|novos|novas|novamente|de novo|outra vez|again|new|second|segunda|segundo|renewed|retom\w*|resum\w*)\b/;
-export const grave = (t) => GRAVE.test(normal(t));
 
 /** v1809 — O agrupador de notícias quase sempre deixa um fato por manchete (um jornal cada), e nenhum chegava a 4 jornais.
  * Aqui as manchetes de geopolítica das últimas 24 h são juntadas pelo lugar: cada lugar vira um fato com os jornais
  * que falaram dele. Só entra manchete com lugar e ato (ataque, sanção, acordo...), para não juntar notícia de empresa. */
-export function agruparGeo(itens, ms, aulas = []) {
+export function agruparGeo(itens, ms) {
   const g = new Map(), dia = new Date(ms - 3 * H).toISOString().slice(0, 10).replace(/-/g, '');
-  /* v1810: lugar com aula recente de ataque (Cuba em 30/12): manchete que só repercute esse ataque não entra em lugar nenhum. */
-  const quentes = new Set((aulas || []).filter((a) => ms - (a.em || 0) < 3 * DIA && grave(a.evento_titulo)).flatMap((a) => String(a.lugares || '').split(',').filter(Boolean)));
   for (const it of Array.isArray(itens) ? itens : []) {
     const d = Date.parse(it?.d), txt = String(it?.t || '') + ' ' + String(it?.tOrig || '');
-    if (!(ms - d < DIA) || !(d <= ms + 6e5) || !it.fonte || !it.l || !grave(txt)) continue;
-    const ls = lugares(txt), tx = normal(txt); if (ls.some((k) => quentes.has(k)) && !(MAIOR.test(tx) || NOVO.test(tx))) continue;
-    for (const k of ls) if (k !== 'rotas') (g.get(k) || g.set(k, []).get(k)).push({ ...it, ms: d });
+    if (!(ms - d < DIA) || !(d <= ms + 6e5) || !it.fonte || !it.l || !ATO.test(normal(txt))) continue;
+    for (const k of lugares(txt)) if (k !== 'rotas') (g.get(k) || g.set(k, []).get(k)).push({ ...it, ms: d });
   }
   return [...g].map(([k, l]) => {
     l.sort((a, b) => b.ms - a.ms); const vistos = new Set(), fontes = [];
-    for (const it of l) { const n = normal(it.fonte).replace(/\s*·.*$/, '').trim(); if (vistos.has(n)) continue; vistos.add(n); const tx = normal(String(it.t || '') + ' ' + String(it.tOrig || '')); fontes.push({ nome: String(it.fonte).slice(0, 60), url: it.l, publicadoEm: new Date(it.ms).toISOString(), ...(MAIOR.test(tx) || NOVO.test(tx) ? { novo: true } : {}) }); }
+    for (const it of l) { const n = normal(it.fonte).replace(/\s*·.*$/, '').trim(); if (vistos.has(n)) continue; vistos.add(n); fontes.push({ nome: String(it.fonte).slice(0, 60), url: it.l, publicadoEm: new Date(it.ms).toISOString() }); }
     return { id: 'grp-' + k + '-' + dia, grupo: true, lugares: [k], titulo: String(l[0].pt || l[0].t || l[0].tOrig).slice(0, 300), tema: 'geopolitica', prioridade: 'normal', primeiraPublicacao: new Date(l.at(-1).ms).toISOString(), ultimaAtualizacao: new Date(l[0].ms).toISOString(), fontes: fontes.slice(0, 8) };
   }).filter((ev) => jornais(ev) >= 2);
-}
-
-/** v1810 — Lugar com aula recente: só volta com 4 jornais depois da última aula, e ao menos 2 falando de fato novo
- * ("novo ataque", captura, invasão). Notícia que só repercute o ataque antigo não conta. */
-export function fatoNovo(ev, aulas) {
-  if (!ev?.grupo) return false; const lg = ev.lugares || [];
-  const ant = (aulas || []).filter((a) => String(a.lugares || '').split(',').some((x) => lg.includes(x))).sort((a, b) => (b.em || 0) - (a.em || 0))[0];
-  if (!ant) return true; const depois = (ev.fontes || []).filter((f) => Date.parse(f.publicadoEm) > (ant.em || 0));
-  /* A aula anterior não era sobre ataque (Taiwan sob pressão, por exemplo): o primeiro ataque já é fato novo. */
-  const novos = grave(ant.evento_titulo) ? depois.filter((f) => f.novo).length : depois.length;
-  return jornais({ fontes: depois }) >= 4 && novos >= 2;
 }
 
 /** Fatos que podem virar aula agora, do mais forte ao mais fraco. */
@@ -94,10 +78,9 @@ export function candidatos(eventos, aulas, tentativas, ms) {
     if (!ev?.id || !ev.titulo || !ehGeopolitico(ev)) return false;
     const ult = Date.parse(ev.ultimaAtualizacao || ev.primeiraPublicacao), pri = Date.parse(ev.primeiraPublicacao || ev.ultimaAtualizacao);
     if (!(ms - ult < DIA) || !(ms - pri < 3 * DIA)) return false;
-    if (!ev.grupo && !grave(ev.titulo)) return false;
     if (jornais(ev) < (ev.prioridade === 'alta' ? 3 : 4)) return false;
     const t = tent.get(ev.id); if (t && (t.n >= TENTATIVAS || ms - t.em < 2 * H)) return false;
-    return !jaCoberto(ev, aulas, ms) || fatoNovo(ev, aulas);
+    return !jaCoberto(ev, aulas, ms);
   }).map((ev) => ({ ev, nota: jornais(ev) * 2 + (ev.prioridade === 'alta' ? 3 : 0) + (ev.tema === 'geopolitica' ? 1 : 0) - (ms - Date.parse(ev.ultimaAtualizacao)) / (6 * H) }))
     .sort((a, b) => b.nota - a.nota).map((x) => x.ev);
 }
@@ -171,9 +154,9 @@ export async function cronAulasGeo(ms, env, deps = {}) {
   const hoje = new Date(ms - 3 * H).toISOString().slice(0, 10), deHoje = auto.filter((a) => new Date(a.em - 3 * H).toISOString().slice(0, 10) === hoje);
   if (deHoje.length >= LIMITE_DIA) return { status: 'limite_do_dia' };
   if (auto[0] && ms - auto[0].em < INTERVALO) return { status: 'cedo' };
-  const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length) return { status: 'sem_noticias' };
+  const noticias = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null); if (!noticias?.eventos?.length && !noticias?.itens?.length) return { status: 'sem_noticias' };
   const tentativas = (await db.prepare('SELECT id, em, n FROM aulas_geo_tentativa_v1806 WHERE em >= ?1').bind(ms - 3 * DIA).all())?.results || [];
-  const ev = candidatos([...noticias.eventos, ...agruparGeo(noticias.itens, ms, aulas)], aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
+  const ev = candidatos([...(noticias.eventos || []), ...agruparGeo(noticias.itens, ms)], aulas, tentativas, ms)[0]; if (!ev) return { status: 'sem_fato' };
   const ant = tentativas.find((t) => t.id === ev.id);
   await db.prepare('INSERT INTO aulas_geo_tentativa_v1806 (id, em, n, erro) VALUES (?1, ?2, ?3, NULL) ON CONFLICT(id) DO UPDATE SET em = ?2, n = ?3').bind(ev.id, ms, (ant?.n || 0) + 1).run();
   let g = null; try { g = await ia({ hoje: new Date(ms - 3 * H).toISOString().slice(0, 10), evento: { titulo: ev.titulo, n: jornais(ev) }, manchetes: manchetes(ev, noticias.itens) }); } catch (e) { g = { ok: false, motivo: String(e?.message || e).slice(0, 120) }; }
@@ -192,7 +175,7 @@ export async function diagnostico(env, deps = {}, ms = Date.now()) {
     if (db?.prepare) { await prepara(db); aulas = (await db.prepare('SELECT id, em, evento_id, evento_titulo, titulo, lugares FROM aulas_geo_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 7 * DIA).all())?.results || []; tent = (await db.prepare('SELECT id, em, n, erro FROM aulas_geo_tentativa_v1806 WHERE em >= ?1 ORDER BY em DESC').bind(ms - 3 * DIA).all())?.results || []; }
     o.aulas7d = aulas.length; o.tentativas = tent.slice(0, 10).map((t) => ({ evento: t.id, em: new Date(t.em).toISOString(), n: t.n, erro: t.erro ? String(t.erro).slice(0, 300) : null }));
     const not = deps.noticias || await lerQuente(env, 'diario:noticias:v1').catch(() => null), evs = not?.eventos || [];
-    o.eventos = evs.length; const grupos = agruparGeo(not?.itens, ms, aulas), todos = [...evs, ...grupos], geo = todos.filter(ehGeopolitico).sort((a, b) => jornais(b) - jornais(a)), cands = candidatos(todos, aulas, tent, ms); o.grupos = grupos.length;
+    o.eventos = evs.length; const grupos = agruparGeo(not?.itens, ms), todos = [...evs, ...grupos], geo = todos.filter(ehGeopolitico).sort((a, b) => jornais(b) - jornais(a)), cands = candidatos(todos, aulas, tent, ms); o.grupos = grupos.length;
     o.geopoliticos = geo.slice(0, 10).map((e) => ({ titulo: String(e.titulo || '').slice(0, 160), jornais: jornais(e), prioridade: e.prioridade || '', ultima: e.ultimaAtualizacao, candidato: cands.some((c) => c.id === e.id) }));
     o.candidatos = cands.length;
   } catch (e) { o.erro = String(e?.message || e).slice(0, 120); }

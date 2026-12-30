@@ -20,7 +20,7 @@ test('manchetes do mesmo lugar viram um fato com os jornais de cada uma', async 
   assert.ok(m.candidatos(g, [], [], T0).some((e) => e.id === 'grp-russia-20261231'));
   const cuba = g.find((e) => e.id === 'grp-cuba-20261231'); assert.ok(cuba);
   assert.equal(m.candidatos([cuba], [{ id: 'x', em: T0 - 20 * H, evento_id: 'semente-cuba', evento_titulo: 'EUA bombardeiam Havana', titulo: 'x', lugares: 'cuba' }], [], T0).length, 0, 'Cuba já tem aula de ontem');
-  assert.equal(m.candidatos([{ ...ru, lugares: ['ira'] }], [{ id: 'y', em: T0 - 20 * H, evento_id: 'semente-ira', evento_titulo: 'Israel e Irã trocam ataques', titulo: 'y', lugares: 'ira,israel' }], [], T0).length, 0, 'Irã já coberto pela aula de Israel e Irã');
+  assert.equal(m.candidatos([{ ...ru, lugares: ['ira'] }], [{ id: 'y', em: T0 - 0.5 * H, evento_id: 'semente-ira', evento_titulo: 'Israel e Irã', titulo: 'y', lugares: 'ira,israel' }], [], T0).length, 0, 'Irã já coberto pela aula de Israel e Irã feita depois dessas notícias');
 });
 test('cron usa os fatos juntados; diagnóstico mostra quantos grupos há', async () => {
   const m = await N(), db = d1(), env = { HISTORICO: db }; let pedido = null;

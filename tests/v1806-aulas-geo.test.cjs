@@ -17,7 +17,7 @@ test('qual fato é geopolítico: lugar + ato; "irá" não é Irã; dado econômi
   assert.deepEqual(m.lugares('Fed irá cortar juros'), []); assert.deepEqual(m.lugares('Irã responde a sanções'), ['ira']);
 });
 
-test('fato vira aula com 4 jornais diferentes (3 se alta), nas últimas 24 h, e não repete assunto em 3 dias', async () => {
+test('fato vira aula com 4 jornais diferentes (3 se alta), nas últimas 24 h, e só repete assunto com notícia nova', async () => {
   const m = await N();
   assert.equal(m.jornais(evento()), 4, 'Reuters duas vezes conta uma');
   assert.equal(m.candidatos([evento()], [], [], T0).length, 1);
@@ -26,8 +26,8 @@ test('fato vira aula com 4 jornais diferentes (3 se alta), nas últimas 24 h, e 
   assert.equal(m.candidatos([evento({ ultimaAtualizacao: new Date(T0 - 30 * H).toISOString() })], [], [], T0).length, 0, 'velho');
   assert.equal(m.candidatos([evento({ titulo: 'Ibovespa sobe com Vale' })], [], [], T0).length, 0, 'não é geopolítico');
   const aula = { id: 'geo-x', em: T0 - 20 * H, evento_id: 'outro', evento_titulo: 'Ataque dos EUA a Havana atinge posto chinês', titulo: 'x', lugares: 'china,cuba' };
-  assert.equal(m.candidatos([evento()], [aula], [], T0).length, 0, 'mesmo assunto, mesma ilha');
-  assert.equal(m.candidatos([evento()], [{ ...aula, em: T0 - 80 * H }], [], T0).length, 1, 'depois de 3 dias pode de novo');
+  assert.equal(m.candidatos([evento()], [{ ...aula, em: T0 - 0.5 * H }], [], T0).length, 0, 'mesmo assunto, mesma ilha, sem notícia depois da aula');
+  assert.equal(m.candidatos([evento()], [aula], [], T0).length, 1, 'v1810: sem espera de 3 dias; 4 jornais depois da aula de ontem fazem outra');
   assert.equal(m.candidatos([evento()], [], [{ id: 'ev-cuba', em: T0 - H, n: 1 }], T0).length, 0, 'tentou há 1 h: espera');
   assert.equal(m.candidatos([evento()], [], [{ id: 'ev-cuba', em: T0 - 5 * H, n: 2 }], T0).length, 0, 'duas tentativas: desiste');
   assert.equal(m.aulasGeoDevida(T0), true); assert.equal(m.aulasGeoDevida(T0 + 2 * 6e4), false); assert.equal(m.aulasGeoDevida(T0 + 30 * 6e4), true);
@@ -83,7 +83,7 @@ test('cron: uma aula por rodada, guarda no D1, respeita 3 h e 2 por dia; falha d
   assert.equal((await m.cronAulasGeo(T0, {}, { ia })).status, 'sem_d1');
   let r = await m.cronAulasGeo(T0, env, { ia, noticias, mercado: MERC }); assert.equal(r.status, 'aula'); assert.equal(chamadas, 1);
   assert.equal((await m.cronAulasGeo(T0 + 30 * 6e4, env, { ia, noticias, mercado: MERC })).status, 'cedo');
-  const ev2 = evento({ id: 'ev-ira', titulo: 'Irã ataca navios no Estreito de Ormuz após sanções' });
+  const ev2 = evento({ id: 'ev-ira', titulo: 'Irã ameaça fechar o Estreito de Ormuz após sanções' });
   r = await m.cronAulasGeo(T0 + 3.5 * H, env, { ia, noticias: { itens: [], eventos: [evento(), ev2].map((e) => ({ ...e, ultimaAtualizacao: new Date(T0 + 3 * H).toISOString() })) }, mercado: null });
   assert.equal(r.status, 'aula'); assert.equal(r.evento, 'ev-ira', 'Cuba já tem aula: vai o Irã');
   const ev3 = evento({ id: 'ev-ru', titulo: 'Russia launches missile strike on Kyiv', ultimaAtualizacao: new Date(T0 + 7 * H).toISOString() });
