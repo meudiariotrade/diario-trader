@@ -47,3 +47,15 @@ test('Bom Dia: TJLP e ata não ganham destaque de banco central', async () => {
   assert.ok(evs.every((e) => !e.bancoCentral), JSON.stringify(evs));
   assert.notEqual(r.superquarta, true);
 });
+
+test('v1804 largura: setores usam o preço sem arredondar, como o dia', async () => {
+  const { resumoLargura, largura } = await imp('scripts/atualizar-minervini-sp500.mjs');
+  const candles = Array.from({ length: 260 }, (_, i) => ({ t: Date.UTC(2026, 0, 1) + i * 864e5, c: 40.69, h: 41, l: 40 }));
+  candles[259].c = 40.6904; // acima da MM50 sem arredondar; 40,69 × 40,69 arredondado
+  const lista = [{ t: 'CNP', setor: 'Utilidades públicas', candles }];
+  const out = { ativos: [{ t: 'CNP', setor: 'Utilidades públicas', score: 3, preco: 40.69, mm50: 40.69, mm200: 40.69, var: 0 }] };
+  const dias = largura(lista);
+  const r = resumoLargura(out, dias, lista);
+  assert.equal(r.setores[0][3], dias.at(-1)[4], 'acima da MM50 igual ao do dia');
+  assert.equal(r.setores[0][4], dias.at(-1)[5]);
+});
