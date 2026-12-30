@@ -631,6 +631,14 @@
           setQuote(b.symbol, b.lastPrice, b.priceChangePercent, 'Binance');
         }
       }
+      /* v1805: a Binance não responde em alguns aparelhos (rede, bloqueador, país) e metade das criptos ficava sem dado.
+         Reserva: o TradingView pela Cloudflare, num pedido só, só para os pares que a Binance não trouxe. */
+      const faltaCripto = ALL_CRYPTO_PAIRS.map((p) => p.replace(/USDT$/, '')).filter((tk) => { const q = st.quotes.get(tk); return !q || (q.px == null && q.chg == null); });
+      if (faltaCripto.length && Date.now() - (st.tvTs || 0) >= 60000) {
+        st.tvTs = Date.now();
+        const tv = await fetch(`${WORKER_BASE}/v1/cripto-tv?s=${encodeURIComponent(faltaCripto.slice(0, 40).join(','))}`, { credentials: 'omit', signal: AbortSignal.timeout(9000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        for (const [tk, q] of Object.entries(tv?.itens || {})) setQuote(tk, q?.px, q?.d1, 'TradingView');
+      }
       lerCachesLocais();
       atualizarDOM();
     } finally {

@@ -974,13 +974,13 @@ export function szCopom(ativos: SzAtivo[], cal: SzSerie, selic: SzSerie, hoje: s
 }
 
 // ---------- coleta ----------
-async function szYahoo(sym: string): Promise<SzSerie> {
+async function szYahoo(sym: string, horasData = -3): Promise<SzSerie> {
   const p2 = Math.floor(Date.now() / 1000);
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=946684800&period2=${p2}&interval=1d`, { headers: { 'User-Agent': SZ_UA }, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error('Yahoo ' + sym + ' ' + r.status);
   const R = (await r.json())?.chart?.result?.[0], ts: number[] = R?.timestamp || [], c: (number | null)[] = R?.indicators?.adjclose?.[0]?.adjclose || R?.indicators?.quote?.[0]?.close || [];
   const out: SzSerie = [];
-  ts.forEach((t, i) => { const v = c[i]; if (typeof v === 'number' && v > 0) out.push({ d: new Date((t - 3 * 3600) * 1000).toISOString().slice(0, 10), v /* data em Brasília: o pregão é de dia, o antigo horário de verão não muda a data */ }); });
+  ts.forEach((t, i) => { const v = c[i]; if (typeof v === 'number' && v > 0) out.push({ d: new Date((t + horasData * 3600) * 1000).toISOString().slice(0, 10), v /* data em Brasília: o pregão é de dia, o antigo horário de verão não muda a data */ }); });
   return out.filter((p, i, a) => i === a.length - 1 || a[i + 1].d !== p.d);
 }
 async function szBcb(n: number, desde = 2000): Promise<SzSerie> {
@@ -1004,10 +1004,15 @@ export async function sazonalidade() {
     ...tks.map((t) => szYahoo(t + '.SA').catch(() => [] as SzSerie)),
   ]);
   if (ib.length < 1000) throw new Error('Histórico do Ibovespa indisponível agora. Tente de novo em alguns minutos.');
+  /* v1805: o Banco Central recusa o servidor da Cloudflare e a PTAX vinha vazia: a coluna Dólar ficava "—" em todos os anos.
+     Sem PTAX, o dólar à vista do Yahoo (BRL=X, desde dez/2003); antes disso continua "—".
+     A vela diária de câmbio do Yahoo marca 0 h de Londres (23 h UTC no verão de lá): +3 h cai no dia certo. */
+  let dolar: SzSerie = ptax, dolarNome = 'Dólar (PTAX)';
+  if (dolar.length < 1000) { const y = await szYahoo('BRL=X', 3).catch(() => [] as SzSerie); if (y.length > dolar.length) { dolar = y; dolarNome = 'Dólar (Yahoo)'; } }
   const por: Record<string, SzSerie> = {}; tks.forEach((t, i) => (por[t] = acoes[i]));
   const ativos: SzAtivo[] = [
     { k: 'ibov', n: 'Ibovespa', s: ib },
-    ...(ptax.length ? [{ k: 'dolar', n: 'Dólar (PTAX)', s: ptax }] : []),
+    ...(dolar.length ? [{ k: 'dolar', n: dolarNome, s: dolar }] : []),
     ...SZ_SETORES.map((s) => ({ k: s.k, n: s.n, cesta: s.tks.map((t) => por[t]).filter((x) => x.length > 100), membros: s.tks.filter((t) => por[t].length > 100) })),
   ];
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });

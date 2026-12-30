@@ -14138,8 +14138,26 @@ Validação do app: atenção a ` +
           .filter((Q) => /^[A-Z]{4}\d{1,2}$/.test(Q))
           .slice(0, 12),
       }),
-      k = () => r("hist", j(), 6 * 36e5),
-      A = () => i("hist", j()).v,
+      /* v1805: sem login a função "terminal" do Supabase recusa a "hist" e o Pulso ficava "Carregando…" para sempre.
+         Nesse caso a mesma base (Yahoo, fechamentos diários) vem da rota pública do Cloudflare (DiarioBibliotecaHist). */
+      HP = { v: null, busy: 0, err: "" },
+      hpCarrega = () => {
+        const BH = window.DiarioBibliotecaHist;
+        if (HP.err && Date.now() - (HP.ts || 0) < 18e4) return Promise.resolve(null);
+        if (!BH || typeof BH.historicoPublico != "function") {
+          HP.ts = Date.now();
+          HP.err = "Histórico indisponível agora.";
+          return Promise.resolve(null);
+        }
+        HP.busy = 1;
+        return BH.historicoPublico().then(
+          (v) => ((HP.v = v), (HP.err = ""), (HP.busy = 0), v),
+          () => ((HP.err = "Histórico sem resposta agora. Tente de novo em alguns minutos."), (HP.ts = Date.now()), (HP.busy = 0), null),
+        );
+      },
+      k = () => r("hist", j(), 6 * 36e5).then((v) => v || (i("hist", j()).busy ? null : hpCarrega())),
+      A = () => i("hist", j()).v || HP.v,
+      hpErro = () => (HP.busy ? "" : HP.err || i("hist", j()).err || ""),
       C = {
         IBOV: "Ibovespa",
         USDBRL: "Dólar",
@@ -14261,9 +14279,21 @@ Validação do app: atenção a ` +
         PETR4: "PETR4",
       },
       Ge = () => r("cot", { s: Object.values(Be) }, 2e4);
+    /* v1805: sem login a "cot" do Supabase não responde; a variação do dia sai da leitura canônica das telas
+       (DiarioMarketData: Profit primeiro, depois TradingView pela Cloudflare), a mesma do ticker. */
+    const CE_MD = { IBOV: "^BVSP", USDBRL: "BRL=X", SPX: "^GSPC", BRENT: "BZ=F", OURO: "GC=F", DXY: "DX-Y.NYB", VIX: "^VIX", BTC: "BTC-USD", VALE3: "VALE3", PETR4: "PETR4" };
+    function ceMd(Q) {
+      try {
+        const md = window.DiarioMarketData, q = md && CE_MD[Q] ? md.get(CE_MD[Q]) : null;
+        if (!q || q.px == null || q.d1 == null || !isFinite(q.d1)) return null;
+        return { px: q.px, v: q.d1, fonte: q.fonte || "Cotações", atraso: !q.live, em: q.horarioPreco || null };
+      } catch {
+        return null;
+      }
+    }
     function Ce(Q) {
       const re = i("cot", { s: Object.values(Be) }).v;
-      if (!re) return null;
+      if (!re) return ceMd(Q);
       const ie = re.itens.find((R) => R.pedido === Be[Q]);
       return !ie || ie.px == null
         ? null
@@ -14475,7 +14505,7 @@ Validação do app: atenção a ` +
         load: () => Promise.all([k(), Ge()]),
         body: (Q, re) => {
           const ie = A();
-          if (!ie) return f(i("hist", j()).err || "");
+          if (!ie) return f(hpErro());
           const R = Se(),
             z = (be, X) => `<span class="g9tag ${be}">${X}</span>`;
           let oe = `<div class="g9bar"><span class="relreg ${R.regime === "risk-off" ? "tr" : R.regime === "risk-on" ? "tg" : "am"}">Regime agora: <b>${R.regime}</b></span><button class="g9b" data-rl="ia|${re}">Leitura da IA</button><button class="g9b" data-rl="cen|${re}">Cenários</button><button class="g9b" data-rl="hist|${re}">Biblioteca histórica</button></div>`;
@@ -14921,7 +14951,7 @@ Validação do app: atenção a ` +
           if (z === "hora") return oe + horaTerm(re);
           if (z === "ciclo") return oe + cicloTerm(re);
           const ie = A();
-          if (!ie) return oe + f(i("hist", j()).err || "");
+          if (!ie) return oe + f(hpErro());
           if (z === "corr") {
             const me = [
                 "IBOV",
@@ -15018,6 +15048,8 @@ Validação do app: atenção a ` +
         vix_sobe: ["VIX", 1, "Medo sobe (VIX)"],
         ouro_sobe: ["OURO", 1, "Ouro sobe"],
       },
+      /* v1805: a mesma lista do Terminal › CEN (10): os 9 com histórico e a curva DI, que abre direto no Terminal. */
+      CEN_PULSO = { ...vt, selic_corte: ["IBOV", 0, "Curva DI fecha (cortes)"] },
       ft = {
         US10Y: [
           "Leilões do Tesouro americano com demanda fraca",
@@ -15101,7 +15133,7 @@ Validação do app: atenção a ` +
       (o.CEN = {
         load: k,
         body: (Q, re) => {
-          if (!A()) return f(i("hist", j()).err || "");
+          if (!A()) return f(hpErro());
           const ie = t.cn,
             R = ht();
           let z = `<div class="g9bar">${Object.entries(vt)
@@ -15632,6 +15664,11 @@ Validação do app: atenção a ` +
           be = 26;
         return `<svg class="sw9s" viewBox="0 0 ${me} ${be}"><path d="${ie.map((X, xe) => (xe ? "L" : "M") + ((xe * (me - 2)) / (ie.length - 1) + 1).toFixed(1) + "," + (be - 2 - ((X - R) / oe) * (be - 4)).toFixed(1)).join("")}" fill="none" stroke="${re || "#86abcb"}" stroke-width="1.6"/></svg>`;
       };
+    /* v1805: sem histórico, diz por quê (nunca "Carregando…" para sempre). */
+    const hpLoad = (txt) => {
+      const e = hpErro();
+      return `<div class="sw9load">${l(A() || HP.busy || !e ? txt : e)}</div>`;
+    };
     function We() {
       const Q = A() && A().series.IBOV;
       if (!Q) return null;
@@ -15669,7 +15706,7 @@ Validação do app: atenção a ` +
     }
     function Re(Q, re) {
       const ie = We();
-      if (!ie) return '<div class="sw9load">Carregando o histórico…</div>';
+      if (!ie) return hpLoad("Carregando o histórico…");
       const R = ie.med.concat(ie.at),
         z = Math.min(...R, 0),
         oe = Math.max(...R, 0),
@@ -15726,7 +15763,7 @@ Validação do app: atenção a ` +
             ((K.b = 1),
             k().then(
               () => {
-                ((K.b = 0), N() && A() && labRepinta());
+                ((K.b = 0), N() && (A() || HP.err) && labRepinta());
               },
               () => {
                 K.b = 0;
@@ -15837,7 +15874,7 @@ Validação do app: atenção a ` +
          (oe.an
            ? `<div class="sw9r"><b>Dias parecidos: ${oe.an.D.length}</b><em>Ibovespa no dia seguinte: média ${c(oe.an.ib1.media)}, subiu em ${d(oe.an.ib1.pos, 0)}%</em></div>`
            : "")
-       : '<div class="sw9load">Carregando…</div>'
+       : hpLoad("Carregando…")
    }<button class="sw9lk" data-sw="REL">abrir no terminal ›</button></div>
    <div class="sw9sec" id="sw9snt"><div class="sw9t">MEDO E GANÂNCIA <span>${sntPrev || "B3 · EUA · cripto"}</span></div><div class="sw9full">${typeof vSent == "function" ? vSent("") : ""}</div></div>
    <div class="sw9sec" id="sw9saz"><div class="sw9t">SAZONALIDADE <span>Ibov, dólar, setores e Copom desde 2000</span></div><div class="sw9full">${typeof vSaz == "function" ? vSaz("") : ""}</div>${(() => {
@@ -15847,10 +15884,10 @@ Validação do app: atenção a ` +
        ? `<div class="sw9r"><b>Copom recente: últimas ${W.n} reuniões (2023–2026)</b><em>Ibovespa no dia seguinte: média <span class="${p(W.media)}">${c(W.media)}</span> · mexe ${d(W.absEv, 2)}% contra ${d(W.absTodos, 2)}% num dia comum</em></div>`
        : "";
    })()}</div>
-   <div class="sw9c"><div class="sw9t">CORRELAÇÃO ENTRE MERCADOS <span>${X != null ? "Ibov×Dólar " + d(X, 2) + " · 1 ano" : "1 ano"}</span></div>${fe ? rt(fe) : '<div class="sw9load">Carregando…</div>'}<button class="sw9lk" data-sw="HIST">biblioteca histórica ›</button></div>
-   <div class="sw9c"><div class="sw9t">VOLATILIDADE POR HORÁRIO <span>${picoH ? "pico " + String(picoH.h).padStart(2, "0") + "h (" + d(picoH.media, 2) + "%)" : "Ibovespa, 60 dias"}</span></div>${w.length ? w.map((N) => `<div class="sw9h"><span>${String(N.h).padStart(2, "0")}h</span><i style="width:${(N.media / H) * 100}%"></i><b>${d(N.media, 2)}%</b></div>`).join("") : '<div class="sw9load">Carregando…</div>'}</div>
-   <div class="sw9c"><div class="sw9t">CENÁRIOS CONDICIONAIS <span>${Object.keys(vt).length} cenários históricos</span></div><div class="sw9cbs">${Object.entries(
-     vt,
+   <div class="sw9c"><div class="sw9t">CORRELAÇÃO ENTRE MERCADOS <span>${X != null ? "Ibov×Dólar " + d(X, 2) + " · 1 ano" : "1 ano"}</span></div>${fe ? rt(fe) : hpLoad("Carregando…")}<button class="sw9lk" data-sw="HIST">biblioteca histórica ›</button></div>
+   <div class="sw9c"><div class="sw9t">VOLATILIDADE POR HORÁRIO <span>${picoH ? "pico " + String(picoH.h).padStart(2, "0") + "h (" + d(picoH.media, 2) + "%)" : z && z.publico ? "Ibovespa, 1 ano" : "Ibovespa, 60 dias"}</span></div>${w.length ? w.map((N) => `<div class="sw9h"><span>${String(N.h).padStart(2, "0")}h</span><i style="width:${(N.media / H) * 100}%"></i><b>${d(N.media, 2)}%</b></div>`).join("") : z ? '<div class="sw9load">Sem as velas de 1 hora do Ibovespa agora.</div>' : hpLoad("Carregando…")}</div>
+   <div class="sw9c"><div class="sw9t">CENÁRIOS CONDICIONAIS <span>${Object.keys(CEN_PULSO).length} cenários</span></div><div class="sw9cbs">${Object.entries(
+     CEN_PULSO,
    )
      .map(
        ([N, W]) =>
@@ -15888,7 +15925,7 @@ Validação do app: atenção a ` +
         if (!re) return;
         (Q.preventDefault(),
           Q.stopPropagation(),
-          re.dataset.cen && (t.cn.k = re.dataset.cen));
+          re.dataset.cen && vt[re.dataset.cen] && (t.cn.k = re.dataset.cen));
         let ie = re.dataset.sw;
         let tksPesq = "";
         if (ie === "PESQ") {

@@ -66,7 +66,7 @@ export async function criptoMesa(ativo = 'BTC', agora = Date.now()) {
       yKl, yOi, yFr, yTk, yRatio,
       cbTk, cbBook, dvol, dBook, llama, cme,
       hlCtx, hlFr, hlKl, kBook],
-    [oOi, oFr, oFrNow, oLs, oTaker, oLiq],
+    [oOi, oFr, oFrNow, oLs, oTaker, oLiq, oSpot],
     [gKl, gOi, gFr, gFrNow, gLs, gTaker, gSpot]
   ] = await Promise.all([
     Promise.all([
@@ -101,7 +101,9 @@ export async function criptoMesa(ativo = 'BTC', agora = Date.now()) {
       () => pegar(`${OK}/api/v5/public/funding-rate?instId=${okxSwap}`, fontes, 'okx.funding_atual'),
       () => pegar(`${OK}/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=${A}&period=1H`, fontes, 'okx.varejo'),
       () => pegar(`${OK}/api/v5/rubik/stat/taker-volume?ccy=${A}&instType=CONTRACTS&period=1H`, fontes, 'okx.taker'),
-      () => pegar(`${OK}/api/v5/public/liquidation-orders?instType=SWAP&uly=${A}-USDT&state=filled&limit=100`, fontes, 'okx.liquidacoes')
+      () => pegar(`${OK}/api/v5/public/liquidation-orders?instType=SWAP&uly=${A}-USDT&state=filled&limit=100`, fontes, 'okx.liquidacoes'),
+      /* v1805: Binance e Bitget bloqueiam a borda em alguns países; sem o spot em USDT o prêmio Coinbase sumia. */
+      () => pegar(`${OK}/api/v5/market/ticker?instId=${A}-USDT`, fontes, 'okx.spot')
     ]),
     emFila([
       () => pegar(`${BG}/api/v2/mix/market/candles?${bgP}&granularity=1H&limit=49`, fontes, 'bitget.preco'),
@@ -173,7 +175,9 @@ export async function criptoMesa(ativo = 'BTC', agora = Date.now()) {
   }
 
   /* Prêmio Coinbase: spot em dólar (Coinbase) contra spot em USDT (Binance; se bloqueada, Bybit spot pelo ticker linear não serve). */
-  const cb = num(cbTk?.price), bn = num(bSpot?.price) || num(gSpot?.data?.[0]?.lastPr), bnFonte = num(bSpot?.price) ? 'Binance' : 'Bitget';
+  const okSpot = num(oSpot?.data?.[0]?.last);
+  const cb = num(cbTk?.price), bn = num(bSpot?.price) || num(gSpot?.data?.[0]?.lastPr) || okSpot,
+    bnFonte = num(bSpot?.price) ? 'Binance' : num(gSpot?.data?.[0]?.lastPr) ? 'Bitget' : 'OKX';
   const premio = cb && bn ? { coinbase: cb, binance: bn, usdt: bn, usdtFonte: bnFonte, pct: (cb / bn - 1) * 100, nota: bnFonte + ' cotada em USDT; o desvio do USDT contra o dólar entra no número.' } : null;
 
   /* Basis do futuro CME (Yahoo, contrato contínuo) anualizado até o vencimento estimado. */
