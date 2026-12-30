@@ -3705,9 +3705,12 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
             i();O.querySelector(".wf-chat-history").scrollTop=1e9;
           }),
           O.querySelector("textarea").addEventListener("input",()=>{const u=O.querySelector("textarea");u.style.setProperty("--wf-input-h","44px");u.style.setProperty("--wf-input-h",Math.min(92,Math.max(44,u.scrollHeight))+"px");}),
+          // v1805: Enter envia (Shift+Enter quebra a linha), como nos chats. Só com toque na tela o Enter continua
+          // quebrando a linha (o teclado do celular não tem Shift+Enter); Ctrl/Cmd+Enter envia sempre.
           O.querySelector("textarea").addEventListener("keydown", (E) => {
-            E.key === "Enter" &&
-              (E.ctrlKey || E.metaKey) &&
+            if (E.key !== "Enter" || E.isComposing || E.keyCode === 229) return;
+            const soToque = !!window.matchMedia?.("(pointer: coarse)")?.matches && !window.matchMedia?.("(any-pointer: fine)")?.matches;
+            (E.ctrlKey || E.metaKey || (!E.shiftKey && !E.altKey && !soToque)) &&
               (E.preventDefault(), O.querySelector("form").requestSubmit());
           }));
         let M = null;
