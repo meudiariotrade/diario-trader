@@ -63,13 +63,15 @@ test('P-11: mapearIndicadorDossieV1551 cobre JP/BR/GB/CN e sintetiza fallback of
   assert.equal(mapearIndicadorDossieV1551({ p: 'CN', orig: 'CPI YoY' }), 'cn_cpi_yoy');
 
   const macroGlobal = JSON.parse(fs.readFileSync('dados-publicos/macro-global.json', 'utf8'));
+  const inflJp = macroGlobal?.paises?.['392']?.infl;
   const dossie = construirDossieEconomicoV1551(
     { p: 'JP', orig: 'CPI YoY', t: 'CPI YoY', atual: 2.18, ant: 2.18, un: '%' },
     { macroGlobal }
   );
   assert.equal(dossie.B_historico_oficial.chave_dossie, 'jp_cpi_yoy');
-  assert.equal(dossie.B_historico_oficial.ultimo_oficial, 2.1);
-  assert.equal(dossie.B_historico_oficial.data_ultimo_oficial, '2026-09');
+  assert.ok(Number.isFinite(inflJp?.v) && typeof inflJp?.per === 'string', 'macro-global.json deve ter inflação JP');
+  assert.equal(dossie.B_historico_oficial.ultimo_oficial, inflJp.v);
+  assert.equal(dossie.B_historico_oficial.data_ultimo_oficial, inflJp.per);
 });
 
 test('P-12: matriz determinística de sensibilidade sem consenso classifica reação JP e evita falso sinal em índice absoluto', () => {

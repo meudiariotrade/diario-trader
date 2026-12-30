@@ -1259,7 +1259,7 @@ export async function executarPublicacaoControlada({
   const gate = avaliarGateEditorialPrePublicacao({
     reg,
     s20: reg.schwartz20,
-    qualidadeDados: reg.schwartz20.qualidade_dados,
+    qualidadeDados: diagnosticarQualidadeDados(reg, { agoraMs: ms }),
     matrizCobertura: reg.schwartz20.matriz_cobertura,
     consistenciaCanais: consistencia,
     telegramHtml,
