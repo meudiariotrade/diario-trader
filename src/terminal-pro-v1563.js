@@ -114,7 +114,7 @@
     DJI: { cf: 'DJI', nome: 'Dow Jones Industrial', dec: 2 },
     DAX: { cf: 'GER40', nome: 'DAX 40 Alemanha', dec: 2 },
     VIX: { cf: 'VIX', nome: 'CBOE Volatility Index', dec: 2 },
-    DXY: { cf: 'DXY', nome: 'US Dollar Index Spot', dec: 3 },
+    DXY: { cf: 'DXY', nome: 'Índice do dólar (DXY)', dec: 3 },
     USDBRL: { cf: 'USDBRL', nome: 'Dólar / Real (Spot)', dec: 4 },
     'USD/BRL': { cf: 'USDBRL', nome: 'Dólar / Real (Spot)', dec: 4 },
     WDO: { cf: 'WDO', nome: 'Dólar Futuro (Ref. Spot)', dec: 2 },
@@ -1872,6 +1872,24 @@
     }
   }
 
+  // v1805: posições do eixo X com um ano só uma vez, sem encostar no rótulo anterior (minPx).
+  // v1805: nome do termômetro de capitulação em português (o arquivo antigo do Worker ainda pode chegar em inglês).
+  const ptExtremo = (t) => String(t ?? '').replace(/Capitulation Pressure Index/g, 'Índice de Pressão de Capitulação');
+  function rotulosAnoEixo(serie, xAt, minPx = 40) {
+    const out = [];
+    let ultAno = '', ultX = -Infinity;
+    (Array.isArray(serie) ? serie : []).forEach((p, i) => {
+      const ano = String(p?.d || '').slice(0, 4);
+      if (!/^\d{4}$/.test(ano) || ano === ultAno) return;
+      ultAno = ano;
+      const x = xAt(i);
+      if (x - ultX < minPx) return;
+      ultX = x;
+      out.push({ i, ano });
+    });
+    return out;
+  }
+
   /* ---------- Canvas COPOM / WIRP ---------- */
   function paintCopomCanvas() {
     const canvas = doc.getElementById('copom-canvas');
@@ -1965,15 +1983,9 @@
       ctx.fillText(fmtN(v, 0), W - padR + 6, y + 3);
     }
 
-    // Eixo X (anos)
-    const maxXLbl = Math.max(3, Math.floor(plotW / 54));
-    const step = Math.max(1, Math.floor((serie.length - 1) / maxXLbl));
+    // Eixo X (anos). v1805: um rótulo por ano, na primeira semana dele; antes o passo fixo repetia "2018 2018".
     ctx.textAlign = 'center';
-    for (let i = 0; i < serie.length; i += step) {
-      const x = xAt(i);
-      const yr = String(serie[i].d || '').slice(0, 4);
-      if (yr) ctx.fillText(yr, x, H - 7);
-    }
+    for (const { i, ano } of rotulosAnoEixo(serie, xAt, 40)) ctx.fillText(ano, xAt(i), H - 7);
 
     // Área + linha ciano/cor do termômetro
     const lineCol = sel.cor || '#22d3ee';
@@ -2018,6 +2030,22 @@
   }
 
   /* ---------- Renderizadores de Componentes ---------- */
+  // v1805: o mapa-múndi traz o nome em inglês; o título do país sai em português (código ISO numérico → região → Intl).
+  const ISO_NUM_A2 = '004AF,008AL,010AQ,012DZ,016AS,020AD,024AO,028AG,031AZ,032AR,036AU,040AT,044BS,048BH,050BD,051AM,052BB,056BE,060BM,064BT,068BO,070BA,072BW,074BV,076BR,084BZ,086IO,090SB,092VG,096BN,100BG,104MM,108BI,112BY,116KH,120CM,124CA,132CV,136KY,140CF,144LK,148TD,152CL,156CN,158TW,162CX,166CC,170CO,174KM,175YT,178CG,180CD,184CK,188CR,191HR,192CU,196CY,203CZ,204BJ,208DK,212DM,214DO,218EC,222SV,226GQ,231ET,232ER,233EE,234FO,238FK,239GS,242FJ,246FI,248AX,250FR,254GF,258PF,260TF,262DJ,266GA,268GE,270GM,275PS,276DE,288GH,292GI,296KI,300GR,304GL,308GD,312GP,316GU,320GT,324GN,328GY,332HT,334HM,336VA,340HN,344HK,348HU,352IS,356IN,360ID,364IR,368IQ,372IE,376IL,380IT,384CI,388JM,392JP,398KZ,400JO,404KE,408KP,410KR,414KW,417KG,418LA,422LB,426LS,428LV,430LR,434LY,438LI,440LT,442LU,446MO,450MG,454MW,458MY,462MV,466ML,470MT,474MQ,478MR,480MU,484MX,492MC,496MN,498MD,499ME,500MS,504MA,508MZ,512OM,516NA,520NR,524NP,528NL,531CW,533AW,534SX,535BQ,540NC,548VU,554NZ,558NI,562NE,566NG,570NU,574NF,578NO,580MP,581UM,583FM,584MH,585PW,586PK,591PA,598PG,600PY,604PE,608PH,612PN,616PL,620PT,624GW,626TL,630PR,634QA,638RE,642RO,643RU,646RW,652BL,654SH,659KN,660AI,662LC,663MF,666PM,670VC,674SM,678ST,682SA,686SN,688RS,690SC,694SL,702SG,703SK,704VN,705SI,706SO,710ZA,716ZW,724ES,728SS,729SD,732EH,740SR,744SJ,748SZ,752SE,756CH,760SY,762TJ,764TH,768TG,772TK,776TO,780TT,784AE,788TN,792TR,795TM,796TC,798TV,800UG,804UA,807MK,818EG,826GB,831GG,832JE,833IM,834TZ,840US,850VI,854BF,858UY,860UZ,862VE,876WF,882WS,887YE,894ZM';
+  let isoNumA2 = null, nomesRegiao = null;
+  function nomePaisPt(id, mgd, nomeEn) {
+    const k = String(id ?? '').padStart(3, '0');
+    const n = mgd?.paises?.[k]?.n || MAP_COUNTRIES[k]?.n;
+    if (n) return n;
+    try {
+      if (!isoNumA2) isoNumA2 = new Map(ISO_NUM_A2.split(',').map((x) => [x.slice(0, 3), x.slice(3)]));
+      if (!nomesRegiao) nomesRegiao = new Intl.DisplayNames(['pt-BR'], { type: 'region' });
+      const a2 = isoNumA2.get(k) || (/kosovo/i.test(String(nomeEn || '')) ? 'XK' : null);
+      const pt = a2 ? nomesRegiao.of(a2) : null;
+      if (pt && pt !== a2) return pt;
+    } catch {}
+    return String(nomeEn || '');
+  }
   function renderMapHtml(fullMode) {
     const MG = root.DiarioMacroGlobal;
     const mgd = macroGlobalComFed(state.cache.macroGlobal); // v1652: EUA = Fed único
@@ -2053,7 +2081,7 @@
         const meta = MAP_COUNTRIES[p.id];
         const col = meta ? colorOf(p.id) : { c: '#161b24', txt: '' };
         const sel = state.mapSel === p.id ? ' sel' : '';
-        return `<path d="${p.d}" fill="${col.c}" class="${meta ? 'clickable' : ''}${sel}"${meta ? ` data-map-sel="${p.id}"` : ''}><title>${E(meta ? meta.n : p.n)} ${E(col.txt || '')}</title></path>`;
+        return `<path d="${p.d}" fill="${col.c}" class="${meta ? 'clickable' : ''}${sel}"${meta ? ` data-map-sel="${p.id}"` : ''}><title>${E(nomePaisPt(p.id, mgd, p.n))} ${E(col.txt || '')}</title></path>`;
       }).join('')}</svg></div>`;
     } else {
       const list = Object.values(MAP_COUNTRIES).filter((c) => state.mapReg === 'mundo' || c.reg === state.mapReg);
@@ -2070,7 +2098,9 @@
     const linhas0 = (MG && mgd && MG.linhasPais) ? MG.linhasPais(mgd, sel.iso) : [];
     // v1652: nos EUA a linha de juros mostra a faixa do Fed (ex.: 4,00–4,25%), a mesma das outras telas
     const fedTxt = sel.iso === '840' ? mgd?.paises?.['840']?.juros?.txt : null;
-    const linhas = fedTxt ? linhas0.map((l, i) => (i === 0 ? [l[0], fedTxt, l[2], l[3], 'Fed (FRED)'] : l)) : linhas0;
+    const linhas1 = fedTxt ? linhas0.map((l, i) => (i === 0 ? [l[0], fedTxt, l[2], l[3], 'Fed (FRED)'] : l)) : linhas0;
+    // v1805: o ciclo é o que o banco central já fez (BIS, 6 e 12 meses), não a aposta da próxima reunião (essa fica no COPOM e na Agenda)
+    const linhas = linhas1.map((l) => (/^Ciclo:/.test(l[0]) ? [l[0], String(l[1]).replace('(6m)', 'nos últimos 6 meses'), String(l[2]).replace('(12m)', 'em 12 meses'), l[3], 'movimentos já feitos, BIS · não é previsão'] : l));
     const raioX = linhas.length
       ? `<table class="bbg-tbl"><thead><tr><th>Indicador</th><th class="num">Atual</th><th class="num">Ant.</th><th>Per.</th></tr></thead><tbody>${linhas.map((l) =>
           `<tr><td>${E(l[0])} <small class="flat">${E(l[4] || '')}</small></td><td class="num amb">${E(l[1])}</td><td class="num flat">${E(l[2])}</td><td class="flat">${E(l[3])}</td></tr>`
@@ -2200,7 +2230,7 @@
       { grp: 'Europa & Ásia', tk: 'DAX', nm: 'DAX 40 Alemanha', keys: ['DAX', 'XETR:DAX'] },
       { grp: 'Europa & Ásia', tk: 'UKX', nm: 'FTSE 100 Londres', keys: ['UKX', 'TVC:UKX'] },
       { grp: 'Europa & Ásia', tk: 'N225', nm: 'Nikkei 225 Japão', keys: ['N225', 'TVC:NI225'] },
-      { grp: 'Global & Macro', tk: 'DXY', nm: 'Dollar Index DXY', keys: ['DXY', 'TVC:DXY'] },
+      { grp: 'Global & Macro', tk: 'DXY', nm: 'Índice do dólar (DXY)', keys: ['DXY', 'TVC:DXY'] },
       { grp: 'Global & Macro', tk: 'US10Y', nm: 'US Treasury 10Y', keys: ['US10A', 'TVC:US10Y', 'US10Y'] },
       { grp: 'Global & Macro', tk: 'USDBRL', nm: 'Dólar / Real', keys: ['USDBRL', 'USD/BRL', 'FX_IDC:USDBRL'] },
       { grp: 'Global & Macro', tk: 'BTC', nm: 'Bitcoin / USD', keys: ['BTC', 'BTCUSD', 'BITSTAMP:BTCUSD'] }
@@ -2288,7 +2318,7 @@
       { grp: 'Brasil & LatAm', tk: 'EURBRL', nm: 'Euro / Real (BRL)', iso: 'XM', keys: ['EURBRL', 'EUR/BRL', 'FX_IDC:EURBRL'], dec: 4 },
       { grp: 'Brasil & LatAm', tk: 'USDMXN', nm: 'Dólar / Peso MXN', iso: '484', keys: ['USDMXN', 'USD/MXN', 'FX_IDC:USDMXN'], dec: 4 },
       { grp: 'Brasil & LatAm', tk: 'USDCLP', nm: 'Dólar / Peso CLP', iso: '152', keys: ['USDCLP', 'USD/CLP', 'FX_IDC:USDCLP'], dec: 2 },
-      { grp: 'G10 Principais', tk: 'DXY', nm: 'Dollar Index (DXY)', iso: '840', keys: ['DXY', 'TVC:DXY'], dec: 2 },
+      { grp: 'G10 Principais', tk: 'DXY', nm: 'Índice do dólar (DXY)', iso: '840', keys: ['DXY', 'TVC:DXY'], dec: 2 },
       { grp: 'G10 Principais', tk: 'EURUSD', nm: 'Euro / Dólar', iso: 'XM', keys: ['EURUSD', 'EUR/USD', 'FX:EURUSD'], dec: 4 },
       { grp: 'G10 Principais', tk: 'GBPUSD', nm: 'Libra / Dólar', iso: '826', keys: ['GBPUSD', 'GBP/USD', 'FX:GBPUSD'], dec: 4 },
       { grp: 'G10 Principais', tk: 'USDJPY', nm: 'Dólar / Iene (JPY)', iso: '392', keys: ['USDJPY', 'USD/JPY', 'FX:USDJPY'], dec: 2 },
@@ -2647,6 +2677,16 @@
   }
 
   /* ---------- Views Principais ---------- */
+  // v1805: faixa do cabeçalho do GIP. No 1D as barras são diárias de um ano: Ab/Mx/Mn vêm da última barra (o dia).
+  function gipFaixaDia(rows, per) {
+    if (!Array.isArray(rows) || !rows.length) return { ab: null, hi: null, lo: null };
+    const base = per === '1D' ? [rows[rows.length - 1]] : rows;
+    return {
+      ab: base[0].o > 0 ? base[0].o : base[0].c,
+      hi: Math.max(...base.map((r) => r.h)),
+      lo: Math.min(...base.map((r) => (r.l > 0 ? r.l : r.c)))
+    };
+  }
   function renderGipPanelHtml() {
     const sym = resolveSymbol(state.tk);
     const cd = state.chartData;
@@ -2663,8 +2703,9 @@
     const prev = cd?.prevClose || (rows.length > 1 ? rows[0].o : null);
     const chg = (gipPx != null && prev) ? (gipPx - prev) : null;
     const chgPct = (gipPx != null && prev && prev !== 0) ? ((gipPx - prev) / prev) * 100 : null;
-    const hi = rows.length ? Math.max(...rows.map((r) => r.h)) : null;
-    const lo = rows.length ? Math.min(...rows.map((r) => (r.l > 0 ? r.l : r.c))) : null;
+    // v1805: no 1D (velas diárias de um ano) abertura, máxima e mínima são as do último pregão, não as do ano
+    const faixa = gipFaixaDia(rows, state.per);
+    const hi = faixa.hi, lo = faixa.lo;
     const avg = rows.length ? rows.reduce((a, r) => a + r.c, 0) / rows.length : null;
     const dec = sym.dec ?? 2;
     // v1648: fora do diário, a base é o fechamento antes do início da janela → rótulos de período
@@ -2697,7 +2738,7 @@
         <span class="gip-name">${E(sym.nome)}</span>
         <span class="gip-px ${gipFlash}">${gipPx != null ? fmtN(gipPx, dec) : '…'}</span>
         <span class="gip-chg ${clsChg(chg)} ${gipFlash}">${baseDiaria ? '' : 'Var. período '}${chg != null ? (chg > 0 ? '+' : '') + fmtN(chg, dec) : ''} (${fmtPct(chgPct)})</span>
-        <span class="gip-kv">Ab <b>${rows[0] ? fmtN(rows[0].o, dec) : '—'}</b></span>
+        <span class="gip-kv">Ab <b>${faixa.ab != null ? fmtN(faixa.ab, dec) : '—'}</b></span>
         <span class="gip-kv">Mx <b>${hi != null ? fmtN(hi, dec) : '—'}</b></span>
         <span class="gip-kv">Mn <b>${lo != null ? fmtN(lo, dec) : '—'}</b></span>
         <span class="gip-kv">${rotBaseCurto} <b>${prev != null ? fmtN(prev, dec) : '—'}</b></span>
@@ -3604,6 +3645,32 @@
     </div>`;
   }
 
+  // v1805: Balanços do ECO. CVM: o mais novo primeiro, um por documento, título cortado com reticências.
+  // SEC: serie_receita vem do mais novo para o mais velho; vale o maior fim, e período com mais de 18 meses não entra.
+  function balancosRecentes(cvmRel, secFund, agora = Date.now()) {
+    const RESULTADO = /resultado|desempenho|release|ITR|DFP|demonstra|balan[çc]o|[1-4]T\d{2}/i;
+    const vistos = new Set(), cvmTodos = [];
+    for (const [tk, it] of Object.entries(cvmRel?.itens || {})) {
+      const rel = Array.isArray(it?.releases) ? it.releases[0] : it;
+      if (!rel) continue;
+      const chave = rel.link || (rel.titulo || '') + '|' + (rel.data || '');
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      let titulo = String(rel.titulo || rel.ref || 'Release CVM').trim();
+      if (titulo.length >= 138) titulo = titulo.replace(/[\s·|,;:–—-]+$/, '') + '…';
+      cvmTodos.push({ tk, titulo, data: String(rel.data || ''), resultado: RESULTADO.test(titulo) });
+    }
+    const ord = (a, b) => b.data.localeCompare(a.data);
+    const so = cvmTodos.filter((x) => x.resultado).sort(ord);
+    const cvm = (so.length ? so : cvmTodos.sort(ord)).slice(0, 8);
+    const limite = new Date(agora - 548 * 864e5).toISOString().slice(0, 10);
+    const sec = Object.entries(secFund?.tickers || {}).map(([tk, it]) => {
+      const fins = (Array.isArray(it?.serie_receita) ? it.serie_receita : []).map((r) => String(r?.fim || '')).filter((f) => /^\d{4}-\d{2}-\d{2}/.test(f));
+      return { tk, setor: it?.sic_descricao || 'SEC', fim: fins.length ? fins.reduce((a, b) => (b > a ? b : a)) : '' };
+    }).filter((x) => x.fim && x.fim >= limite).sort((a, b) => b.fim.localeCompare(a.fim)).slice(0, 6);
+    return { cvm, sec };
+  }
+
   function renderEcoDesktop() {
     const ds = state.cache.dadosSaiu || {};
     const dsItens = Array.isArray(ds.itens) ? ds.itens.slice(0, 10) : [];
@@ -3623,18 +3690,10 @@
       <td class="num mut">${E(fmtDado(it.ant ?? it.anterior, it))}</td>
     </tr>`).join('');
 
-    const cvmObj = state.cache.cvmReleases?.itens || {};
-    const cvmList = Object.keys(cvmObj).slice(0, 8).map((tk) => {
-      const rel = Array.isArray(cvmObj[tk]?.releases) ? cvmObj[tk].releases[0] : cvmObj[tk];
-      return `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(tk)}">${E(tk)}</button></td><td>${E(rel?.titulo || rel?.ref || 'Release CVM')}</td><td class="num">${E(rel?.data || '—')}</td></tr>`;
-    }).join('');
-
-    const secObj = state.cache.secFund?.tickers || {};
-    const secList = Object.keys(secObj).slice(0, 6).map((tk) => {
-      const it = secObj[tk] || {};
-      const ult = Array.isArray(it.serie_receita) && it.serie_receita.length ? it.serie_receita[it.serie_receita.length - 1] : null;
-      return `<tr><td class="tk">${E(tk)}</td><td>${E(it.sic_descricao || 'SEC')}</td><td class="num">${ult?.fim ? 'período ' + E(dataCurta(ult.fim)) : '—'}</td></tr>`; // v1648: ult.fim é o fim do período fiscal, não a data de entrega
-    }).join('');
+    const { cvm: cvmLinhas, sec: secLinhas } = balancosRecentes(state.cache.cvmReleases, state.cache.secFund);
+    const cvmList = cvmLinhas.map((x) => `<tr><td class="tk"><button type="button" class="link-tk" data-open-tk="${E(x.tk)}">${E(x.tk)}</button></td><td>${E(x.titulo)}</td><td class="num">${E(dataBrCompleta(x.data) || '—')}</td></tr>`).join('');
+    // v1648: fim é o fim do período fiscal, não a data de entrega
+    const secList = secLinhas.map((x) => `<tr><td class="tk">${E(x.tk)}</td><td>${E(x.setor)}</td><td class="num">período ${E(dataBrCompleta(x.fim))}</td></tr>`).join('');
 
     return `<div class="dt-desk-grid" style="grid-template-columns:50% 1fr">
       <div class="dt-desk-col">
@@ -3930,6 +3989,17 @@
   };
   // v1648: data de coleta em horário de Brasília (o ISO em UTC depois das 21h mostrava o dia seguinte)
   const dataBrIso = (iso) => { const t = Date.parse(String(iso || '')); return Number.isFinite(t) ? brtDateKey(t / 1000) : String(iso || '').slice(0, 10); };
+  // v1805: data ISO (aaaa-mm-dd) → dd/mm/aaaa; o que não é ISO passa como veio.
+  const dataBrCompleta = (s) => { const m = String(s ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s ?? ''); };
+  // v1805: chance do próximo Copom pela curva de DI (/v1/juros → copom_prob), a mesma que a Agenda › Bancos centrais mostra.
+  function copomProximo(juros) {
+    const hoje = brtDateKey(Date.now());
+    const r = (juros?.copom_prob?.reunioes || []).find((x) => String(x?.decisao || '') >= hoje);
+    const cs = [...(r?.cenarios || r?.chances || [])].filter((c) => Number.isFinite(c?.prob) && Number.isFinite(c?.mov_pb)).sort((a, b) => b.prob - a.prob);
+    if (!r || !cs.length) return null;
+    const rot = (m) => (Math.abs(m) < 3 ? 'Manter' : (m > 0 ? 'Subir ' : 'Cortar ') + fmtN(Math.abs(m) / 100, 2));
+    return { data: r.decisao, top: rot(cs[0].mov_pb) + ' ' + Math.round(cs[0].prob) + '%', resto: cs.slice(1).map((c) => rot(c.mov_pb) + ' ' + Math.round(c.prob) + '% · ').join('') };
+  }
   const dataCurta = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/); return m ? (m[3] ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : `${m[2]}/${m[1].slice(2)}`) : String(s || ''); };
 
   // Correlação dos retornos diários (Pearson), alinhados por data comum de cada par.
@@ -4062,8 +4132,9 @@
     const c = ibovCalc();
     if (!c) return `<section class="pane" style="height:100%"><div class="pane-hd"><div class="pane-title">MOST · Destaques do Ibovespa</div></div><div class="pane-body"><div class="empty-msg" style="padding:14px">Carregando a carteira do Ibovespa (B3) e as cotações…</div></div></section>`;
     const ok = c.ok;
-    const altas = [...ok].sort((a, b) => b.v - a.v).filter((x) => x.v > 0).slice(0, 28);
-    const baixas = [...ok].sort((a, b) => a.v - b.v).filter((x) => x.v < 0).slice(0, 28);
+    // v1805: mesma régua do placar "▲ · ▼" (±0,005%) e sem corte em 28, para a lista bater com a contagem
+    const altas = [...ok].sort((a, b) => b.v - a.v).filter((x) => x.v > 0.005);
+    const baixas = [...ok].sort((a, b) => a.v - b.v).filter((x) => x.v < -0.005);
     const pos = [...ok].sort((a, b) => b.pts - a.pts).filter((x) => x.pts > 0).slice(0, 12);
     const neg = [...ok].sort((a, b) => a.pts - b.pts).filter((x) => x.pts < 0).slice(0, 12);
     const ibq = buildQuoteIndex(extractMarketRows()).get('IBOV');
@@ -4956,6 +5027,8 @@
         return mx;
       })();
       const focusDt = focusDtSer || focus.gerado || focus.atualizadoEm || '';
+      const cdiVal = dadosUnicos() ? num(macroUnico('cdi')?.v) : num(juros.cdi?.v);
+      const copomProx = copomProximo(juros);
       ws.innerHTML = `<div class="split-h">
         <div class="split-pane" style="flex:0 0 60%">
           <section class="pane">
@@ -4974,9 +5047,10 @@
             <div class="pane-hd"><div class="pane-title">Boletim Focus &amp; Termômetro Fiscal</div></div>
             <div class="pane-body">
               <div class="card-grid">
-                <div class="kpi-card"><div class="kpi-lbl">Selic Meta</div><div class="kpi-val amb">${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</div><div class="kpi-sub">Banco Central</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Selic Meta</div><div class="kpi-val amb">${selicVal != null ? fmtN(selicVal, 2) + '%' : '—'}</div><div class="kpi-sub">${cdiVal != null ? `CDI ${fmtN(cdiVal, 2)}% · o DI curto acompanha o CDI (Selic − 0,10), não indica corte` : 'Banco Central'}</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Próximo Copom${copomProx ? ' · ' + E(dataBrCompleta(copomProx.data)) : ''}</div><div class="kpi-val">${copomProx ? E(copomProx.top) : '—'}</div><div class="kpi-sub">${copomProx ? E(copomProx.resto) + 'curva de DI, a mesma conta da Agenda' : 'Sem a chance da curva de DI agora'}</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Termômetro Fiscal${arcabouco?.rtn_mudou ? ' · NOVO' : ''}</div><div class="kpi-val ${term?.score >= 60 ? 'dn' : 'amb'}">${term?.score != null ? term.score + '/100' : '—'}</div><div class="kpi-sub">${E(term?.faixa || 'Dívida & Primário')}</div></div>
-                <div class="kpi-card"><div class="kpi-lbl">Focus Atualizado</div><div class="kpi-val" style="font-size:13px">${E(focusDt ? String(focusDt).slice(0, 10) : '—')}</div><div class="kpi-sub">BCB Olinda</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Focus Atualizado</div><div class="kpi-val" style="font-size:13px">${E(focusDt ? dataBrCompleta(String(focusDt).slice(0, 10)) : '—')}</div><div class="kpi-sub">BCB Olinda</div></div>
               </div>
               ${(() => {
                 const fSer = focus?.series || {};
@@ -5036,7 +5110,7 @@
             <div class="pane-hd"><div class="pane-title">FLUXO · Investidor Estrangeiro na B3 (R$ mi)</div><span class="pane-badge">${E(fl.sentido || 'B3')} · ${E(fl.dias_seguidos ?? '—')}d seguidos</span></div>
             <div class="pane-body">
               <div class="card-grid">
-                <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último · ${E(flUlt.d || flUlt.data || '—')})</div><div class="kpi-val ${clsChg(flUlt.est)}">${flUlt.est != null ? (flUlt.est > 0 ? '+' : '') + fmtN(flUlt.est, 1) + ' mi' : '—'}</div><div class="kpi-sub">B3 à vista</div></div>
+                <div class="kpi-card"><div class="kpi-lbl">Estrangeiro (Último · ${E(dataBrCompleta(flUlt.d || flUlt.data || '—'))})</div><div class="kpi-val ${clsChg(flUlt.est)}">${flUlt.est != null ? (flUlt.est > 0 ? '+' : '') + fmtN(flUlt.est, 1) + ' mi' : '—'}</div><div class="kpi-sub">B3 à vista</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Saldo no Mês</div><div class="kpi-val ${clsChg(fl.mes)}">${fl.mes != null ? (fl.mes > 0 ? '+' : '') + fmtN(fl.mes, 1) + ' mi' : '—'}</div><div class="kpi-sub">${fl.dias_no_mes != null ? E(fl.dias_no_mes) + ' pregões no mês' : (fl.dias_seguidos != null ? E(fl.dias_seguidos) + ' dias seguidos no mesmo sentido' : '—')}</div></div>
                 <div class="kpi-card"><div class="kpi-lbl">Institucional (Último)</div><div class="kpi-val ${clsChg(flUlt.inst)}">${flUlt.inst != null ? (flUlt.inst > 0 ? '+' : '') + fmtN(flUlt.inst, 1) + ' mi' : '—'}</div><div class="kpi-sub">Pessoa Física: ${flUlt.pf != null ? fmtN(flUlt.pf, 1) + ' mi' : '—'}</div></div>
               </div>
@@ -5168,14 +5242,14 @@
                   ${extList.map((x) => `<button type="button" class="pbtn${x.id === extSel.id ? ' on' : ''}" data-ext-id="${E(x.id)}">${E(x.categoria)} · ${fmtN(x.valor, 1)} (P${Math.round(x.percentil || 0)})</button>`).join('')}
                 </div>
                 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
-                  <b style="font-size:12px;color:var(--txt)">${E(extSel.titulo)}</b>
+                  <b style="font-size:12px;color:var(--txt)">${E(ptExtremo(extSel.titulo))}</b>
                   <span class="tag-pill amb">${fmtN(extSel.valor, 1)}${E(extSel.unidade || '')} · P${Math.round(extSel.percentil || 0)} · ${E(extSel.status?.rot || '')}</span>
                 </div>
                 <div style="height:190px;position:relative;border:1px solid var(--line-hi);border-radius:4px;overflow:hidden"><canvas id="extremos-canvas" style="width:100%;height:100%;display:block"></canvas></div>
-                ${Array.isArray(extSel.texto) && extSel.texto[0] ? `<p style="font-size:11.5px;color:var(--txt-dim);margin:6px 0 0;line-height:1.45">${E(extSel.texto[0])}</p>` : ''}
+                ${Array.isArray(extSel.texto) && extSel.texto[0] ? `<p style="font-size:11.5px;color:var(--txt-dim);margin:6px 0 0;line-height:1.45">${E(ptExtremo(extSel.texto[0]))}</p>` : ''}
               </div>` : ''}
               <div style="padding:8px 10px;border-top:1px solid var(--line-hi);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                <span class="mut" style="font-size:11.5px">Fluxo Estrangeiro B3 (${E(flUlt?.d || 'Último')}: <b class="${clsChg(flUlt?.est)}">${fmtMi(flUlt?.est)}</b> · Mês: <b class="${clsChg(fluxo.mes)}">${fmtMi(fluxo.mes)}</b>) &amp; EWZ (${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'})</span>
+                <span class="mut" style="font-size:11.5px">Fluxo Estrangeiro B3 (${E(flUlt?.d ? dataBrCompleta(flUlt.d) : 'Último')}: <b class="${clsChg(flUlt?.est)}">${fmtMi(flUlt?.est)}</b> · Mês: <b class="${clsChg(fluxo.mes)}">${fmtMi(fluxo.mes)}</b>) &amp; EWZ (${ewz.spot != null ? 'US$ ' + fmtN(ewz.spot, 2) : '—'})</span>
                 <button type="button" class="pbtn" data-fn="FLUXO">Abrir Painel FLUXO →</button>
               </div>
               <div style="padding:0 10px 10px;border-top:1px solid var(--line-hi)">
@@ -6438,7 +6512,7 @@
     ['ITUB4', 'Itaú Unibanco PN · B3'],
     ['WEGE3', 'WEG ON · B3'],
     ['IBOV', 'Índice Bovespa'],
-    ['DXY', 'US Dollar Index Spot'],
+    ['DXY', 'Índice do dólar (DXY)'],
     ['US10Y - US02Y HS', 'Spread Treasury 10A vs 2A'],
     ['IBOV / USDBRL HS', 'Ibovespa Dolarizado']
   ];
@@ -6498,12 +6572,17 @@
     saveSplits();
     renderWorkspace();
   });
-  doc.getElementById('bbg-back-diario')?.addEventListener('click', () => {
-    if (root.opener && !root.opener.closed) {
-      try { root.opener.focus(); return; } catch {}
-    }
-    root.location.assign('./index.html');
-  });
+  // v1805: o navegador quase sempre ignora o foco na outra janela (opener.focus) e o botão parecia morto.
+  // Tenta a janela do Diário; se esta continuar com o foco, abre o app aqui mesmo.
+  doc.getElementById('bbg-back-diario')?.addEventListener('click', () => voltarAoDiario());
+  function voltarAoDiario() {
+    const ir = () => root.location.assign('./index.html');
+    let op = null;
+    try { op = root.opener && !root.opener.closed ? root.opener : null; } catch { op = null; }
+    if (!op) { ir(); return; }
+    try { op.focus(); } catch { ir(); return; }
+    setTimeout(() => { try { if (doc.hasFocus()) ir(); } catch { ir(); } }, 250);
+  }
 
   // Relógio BRT ao vivo
   function tickClock() {
