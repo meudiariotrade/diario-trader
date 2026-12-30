@@ -1,5 +1,6 @@
 name: Calendário de balanços e Sobre a empresa (v1790)
 # v1791: também os ETFs da B3 (etfs-b3.json), nos dias úteis.
+# v1817: fatos relevantes e comunicados da CVM de 12 meses (fatos-cvm-br.json, linha do tempo da ficha), nos dias úteis.
 
 # Balanços (Brasil e EUA) nos dias úteis de manhã; "Sobre a empresa" (Wikipédia e Wikidata pelo CNPJ) toda segunda.
 # No PR roda os dois e guarda o resultado como artefato, sem gravar no repositório.
@@ -9,6 +10,7 @@ on:
       - scripts/balancos-calendario.mjs
       - scripts/empresas-sobre.mjs
       - scripts/etfs-b3.mjs
+      - scripts/fatos-cvm-br.cjs
       - .github/workflows/fichas-calendarios-v1790.yml
   schedule:
     - cron: '50 9 * * 1-5'
@@ -38,6 +40,9 @@ jobs:
       - name: ETFs da B3
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         run: node scripts/etfs-b3.mjs
+      - name: Fatos relevantes e comunicados da CVM (v1817)
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        run: node --max-old-space-size=4096 scripts/fatos-cvm-br.cjs
       - name: Sobre a empresa
         if: github.event_name != 'schedule' || github.event.schedule == '15 10 * * 1'
         run: node scripts/empresas-sobre.mjs
@@ -49,14 +54,15 @@ jobs:
             dados-publicos/balancos-calendario.json
             dados-publicos/empresas-sobre-br.json
             dados-publicos/etfs-b3.json
+            dados-publicos/fatos-cvm-br.json
           retention-days: 7
       - name: Versionar somente dados públicos
         if: github.event_name != 'pull_request'
         run: |
-          for f in dados-publicos/balancos-calendario.json dados-publicos/empresas-sobre-br.json dados-publicos/etfs-b3.json; do [ -f "$f" ] && git add "$f"; done
+          for f in dados-publicos/balancos-calendario.json dados-publicos/empresas-sobre-br.json dados-publicos/etfs-b3.json dados-publicos/fatos-cvm-br.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "dados: calendário de balanços e sobre a empresa"
+          git commit -m "dados: calendário de balanços, sobre a empresa e fatos da CVM"
           for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0; sleep $((i * 10)); done
           exit 1
