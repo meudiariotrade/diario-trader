@@ -46,7 +46,20 @@ export function temaV1448(t) {
   return '';
 }
 
-const RUIDO = /\b(loterias?|mega.?sena|lotofacil|quina|dupla.sena|timemania|resultado do sorteio|horoscopo|horoscope|signo|moneyist|dear penny|conteudo patrocinado|publieditorial|patrocinado|advertorial|sponsored|bbb|novela|celebridade|fofoca|futebol|brasileirao|campeonato|receita de|cupom de desconto|podcast|quiz|crossword|recipe)\b/;
+const RUIDO = /\b(loterias?|mega.?sena|lotofacil|quina|dupla.sena|timemania|resultado do sorteio|horoscopo|horoscope|signo|moneyist|dear penny|conteudo patrocinado|publieditorial|patrocinado|advertorial|sponsored|bbb|novela|celebridade|fofoca|futebol|brasileirao|campeonato|receita de|cupom de desconto|podcast|quiz|crossword|recipe|despej\w*|goleiro|atacante|zagueiro|artilheiro|corinthians|palmeiras|flamengo|fluminense|vasco da gama|botafogo|gremio|libertadores|copa do brasil|soccer|nfl|nba)\b/;
+/* v1805: portal de assunto geral (g1, Agência Brasil, CNN, Poder360, Folha, BBC, Guardian) só entra com tema de mercado;
+   antes o tema vazio virava 'mercado' e passavam despejo de família e futebol. */
+const GERAIS_V1805 = new Set(['g1', 'agenciabrasil', 'cnnbrasil', 'poder360', 'folha', 'bbc', 'guardian']);
+/** v1805: manchete toda em maiúsculas vira frase normal (a tradução de texto em caixa alta saía errada). Siglas ficam. */
+const SIGLAS_V1805 = /^(?:EUA|USA|US|UK|EU|UE|FED|FOMC|ECB|BCE|BOJ|PBOC|IMF|FMI|OPEC|OPEP|GDP|PIB|CPI|PCE|PPI|IPCA|IGP|IPO|CEO|CFO|ETF|SEC|CVM|B3|IBOV|S&P|NYSE|AI|IA|BTC|ETH|USD|BRL|DXY|WTI|PMI|ISM|BC|STF|TCU|INSS|FGTS|PETR\d|VALE\d)$/;
+export function fraseDeCapsV1805(t) {
+  const s = String(t || '');
+  const letras = s.replace(/[^A-Za-zÀ-ÿ]/g, ''), maiusc = s.replace(/[^A-ZÀ-Ý]/g, '');
+  if (letras.length < 12 || maiusc.length / letras.length <= 0.7) return s;
+  const out = s.split(/(\s+)/).map((w) => (SIGLAS_V1805.test(w.replace(/[^\wÀ-ÿ&]/g, '')) ? w : w.toLowerCase())).join('');
+  const i = out.search(/[A-Za-zÀ-ÿ]/);
+  return i < 0 ? out : out.slice(0, i) + out.charAt(i).toUpperCase() + out.slice(i + 1);
+}
 const DIA = 86400000;
 
 const gn = (q, lang = 'pt') => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) +
@@ -171,7 +184,7 @@ export function extrairImgRss(b) {
   return '';
 }
 function item(fonte, t, l, d, tm, extra, img) {
-  const x = { t, l, fonte: extra || fonte.nome, d: new Date(d).toISOString(), tema: tm, fid: fonte.id };
+  const x = { t: fraseDeCapsV1805(t), l, fonte: extra || fonte.nome, d: new Date(d).toISOString(), tema: tm, fid: fonte.id };
   if (inglesV1448(fonte)) x.en = 1;
   if (img) x.img = img;
   return x;
@@ -186,7 +199,7 @@ export function lerRSSV1448(xml, fonte, agora = Date.now()) {
     let l = linkSeguro(tag(b, 'link'), fonte.host);
     if (!l) l = linkSeguro(/<link\b[^>]*href=["']([^"']+)["']/i.exec(b)?.[1] || tag(b, 'guid'), fonte.host);
     const d = Date.parse(tag(b, 'pubDate') || tag(b, 'dc:date') || tag(b, 'published') || tag(b, 'updated'));
-    if (!valido(t, l, d, agora)) continue;
+    if (!valido(t, l, d, agora) || (GERAIS_V1805.has(fonte.id) && !fonte.temaFixo && !temaV1448(t))) continue;
     out.push(item(fonte, t, l, d, fonte.temaFixo || temaV1448(t) || 'mercado', '', extrairImgRss(b)));
   }
   if (!out.length && /<entry\b/i.test(String(xml || ''))) return lerAtomV1448(xml, fonte, agora);
@@ -227,7 +240,7 @@ export function lerGoogleNewsV1448(xml, fonte, agora = Date.now()) {
     const t = tag(b, 'title').replace(/\s+-\s+[^-]{2,60}$/, '').slice(0, 200);
     const l = linkSeguro(tag(b, 'link'), 'news.google.com');
     const d = Date.parse(tag(b, 'pubDate'));
-    if (!valido(t, l, d, agora)) continue;
+    if (!valido(t, l, d, agora) || (GERAIS_V1805.has(fonte.id) && !fonte.temaFixo && !temaV1448(t))) continue;
     const veiculo = fonte.agregador ? tag(b, 'source').slice(0, 60) : '';
     out.push(item(fonte, t, l, d, fonte.temaFixo || temaV1448(t) || 'mercado', veiculo ? veiculo + ' (Google Notícias)' : ''));
   }
@@ -399,6 +412,21 @@ export async function traduzirItensV1448(fetcher, itens, anteriores = [], lista 
   return feitas;
 }
 
+/** v1805: o evento guarda o título da manchete do momento em que foi agrupado. Se a tradução falhou ali e saiu
+ *  depois, o evento (e a Mesa, que lê os eventos) ficava em inglês para sempre. Troca pelo título já traduzido. */
+export function traduzirEventosV1805(eventos, itens) {
+  if (!Array.isArray(eventos)) return eventos;
+  const porLink = new Map();
+  for (const x of Array.isArray(itens) ? itens : []) if (x?.l && x.tOrig && x.t && x.t !== x.tOrig) porLink.set(x.l, x);
+  if (!porLink.size) return eventos;
+  const igual = (a, b) => { a = String(a || '').trim(); b = String(b || '').trim(); return !!a && (a === b || (a.length >= 200 && b.startsWith(a))); };
+  return eventos.map((e) => {
+    if (!e?.titulo) return e;
+    const x = (e.fontes || []).map((f) => porLink.get(f?.url)).find((y) => y && (igual(e.titulo, y.tOrig) || igual(e.titulo, fraseDeCapsV1805(y.tOrig))));
+    return x ? { ...e, titulo: String(x.t).slice(0, 240), tituloOrig: String(e.titulo).slice(0, 240) } : e;
+  });
+}
+
 /**
  * Coleta da v1448. `anterior` é o snapshot gravado na coleta passada; `agrupar` é o agrupador
  * de eventos do Worker de produção (recebe só as manchetes novas, para poupar CPU).
@@ -436,12 +464,13 @@ export async function coletarNoticiasV1448(fetcher = fetch, agora = Date.now(), 
   catch (e) { traducaoV1448.erro = String(e?.message || e).slice(0, 160); /* segue em inglês */ }
   const vistos = new Set((Array.isArray(anterior?.itens) ? anterior.itens : []).map((x) => x?.l));
   const novosItens = itens.filter((x) => !vistos.has(x.l)).slice(0, 120);
+  const eventos = traduzirEventosV1805(typeof agrupar === 'function' ? agrupar(novosItens, Array.isArray(anterior?.eventos) ? anterior.eventos : [], agora) : (anterior?.eventos || []), itens);
   const fontesOk = [], fontesIndisponiveis = [];
   for (const f of lista) { const e = estado[f.id]; if (!e) continue; (e.ok ? fontesOk : fontesIndisponiveis).push(f.nome); }
   return {
     atualizadoEm: new Date(agora).toISOString(),
     itens,
-    eventos: typeof agrupar === 'function' ? agrupar(novosItens, Array.isArray(anterior?.eventos) ? anterior.eventos : [], agora) : (anterior?.eventos || []),
+    eventos,
     fontesOk, fontesIndisponiveis,
     fontesTotalV1448: contagemFontesV1448(lista),
     rodadaV1448: proxima,
