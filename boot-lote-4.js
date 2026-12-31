@@ -1,4 +1,4 @@
-/* Lote de boot (2 módulos) · SHA256 b69ccd6b76d5e8c3c5206047be4c73265c3804ab29c81947d16a9609640a54e3 */
+/* Lote de boot (2 módulos) · SHA256 971c984998a75c06b468e877a8e57bce1d78c9140364d0ee83a8a0b15ec7afe9 */
 /* === src/shared/ipos-eventos-v1697.js === */
 /* v1697 — "IPOs e desdobramentos" em Mercado › Agenda (Brasil e EUA, próximos e recentes).
  * Lê dados-publicos/ipos-eventos.json só quando o bloco é aberto (no máximo uma leitura por hora). Sem polling. */
@@ -88,7 +88,8 @@ ${E} .ie-n,${E} .ie-ex{font-size:14px;line-height:1.5;color:var(--gf-tx2);margin
     w.addEventListener?.('diario:render', montar);
   }
   return Object.freeze({ linhas, efeito, montar, carregar, _estado: S });
-});;
+});
+;
 /* === src/market/eua-por-dentro-v1724.js === */
 /* v1724 — EUA por dentro: força do S&P 500 (Mercado › Pulso), compras de quem é de dentro e ETFs (Mercado › Fluxo) e o resumo na ficha da ação.
  * Lê só arquivos públicos do GitHub, um por bloco e só com o bloco aberto (no máximo uma leitura por hora). Não gasta pedido da Cloudflare.
@@ -339,4 +340,5 @@ ${X} .ed-f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24p
     d.addEventListener('diario:render', montar); w.addEventListener?.('diario:render', montar);
   }
   return Object.freeze({ resumoForca, listaInsiders, etfsDe, iguais, doAtivo, pintarFicha, carregar, montar, janela, TIT, _estado: S, _dados: D });
-});;
+});
+;

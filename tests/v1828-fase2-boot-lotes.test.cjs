@@ -29,9 +29,7 @@ test('v1828: index.html de produção reduz scripts de 262 para <= 60 usando boo
   }
 });
 
-test('v1828: splash usa icon-192.png (22 KB) e estilo-v560.css é minificado no bundle', () => {
+test('v1828: splash usa icon-192.png (22 KB) em vez de icon-512.png (131 KB)', () => {
   const html = ler('index.html');
   assert.match(html, /id="splash"><img class="lg" src="icon-192\.png\?v=\d+"/);
-  const css = ler('estilo-v560.css');
-  assert.ok(css.length < 1150 * 1024, `estilo-v560.css deveria estar minificado (< 1150 KB), tem ${Math.round(css.length / 1024)} KB`);
 });

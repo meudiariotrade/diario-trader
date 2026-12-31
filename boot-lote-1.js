@@ -1,4 +1,4 @@
-/* Lote de boot (4 módulos) · SHA256 8b7febf81ef8c1b9db846374eec7745b3390f3337e8fdf9483a4d6dc6710a82c */
+/* Lote de boot (4 módulos) · SHA256 16349cc940b7f35b26be19b415ad3872104d760f8ffb018f8ea6fd594e5b4cd8 */
 /* === src/shared/indicadores-centrais-v1531.js === */
 /* v1531 — Motor central de indicadores técnicos (puro, sem rede, sem timers).
  *
@@ -578,7 +578,8 @@
   }
 
   return Object.freeze({ VERSAO, velas, rsiWilder, sma, ema, atrWilder, volume, rvol, obv, pivos, estrutura, agregar, tendencias, REGRA_TENDENCIA, fibonacci, fibonacciConjuntos, fibAncorasId, fibonacciTexto, atrSimples, calendario, frescor, hash, pacote, texto, validar, rsiSerie, _alvo: alvo });
-});;
+});
+;
 /* === src/shared/color-link.js === */
 /* v867 — Link automático (estilo Bloomberg): tocar num ativo em qualquer tela abre o mesmo ativo em todos os painéis.
  * Sem botão de cor: um único grupo para o app inteiro. (v866 tinha grupos por cor.)
@@ -633,7 +634,8 @@ const css=d.createElement('style');css.textContent=
 '.cl-head{display:flex!important;align-items:center;gap:0;min-width:0}';
 d.head.appendChild(css);
 w.DiarioColorLink=Object.freeze({registrar,grupo,chip,atual,publicar,trocar,GRUPOS});
-})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);;
+})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);
+;
 /* === src/shared/ficha-ativo.js === */
 /* v868 — Ficha do ativo (drill-down estilo Bloomberg).
  * Toque longo em qualquer ticker do app (ou botão "Ficha") abre um painel com: preço, sua posição,
@@ -1305,7 +1307,8 @@ body.fa-on{overflow:hidden}
 html.tema-claro #fa-sheet .fa-painel,body.light #fa-sheet .fa-painel{background:#fff;color:#0F172A}`;
 d.head.appendChild(css);
 w.DiarioFicha=Object.freeze({abrir,fechar,montarEm,soltar,hostAtual:()=>host,abrirFolha:tk=>{const t=norm(tk);if(t)abrirFolha(t)},vigia:vig,conferir,fundamentosLocais:tk=>fund(norm(tk)),futuro:futDe,classe,FUTUROS:FUT,confluenciaDe,sinalDe,ctxRecente,temPar:tk=>{const t=norm(tk);return !!futDe(t)||(!ehBR(t)&&/^[A-Z]{1,5}$/.test(t))||!!w.DiarioEvidenciasEngine?.PARES_ADR?.[t]}});
-})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);;
+})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);
+;
 /* === src/shared/widget-v1681.js === */
 /* v1681 — Widget de cotações e notícias.
  * PC: janelinha que fica por cima de tudo (Picture-in-Picture de documento do Chrome/Edge; sem isso, janela comum).
@@ -1435,4 +1438,5 @@ w.refreshAfterDate=new Date(Date.now()+5*60000);Script.setWidget(w);if(!config.r
   w.addEventListener('diario:render', liga); d.addEventListener('diario:tela', liga);
   d.readyState === 'loading' ? d.addEventListener('DOMContentLoaded', liga) : liga();
   w.DiarioWidget = Object.freeze({ htmlBotao: () => (pc() ? '<button type="button" class="m624-b" data-widget1681="abrir" title="Janelinha com cotações e notícias por cima dos outros programas">Widget</button>' : ''), abrir, fecha, linha, frescor, liga, IPHONE, LISTA, aberto: () => !!(jan && !jan.closed) });
-})(window);;
+})(window);
+;

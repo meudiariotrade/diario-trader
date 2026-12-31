@@ -1,4 +1,4 @@
-/* Lote de boot (24 módulos) · SHA256 c698db232e788e588599ab9ab1c5d124d1a7adecbb88c6c2db477ee827a62084 */
+/* Lote de boot (24 módulos) · SHA256 0fabcfa851528891abdb942be4c11100364cce2b5264d3fbdaa9f6eebae5e4db */
 /* === src/intelligence/central-modulos.js === */
 /* v1446 — Cérebro central, fases 5 a 12: ligações com os módulos que já existem.
  * Nenhuma fórmula nova. Research = preço justo e indicadores oficiais (DiarioAnalisesPlus, v1429/v1436);
@@ -456,7 +456,8 @@
   }
 
   return Object.freeze({ VERSAO, LIMIAR, ESTADOS, LENTES, precedente, sazonalidade, fundamental, sincronizarResearch, conferirFontes, investigar, pacoteConselho, textoConselho, confrontar, estadoTese, deRadar, alimentarDoRadar, riscoAtivo, impactoEvento, visaoAtivo, impactoCarteira, leituraMacro, afetadosMacro, publicarMacro, publicarQuedas, conferirTeses, memorizarAlerta, avaliarMemoria, conectar, rodada });
-});;
+});
+;
 /* === src/intelligence/central-consolidador.js === */
 /* v1446 — Cérebro central, fase 13: consolidador por empresa e painel executivo da carteira (etapa 6).
  * Responde às 13 perguntas com o que cada módulo já calculou, cita a fonte de cada resposta, a data e a confiança.
@@ -589,7 +590,8 @@
   }
 
   return Object.freeze({ VERSAO, PERGUNTAS, consolidar, painelExecutivo });
-});;
+});
+;
 /* === src/intelligence/central-ui.js === */
 /* v1446 — Cérebro central, fase 15: visão integrada na ficha da empresa e resumo executivo no Início.
  * Mesmo visual das fichas (cartões escuros, números tabulares, alvos de 40px), sem animação nova.
@@ -775,7 +777,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   }
 
   return Object.freeze({ VERSAO, htmlEmpresa, htmlPainel, htmlAprendizado, htmlPrecedentes, htmlLigacoes, precedentesDe, pintarPrecedentesMercado });
-});;
+});
+;
 /* === src/intelligence/historico-conceitos.js === */
 /* v1450 — Busca associativa na biblioteca (funções puras, sem rede e sem armazenamento).
  * Acha trechos por CONCEITO, não só pela palavra igual: "empresas que sofrem com alta de juros" encontra
@@ -1081,7 +1084,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   });
 
   return Object.freeze({ VERSAO, GRUPOS, CONCEITOS, RELACOES, CAMADAS, conceitosDoTexto, conceitosDaPergunta, expandir, conceitosDoEvento, indexarObra, buscar, paginaEm, capitulos, recuperarPaginas, recorte, nome: (id) => POR_ID[id]?.nome || id });
-});;
+});
+;
 /* === src/intelligence/historico-motor.js === */
 /* v1447 — Motor da memória histórica (funções puras, sem rede e sem armazenamento).
  * Responde, com números calculados pelo app e não por IA:
@@ -1642,7 +1646,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   }
 
   return Object.freeze({ VERSAO, JANELAS, MACRO_DIMS, macroNaData, AMOSTRA_MIN, AMOSTRA_QUALIDADE, CAUSA_POR_TIPO, CAUSA_NOME, CAMADAS: CAMADAS_TXT, normCandles, reacao, cenario, comparar, compararCenarios, classificar, interpretarPergunta, buscarParecidos, estatistica, opiniaoComResultado, responder, resumoCentral, faixa, foco, respostasFoco, empresasMaisAfetadas, jurosDolar, previsoesResumo, divergencias, maisParecido, ligacoes, qualidade, classeAtivo });
-});;
+});
+;
 /* === src/intelligence/historico-dados.js === */
 /* v1447/v1450 — Dados da memória histórica. Sem Supabase.
  *  - Catálogo de acontecimentos: público, do worker (GET /v1/historico), guardado 7 dias no aparelho.
@@ -1984,7 +1989,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   }
 
   return Object.freeze({ VERSAO, CATALOGO_MIN, PUB, LIM, catalogo, macroHistorica, candles, reacoes, cenarioEm, cenarioHoje, selicHoje, arquivarOpinioes, verificarOpinioes, opinioesAntes, livros, buscarLivros, investigar, investigacoes, ligacoes, qualidade, exportar, importar, _janelaEvento: janelaEvento });
-});;
+});
+;
 /* === src/intelligence/historico-ui.js === */
 /* v1447 — Tela da memória histórica: "Isso já aconteceu antes?"
  * v1450 — resposta por pergunta (as dez da investigação), divergências, casos com evidência a favor/contra,
@@ -2342,7 +2348,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   }
 
   w.DiarioHistoricoUI = Object.freeze({ VERSAO, abrir, fechar, htmlResposta, htmlQualidade, mostrarQualidade, htmlFicha, pintarFicha, ehPerguntaHistorica, perguntaComContexto, respostaAurea, conectarAurea, ultimo: () => ultimo });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/intelligence/ciclo-economico.js === */
 /* v1509 — Fase do ciclo econômico do Brasil e dos EUA no aparelho.
  * Lê dados-publicos/ciclo-economico.json (gerado pela Action com FRED, Banco Central, B3 e Yahoo). Sem Supabase.
@@ -2644,7 +2651,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   }
 
   return Object.freeze({ VERSAO, ATRASO, ORDEM, NOME, REGRA, MAPA_SETOR, METRICAS, carregar, atual, faseNaData, distancia, setoresDaFase, acoesDaFase, contexto, frase, detectar, responder, respostaEconomia, respostaSetores, respostaAcoes, conectar });
-});;
+});
+;
 /* === src/shared/caixa-real-v1496.js === */
 /* v1496 — Caixa real normalizado, cenários com TIR real e debate da tese na ficha do ativo.
  * 1) Ponte do FCO reportado até a geração de caixa real sem crescimento e o caixa real normalizado, linha a linha.
@@ -3326,7 +3334,8 @@ ${p.laboratorio ? `<p class="ct-mut">${E(p.laboratorio.texto)}</p>` : ''}</div>`
   }
 
   return Object.freeze({ VERSAO, LINHAS, KEYS, numBR, horizonteAnos, escolherNtnb, diasUteisDesde, ntnbParametro, ntnbNotaHtml, teseDe, sinalizar, autoPonte, combinar, calcularPonte, lerChoques, textoChoques, fluxo, tir, ponderado, precoJusto, resultado, montarEstado, pedidoDebate, aplicarAjuste, aplicarCenarios, ler, gravar, htmlFicha, pintarFicha, hidratar, folhaHtml, abertoHtml, resumoHtml, abrir, fechar, carregar });
-});;
+});
+;
 /* === src/intelligence/jornal-editorial.js === */
 /* v1451 — Jornal do Pregão 2.0: validação editorial, inteligência econômica, confronto com os dados,
  * prioridade, memória no Cérebro Central e distribuição pelo Telegram já existente.
@@ -3931,7 +3940,8 @@ ${(m.pendencias || []).length ? `<div class="jre-alerta sm">${m.pendencias.map((
   liga();
 
   return Object.freeze({ VERSAO, REGRAS, ehIngles, nomesProprios, campoIncompleto, direcaoDolar, sinalFed, jaccard, relevancia, fichaEconomica, validar, aplicar, resumoTelegram, registrarNoCerebro, precedentes, precedentesCompletos, config, salvarConfig, idEdicao, enviar, historico, envioDe, blocoMateria, painel, NOME_STATUS });
-});;
+});
+;
 /* === src/studies/estudos-visual.js === */
 /* v869 — Aba Estudos: mais espaço e leitura. Esconde o ticker de cotações e a barra de contexto
  * só enquanto a aba ativa for Estudos; nas outras abas nada muda. */
@@ -3947,9 +3957,11 @@ html[data-v427-tema=claro] body.aba-estudos #app .mut,html[data-v427-tema=claro]
 body.aba-estudos #app .au-nova{background:#7A5C32!important;color:#fff!important;border-color:#7A5C32!important}`;
 d.head.appendChild(css);
 marca();
-})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);;
+})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);
+;
 /* === version.js === */
-window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});;
+window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823ffa32fd421f3f1f65bd687cca24ef027871f2"});
+;
 /* === chunks.js === */
 /* Carregamento compartilhado: mantém uma única transferência por módulo e permite retentar falhas. */
 (function (w,d) {
@@ -3963,16 +3975,20 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
     });
     pending.set(file,task); return task;
   } };
-})(window,document);;
+})(window,document);
+;
 /* === dominios.js === */
 /* Gerado de src/contracts/dominios.js · SHA256 91f7f3af25a93349d8e28afc5a988837b929d7d9bb509fb05689896a77c54077 */
-(function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.DiarioDominios=api})(typeof globalThis==="undefined"?this:globalThis,function(){"use strict";const routes=Object.freeze({home:{nome:"Início",dono:"resumo"},dia:{nome:"Rotina",dono:"rotina"},ops:{nome:"Trades",dono:"operacoes"},mercado:{nome:"Mercado",dono:"consulta"},analises:{nome:"Research",dono:"pesquisa"},term:{nome:"Terminal",dono:"consulta"},carteiras:{nome:"Carteira",dono:"patrimonio"},estudos:{nome:"Financial Academy",dono:"aprendizado"},imposto:{nome:"Imposto de renda",dono:"fiscal"},mais:{nome:"Configurações",dono:"infraestrutura"}});const aliases=Object.freeze({diario:"ops:historico",historico:"ops:historico",checklist:"dia:pre",regras:"dia:pre",stats:"ops:desempenho",configuracoes:"mais"});function route(value){const raw=String(value||"home");return aliases[raw]||raw}function dayState(day={},rules=[]){const required=[...!day.estado?["Como estou agora"]:[],...[["p_limite","Limite de perda"],["p_meta","Meta do dia"],["p_stop","Stop e alvo"]].filter(([k])=>!day.cl?.[k]).map(([,v])=>v)];const marked=rules.filter(r=>day.chk?.[r.id]).length;return{preparo:{completo:!required.length&&!!day.ckok,preenchido:!required.length,faltam:required,rotulo:required.length?"Preparo pendente":day.ckok?"Preparo concluído":"Confirmar preparo"},regras:{marcadas:marked,total:rules.length,rotulo:`Regras pessoais: ${marked}/${rules.length} · opcionais`},revisao:{completa:!!day.posop,rotulo:day.posop?"Revisão concluída":"Revisão pendente"},consultaLivre:true}}const states=Object.freeze({pendente:"aguardando",na_fila:"aguardando",aguardando:"aguardando",processando:"processando",gerando:"processando",running:"processando",feito:"concluído",concluido:"concluído",completed:"concluído",erro:"falhou",falhou:"falhou",failed:"falhou",cancelado:"cancelado",cancelled:"cancelado"});function jobState(job={}){const estado=states[job.status||job.estado]||"aguardando";return{estado:estado,terminal:["concluído","falhou","cancelado"].includes(estado),retomavel:estado==="falhou"||estado==="aguardando",tentativas:Math.max(0,Number(job.tentativas)||0),atualizado:job.atualizado||job.concluido||job.criado||null}}const symbols=Object.freeze({IBOV:{yahoo:"^BVSP",tradingview:"BMFBOVESPA:IBOV",moeda:"BRL"},WIN:{yahoo:null,tradingview:"BMFBOVESPA:WIN1!",moeda:"BRL"},WDO:{yahoo:null,tradingview:"BMFBOVESPA:WDO1!",moeda:"BRL"},DIFUT:{yahoo:null,tradingview:"BMFBOVESPA:DI1F2027",moeda:"BRL"},USTEC:{yahoo:"^NDX",tradingview:"NASDAQ:NDX",moeda:"USD"},VIX:{yahoo:"^VIX",tradingview:"CBOE:VIX",moeda:"USD"},DXY:{yahoo:"DX-Y.NYB",tradingview:"TVC:DXY",moeda:"USD"},EWZ:{yahoo:"EWZ",tradingview:"AMEX:EWZ",moeda:"USD"},BRENT:{yahoo:"BZ=F",tradingview:"ICEEUR:BRN1!",moeda:"USD"},USD_BRL:{yahoo:"BRL=X",tradingview:"FX_IDC:USDBRL",moeda:"BRL"},BTCUSD:{yahoo:"BTC-USD",tradingview:"COINBASE:BTCUSD",moeda:"USD"}});function asset(ticker){const id=String(ticker||"").trim().toUpperCase().replace(/\.SA$/,"");const base=symbols[id]||(/^[A-Z]{4}\d{1,2}$/.test(id)?{yahoo:id+".SA",tradingview:"BMFBOVESPA:"+id,moeda:"BRL"}:{yahoo:id,tradingview:null,moeda:null});return{id:id,...base,fuso:base.moeda==="BRL"?"America/Sao_Paulo":"America/New_York",contrato:/^(WIN|WDO|DI)/.test(id)?"Conferir vencimento na fonte":null,atrasoEsperado:"Depende do provedor; conferir horário do dado"}}function quality(data={},now=Date.now()){if(data.demo)return"demonstrativo";if(!Number.isFinite(data.valor)||!data.em||!data.fonte)return"indisponível";const age=now-Date.parse(data.em);if(!Number.isFinite(age)||age<-6e4)return"indisponível";return age>864e5?"antigo":age>15*6e4?"atrasado":data.tempoReal===true?"tempo real":"recente"}function fiscalCoverage(month,trades=[],notes=[],confirmed={}){const ts=trades.filter(t=>String(t.dtx||t.dt||"").slice(0,7)===month),ns=notes.filter(n=>String(n.d||"").slice(0,7)===month);const ids=new Set(ns.flatMap(n=>n.trade_ids||n.operacoes_ids||[]));const uncovered=ts.filter(t=>!ids.has(t.id));const fingerprint=JSON.stringify({trades:ts,notas:ns});const done=!!ns.length&&confirmed.fingerprint===fingerprint;return{estado:done?"apuração conferida":ns.length?"importação parcial":"estimativa pelo diário",conferida:done,notas:ns.length,operacoes:ts.length,semVinculo:uncovered.map(t=>t.id),fingerprint:fingerprint}}function snapshot(data,{tipo:tipo="relatorio",gerado:gerado=(new Date).toISOString(),id:id}={}){const content=JSON.parse(JSON.stringify(data));return{versao:1,id:id||tipo+":"+gerado,tipo:tipo,gerado_em:gerado,dados_em:data?.dados_em||data?.gerado||null,fonte:content.fontes||[],conteudo:content}}return Object.freeze({routes:routes,route:route,dayState:dayState,jobState:jobState,asset:asset,quality:quality,fiscalCoverage:fiscalCoverage,snapshot:snapshot})});;
+(function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.DiarioDominios=api})(typeof globalThis==="undefined"?this:globalThis,function(){"use strict";const routes=Object.freeze({home:{nome:"Início",dono:"resumo"},dia:{nome:"Rotina",dono:"rotina"},ops:{nome:"Trades",dono:"operacoes"},mercado:{nome:"Mercado",dono:"consulta"},analises:{nome:"Research",dono:"pesquisa"},term:{nome:"Terminal",dono:"consulta"},carteiras:{nome:"Carteira",dono:"patrimonio"},estudos:{nome:"Financial Academy",dono:"aprendizado"},imposto:{nome:"Imposto de renda",dono:"fiscal"},mais:{nome:"Configurações",dono:"infraestrutura"}});const aliases=Object.freeze({diario:"ops:historico",historico:"ops:historico",checklist:"dia:pre",regras:"dia:pre",stats:"ops:desempenho",configuracoes:"mais"});function route(value){const raw=String(value||"home");return aliases[raw]||raw}function dayState(day={},rules=[]){const required=[...!day.estado?["Como estou agora"]:[],...[["p_limite","Limite de perda"],["p_meta","Meta do dia"],["p_stop","Stop e alvo"]].filter(([k])=>!day.cl?.[k]).map(([,v])=>v)];const marked=rules.filter(r=>day.chk?.[r.id]).length;return{preparo:{completo:!required.length&&!!day.ckok,preenchido:!required.length,faltam:required,rotulo:required.length?"Preparo pendente":day.ckok?"Preparo concluído":"Confirmar preparo"},regras:{marcadas:marked,total:rules.length,rotulo:`Regras pessoais: ${marked}/${rules.length} · opcionais`},revisao:{completa:!!day.posop,rotulo:day.posop?"Revisão concluída":"Revisão pendente"},consultaLivre:true}}const states=Object.freeze({pendente:"aguardando",na_fila:"aguardando",aguardando:"aguardando",processando:"processando",gerando:"processando",running:"processando",feito:"concluído",concluido:"concluído",completed:"concluído",erro:"falhou",falhou:"falhou",failed:"falhou",cancelado:"cancelado",cancelled:"cancelado"});function jobState(job={}){const estado=states[job.status||job.estado]||"aguardando";return{estado:estado,terminal:["concluído","falhou","cancelado"].includes(estado),retomavel:estado==="falhou"||estado==="aguardando",tentativas:Math.max(0,Number(job.tentativas)||0),atualizado:job.atualizado||job.concluido||job.criado||null}}const symbols=Object.freeze({IBOV:{yahoo:"^BVSP",tradingview:"BMFBOVESPA:IBOV",moeda:"BRL"},WIN:{yahoo:null,tradingview:"BMFBOVESPA:WIN1!",moeda:"BRL"},WDO:{yahoo:null,tradingview:"BMFBOVESPA:WDO1!",moeda:"BRL"},DIFUT:{yahoo:null,tradingview:"BMFBOVESPA:DI1F2027",moeda:"BRL"},USTEC:{yahoo:"^NDX",tradingview:"NASDAQ:NDX",moeda:"USD"},VIX:{yahoo:"^VIX",tradingview:"CBOE:VIX",moeda:"USD"},DXY:{yahoo:"DX-Y.NYB",tradingview:"TVC:DXY",moeda:"USD"},EWZ:{yahoo:"EWZ",tradingview:"AMEX:EWZ",moeda:"USD"},BRENT:{yahoo:"BZ=F",tradingview:"ICEEUR:BRN1!",moeda:"USD"},USD_BRL:{yahoo:"BRL=X",tradingview:"FX_IDC:USDBRL",moeda:"BRL"},BTCUSD:{yahoo:"BTC-USD",tradingview:"COINBASE:BTCUSD",moeda:"USD"}});function asset(ticker){const id=String(ticker||"").trim().toUpperCase().replace(/\.SA$/,"");const base=symbols[id]||(/^[A-Z]{4}\d{1,2}$/.test(id)?{yahoo:id+".SA",tradingview:"BMFBOVESPA:"+id,moeda:"BRL"}:{yahoo:id,tradingview:null,moeda:null});return{id:id,...base,fuso:base.moeda==="BRL"?"America/Sao_Paulo":"America/New_York",contrato:/^(WIN|WDO|DI)/.test(id)?"Conferir vencimento na fonte":null,atrasoEsperado:"Depende do provedor; conferir horário do dado"}}function quality(data={},now=Date.now()){if(data.demo)return"demonstrativo";if(!Number.isFinite(data.valor)||!data.em||!data.fonte)return"indisponível";const age=now-Date.parse(data.em);if(!Number.isFinite(age)||age<-6e4)return"indisponível";return age>864e5?"antigo":age>15*6e4?"atrasado":data.tempoReal===true?"tempo real":"recente"}function fiscalCoverage(month,trades=[],notes=[],confirmed={}){const ts=trades.filter(t=>String(t.dtx||t.dt||"").slice(0,7)===month),ns=notes.filter(n=>String(n.d||"").slice(0,7)===month);const ids=new Set(ns.flatMap(n=>n.trade_ids||n.operacoes_ids||[]));const uncovered=ts.filter(t=>!ids.has(t.id));const fingerprint=JSON.stringify({trades:ts,notas:ns});const done=!!ns.length&&confirmed.fingerprint===fingerprint;return{estado:done?"apuração conferida":ns.length?"importação parcial":"estimativa pelo diário",conferida:done,notas:ns.length,operacoes:ts.length,semVinculo:uncovered.map(t=>t.id),fingerprint:fingerprint}}function snapshot(data,{tipo:tipo="relatorio",gerado:gerado=(new Date).toISOString(),id:id}={}){const content=JSON.parse(JSON.stringify(data));return{versao:1,id:id||tipo+":"+gerado,tipo:tipo,gerado_em:gerado,dados_em:data?.dados_em||data?.gerado||null,fonte:content.fontes||[],conteudo:content}}return Object.freeze({routes:routes,route:route,dayState:dayState,jobState:jobState,asset:asset,quality:quality,fiscalCoverage:fiscalCoverage,snapshot:snapshot})});
+;
 /* === runtime-dominios.js === */
 /* Gerado de src/navigation/runtime-dominios.js · SHA256 161a04cb6a44c71e2f1ff68198b48d0ae9d224808f990ae186d0bb83c8fdfbfe */
-(function(w,d){"use strict";const owner=()=>{try{return SESS?.uid||"local"}catch{return"local"}};const storage=()=>w.APP_STORAGE||w.localStorage,key=()=>`diario-contexto-v1:${owner()}`;let activeOwner="",values={};function sync(){const uid=owner();if(activeOwner!==uid){activeOwner=uid;try{values=JSON.parse(storage().getItem(key())||"{}")}catch{values={}}}return values}w.DiarioContexto={get(name,fallback=null){const v=sync()[name];return v===undefined?fallback:v},set(name,value){sync()[name]=value;try{storage().setItem(key(),JSON.stringify(values))}catch{}},owner:owner,clear(){values={};try{storage().removeItem(key())}catch{}}};const scopes=new Map;let route="",generation=0;function scope(name){if(scopes.has(name))return scopes.get(name);const cleanups=new Set,api={timeout(fn,ms){const id=setTimeout(()=>{cleanups.delete(stop);fn()},ms);const stop=()=>clearTimeout(id);cleanups.add(stop);return stop},interval(fn,ms){const id=setInterval(()=>{if(!d.hidden)fn()},ms);const stop=()=>clearInterval(id);cleanups.add(stop);return stop},listen(target,event,fn,options){target.addEventListener(event,fn,options);const stop=()=>target.removeEventListener(event,fn,options);cleanups.add(stop);return stop},observe(target,fn,options){if(!target)return()=>{};const observer=new MutationObserver(fn);observer.observe(target,options);const stop=()=>observer.disconnect();cleanups.add(stop);return stop},add(fn){cleanups.add(fn);return fn},dispose(){for(const fn of cleanups){try{fn()}catch{}}cleanups.clear();scopes.delete(name)},get size(){return cleanups.size}};scopes.set(name,api);return api}w.DiarioCiclos={scope:scope,enter(next){if(next===route)return;for(const[name,s]of scopes)if(name.startsWith("tela:"))s.dispose();const previous=route;route=next;generation++;d.dispatchEvent(new CustomEvent("diario:tela",{detail:{anterior:previous,atual:next,generation:generation}}))},get stats(){return{tela:route,generation:generation,escopos:[...scopes].map(([name,s])=>({name:name,recursos:s.size}))}}};const redact=s=>String(s||"").replace(/(?:Bearer\s+|(?:api[_-]?key|token|password|senha|secret)\s*[:=]\s*)[^\s,;"}]+/gi,"[credencial removida]").replace(/\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|sk-[\w-]+|AIza[\w-]+)\b/g,"[credencial removida]").replace(/([?&](?:key|token|apikey|access_token|secret)=)[^&\s]+/gi,"$1[removido]").replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,"[email removido]");function incidents(){return w.DiarioContexto.get("diagnostico",[])}w.DiarioDiagnostico={redact:redact,incident(event){if(event.cancelamentoEsperado||/^(AbortError|SESSION_CHANGED)$/.test(event.codigo||""))return null;const now=Date.now(),msg=redact(event.mensagem||"Falha de consulta").slice(0,300),endpoint=redact(event.endpoint||"").split("?")[0].slice(0,160),tela=event.tela||(()=>{try{return tab}catch{return""}})(),id=[tela,endpoint,event.ativo||"",msg].join("|"),list=incidents(),previous=list.find(x=>x.chave===id&&now-x.em<3e5);if(previous){previous.vezes++;previous.ultimo=now;previous.estado=event.estado||"falhou"}else list.unshift({id:crypto.randomUUID(),chave:id,em:now,ultimo:now,vezes:1,versao:w.DIARIO_RELEASE?.version,tela:tela,endpoint:endpoint,ativo:String(event.ativo||"").slice(0,40),tentativa:event.tentativa||1,mensagem:msg,estado:event.estado||"falhou"});w.DiarioContexto.set("diagnostico",list.slice(0,100));if(!previous&&typeof erGrava==="function")erGrava(msg,JSON.stringify({endpoint:endpoint,tela:tela,ativo:event.ativo,tentativa:event.tentativa,estado:event.estado}));return previous?.id||list[0].id},recover({endpoint:endpoint,ativo:ativo}){const list=incidents();for(const x of list)if(x.endpoint===endpoint&&(!ativo||x.ativo===ativo)&&x.estado!=="recuperado"){x.estado="recuperado";x.recuperado=Date.now()}w.DiarioContexto.set("diagnostico",list)},list:incidents}})(window,document);;
+(function(w,d){"use strict";const owner=()=>{try{return SESS?.uid||"local"}catch{return"local"}};const storage=()=>w.APP_STORAGE||w.localStorage,key=()=>`diario-contexto-v1:${owner()}`;let activeOwner="",values={};function sync(){const uid=owner();if(activeOwner!==uid){activeOwner=uid;try{values=JSON.parse(storage().getItem(key())||"{}")}catch{values={}}}return values}w.DiarioContexto={get(name,fallback=null){const v=sync()[name];return v===undefined?fallback:v},set(name,value){sync()[name]=value;try{storage().setItem(key(),JSON.stringify(values))}catch{}},owner:owner,clear(){values={};try{storage().removeItem(key())}catch{}}};const scopes=new Map;let route="",generation=0;function scope(name){if(scopes.has(name))return scopes.get(name);const cleanups=new Set,api={timeout(fn,ms){const id=setTimeout(()=>{cleanups.delete(stop);fn()},ms);const stop=()=>clearTimeout(id);cleanups.add(stop);return stop},interval(fn,ms){const id=setInterval(()=>{if(!d.hidden)fn()},ms);const stop=()=>clearInterval(id);cleanups.add(stop);return stop},listen(target,event,fn,options){target.addEventListener(event,fn,options);const stop=()=>target.removeEventListener(event,fn,options);cleanups.add(stop);return stop},observe(target,fn,options){if(!target)return()=>{};const observer=new MutationObserver(fn);observer.observe(target,options);const stop=()=>observer.disconnect();cleanups.add(stop);return stop},add(fn){cleanups.add(fn);return fn},dispose(){for(const fn of cleanups){try{fn()}catch{}}cleanups.clear();scopes.delete(name)},get size(){return cleanups.size}};scopes.set(name,api);return api}w.DiarioCiclos={scope:scope,enter(next){if(next===route)return;for(const[name,s]of scopes)if(name.startsWith("tela:"))s.dispose();const previous=route;route=next;generation++;d.dispatchEvent(new CustomEvent("diario:tela",{detail:{anterior:previous,atual:next,generation:generation}}))},get stats(){return{tela:route,generation:generation,escopos:[...scopes].map(([name,s])=>({name:name,recursos:s.size}))}}};const redact=s=>String(s||"").replace(/(?:Bearer\s+|(?:api[_-]?key|token|password|senha|secret)\s*[:=]\s*)[^\s,;"}]+/gi,"[credencial removida]").replace(/\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|sk-[\w-]+|AIza[\w-]+)\b/g,"[credencial removida]").replace(/([?&](?:key|token|apikey|access_token|secret)=)[^&\s]+/gi,"$1[removido]").replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,"[email removido]");function incidents(){return w.DiarioContexto.get("diagnostico",[])}w.DiarioDiagnostico={redact:redact,incident(event){if(event.cancelamentoEsperado||/^(AbortError|SESSION_CHANGED)$/.test(event.codigo||""))return null;const now=Date.now(),msg=redact(event.mensagem||"Falha de consulta").slice(0,300),endpoint=redact(event.endpoint||"").split("?")[0].slice(0,160),tela=event.tela||(()=>{try{return tab}catch{return""}})(),id=[tela,endpoint,event.ativo||"",msg].join("|"),list=incidents(),previous=list.find(x=>x.chave===id&&now-x.em<3e5);if(previous){previous.vezes++;previous.ultimo=now;previous.estado=event.estado||"falhou"}else list.unshift({id:crypto.randomUUID(),chave:id,em:now,ultimo:now,vezes:1,versao:w.DIARIO_RELEASE?.version,tela:tela,endpoint:endpoint,ativo:String(event.ativo||"").slice(0,40),tentativa:event.tentativa||1,mensagem:msg,estado:event.estado||"falhou"});w.DiarioContexto.set("diagnostico",list.slice(0,100));if(!previous&&typeof erGrava==="function")erGrava(msg,JSON.stringify({endpoint:endpoint,tela:tela,ativo:event.ativo,tentativa:event.tentativa,estado:event.estado}));return previous?.id||list[0].id},recover({endpoint:endpoint,ativo:ativo}){const list=incidents();for(const x of list)if(x.endpoint===endpoint&&(!ativo||x.ativo===ativo)&&x.estado!=="recuperado"){x.estado="recuperado";x.recuperado=Date.now()}w.DiarioContexto.set("diagnostico",list)},list:incidents}})(window,document);
+;
 /* === analises-modelo.js === */
 /* Gerado de src/analysis/analises-modelo.js · SHA256 5362357e694552a54f4ac07bd61ac98453d9046c63a63d710308ac87af46a116 */
-(function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.DiarioAnalisesModelo=api})(typeof globalThis==="undefined"?this:globalThis,function(){"use strict";const disclaimer="Análise com fins educacionais, não é recomendação individual.";const modes=Object.freeze({ANALISE:"Análise completa",RESULTADO:"Último resultado",COMPARE:"Comparar ativos",TECNICO:"Análise técnica",CARTEIRA:"Carteira",AGENDA:"Agenda da semana",PROVA:"Modo prova",EXPLIQUE:"Explicar conceito",AUDITORIA:"Auditoria dos números"});const clean=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase();function command(input){const raw=String(input||"").trim();if(raw.length>2400)throw Error("Use até 2.400 caracteres por comando.");let[mode,...tail]=clean(raw).split(/\s+/);if(mode==="MODO"&&tail[0]==="PROVA"){mode="PROVA";tail.shift()}if(!modes[mode])throw Error("Use ANALISE, RESULTADO, COMPARE, TÉCNICO, CARTEIRA, AGENDA, MODO PROVA, EXPLIQUE ou AUDITORIA.");const text=tail.join(" ");let tickers=[];if(mode==="AUDITORIA"||mode!=="EXPLIQUE"&&/\b(APENAS|SO|SOMENTE)\s+(AUDITORIA|CONFERENCIA)\b/.test(text)){const tk=text.match(/\b[A-Z]{4}\d{1,2}\b/);if(!tk)throw Error("Informe o ticker da B3 a auditar (ex.: AUDITORIA PRIO3).");return{modo:mode,tickers:[tk[0]],texto:raw,conceito:null,modulo:null,auditoria:true}}if(["ANALISE","RESULTADO","COMPARE","TECNICO","CARTEIRA"].includes(mode)){tickers=[...new Set(text.replace(/\bX\b/g," ").split(/[,;\s]+/).filter(Boolean))];if(tickers.some(t=>!/^[A-Z]{4}\d{1,2}$/.test(t)&&!/^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(t)))throw Error("Informe tickers da B3 (PETR4, BBAS3, BOVA11) ou dos EUA (AAPL, NVDA, IVV).");const min=mode==="COMPARE"?2:1,max=mode==="COMPARE"?4:mode==="CARTEIRA"?12:1;if(tickers.length<min||tickers.length>max)throw Error(mode==="COMPARE"?"Compare de 2 a 4 ativos.":`Informe entre ${min} e ${max} ativo(s).`)}if(mode==="EXPLIQUE"&&!text)throw Error("Informe o conceito que quer estudar.");return{modo:mode,tickers:tickers,texto:raw,conceito:mode==="EXPLIQUE"?raw.replace(/^\S+\s*/,""):null,modulo:mode==="PROVA"&&/\b(CB|CG1|CT1)\b/.test(text)?text.match(/\b(CB|CG1|CT1)\b/)[1]:null}}function change(current,previous){if(!Number.isFinite(current)||!Number.isFinite(previous)||previous===0)return null;return(current-previous)/Math.abs(previous)*100}function cagr(first,last,years){if(!(first>0&&last>0&&years>0))return null;return((last/first)**(1/years)-1)*100}function plan(entry,stop,target){if(![entry,stop,target].every(Number.isFinite)||entry<=0||stop<=0||target<=0||entry===stop)return null;const side=stop<entry?1:-1;if((target-entry)*side<=0)return null;const risk=Math.abs(entry-stop);return{risco:risk,risco_pct:risk/entry*100,retorno:Math.abs(target-entry),retorno_pct:Math.abs(target-entry)/entry*100,vezes_risco:Math.abs(target-entry)/risk,formula:"R = |entrada − stop|; retorno/R = |alvo − entrada| ÷ R; % = diferença ÷ entrada × 100"}}function dcf({fcf:fcf,growth:growth,wacc:wacc,terminal:terminal,years:years=5,debt:debt=0,shares:shares}){if(![fcf,growth,wacc,terminal,debt,shares].every(Number.isFinite)||fcf<=0||shares<=0||wacc<=terminal||wacc<=0||growth<=-1||years<1||years>20)return null;let pv=0,flow=fcf;for(let i=1;i<=years;i++){flow*=1+growth;pv+=flow/(1+wacc)**i}const perpetual=flow*(1+terminal)/(wacc-terminal);return{valor_empresa:pv+perpetual/(1+wacc)**years,preco:(pv+perpetual/(1+wacc)**years-debt)/shares,formula:"EV = Σ FCFFt/(1+WACC)^t + [FCFFn×(1+g)/(WACC−g)]/(1+WACC)^n; preço = (EV−dívida líquida)/ações"}}const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));function safeUrl(s){try{const u=new URL(String(s));return u.protocol==="https:"&&!u.username&&!u.password?u.href:null}catch{return null}}function markdown(text){const inline=s=>escape(s).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,(_,title,url)=>{const u=safeUrl(url.replace(/&amp;/g,"&"));return u?`<a href="${escape(u)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");const lines=String(text||"").split("\n");let out="",table=false;for(const line of lines){if(/^\s*\|/.test(line)){if(/^\s*\|[\s:|\-]+\|\s*$/.test(line))continue;const cells=line.trim().replace(/^\||\|$/g,"").split("|");if(!table){out+='<div class="an-table"><table><tbody>';table=true}out+="<tr>"+cells.map(v=>"<td>"+inline(v.trim())+"</td>").join("")+"</tr>";continue}if(table){out+="</tbody></table></div>";table=false}const h=/^(#{1,4})\s+(.+)/.exec(line);out+=h?`<h${Math.min(4,h[1].length+1)}>${inline(h[2])}</h${Math.min(4,h[1].length+1)}>`:line.trim()?"<p>"+inline(line)+"</p>":""}if(table)out+="</tbody></table></div>";return out}const market=t=>/^[A-Z]{4}\d{1,2}$/.test(String(t||""))?"B3":"EUA";return Object.freeze({disclaimer:disclaimer,modes:modes,command:command,market:market,change:change,cagr:cagr,plan:plan,dcf:dcf,escape:escape,safeUrl:safeUrl,markdown:markdown})});;
+(function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.DiarioAnalisesModelo=api})(typeof globalThis==="undefined"?this:globalThis,function(){"use strict";const disclaimer="Análise com fins educacionais, não é recomendação individual.";const modes=Object.freeze({ANALISE:"Análise completa",RESULTADO:"Último resultado",COMPARE:"Comparar ativos",TECNICO:"Análise técnica",CARTEIRA:"Carteira",AGENDA:"Agenda da semana",PROVA:"Modo prova",EXPLIQUE:"Explicar conceito",AUDITORIA:"Auditoria dos números"});const clean=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase();function command(input){const raw=String(input||"").trim();if(raw.length>2400)throw Error("Use até 2.400 caracteres por comando.");let[mode,...tail]=clean(raw).split(/\s+/);if(mode==="MODO"&&tail[0]==="PROVA"){mode="PROVA";tail.shift()}if(!modes[mode])throw Error("Use ANALISE, RESULTADO, COMPARE, TÉCNICO, CARTEIRA, AGENDA, MODO PROVA, EXPLIQUE ou AUDITORIA.");const text=tail.join(" ");let tickers=[];if(mode==="AUDITORIA"||mode!=="EXPLIQUE"&&/\b(APENAS|SO|SOMENTE)\s+(AUDITORIA|CONFERENCIA)\b/.test(text)){const tk=text.match(/\b[A-Z]{4}\d{1,2}\b/);if(!tk)throw Error("Informe o ticker da B3 a auditar (ex.: AUDITORIA PRIO3).");return{modo:mode,tickers:[tk[0]],texto:raw,conceito:null,modulo:null,auditoria:true}}if(["ANALISE","RESULTADO","COMPARE","TECNICO","CARTEIRA"].includes(mode)){tickers=[...new Set(text.replace(/\bX\b/g," ").split(/[,;\s]+/).filter(Boolean))];if(tickers.some(t=>!/^[A-Z]{4}\d{1,2}$/.test(t)&&!/^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(t)))throw Error("Informe tickers da B3 (PETR4, BBAS3, BOVA11) ou dos EUA (AAPL, NVDA, IVV).");const min=mode==="COMPARE"?2:1,max=mode==="COMPARE"?4:mode==="CARTEIRA"?12:1;if(tickers.length<min||tickers.length>max)throw Error(mode==="COMPARE"?"Compare de 2 a 4 ativos.":`Informe entre ${min} e ${max} ativo(s).`)}if(mode==="EXPLIQUE"&&!text)throw Error("Informe o conceito que quer estudar.");return{modo:mode,tickers:tickers,texto:raw,conceito:mode==="EXPLIQUE"?raw.replace(/^\S+\s*/,""):null,modulo:mode==="PROVA"&&/\b(CB|CG1|CT1)\b/.test(text)?text.match(/\b(CB|CG1|CT1)\b/)[1]:null}}function change(current,previous){if(!Number.isFinite(current)||!Number.isFinite(previous)||previous===0)return null;return(current-previous)/Math.abs(previous)*100}function cagr(first,last,years){if(!(first>0&&last>0&&years>0))return null;return((last/first)**(1/years)-1)*100}function plan(entry,stop,target){if(![entry,stop,target].every(Number.isFinite)||entry<=0||stop<=0||target<=0||entry===stop)return null;const side=stop<entry?1:-1;if((target-entry)*side<=0)return null;const risk=Math.abs(entry-stop);return{risco:risk,risco_pct:risk/entry*100,retorno:Math.abs(target-entry),retorno_pct:Math.abs(target-entry)/entry*100,vezes_risco:Math.abs(target-entry)/risk,formula:"R = |entrada − stop|; retorno/R = |alvo − entrada| ÷ R; % = diferença ÷ entrada × 100"}}function dcf({fcf:fcf,growth:growth,wacc:wacc,terminal:terminal,years:years=5,debt:debt=0,shares:shares}){if(![fcf,growth,wacc,terminal,debt,shares].every(Number.isFinite)||fcf<=0||shares<=0||wacc<=terminal||wacc<=0||growth<=-1||years<1||years>20)return null;let pv=0,flow=fcf;for(let i=1;i<=years;i++){flow*=1+growth;pv+=flow/(1+wacc)**i}const perpetual=flow*(1+terminal)/(wacc-terminal);return{valor_empresa:pv+perpetual/(1+wacc)**years,preco:(pv+perpetual/(1+wacc)**years-debt)/shares,formula:"EV = Σ FCFFt/(1+WACC)^t + [FCFFn×(1+g)/(WACC−g)]/(1+WACC)^n; preço = (EV−dívida líquida)/ações"}}const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));function safeUrl(s){try{const u=new URL(String(s));return u.protocol==="https:"&&!u.username&&!u.password?u.href:null}catch{return null}}function markdown(text){const inline=s=>escape(s).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,(_,title,url)=>{const u=safeUrl(url.replace(/&amp;/g,"&"));return u?`<a href="${escape(u)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");const lines=String(text||"").split("\n");let out="",table=false;for(const line of lines){if(/^\s*\|/.test(line)){if(/^\s*\|[\s:|\-]+\|\s*$/.test(line))continue;const cells=line.trim().replace(/^\||\|$/g,"").split("|");if(!table){out+='<div class="an-table"><table><tbody>';table=true}out+="<tr>"+cells.map(v=>"<td>"+inline(v.trim())+"</td>").join("")+"</tr>";continue}if(table){out+="</tbody></table></div>";table=false}const h=/^(#{1,4})\s+(.+)/.exec(line);out+=h?`<h${Math.min(4,h[1].length+1)}>${inline(h[2])}</h${Math.min(4,h[1].length+1)}>`:line.trim()?"<p>"+inline(line)+"</p>":""}if(table)out+="</tbody></table></div>";return out}const market=t=>/^[A-Z]{4}\d{1,2}$/.test(String(t||""))?"B3":"EUA";return Object.freeze({disclaimer:disclaimer,modes:modes,command:command,market:market,change:change,cagr:cagr,plan:plan,dcf:dcf,escape:escape,safeUrl:safeUrl,markdown:markdown})});
+;
 /* === sync-recovery.js === */
 /* Fila de recuperação da sincronização. Dados continuam no armazenamento local da conta. */
 (function (root) {
@@ -4005,7 +4021,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
   const api = { criar, recuperavel };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.DiarioSyncRecovery = api;
-})(typeof window === 'undefined' ? globalThis : window);;
+})(typeof window === 'undefined' ? globalThis : window);
+;
 /* === estudos-modelo.js === */
 /* Regras compartilhadas por Foco, registros e painéis de Estudos. Sem acesso à rede. */
 (function (root) {
@@ -4031,7 +4048,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
   }
   function normalizar(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   root.EstudosModelo = Object.freeze({ minutos, dataValida, realizada, sessoes, meta, normalizar });
-})(typeof window === 'undefined' ? globalThis : window);;
+})(typeof window === 'undefined' ? globalThis : window);
+;
 /* === src/shared/sessoes-mercado.js === */
 /* Calendário público por instrumento. Sem rede, timers ou dados privados.
  * Fora da cobertura verificada retorna desconhecido; feriado bancário não fecha bolsa. */
@@ -4149,7 +4167,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
  }
  root.DiarioSessoes=Object.freeze({session,context,nextTransition,local,shift,tradingDay,adjacent,sources,version:3,us23h:US_23H_DESDE,coverage:'2026-2027',
   /* v1644: calendário para a tela CDR do Terminal (só leitura). */ calendario:Object.freeze({brClosed,usClosed,usEarly,brCinzas})});
-})(typeof window!=='undefined'?window:globalThis);;
+})(typeof window!=='undefined'?window:globalThis);
+;
 /* === src/operations/plano-execucao.js === */
 /* v811 — Resultado da sessão e Plano × Execução.
    Funções puras: recebem registros já salvos e devolvem números e comparações.
@@ -4285,7 +4304,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
   }
 
   return { resultadoSessao, compararPlano, planoDoDia, modalidade };
-});;
+});
+;
 /* === src/shared/memoria-previsao.js === */
 /* v811 — Memória "previsto × ocorrido" do Termômetro de Abertura Teórica.
    Antes da abertura guarda a leitura teórica (WIN/WDO) com os insumos usados.
@@ -4379,7 +4399,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
   }
 
   return { registrarPrevisao, registrarFechamento, avaliar, historico, ler: (s) => memoria(s).ler(), KEY, NEUTRO };
-});;
+});
+;
 /* === src/analysis/guia-setor-motor-v1685.js === */
 /* v1685 — Guia por setor: o número que importa, o que engana e o caso da própria empresa.
  * Função pura (sem rede e sem tela): roda no app e no coletor scripts/guia-setor.cjs, que gera os selos dos Rankings.
@@ -4636,7 +4657,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
     return r;
   }
   return Object.freeze({ GUIAS: G, setorDe, preparar, posicaoCiclo, selo, caso, fmt: { N, P, X, S } });
-});;
+});
+;
 /* === src/analysis/modelos-setor-v1697.js === */
 /* v1697 — "Modelos do setor": 2 a 3 modelos de preço por família de empresa, na ficha do ativo (Research).
  * NÃO muda o "preço justo" do app (fonte única: DiarioScreenersInteligencia.precoJustoAcao); aqui é leitura à parte.
@@ -4915,7 +4937,8 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
     return desenhar(calcularFii({ ticker: f.ticker, preco, dy, vp, dataDados, ntnb: ntnbAtual() }));
   };
   return api;
-});;
+});
+;
 /* === src/analysis/guia-setor-v1685.js === */
 /* v1685 — Aba "Setor" da ficha: como ler empresas daquele ramo e o caso do próprio ativo, mais os selos dos Rankings.
  * Conta em guia-setor-motor-v1685.js; dados em dados-publicos/guia-setor-*.json (arquivo do site, sem pedido à Cloudflare). */
@@ -5003,4 +5026,5 @@ window.DIARIO_RELEASE=Object.freeze({"version":1828,"label":"v1828","base":"823f
     d.head.append(st);
   }
   w.DiarioGuiaSetor = Object.freeze({ html, selo, carregar, htmlTeoria, svg, montar, casoAtivo, pronto: (k) => !!dados[k], dados });
-})(window, document);;
+})(window, document);
+;

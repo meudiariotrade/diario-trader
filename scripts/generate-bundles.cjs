@@ -13,17 +13,8 @@ const PINNED_INDEX_SCRIPTS = new Set([
   'src/market/proventos-v1695.js', 'src/shared/catalogo-fundamentos-v1754.js',
   'screeners-inteligencia.js', 'src/shared/ficha-extras-v1593.js',
   'terminal-launcher-v1563.js', 'src/intelligence/editorial-estudio-v1501.js',
-  'src/intelligence/contexto-editorial.js',
+  'src/intelligence/contexto-editorial.js', 'terminal-fonte-v533.js',
 ]);
-function minifyCss(css) {
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\r?\n+/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .replace(/\s*([{}:;,>~])\s*/g, '$1')
-    .replace(/;}/g, '}')
-    .trim();
-}
 function bundleIndexDeferScripts(html, outputs, version) {
   const tagRe = /<script\s+defer\s+src="([^"?]+)\?v=[^"]+"><\/script>/g;
   const matches = [];
@@ -57,7 +48,7 @@ function bundleIndexDeferScripts(html, outputs, version) {
       const code = outputs[it.file] !== undefined
         ? outputs[it.file]
         : fs.readFileSync(path.join(root, it.file), 'utf8').replaceAll('__APP_VERSION__', String(version));
-      return `/* === ${it.file} === */\n${code.replace(/\n+$/, '')};\n`;
+      return `/* === ${it.file} === */\n${code.replace(/\n+$/, '')}\n;\n`;
     });
     const body = parts.join('');
     const digest = crypto.createHash('sha256').update(body).digest('hex');
@@ -80,7 +71,7 @@ async function generate(check = false) {
     const resolved = source.replaceAll('__APP_VERSION__',String(config.version));
     const result = output.endsWith('.js')
       ? (await minify(resolved,{ compress:false,mangle:false,format:{comments:false} })).code
-      : (output === 'estilo-v560.css' ? minifyCss(resolved) : resolved);
+      : resolved;
     outputs[output] = '/* Gerado de ' + input + ' · SHA256 ' + digest + ' */\n' + result.replace(/\n+$/,'') + '\n';
   }
   outputs['version.js'] = 'window.DIARIO_RELEASE=Object.freeze(' + JSON.stringify({version:config.version,label:'v'+config.version,base:config.base}) + ');\n';

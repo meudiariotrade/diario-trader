@@ -1,4 +1,4 @@
-/* Lote de boot (9 módulos) · SHA256 4fede929bcc7ddfcd5f685261c13569d3312b488d2e85a92dfa13383d2f3656b */
+/* Lote de boot (9 módulos) · SHA256 c8ce64bce978a6ab47e98ebdb68d7c33c982160bdd6a022e516889619a982f56 */
 /* === src/shared/ui-base.js === */
 /* v828 — Componentes base do redesign (todas as abas menos o Terminal).
  * Só montam HTML com as classes .ui-*; não guardam estado, não fazem rede.
@@ -33,7 +33,8 @@
   function bento(html) { return '<div class="ui-bento">' + (html || '') + '</div>'; }
   function split(principal, lateral) { return '<div class="ui-split"><div class="ui-main">' + (principal || '') + '</div><aside class="ui-aside">' + (lateral || '') + '</aside></div>'; }
   root.DiarioUI = Object.freeze({ esc: esc, card: card, kpi: kpi, kpis: kpis, badge: badge, bento: bento, split: split });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/ui-momentos.js === */
 /* v1033 — Microinterações (inspiradas no UI Moments, MIT · guanmo-ai/ui-moments).
  * Camada só de interface: não faz rede, não guarda dados e não muda as telas.
@@ -405,7 +406,8 @@
 
   window.DiarioMomentos = Object.freeze({ toast: toast, versao: 1 });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-})();;
+})();
+;
 /* === src/shared/cotacoes-vivas.js === */
 /* v1438 — Cotações vivas no Início e componentes de carregamento compartilhados.
  * 1. Os cards de mercado do Início (Ibovespa, Dólar, S&P 500, Nasdaq, EWZ, Bitcoin) passam a se
@@ -584,7 +586,8 @@ d.addEventListener('diario:render', () => { ultimoHtml = ''; });
 d.addEventListener('diario:numero', veuNumero);
 
 return Object.freeze({ ...API, lerKpis, atualizarInicio });
-});;
+});
+;
 /* === src/shared/ui-navegacao.js === */
 /* v1034 — Etapa 2: navegação e operações (inspirado no UI Moments / Astryx, MIT).
  * Só interface: não faz rede e não grava dados.
@@ -862,7 +865,8 @@ return Object.freeze({ ...API, lerKpis, atualizarInicio });
   }
   window.DiarioNavegacao = Object.freeze({ acoes: function () { return ACOES.map(function (a) { return a[0]; }); }, versao: 1 });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-})();;
+})();
+;
 /* === src/shared/tabelas-alinhadas-v1711.js === */
 /* v1711 — Título da coluna na mesma reta do conteúdo, em toda tabela do app e do Terminal.
  * Causa: a regra geral manda toda célula para a direita e dezenas de regras de tela mexiam só no título.
@@ -926,7 +930,8 @@ return Object.freeze({ ...API, lerKpis, atualizarInicio });
     if (d.body) liga(); else d.addEventListener('DOMContentLoaded', liga, { once: true });
   }
   return Object.freeze({ versao: 1711, iniciar, varrer, lado, ehNumero, css });
-});;
+});
+;
 /* === src/shared/ui-graficos.js === */
 /* v1035 — Etapa 3: gráficos (inspirado no UI Moments / Astryx, MIT).
  * 1. Curva de resultados (svg[data-uim-vals]): passar o dedo/mouse mostra o ponto;
@@ -1078,7 +1083,8 @@ return Object.freeze({ ...API, lerKpis, atualizarInicio });
   }
   window.DiarioGraficos = Object.freeze({ faixa: faixa, versao: 1 });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-})();;
+})();
+;
 /* === src/shared/ui-rotina.js === */
 /* v1036 — Etapa 4: Meu dia, Estudos e Inglês (inspirado no UI Moments, MIT).
  * 1. Régua com marcas (Notch Slider): sliders 0–10 (ex.: Nota do dia) ganham marcas e o valor ao lado.
@@ -1225,7 +1231,8 @@ return Object.freeze({ ...API, lerKpis, atualizarInicio });
   }
   window.DiarioRotinaUI = Object.freeze({ versao: 1 });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-})();;
+})();
+;
 /* === src/shared/ui-aurea.js === */
 /* v1037 — Etapa 5: Áurea (inspirado no kit de chat do Astryx/UI Moments, MIT).
  * Camada sobre o chat que já existe (#wf-chat-panel); não muda o envio nem o backend.
@@ -1609,7 +1616,8 @@ return Object.freeze({ ...API, lerKpis, atualizarInicio });
   }
   window.DiarioAureaUI = Object.freeze({ expandir: expandir, modoConselho: modoConselho, anexarGraficosLivermore: anexarGraficosLivermore, versao: 2 });
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-})();;
+})();
+;
 /* === src/shared/aurea-placar.js === */
 /* v1048 — Placar da Áurea: guarda no aparelho o gatilho e a invalidação de cada veredito
  * e confere depois, com o histórico diário já carregado, qual dos dois o preço atingiu primeiro.
@@ -1689,4 +1697,5 @@ return Object.freeze({ ...API, lerKpis, atualizarInicio });
   }
 
   window.DiarioPlacarAurea = Object.freeze({ registrar, avaliar, resumo, migrarDeLocal });
-})();;
+})();
+;

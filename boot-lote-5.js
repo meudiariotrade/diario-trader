@@ -1,4 +1,4 @@
-/* Lote de boot (18 módulos) · SHA256 aba15faccaeeb14aaed2e0bbf95aa63338169ac4752581d62201283dc802b1ac */
+/* Lote de boot (18 módulos) · SHA256 cfafedee85bcf43d7c545f5386e6ffd3d2ad626c89f1ea6fd5cee3569de20489 */
 /* === src/shared/execucao-v1276.js === */
 /* v1276 — Qualidade de execução (Trades › Estatísticas › Risco).
  * 1) Custo dos erros: operações fora do plano × dentro do plano, em R e R$.
@@ -133,7 +133,8 @@ function acoplar() {
 }
 acoplar();
 w.DiarioExecucaoV1276 = Object.freeze({ versao: 1276, htmlExecucao, medir, acoplar, seg });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/orcamento-risco-v1276.js === */
 /* v1276 — Orçamento de risco em camadas (Meu dia): limite do dia (já existente) + semana + mês.
  * O cartão entra no Meu dia pela camada de apresentação (ie(), abaixo dos números do dia).
@@ -307,7 +308,8 @@ function acoplar() {
 }
 acoplar();
 w.DiarioOrcamentoRisco = Object.freeze({ versao: 1276, estado, cartao, acoplar, plPeriodo, abertas, medirCorr, refDiaria });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/selo-dado-v1276.js === */
 /* v1276 — Selo de procedência e idade do dado. Todo preço mostrado diz de onde veio, há quanto tempo e se o mercado está aberto.
  * Entrada: objeto de cotação do app ({px, fonte, ts, rt, atraso}) como o TRM.melhorPx devolve.
@@ -371,7 +373,8 @@ function html(q, opts) {
     E(c.fonte) + (c.detalhe ? ' · ' + E(c.detalhe) : '') + '</span>';
 }
 return Object.freeze({ versao: 1276, classificar, html, grade });
-});;
+});
+;
 /* === src/shared/cripto-mesa-v1277.js === */
 /* v1277 — Mesa cripto (Mercado › Mundo/Cotações/Laboratório, logo abaixo do Termômetro de Liquidez).
  * Dados: Worker público /v1/cripto (Cloudflare, cache de 5 min), um pedido ao abrir a aba e outro só pelo botão Atualizar.
@@ -546,7 +549,8 @@ d.addEventListener('click', (e) => {
 if (w.TraderUI?.onRender) w.TraderUI.onRender('cripto-mesa-v1277', montar);
 d.addEventListener('diario:render', montar);
 w.DiarioCriptoMesa = Object.freeze({ versao: 1277, montar, carregar, html });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/studies/videoaula-v1718.js === */
 /* v1718 — Videoaula: a voz neural (AulaVozIA, com cache) manda no tempo; o palco desenha os gráficos em cada fala.
  * Aula: src/studies/videoaulas/<id>.json (feita por scripts/gerar-videoaula.cjs). O quadro depende só da fala e do tempo,
@@ -724,7 +728,8 @@ w.DiarioCriptoMesa = Object.freeze({ versao: 1277, montar, carregar, html });
   const convites = (cap) => { const v = DO_CAPITULO[cap]; return v ? v.map((id, i) => convite(id, i + 1)).join('') : convite(cap); };
   if (d) { d.addEventListener('click', (e) => { const b = e.target.closest?.('[data-videoaula]'); if (b) { e.preventDefault(); e.stopPropagation(); abrir(b.dataset.videoaula, b.dataset.videoaulaParte); } }); d.addEventListener('visibilitychange', () => { if (d.hidden) guardar(); else pinta(); }); }
   return Object.freeze({ VERSAO: 1718, AULAS, geo, nome, abrir, fechar, convite, convites, telasHtml, telas, alinhar, pausas, legendas, quadro, texto, marca, indice, liberada, ANTIGAS, get estado() { return A; } });
-});;
+});
+;
 /* === src/studies/aulas-geo-v1806.js === */
 /* v1806 — Aulas automáticas de geopolítica, dentro de Financial Academy › Aulas.
  * O servidor (cloudflare/diario-noticias/aulas-geo-v1806.mjs) escreve a aula quando um fato geopolítico aparece em
@@ -883,7 +888,8 @@ w.DiarioCriptoMesa = Object.freeze({ versao: 1277, montar, carregar, html });
   }
   return Object.freeze({ VERSAO, ROTA, secao, secaoHtml, tela, telaAula, abrir, aberta, buscarAula, carregarLista,
     usar(lista, aulas) { E.lista = lista || []; E.em = Date.now(); E.erro = ''; for (const a of aulas || []) E.aulas.set(a.id, a); repintar(); }, get estado() { return E; } });
-});;
+});
+;
 /* === src/shared/pauta-v1815.js === */
 /* v1815 — DiarioPauta: a pauta única do dia (/v1/pauta) no aparelho.
  * Os mesmos fatos conferidos que escrevem o Bom Dia do Telegram aparecem no Jornal, na Rádio, no Pulso, nas Notícias e
@@ -1037,7 +1043,8 @@ w.DiarioCriptoMesa = Object.freeze({ versao: 1277, montar, carregar, html });
   function _definir(p) { dado = valida(p) ? p : null; em = dado ? Date.now() : 0; aberta = ''; return dado; }
 
   return Object.freeze({ versao: 1815, ROTA, abrir, fechar, garantir, atual, fato, valida, bloco, cotacoesJornal, contextoIA, variacaoTxt, estadoTxt, _definir });
-});;
+});
+;
 /* === src/shared/indicadores-grafico-v1715.js === */
 /* v1715 — Indicadores do gráfico próprio (fórmulas usuais do Profit e do TradingView). Só conta: entra vela, sai série.
  * Vela: {t,o,h,l,c,v}. Série: vetor do tamanho das velas, com null onde ainda não há dado suficiente (nunca zero no lugar). */
@@ -1136,7 +1143,8 @@ w.DiarioCriptoMesa = Object.freeze({ versao: 1277, montar, carregar, html });
   /** Junta velas. chave(t) → grupo (30 min, semana, mês). */
   const agrupar = (L, chave) => { const o = []; let k = null; for (const x of L) { const q = chave(x.t), u = o[o.length - 1]; if (q !== k) { k = q; o.push({ ...x }); } else { u.h = Math.max(u.h, x.h); u.l = Math.min(u.l, x.l); u.c = x.c; u.v += x.v; } } return o; };
   return Object.freeze({ VERSAO: 1715, CATALOGO, FONTES, padrao, limpa, calcular, titulo, heikin, agrupar, sma, ema, rma, wma, rsi, atr });
-});;
+});
+;
 /* === src/shared/grafico-pro-v1715.js === */
 /* v1715 — Gráfico completo do app (menos o do Terminal): indicadores do Profit, estudos de desenho e eixos no padrão do TradingView.
  * Motor: Lightweight Charts, biblioteca aberta do TradingView (Apache 2.0) que já vinha no app; o selo dela fica, como a licença pede.
@@ -1421,7 +1429,8 @@ w.DiarioCriptoMesa = Object.freeze({ versao: 1277, montar, carregar, html });
   function fechar() { if (!aberto) return; const a = aberto; aberto = null; a.g.destruir(); a.s.remove(); d.body.classList.remove('gp1715-on'); try { a.foco?.isConnected && a.foco.focus({ preventScroll: true }); } catch {} }
   if (d) d.addEventListener('click', (e) => { const b = e.target.closest?.('[data-abrir-grafico]'); if (!b) return; e.preventDefault(); e.stopPropagation(); abrir({ sym: b.dataset.abrirGrafico, nome: b.dataset.nome || '' }); });
   return Object.freeze({ VERSAO: 1715, montar, embutir, abrir, fechar, preparar, niveisFib, lerNiveis, conta, limpaDes, TF, T, get aberto() { return aberto?.g || null; } });
-});;
+});
+;
 /* === src/shared/grafico-rapido-v1278.js === */
 /* v1278 — Gráfico rápido (Mercado › Cotações, celular): tocar num ativo abre o gráfico em tela cheia, como no TradingView.
  * A seta ⌄ minimiza para a barrinha de baixo (dt966); tocar na barrinha reabre. Botões para a ficha do ativo e para o Terminal.
@@ -1677,7 +1686,8 @@ function aoRender() { const t = typeof tab !== 'undefined' ? tab : ''; if (t !==
 if (w.TraderUI?.onRender) w.TraderUI.onRender('grafico-rapido-v1278', aoRender);
 d.addEventListener('diario:render', aoRender);
 w.DiarioGraficoRapido = Object.freeze({ versao: 1278, abrir, minimizar, fechar, recorte, media });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/mesas-v1300.js === */
 /* v1300 — Mesas e Mapa do app (Fase 1).
  * Índice único das ferramentas que JÁ existem no app, agrupadas por mesa (Ações, Opções, Futuros,
@@ -1842,7 +1852,8 @@ function abrir(id, env = root) {
 }
 
 return Object.freeze({ versao: 1300, MESAS, MOMENTOS, CATALOGO, ROTAS_VALIDAS, momentoAgora, buscar, agora, htmlBusca, abrir });
-});;
+});
+;
 /* === src/shared/indices-b3-v1301.js === */
 /* v1301 — Índices B3: contribuição de cada ação em pontos e amplitude por índice (Mercado › Cotações e Pulso).
  * Composição: carteira teórica oficial da B3 servida pela borda (Cloudflare /v1/indices-b3, cache de 6 h; aqui mais 12 h no aparelho).
@@ -2202,7 +2213,8 @@ d.addEventListener('click', (e) => {
 if (w.TraderUI?.onRender) w.TraderUI.onRender('indices-b3-v1301', montar);
 d.addEventListener('diario:render', montar);
 w.DiarioIndicesB3 = Object.freeze({ ...API, montar, carregar, html, vivo, nivelIbov, contribuicaoIbov, selecionado: () => sel });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/macro-global-v1315.js === */
 /* v1315 — Macro global por país no mapa do Terminal (WMAP).
  * Dados: dados-publicos/macro-global.json, gerado no GitHub Actions (BIS, Eurostat, FMI; OCDE quando responde).
@@ -2452,7 +2464,8 @@ const api = {
 };
 if (typeof module === 'object' && module.exports) module.exports = api;
 if (w && typeof w === 'object') w.DiarioMacroGlobal = Object.freeze(api);
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/terminal-snapshot-v1571.js === */
 /**
  * DiarioTerminalSnapshot (v1571)
@@ -2876,7 +2889,8 @@ if (w && typeof w === 'object') w.DiarioMacroGlobal = Object.freeze(api);
     carregar,
     peek
   });
-});;
+});
+;
 /* === src/shared/taxas-registro-v1699.js === */
 /* v1699 — Registro único de taxas e indicadores de juros e inflação.
  * Taxa nova no app entra AQUI, com fonte, série, unidade, faixa plausível, idade máxima e conferência cruzada.
@@ -2980,7 +2994,8 @@ if (w && typeof w === 'object') w.DiarioMacroGlobal = Object.freeze(api);
   }
   const resumo = (L) => { const v = Object.values(L); return { total: v.length, conferidas: v.filter((x) => x.st === 'conferida').length, problemas: v.filter((x) => x.st !== 'conferida').map((x) => ({ id: x.id, nome: x.nome, st: x.st, motivo: x.motivo })) }; };
   return Object.freeze({ VERSAO, REGISTRO, IDS, ler, resumo, tituloLongo, dataIso, fmt });
-});;
+});
+;
 /* === src/shared/macro-data-v1818.js === */
 /* v1818 — Data de todo número macro, num lugar só.
  * Cada número macro mostra "referente a <mês/ano ou dia>" e "atualizado em <data>". Passou do prazo normal da série
@@ -3133,7 +3148,8 @@ if (w && typeof w === 'object') w.DiarioMacroGlobal = Object.freeze(api);
   }
 
   return Object.freeze({ VERSAO, PRAZO_FREQ, SERIES, prazo, freqDe, refIso, refTexto, diaSp, rotulo, daTaxa, doItem, freqPeloNome, html, texto, css, ESTILO });
-});;
+});
+;
 /* === src/shared/dados-certificados-v1699.js === */
 /* v1699 — Fiscal dos Dados: ficha única, motor único de indicadores, provas e certificado.
  * CLAUDE.md §9.1. Um número só chega a um PDF, a um ranking ou a uma nota depois de passar por aqui.
@@ -3717,7 +3733,8 @@ if (w && typeof w === 'object') w.DiarioMacroGlobal = Object.freeze(api);
     return null;
   }
   return Object.freeze({ FORMULAS_VERSAO, FORMULAS, NOVOS, PIO, cinco, piotroski, CAMPO, NOMES, INDICADORES, UNITS, ROTULO, fichaBR, travar, TRAVA_RONDAS, fichaUS, fichaServe, finUS, tvUS, proventos12m, proventosDoCodigo, proventosCorrigidos, eventosAcoes, provar, provarUS, aplicar, aplicarUS, dividendos, selo, desfazer, segundaFonte, medianaAnos, limparFicha, provarValorJusto, certificar, reproduz, minimo, memoriaCaixa, rastro, nivel, proveniencia, PARCELAS, textoCertificado, mostra, contradiz, codigo, difere });
-});;
+});
+;
 /* === src/shared/dados-unicos-v1652.js === */
 /* v1652 — Dados únicos: uma fonte e uma regra para cada tipo de dado, usadas por todas as telas
  * (app, Terminal, Research, Screener, fichas, PDFs, carteira). Se duas telas mostram o mesmo dado,
@@ -3939,4 +3956,5 @@ if (w && typeof w === 'object') w.DiarioMacroGlobal = Object.freeze(api);
     carregar, alimentar, fmt, _cache: cache
   });
   return api;
-});;
+});
+;

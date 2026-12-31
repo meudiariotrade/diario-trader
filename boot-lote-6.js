@@ -1,4 +1,4 @@
-/* Lote de boot (34 módulos) · SHA256 a3c22f51b5ea67f136efcbb5a7174a25541d95a2d1bf4bc5daec657b1450e011 */
+/* Lote de boot (34 módulos) · SHA256 eba0da8796e936e87c689e25420c63660c19c0fca6f852c34282c064cbc4c0b2 */
 /* === src/shared/dados-saiu-v1316.js === */
 /* v1316 — Mercado › Agenda › "Saiu o dado": os mesmos alertas que vão para o Telegram, com o placar do Schwartz.
  * Fonte: Worker público /v1/dados-saiu (KV da Cloudflare; sem Supabase). Um pedido ao abrir a sub-aba (cache de
@@ -425,7 +425,8 @@ if (w.document) {
 const api = { versao: 1625, html, carregar, votar, placarHtml, itemHtml, auditoriaHtml, ressalvasHtml, acompanhamentoHtml, temaDe, categoriaMacroDe, filtrarItens, compararEventosSemelhantes, carteira, entender, _estado: () => estado };
 if (typeof module === 'object' && module.exports) module.exports = api;
 w.DiarioDadosSaiu = api;
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/preco-justo-v1302.js === */
 /* v1302 — Preço justo do mini índice (WIN/IND) por cash and carry.
  * justo = Ibovespa à vista × (1 + DI)^(du/252)
@@ -521,7 +522,8 @@ function calcular({ spot, taxa, du, futuro }) {
 const arred5 = (v) => Math.round(v / 5) * 5;
 
 return Object.freeze({ versao: 1302, LETRA, pregaoB3, diaUtil, duEntre, vencimentoNoMes, contratoVigente, taxaDI, calcular, arred5 });
-});;
+});
+;
 /* === src/shared/transicao-tela-v1303.js === */
 /* v1353 — Sistema Unificado de Animações e Transições de Tela (evolução do motor v1303).
  * Implementa as 5 categorias com identidade visual financeira (Bloomberg / TradingView / Liquid Glass):
@@ -1048,7 +1050,8 @@ if (d.body) moMov.observe(d.body, { childList: true, subtree: true });
 else d.addEventListener('DOMContentLoaded', () => moMov.observe(d.body, { childList: true, subtree: true }), { once: true });
 
 return Object.freeze({ ...API, entrar, contar, desenharGrafico, animarAba, animarElementoCompartilhado, animarMorph, cancelarAtivas, crossfade, segurar, marcarEsqueleto, chaveSelecao });
-});;
+});
+;
 /* === src/shared/graficos-proporcionais-v1650.js === */
 /* v1650 — Gráficos proporcionais no PC e linhas suaves.
  *
@@ -1417,7 +1420,8 @@ function iniciar() {
 if (d.body) iniciar(); else d.addEventListener('DOMContentLoaded', iniciar, { once: true });
 
 return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
-});;
+});
+;
 /* === src/shared/pulso-cards-v1361.js === */
 /* v1362 — Cards Editoriais & Institucionais do Pulso e Agenda
  * 1) Sazonalidade BR (Ibovespa) e EUA (S&P 500) estilo Research + Eventos Famosos
@@ -2958,7 +2962,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   if (d.readyState !== 'loading') montarBarra();
 
   w.DiarioPulsoCards = Object.freeze({ abrirCard, desenharCardSazonal, desenharCardMedoGanancia, desenharCalendarioJornal, desenharFocusBloomberg, desenharArcaboucoFiscal, desenharImpactoMercadoFiscal, desenharUs10yHistoria, EVENTOS });
-})(window, document);;
+})(window, document);
+;
 /* === src/shared/conselho-catalogo-v1520.js === */
 /* v1520 / v1534 — Catálogo Canônico dos 8 Especialistas do Conselho IA.
  * FONTE ÚNICA compartilhada por analises.js, aurea-investigacao-v1407.js, cerebro-ia.js,
@@ -3088,7 +3093,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
     getMetodo,
     getIdentidade,
   });
-});;
+});
+;
 /* === src/shared/conselho-multi-v1530.js === */
 /* v1530 — Conselho com vários especialistas na mesma pergunta.
  * Antes, a rota da Áurea escolhia UM especialista (o de mais palavras-chave) e os outros pedidos sumiam.
@@ -3237,7 +3243,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return { ORDEM, NOMES, detectar, executar, rodada, naoVerificado, html };
-});;
+});
+;
 /* === src/shared/aurea-ficha-v1767.js === */
 /* v1767 — A Áurea e todo o Conselho leem a mesma ficha que o app mostra.
  * Antes, cada conselheiro lia o arquivo público da coleta (preço e números da última coleta, setor em inglês, Bazin
@@ -3439,7 +3446,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
-});;
+});
+;
 /* === src/shared/aurea-dados-app-v1796.js === */
 /* v1796 — Áurea ligada aos dados do app.
  * A pergunta do chat passa por aqui antes de ir para a IA. Cada tema do app que a pergunta toca entra no texto da IA com os
@@ -3754,7 +3762,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ VERSAO, interpretar, limparTexto, destaqueDias, calcVirada, calcJanela, stats, sazBr, sazUs, pulso, fluxo, tempo, terminal, contexto, aplicar, respostaSemIA, _parcialAtual: parcialAtual });
-});;
+});
+;
 /* === src/shared/livermore-tecnico-v1531.js === */
 /* v1531 — Livermore como especialista técnico independente + modo auditoria exclusiva + conferência antes de publicar.
  * Peças puras (sem rede, sem DOM obrigatório, sem timers). A rede (POST /v1/analista-grafico) fica em
@@ -4270,7 +4279,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ VERSAO, MOD, ST, detectarAuditoria, extrairValores, candlesFechados, montarLeituras, conferir, validacaoCompacta, avisoCritico, fatosCentrais, fibonacciAnchors, respostaLivermore, auditar, respostaAuditoria, conferenciaHtml, auditoriaHtml, blocoHtml });
-});;
+});
+;
 /* === src/shared/macro-context-engine-v1520.js === */
 /* v1520 — Motor Central de Contexto Macroeconômico.
  * Consolida leituras já carregadas em memória (juros, inflação, câmbio, liquidez global,
@@ -4359,7 +4369,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ VERSAO: 'v1520', snapshot });
-});;
+});
+;
 /* === src/shared/risk-evidence-hub-v1520.js === */
 /* v1520 — Hub Central de Evidências, Risco Unificado, Confluência Transversal e Registro de Estratégias.
  * Conecta Fundamento + Técnico + Macro + Risco (Trades, Carteira e Opções) sem alterar a identidade dos módulos. */
@@ -4568,7 +4579,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   const EstrategiasCatalogo = Object.freeze({ VERSAO: 'v1520', listar: listarEstrategias });
 
   return { EvidenciaEnvelope, RiskHub, ConfluenciaMaster, EstrategiasCatalogo };
-});;
+});
+;
 /* === src/shared/conselho-debate-v1363.js === */
 /* v1363 — Upgrade Institucional do Conselho da Áurea (Arquitetura TradingAgents):
  *  1) Debate Adversarial Touro (Graham + Livermore) × Urso (Munger) + Juíza (Áurea)
@@ -4890,7 +4902,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ versao: 1363, memoriaReflexiva, avaliarComiteRisco, montarPromptDebate, dispararDebate, debateNaMesa });
-});;
+});
+;
 /* === src/shared/conselho-fontes-v1826.js === */
 /* v1826 — Fontes do Conselho da Áurea, juntadas no aparelho antes de cada rodada (DiarioConselhoFontes).
  * Pedido do dono (31/12/2026): Conselho com "opiniões reais de economistas e analistas" e "coloca o conselho pra usar os livros".
@@ -5133,7 +5146,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ VERSAO, ESCOLA, usarLivros, setUsarLivros, indexarCurso, escolher, biblioteca, consensoDe, distancia, opinioes, juntar, linhasChat, html });
-});;
+});
+;
 /* === src/shared/placar-conselho-v1826.js === */
 /* v1826 — Placar do Conselho da Áurea (DiarioPlacarConselho): a nota de acerto de cada conselheiro.
  * Pedido do dono (31/12/2026): conferir depois se a leitura acertou, para saber qual conselheiro vale mais.
@@ -5289,7 +5303,8 @@ return Object.freeze({ ...API, aplicar, desfazer, suavizar, registrar });
   }
 
   return Object.freeze({ REGRAS_VERSAO, HORIZONTES, AMOSTRA_MIN, leituras, registrar, conferir, vencidos, conferirNovos, placar, rotulo, atualizar, html, ler });
-});;
+});
+;
 /* === src/shared/aurea-investigacao-v1407.js === */
 /* v1407 — Áurea Intelligence | Investigação Inteligente de Investimentos
  * Evolução integrada do Conselho da Áurea (Research > Conselho + Chat da Áurea):
@@ -8312,7 +8327,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     renderRelatorioGestoraHtml,
     conectarBridgeChatAurea,
   });
-});;
+});
+;
 /* === src/shared/data-recovery-engine-v1409.js === */
 /* v1419 — DATA RECOVERY ENGINE & DATA HEALTH CENTER (Diário de Trader)
  * Sistema permanente de auditoria, diagnóstico, classificação setorial, resolução de identidade,
@@ -11196,7 +11212,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     hidratarStoreDeIndexedDB,
     rodarDiagnosticoBrowser,
   });
-});;
+});
+;
 /* === src/shared/schwartz-inteligencia-v1421.js === */
 /**
  * v1421 — Schwartz 2.0 (Frontend): Central de Inteligência Financeira, Pesquisa Web,
@@ -11958,7 +11975,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     obterAuditoria: () => [...auditoriaGlobal],
     painel: w.DiarioSchwartz2,
   };
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/quant-lab-v1363.js === */
 /* v1363 — Mesa Quantitativa Integrada (Ondas 2 e 3 · Zero Python · Zero Supabase):
  *  1) Tearsheet QuantStats (Sharpe, Sortino, Calmar, Max Drawdown, Underwater, Heatmap Mensal)
@@ -12471,7 +12489,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     placarEstrategias,
     blackScholes,
   });
-});;
+});
+;
 /* === src/shared/fluxo-categorias-v1304.js === */
 /* v1304 — Fluxo da B3 pelas 5 categorias de investidor (estrangeiro, institucional, pessoa física,
  * instituição financeira e outros), dentro do card "Fluxo estrangeiro na B3" (Mercado › Cotações).
@@ -12553,7 +12572,8 @@ function html(e) {
 }
 
 return Object.freeze({ versao: 1304, CATS, JANELAS, mi, resumo, limpar, html });
-});;
+});
+;
 /* === src/shared/vol-opcoes-v1305.js === */
 /* v1305 — Volatilidade e paredes de gama na Grade de opções.
  * 1) Volatilidade realizada (20 pregões, anualizada) do ativo e onde ela está no último ano (rank e percentil),
@@ -12713,7 +12733,8 @@ w.document?.addEventListener?.('diario:render', (ev) => {
 });
 
 return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara, paredes, paredesHtml, slot, _mem: mem });
-});;
+});
+;
 /* === src/shared/dupla-confluencia-v1526.js === */
 /* v1526 — Dupla Confluência: regra única para Research › Técnico e Research › Teses & Quant
  * (escolha do dono do app: a do Teses & Quant). A parte técnica continua a de cada tela (setup armado);
@@ -12737,7 +12758,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
   }
   return Object.freeze({ versao: 1526, NOTA_MIN, ROE_MIN, MARGEM_MIN, nota100, fundamentoOk,
     descricao: 'Nota fundamentalista ≥ 62 (de 100), ROE ≥ 10% e preço justo pelo menos 10% acima do preço, com setup técnico armado.' });
-});;
+});
+;
 /* === src/shared/pdf-kit-v1528.js === */
 /* v1528 — Kit visual único dos PDFs do Diário de Trader (o mesmo desenho do PDF comparativo de ativos).
  * Cabeçalho escuro com "DIÁRIO DE TRADER" em dourado e o nome do relatório à direita, filete dourado,
@@ -12958,7 +12980,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
     };
   }
   return { criar, blocos, limpar, CORES };
-});;
+});
+;
 /* === src/shared/certificado-pdf-v1699.js === */
 /* v1699 — Certificado dos dados nos PDFs. Todo PDF com número de empresa termina com esta página: código da foto,
  * datas, fontes, quantos indicadores passaram e o que ficou de fora, com o motivo. Uma página só, um desenho só.
@@ -13014,7 +13037,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
   /** Mínimo para o PDF sair. Lança erro com frase pronta para a tela. */
   function exigir(foto) { if (!foto || foto.tecnico) return; const m = FS()?.minimo?.(foto); if (m && !m.ok) throw Error('PDF não gerado para não sair com dado duvidoso. ' + m.falta.join('; ') + '.'); }
   w.DiarioCertificadoPDF = Object.freeze({ fotografar, fotoTecnica, anexar, exigir, linhaUS });
-})(window);;
+})(window);
+;
 /* === src/shared/selo-dados-v1703.js === */
 /* v1703 — Selo dos dados na tela: de onde vem cada número da ação, com a conta e o link do balanço.
  * Verde = balanço oficial conferido · âmbar = oficial, mas algum número está em conferência · cinza = sem balanço oficial de 12 meses.
@@ -13055,7 +13079,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
   }
   if (d) d.addEventListener('click', (e) => { const b = e.target?.closest?.('[data-sd]'); if (!b) return; e.preventDefault(); e.stopPropagation(); void abrir(b.dataset.sd, b); }, true);
   w.DiarioSeloDados = Object.freeze({ situacao, chip, corpo, abrir });
-})(window);;
+})(window);
+;
 /* === src/shared/carteiras-modelo-v1703.js === */
 /* v1703 — Escolhas do app: carteiras-modelo com regra fixa, montadas sozinhas e medidas todo dia contra o mercado.
  * O mesmo código escolhe no servidor (scripts/carteiras-modelo.cjs), no teste de vários anos e explica na tela.
@@ -13125,7 +13150,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
   function acerto(c) { const L = [...(c?.fechadas || []), ...(c?.pos || [])].filter((p) => p.n >= 21 && num(p.ret) != null && num(p.ref) != null); return { n: L.length, bateu: L.filter((p) => p.ret > p.ref).length }; }
   const FASE = Object.freeze({ nova: ['Começando agora', 'Ainda sem pregão medido.'], cedo: ['Cedo para confiar', 'Menos de 60 pregões: a diferença pode ser só sorte.'], observando: ['Em observação', 'Menos de 12 meses medidos.'], 'sem prova': ['Sem prova ainda', 'A diferença para a média das ações cabe na sorte.'], comprovada: ['Funcionou até aqui', 'Ganhou da média das ações por margem difícil de ser sorte. Passado não garante futuro.'], reprovada: ['Não funcionou', 'Perdeu da média das ações por margem difícil de ser azar.'] });
   return Object.freeze({ REGRAS_VERSAO, REGRAS, N_ACOES, POR_SETOR, NOME, UN, FASE, regra, ler, elegiveis, ranquear, escolher, porque, placar, acerto });
-});;
+});
+;
 /* === src/shared/preco-justo-eua-v1704.js === */
 /* v1704 — Preço justo das ações dos EUA, só com balanço oficial da SEC e o juro do dia.
  * Empresa: caixa livre para o acionista (operações − investimento − remuneração em ações), 5 anos crescendo, 5 anos perdendo ritmo e perpetuidade.
@@ -13183,7 +13209,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
     return 'Caixa livre normal de ' + br(v.margemCaixa, 1) + '% da receita' + (v.sbc > 0 ? ', já sem a remuneração em ações' : '') + ', crescendo ' + br(v.g, 1) + '% ao ano por 5 anos, perdendo ritmo por mais 5 até ' + br(PREMISSAS.perp, 1) + '%. ' + ke + '.' + (v.embute == null ? '' : ' O preço de hoje só se paga se o caixa ' + (v.embute >= 0 ? 'crescer ' : 'cair ') + br(Math.abs(v.embute), 1) + '% ao ano por 5 anos.');
   }
   return Object.freeze({ PREMISSAS, calcular, descontar, embutido, deLinha, explica });
-});;
+});
+;
 /* === src/analysis/carteiras-modelo-ui-v1703.js === */
 /* v1703 — Tela "Escolhas do app" (Research › Teses & Quant). Lê dados-publicos/carteiras-modelo.json (medido no servidor, todo dia útil)
  * e dados-publicos/backtest-modelo.json. Só mostra: quem escolhe e mede é o servidor, igual para todos os aparelhos. */
@@ -13232,7 +13259,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
   }
   if (d) d.addEventListener('toggle', (e) => { const x = e.target?.dataset?.cm; if (x) S.abertas[e.target.open ? 'add' : 'delete'](x); }, true);
   w.DiarioEscolhas = Object.freeze({ html, carregar, alimentar });
-})(window);;
+})(window);
+;
 /* === src/shared/painel-fiscal-v1699.js === */
 /* v1699 — Painel do Fiscal dos Dados, no topo da Central de Saúde dos Dados (Conselho).
  * Mostra se os números estão CERTOS (não só se existem): taxas de juros, ronda das ações, provas que falharam,
@@ -13290,7 +13318,8 @@ return Object.freeze({ versao: 1305, fechamentos, hv, hvSerie, leitura, compara,
   d?.addEventListener('submit', (e) => { const f = e.target?.closest?.('[data-pf99-form]'); if (!f) return; e.preventDefault(); ui.tk = String(new FormData(f).get('tk') || '').trim().toUpperCase().replace(/\.SA$/, ''); d.activeElement?.blur?.(); pinta(); });
   w.addEventListener?.('diario:dados', () => pinta());
   w.DiarioPainelFiscal = Object.freeze({ html, pinta });
-})(window);;
+})(window);
+;
 /* === src/operations/opcoes-mesa-v1518.js === */
 /* v1518 — Mesa de opções: marcação pelo prêmio real, calculadora de rolagem e leitura da IV contra a realizada.
  * Só conta; nada de rede nem de DOM aqui (a tela fica em 09-operacoes-e-estudos.js).
@@ -13458,7 +13487,8 @@ function leituraIV(ivPerna, l, perna) {
 }
 
 return Object.freeze({ versao: 1518, LIM_CARA, LIM_BARATA, bs, gregas, iv, premioSerie, acharSerie, marcar, simularRolagem, leituraIV, dias });
-});;
+});
+;
 /* === src/operations/fiscal-stop-v1741.js === */
 /* v1741 — Fiscal do stop: o que aconteceu com o primeiro stop de cada operação e quanto custou não respeitar.
  * Só lê os trades já gravados. Exness: a ponte acompanha o stop enquanto a posição está aberta (campo fiscal → sv).
@@ -13512,7 +13542,8 @@ return Object.freeze({ versao: 1518, LIM_CARA, LIM_BARATA, bs, gregas, iv, premi
       ult.length ? `<table class="fs38-t"><thead><tr><th scope="col">Últimas</th><th scope="col">Fechou em</th><th scope="col">No stop</th></tr></thead><tbody>${ult.map((x) => `<tr><td>${dt(x.d).slice(0, 5)} · ${E(x.at)}<br><span class="sm mut">${NOME[x.tipo]}</span></td><td class="${si(x.pl)}">${sd(x.pl)}</td><td>${x.se == null ? 'não dá para saber' : x.tocou === false ? 'não chegou lá' : sd(x.se)}</td></tr>`).join('')}</tbody></table>` : ''}</section>`;
   }
   return Object.freeze({ FOLGA, doProfit, ler, resumo, meses, frase, html });
-});;
+});
+;
 /* === src/operations/raio-x-opcoes-v1741.js === */
 /* v1741 — Raio-X das opções: quanto do resultado veio da direção do ativo, da passagem do tempo e da volatilidade.
  * Conta: preço pelo modelo Black-Scholes (o mesmo da Mesa de opções) na entrada e na saída. Os três efeitos agem juntos, então cada um
@@ -13551,7 +13582,8 @@ return Object.freeze({ versao: 1518, LIM_CARA, LIM_BARATA, bs, gregas, iv, premi
     if (Math.abs(x.outros) > 0.5) l.splice(3, 0, ['Fora do modelo', x.outros, 'preço da saída longe do teórico']); return `<div class="rx37-g">${l.map(([a, v, c]) => `<div><span>${a}</span><b class="${si(v)}">${sd(v)}</b><small>${c}</small></div>`).join('')}</div>`;
   }
   return Object.freeze({ decompor, somar, frase, grade });
-});;
+});
+;
 /* === src/analysis/backtest-preco-justo-v1518.js === */
 /* v1518 — Backtest anual dos métodos de preço-teto (Bazin, Bazin dinâmico, novo Bazin, Graham) em ações da B3.
  * Módulo puro (sem rede): recebe o histórico CVM e preços mensais já baixados e devolve o resultado completo.
@@ -13835,7 +13867,8 @@ ${t1}${t2}<div>${cart}</div>
 }
 
 return Object.freeze({ versao: 1518, PADRAO, METODOS, tetos, selecionar, simular, metricas, html });
-});;
+});
+;
 /* === src/shared/perpetuo-ewz-v1306.js === */
 /* v1306 — EWZ 24h (contrato perpétuo) e a tradução para Ibov, WIN e dólar (Mercado › Fluxo).
  * Fim de semana, feriado e madrugada: o perpétuo do EWZ (Hyperliquid, mercado xyz) continua negociando.
@@ -14041,4 +14074,5 @@ d.addEventListener('click', (e) => {
 if (w.TraderUI?.onRender) w.TraderUI.onRender('perpetuo-ewz-v1306', montar);
 d.addEventListener('diario:render', montar);
 w.DiarioPerpetuo = Object.freeze({ ...API, montar, carregar, html });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;

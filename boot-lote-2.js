@@ -1,4 +1,4 @@
-/* Lote de boot (15 módulos) · SHA256 455402b334f5f5203c7091f3c5938bdcbdfc55ee2db27c6e04e8e979fd88cf45 */
+/* Lote de boot (15 módulos) · SHA256 b01972ba58bcdb7062d664af90b709586a1be60b30331a05d682a728a99f17cc */
 /* === src/shared/confluencia-inicio.js === */
 /* v1269 — Alerta de confluência no Início.
  * Acompanha os ativos da carteira que têm par (ações com ADR, ações dos EUA) e os futuros que você operou
@@ -60,7 +60,8 @@ const css=d.createElement('style');css.textContent=
  '.i1269-tag{justify-self:start;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}.i1269-tag.s{background:rgba(16,185,129,.14);color:#10B981}.i1269-tag.r{background:rgba(239,68,68,.14);color:#EF4444}';
 d.head.appendChild(css);
 w.DiarioConfluenciaInicio=Object.freeze({atualizar,html,lista,_ler:ler});
-})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);;
+})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);
+;
 /* === src/shared/agenda-ativos.js === */
 /* v1271 — Agenda ligada aos seus ativos.
  * Liga cada evento da agenda econômica (já guardada no aparelho) aos instrumentos por TEMA
@@ -197,7 +198,8 @@ function balancos(de, ate, lista) {
 function chaveEvento(t) { return String(t || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/\b(nov|dez|jan|fev|mar|abr|mai|jun|jul|ago|set|out)\.?\s*\d{4}\b/g, '').replace(/[^a-z0-9à-ú ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); }
 
 w.DiarioAgendaAtivos = Object.freeze({ versao: 1272, chaveEvento, regra, grupos, liga, proximos, proxBalanco, meus, afetaMeus, balancos, eventos, limpar, NOMES });
-})(typeof window !== 'undefined' ? window : globalThis);;
+})(typeof window !== 'undefined' ? window : globalThis);
+;
 /* === src/shared/cvm-carteira-v1308.js === */
 /* v1308 — Fatos relevantes e comunicados ao mercado (CVM) das empresas da carteira, no Início.
  * Fonte: Worker /v1/cvm-docs (RAD da CVM com cache compartilhado na borda). O aparelho manda só as raízes
@@ -330,7 +332,8 @@ w.document?.addEventListener?.('diario:render', (ev) => {
 });
 
 return Object.freeze({ versao: 1308, raizes, tickerDaRaiz, marcarNovos, html });
-});;
+});
+;
 /* === src/shared/raio-x-v1737.js === */
 /* v1737 — Raio-X da carteira e dos trades, e a conta única de Sharpe da conta. Só leitura e só no aparelho.
  * As definições de retorno, volatilidade, beta e maior queda são as do gs-quant (Goldman Sachs, Apache 2.0); tests/v1737-raio-x.test.cjs compara
@@ -399,7 +402,8 @@ return Object.freeze({ versao: 1308, raizes, tickerDaRaiz, marcarNovos, html });
     return `<section class="v4-card rx37" aria-label="Raio-X dos seus trades"><h2>Raio-X dos seus trades</h2><small>${x.n} trades, de ${dt(x.de)} a ${dt(x.ate)}, em reais</small>${grade(l)}<p class="f">${frase(x)}</p><p>${so}</p></section>`;
   }
   return Object.freeze({ sharpeConta, fases, carteira, daCota, trades, linhasCarteira, notaCarteira, htmlCarteira, htmlTrades, frase, uteis, estilo });
-});;
+});
+;
 /* === src/portfolio/risco-carteira.js === */
 /* v1434 — Motor único de risco da carteira (Central de Risco, etapa 1).
  * Uma só fonte de cálculo para o Início (painel da carteira), o Laboratório Quant (estresse) e o
@@ -773,7 +777,8 @@ return Object.freeze({ versao: 1308, raizes, tickerDaRaiz, marcarNovos, html });
   const ultimoEstresse = () => (ultimoEst && ultimoEst.identidade === identidade(posAtual()) && Date.now() - ultimoEst.em < 864e5 ? ultimoEst : null);
 
   return Object.freeze({ VERSAO, LIMITES, CENARIOS, FATORES, classificar, exposicao, metricas, estresse, compararSnapshot, resumo, diaDe, calcular, testarCrises, ultimo, ultimoEstresse, posAtual });
-});;
+});
+;
 /* === src/portfolio/teses-monitor.js === */
 /* v1437 — Monitor de Teses de Investimento (etapa 2 da inteligência de carteira).
  * Você escreve a tese (motivo, indicadores, vantagens, crescimento, valuation, riscos, o que confirma e o que
@@ -1349,7 +1354,8 @@ return Object.freeze({ versao: 1308, raizes, tickerDaRaiz, marcarNovos, html });
 
   const ativas = () => listar(mapa());
   return Object.freeze({ VERSAO, LIMIARES, CAMPOS, METRICAS, montarTese, listar, ativas, extrair, avaliar, paraConselho, paraConselhoTk, montarPedidoConselho, compactarRevisao, contextoCarteira, contextoMacro, revisarNoConselho, conferir, pendentes, resultado, marcarRevisada, abrir, fechar, htmlInicio });
-});;
+});
+;
 /* === src/portfolio/radar-eventos.js === */
 /* v1441 — Radar de eventos e catalisadores (etapa 4 da inteligência de carteira).
  * Junta, num contrato único, o que o app JÁ guarda no aparelho e liga cada evento aos ativos da carteira
@@ -1665,7 +1671,8 @@ return Object.freeze({ versao: 1308, raizes, tickerDaRaiz, marcarNovos, html });
   }
 
   return Object.freeze({ VERSAO, TIPOS, CONF, NIVEL, LIMITES, classificar, acompanhados, coletar, doAtivo, resumo, pontuar, htmlInicio, htmlAtivo });
-});;
+});
+;
 /* === src/shared/painel-carteira.js === */
 /* v1434: o risco agora vem do motor único DiarioRiscoCarteira (câmbio, vol, CVaR, drawdown, sensibilidade, liquidez, crises reais).
  * v868 — Início: abertura do dia (mapa de calor da carteira, maiores altas/baixas, referências)
@@ -1819,7 +1826,8 @@ const css=d.createElement('style');css.textContent=`
 .pc868 .pc-btn{min-height:44px;padding:8px 14px;border-radius:4px;border:1px solid #F59E0B;background:transparent;color:#F59E0B;margin-top:8px}`;
 d.head.appendChild(css);
 w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
-})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);;
+})(typeof window!=='undefined'?window:globalThis,typeof document!=='undefined'?document:null);
+;
 /* === src/intelligence/estudos-contrato.js === */
 /* v1491 — Estudos do Terminal em um formato só (Fase 3 do Projeto Master).
  * Os motores já existentes continuam calculando (sazonalidade, memória 1/5/30 pregões, estudos de evento,
@@ -2013,7 +2021,8 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
     publicar, consultar, texto,
     _limpar: () => reg.clear(),
   });
-});;
+});
+;
 /* === src/intelligence/relacoes.js === */
 /* v1491 — Relações entre itens (Fase 3 do Projeto Master): ativo, empresa, setor, conceito, acontecimento, livro, indicador.
  * Não substitui nenhum motor: junta as ligações que o app já calcula em lugares diferentes
@@ -2239,7 +2248,8 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
     _salvarAgora: (u = dono()) => { const t = pendentes.get(u); t && clearTimeout(t); gravar(u); },
     _sincrono: (v) => { salvar.sincrono = !!v; },
   });
-});;
+});
+;
 /* === src/intelligence/central-ativos.js === */
 /* v1446 — Cérebro central, fase 2: identidade única por empresa/ativo.
  * Uma empresa = um id. Liga ON/PN/units, ADR (mapa oficial do motor de evidências), BDR (ligação inferida, marcada assim),
@@ -2356,7 +2366,8 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
   }
 
   return Object.freeze({ VERSAO, norm, identificar, idDe, registrar, tickersDe, perfil, duplicados, posicoes, teses, _lerReg: lerReg });
-});;
+});
+;
 /* === src/intelligence/central-conhecimento.js === */
 /* v1446 — Cérebro central, fase 3: base de conhecimento compartilhada por empresa.
  * Linha do tempo versionada. Cada item guarda fonte, datas (publicação, coleta, atualização), tipo, natureza
@@ -2461,7 +2472,8 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
   function limparCache() { cache = null; }
 
   return Object.freeze({ VERSAO, TIPOS, NATUREZA, VALIDACAO, LIM, hash, normalizar, registrar, linha, ultimo, versoes, empresas, limparCache });
-});;
+});
+;
 /* === src/intelligence/central-eventos.js === */
 /* v1446 — Cérebro central, fase 4: motor central de eventos.
  * Classifica a relevância, identifica as empresas afetadas, descarta duplicados (chave idempotente),
@@ -2671,7 +2683,8 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
   function _limpar() { fila.length = 0; assinantes.clear(); ['feitos', 'log', 'pedidos'].forEach((n) => { try { ls()?.removeItem(K(n)); } catch {} }); }
 
   return Object.freeze({ VERSAO, ROTAS, NOMES, LIM, tipoCentral, relevancia, normalizar, assinar, modulosAssinados, publicar, processar, pedidos, concluirPedido, log, reprocessarFalhas, _limpar });
-});;
+});
+;
 /* === src/intelligence/central-memoria.js === */
 /* v1446 — Cérebro central, fase 14: memória histórica e aprendizado.
  * Livro de registros só de acréscimo, encadeado por hash: previsões e resultados nunca são editados nem apagados.
@@ -2895,7 +2908,8 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
   }
 
   return Object.freeze({ VERSAO, CATEGORIAS, LIM, HORIZONTES, registrarPrevisao, registrarCenario, cenarios, avaliar, metricas, aprendizado, verificar, registros, migrarDeLocal });
-});;
+});
+;
 /* === src/intelligence/radio-hipoteses.js === */
 /* v1492 — Registro das hipóteses da Rádio do Pregão (Fase 4 do Projeto Master).
  * Cada hipótese falada numa edição (Abertura, Boletim, Plantão, Fechamento) fica registrada com:
@@ -3115,4 +3129,5 @@ w.DiarioPainelCarteira=Object.freeze({montar,riscoConselho});
   }
 
   return Object.freeze({ VERSAO, EDICOES, STATUS, AMOSTRA_MIN, ativo, condicao, registrar, conferir, lista, placar, memoriaDoDia, verificar, html, migrarDeLocal, _limpar: (u) => { try { w.localStorage?.removeItem(chaveLS(u || dono())); } catch {} } });
-});;
+});
+;
