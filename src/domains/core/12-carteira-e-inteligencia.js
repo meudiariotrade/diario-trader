@@ -4800,7 +4800,7 @@ function filaPend() {
 }
 function filaPinta() {
   try {
-    const e = typeof SESS < "u" && !!SESS,
+    const e = typeof SESS < "u" && !!SESS && !window.DIARIO_DEMO,
       t = e ? filaPend() : 0,
       a = !navigator.onLine,
       quota = window.DiarioNuvemQuota?.ate > Date.now();

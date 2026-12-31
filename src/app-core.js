@@ -27383,6 +27383,11 @@ function render0() {
       swbt: () => segT("swbt") + vSwBt(),
       dtrpy: () => segT("dtrpy") + vDtReplay(),
       term: () => vTerm(),
+      jr: () => {
+        tab = "mercado";
+        if (typeof MKT !== "undefined" && MKT) MKT.tab = "jr";
+        return segM("mercado:jr") + vMercado();
+      },
     }[tab]());
   const t =
     {
@@ -70082,7 +70087,7 @@ function filaPend() {
 }
 function filaPinta() {
   try {
-    const e = typeof SESS < "u" && !!SESS,
+    const e = typeof SESS < "u" && !!SESS && !window.DIARIO_DEMO,
       t = e ? filaPend() : 0,
       a = !navigator.onLine,
       quota = window.DiarioNuvemQuota?.ate > Date.now();
