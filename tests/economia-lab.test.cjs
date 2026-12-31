@@ -8,6 +8,7 @@ test('Estudos: mantém conteúdo anterior e abre laboratório com 14 ferramentas
  const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.route('https://**',r=>r.abort());
  await p.goto(base+'/?demo=1');await p.locator('#splash').waitFor({state:'hidden'});
+ await p.waitForFunction(()=>window.DIARIO_PRONTO,null,{timeout:30000});
  // v1664: o Laboratório fica em Prática.
  await p.evaluate(()=>{tab='estudos';ESV='treino';render()});
  await expect(p.locator('[data-eco-launch]')).toHaveCount(0);
