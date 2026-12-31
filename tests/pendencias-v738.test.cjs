@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 test('CI não concorre em quatro navegadores Playwright ao mesmo tempo',()=>{
  const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
- assert.equal(pkg.scripts.test,'node --test --test-concurrency=1 tests/*.test.cjs test-*.cjs');
+ assert.equal(pkg.scripts.test,'node --test --test-concurrency=1 tests/*.test.cjs tests/*.test.mjs test-*.cjs');
 });
 test('relatório semanal independe de Resend e exige chave interna',()=>{
  const src=fs.readFileSync('supabase/functions/email-semana/index.ts','utf8');
