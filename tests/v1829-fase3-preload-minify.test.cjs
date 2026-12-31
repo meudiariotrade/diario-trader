@@ -10,12 +10,12 @@ const path = require('node:path');
 const raiz = path.join(__dirname, '..');
 const ler = (p) => fs.readFileSync(path.join(raiz, p), 'utf8');
 
-test('v1829: preload paralelo dos 2 bundles críticos e fetchpriority="high" no splash', () => {
+test('v1829: preload paralelo dos 2 bundles críticos em index.html e fetchpriority="high" no splash', () => {
+  const prod = ler('index.html');
+  assert.match(prod, /<link rel="preload" href="nucleo-v560\.js\?v=\d+" as="script">/);
+  assert.match(prod, /<link rel="preload" href="camadas-v560\.js\?v=\d+" as="script">/);
   for (const p of ['src/index.html', 'index.html']) {
-    const html = ler(p);
-    assert.match(html, /<link rel="preload" href="nucleo-v560\.js\?v=[^"]+" as="script">/, p);
-    assert.match(html, /<link rel="preload" href="camadas-v560\.js\?v=[^"]+" as="script">/, p);
-    assert.match(html, /id="splash"><img class="lg" src="icon-192\.png\?v=[^"]+"[^>]*fetchpriority="high"/, p);
+    assert.match(ler(p), /id="splash"><img class="lg" src="icon-192\.png\?v=[^"]+"[^>]*fetchpriority="high"/, p);
   }
 });
 

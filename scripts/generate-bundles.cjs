@@ -80,6 +80,8 @@ async function generate(check = false) {
   for (const [output,input] of Object.entries(config.templates || {})) {
     let tpl = fs.readFileSync(path.join(root,input),'utf8').replaceAll('__APP_VERSION__',String(config.version));
     if (output === 'index.html') {
+      const preloads = `<link rel="preload" href="nucleo-v560.js?v=${config.version}" as="script">\n<link rel="preload" href="camadas-v560.js?v=${config.version}" as="script">\n`;
+      tpl = tpl.replace('</head>', preloads + '</head>');
       const bundled = await bundleIndexDeferScripts(tpl, outputs, config.version);
       tpl = bundled.html;
       bootLotes = bundled.lotes;
