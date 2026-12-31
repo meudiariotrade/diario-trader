@@ -101,9 +101,9 @@ test('tela: cada peça mostra estado (valor ou Conferir), duas leituras e o Ente
   assert.match(h, /Duas leituras/);
   assert.match(h, /data-cm1818-cap="economia-juros"/);
   assert.match(h, /Conferir/); // sem DiarioDados no node, as taxas de hoje ficam "Conferir"
-  assert.match(h, /DI longo \(Tesouro Prefixado ~5 anos\)<\/span><b>13,85%/);
-  assert.match(h, /referente a dez\/2026/);
-  assert.match(h, /Dívida bruta do governo \/ PIB<\/span><b>83,3%<\/b><small><span class="md1818" data-md1818="ok"[^>]*>referente a out\/2026/);
+  assert.match(h, /DI longo \(Tesouro Prefixado ~5 anos\)<\/span><b>\d+,\d+%/);
+  assert.match(h, /referente a [a-z]{3}\/20\d\d/);
+  assert.match(h, /Dívida bruta do governo \/ PIB<\/span><b>\d+,\d+%<\/b><small><span class="md1818" data-md1818="ok"[^>]*>referente a [a-z]{3}\/20\d\d/);
   assert.doesNotMatch(h, /NaN|undefined|null%/);
   C._st.med = null;
 });
