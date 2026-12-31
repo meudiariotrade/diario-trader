@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "gerado_em": "2026-12-30T23:19:02.309Z",
+  "gerado_em": "2026-12-31T02:40:40.459Z",
   "fonte": "Fallback CVM/B3 + snapshot anterior (Fundamentus HTTP 403) · referência NTN-B 7,4% a.a.",
   "fonte_aviso": "Fundamentus HTTP 403",
   "ntnb_ref": 7.4,
@@ -12,7 +12,7 @@
       "tipo": "Tijolo",
       "cotacao": 47.65,
       "ffo_yield": 16.8,
-      "dy": 24.76,
+      "dy": 22.67,
       "p_vp": 0.4963,
       "valor_mercado": 2974820000,
       "liquidez": 50728000,
@@ -22,7 +22,7 @@
       "cap_rate": 10.79,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 17.36,
+      "spread_ntnb": 15.27,
       "selos": [
         "Vacância baixa"
       ],
@@ -92,7 +92,7 @@
       "tipo": "Papel",
       "cotacao": 104.1,
       "ffo_yield": 9.74,
-      "dy": 13.05,
+      "dy": 11.8,
       "p_vp": 1.0166,
       "valor_mercado": 12829200000,
       "liquidez": 28815500,
@@ -102,7 +102,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 92,
-      "spread_ntnb": 5.65,
+      "spread_ntnb": 4.4,
       "selos": [
         "Qualidade"
       ],
@@ -117,7 +117,7 @@
       "tipo": "Híbrido",
       "cotacao": 198,
       "ffo_yield": 4.88,
-      "dy": 14.42,
+      "dy": 12.37,
       "p_vp": 1.8529,
       "valor_mercado": 963472000,
       "liquidez": 28260300,
@@ -127,7 +127,7 @@
       "cap_rate": 18.2,
       "vacancia": 0,
       "score": 73,
-      "spread_ntnb": 7.02,
+      "spread_ntnb": 4.97,
       "selos": [],
       "alertas": [
         "Negociado com ágio"
@@ -222,7 +222,7 @@
       "tipo": "Papel",
       "cotacao": 8.8,
       "ffo_yield": 10.01,
-      "dy": 13.47,
+      "dy": 12.33,
       "p_vp": 0.9468,
       "valor_mercado": 4991420000,
       "liquidez": 23343800,
@@ -232,7 +232,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.07,
+      "spread_ntnb": 4.93,
       "selos": [
         "Qualidade"
       ],
@@ -247,7 +247,7 @@
       "tipo": "Tijolo",
       "cotacao": 148.72,
       "ffo_yield": 7.7,
-      "dy": 9.11,
+      "dy": 8.37,
       "p_vp": 0.891,
       "valor_mercado": 6900380000,
       "liquidez": 18644000,
@@ -257,7 +257,7 @@
       "cap_rate": 9.98,
       "vacancia": 2.45,
       "score": 100,
-      "spread_ntnb": 1.71,
+      "spread_ntnb": 0.97,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -352,7 +352,7 @@
       "tipo": "Papel",
       "cotacao": 89.93,
       "ffo_yield": 13.27,
-      "dy": 11.65,
+      "dy": 10.88,
       "p_vp": 0.9349,
       "valor_mercado": 7201430000,
       "liquidez": 11317900,
@@ -362,7 +362,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 4.25,
+      "spread_ntnb": 3.48,
       "selos": [
         "Qualidade"
       ],
@@ -377,7 +377,7 @@
       "tipo": "Papel",
       "cotacao": 8.43,
       "ffo_yield": 11.1,
-      "dy": 13.17,
+      "dy": 12.1,
       "p_vp": 0.9501,
       "valor_mercado": 2052340000,
       "liquidez": 8505680,
@@ -387,7 +387,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.77,
+      "spread_ntnb": 4.7,
       "selos": [
         "Qualidade"
       ],
@@ -429,7 +429,7 @@
       "tipo": "Tijolo",
       "cotacao": 86.15,
       "ffo_yield": 9.51,
-      "dy": 11.42,
+      "dy": 10.47,
       "p_vp": 0.8276,
       "valor_mercado": 4427260000,
       "liquidez": 7873910,
@@ -439,7 +439,7 @@
       "cap_rate": 9.67,
       "vacancia": 3.66,
       "score": 100,
-      "spread_ntnb": 4.02,
+      "spread_ntnb": 3.07,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -482,7 +482,7 @@
       "tipo": "Tijolo",
       "cotacao": 8,
       "ffo_yield": 11.51,
-      "dy": 12.45,
+      "dy": 11.41,
       "p_vp": 0.814,
       "valor_mercado": 2313490000,
       "liquidez": 7442410,
@@ -492,7 +492,7 @@
       "cap_rate": 12.52,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.05,
+      "spread_ntnb": 4.01,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -508,7 +508,7 @@
       "tipo": "Tijolo",
       "cotacao": 104.59,
       "ffo_yield": 7.08,
-      "dy": 9.61,
+      "dy": 8.83,
       "p_vp": 0.8963,
       "valor_mercado": 3015190000,
       "liquidez": 7227890,
@@ -518,7 +518,7 @@
       "cap_rate": 8.69,
       "vacancia": 5.84,
       "score": 100,
-      "spread_ntnb": 2.21,
+      "spread_ntnb": 1.43,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -534,7 +534,7 @@
       "tipo": "Tijolo",
       "cotacao": 157.96,
       "ffo_yield": 6.92,
-      "dy": 8.49,
+      "dy": 7.7,
       "p_vp": 0.9651,
       "valor_mercado": 4455110000,
       "liquidez": 7225270,
@@ -544,7 +544,7 @@
       "cap_rate": 7.77,
       "vacancia": 0.07,
       "score": 99,
-      "spread_ntnb": 1.09,
+      "spread_ntnb": 0.3,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -560,7 +560,7 @@
       "tipo": "Tijolo",
       "cotacao": 105.77,
       "ffo_yield": 8.03,
-      "dy": 10.48,
+      "dy": 9.65,
       "p_vp": 0.9261,
       "valor_mercado": 1906110000,
       "liquidez": 7216390,
@@ -570,7 +570,7 @@
       "cap_rate": 9.16,
       "vacancia": 1.6,
       "score": 100,
-      "spread_ntnb": 3.08,
+      "spread_ntnb": 2.25,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -611,7 +611,7 @@
       "tipo": "Tijolo",
       "cotacao": 63.53,
       "ffo_yield": 8.02,
-      "dy": 7.6,
+      "dy": 6.89,
       "p_vp": 0.6054,
       "valor_mercado": 1723570000,
       "liquidez": 6568500,
@@ -620,8 +620,8 @@
       "aluguel_m2": 596.33,
       "cap_rate": 10.24,
       "vacancia": 31.94,
-      "score": 59,
-      "spread_ntnb": 0.2,
+      "score": 52,
+      "spread_ntnb": -0.51,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -637,7 +637,7 @@
       "tipo": "Tijolo",
       "cotacao": 17.87,
       "ffo_yield": 8.38,
-      "dy": 11.25,
+      "dy": 10.41,
       "p_vp": 0.8662,
       "valor_mercado": 2768530000,
       "liquidez": 6456810,
@@ -647,7 +647,7 @@
       "cap_rate": 10.76,
       "vacancia": 5.05,
       "score": 100,
-      "spread_ntnb": 3.85,
+      "spread_ntnb": 3.01,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -663,7 +663,7 @@
       "tipo": "Papel",
       "cotacao": 97.04,
       "ffo_yield": 12.84,
-      "dy": 14.62,
+      "dy": 13.23,
       "p_vp": 0.964,
       "valor_mercado": 2475030000,
       "liquidez": 6254440,
@@ -672,11 +672,10 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 96,
-      "spread_ntnb": 7.22,
+      "score": 100,
+      "spread_ntnb": 5.83,
       "selos": [
-        "Qualidade",
-        "High Yield"
+        "Qualidade"
       ],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -689,7 +688,7 @@
       "tipo": "Tijolo",
       "cotacao": 118.19,
       "ffo_yield": 7.87,
-      "dy": 10.07,
+      "dy": 8.84,
       "p_vp": 0.9278,
       "valor_mercado": 2935150000,
       "liquidez": 6148940,
@@ -699,7 +698,7 @@
       "cap_rate": 9.69,
       "vacancia": 0.81,
       "score": 100,
-      "spread_ntnb": 2.67,
+      "spread_ntnb": 1.44,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -715,7 +714,7 @@
       "tipo": "Híbrido",
       "cotacao": 87.95,
       "ffo_yield": 15.55,
-      "dy": 13.64,
+      "dy": 12.51,
       "p_vp": 0.8878,
       "valor_mercado": 1729380000,
       "liquidez": 5967940,
@@ -725,7 +724,7 @@
       "cap_rate": 9.12,
       "vacancia": 0.75,
       "score": 100,
-      "spread_ntnb": 6.24,
+      "spread_ntnb": 5.11,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -818,7 +817,7 @@
       "tipo": "Tijolo",
       "cotacao": 102.5,
       "ffo_yield": 8.92,
-      "dy": 9.17,
+      "dy": 8.44,
       "p_vp": 0.8395,
       "valor_mercado": 1652150000,
       "liquidez": 5516920,
@@ -828,7 +827,7 @@
       "cap_rate": 11.4,
       "vacancia": 3.92,
       "score": 100,
-      "spread_ntnb": 1.77,
+      "spread_ntnb": 1.04,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -844,7 +843,7 @@
       "tipo": "Papel",
       "cotacao": 93.24,
       "ffo_yield": 13.2,
-      "dy": 13.21,
+      "dy": 12.14,
       "p_vp": 0.9266,
       "valor_mercado": 2906580000,
       "liquidez": 5474890,
@@ -854,7 +853,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.81,
+      "spread_ntnb": 4.74,
       "selos": [
         "Qualidade"
       ],
@@ -895,7 +894,7 @@
       "tipo": "Tijolo",
       "cotacao": 82.45,
       "ffo_yield": 4.16,
-      "dy": 10.62,
+      "dy": 9.78,
       "p_vp": 0.8355,
       "valor_mercado": 1758660000,
       "liquidez": 5270560,
@@ -905,7 +904,7 @@
       "cap_rate": 12.07,
       "vacancia": null,
       "score": 100,
-      "spread_ntnb": 3.22,
+      "spread_ntnb": 2.38,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -997,7 +996,7 @@
       "tipo": "Tijolo",
       "cotacao": 59.27,
       "ffo_yield": 10.41,
-      "dy": 9.89,
+      "dy": 9.08,
       "p_vp": 0.5843,
       "valor_mercado": 1230880000,
       "liquidez": 4575310,
@@ -1007,7 +1006,7 @@
       "cap_rate": 13.68,
       "vacancia": 2.39,
       "score": 92,
-      "spread_ntnb": 2.49,
+      "spread_ntnb": 1.68,
       "selos": [
         "Vacância baixa"
       ],
@@ -1024,7 +1023,7 @@
       "tipo": "Tijolo",
       "cotacao": 67.67,
       "ffo_yield": 11.89,
-      "dy": 16.55,
+      "dy": 15.07,
       "p_vp": 0.6646,
       "valor_mercado": 1275700000,
       "liquidez": 4260970,
@@ -1033,8 +1032,8 @@
       "aluguel_m2": 0.2,
       "cap_rate": 9.89,
       "vacancia": 0,
-      "score": 90,
-      "spread_ntnb": 9.15,
+      "score": 96,
+      "spread_ntnb": 7.67,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -1206,7 +1205,7 @@
       "tipo": "Tijolo",
       "cotacao": 73.5,
       "ffo_yield": 3.87,
-      "dy": 5.88,
+      "dy": 5.41,
       "p_vp": 0.9723,
       "valor_mercado": 354637000,
       "liquidez": 3466260,
@@ -1216,7 +1215,7 @@
       "cap_rate": -1.43,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": -1.52,
+      "spread_ntnb": -1.99,
       "selos": [
         "Vacância baixa"
       ],
@@ -1231,7 +1230,7 @@
       "tipo": "Papel",
       "cotacao": 85.3,
       "ffo_yield": 12.97,
-      "dy": 14.49,
+      "dy": 13.08,
       "p_vp": 0.8309,
       "valor_mercado": 1842470000,
       "liquidez": 3406870,
@@ -1241,7 +1240,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 7.09,
+      "spread_ntnb": 5.68,
       "selos": [
         "Qualidade"
       ],
@@ -1256,7 +1255,7 @@
       "tipo": "Papel",
       "cotacao": 88.87,
       "ffo_yield": 11.69,
-      "dy": 13.17,
+      "dy": 12.04,
       "p_vp": 0.9001,
       "valor_mercado": 1370210000,
       "liquidez": 3352160,
@@ -1266,7 +1265,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.77,
+      "spread_ntnb": 4.64,
       "selos": [
         "Qualidade"
       ],
@@ -1332,7 +1331,7 @@
       "tipo": "Híbrido",
       "cotacao": 30,
       "ffo_yield": 28.38,
-      "dy": 27.9,
+      "dy": 24.57,
       "p_vp": 0.2779,
       "valor_mercado": 707039000,
       "liquidez": 3027960,
@@ -1342,7 +1341,7 @@
       "cap_rate": 6.57,
       "vacancia": 0,
       "score": 45,
-      "spread_ntnb": 20.5,
+      "spread_ntnb": 17.17,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -1358,7 +1357,7 @@
       "tipo": "Tijolo",
       "cotacao": 91.98,
       "ffo_yield": 9.13,
-      "dy": 10.59,
+      "dy": 9.78,
       "p_vp": 0.8486,
       "valor_mercado": 1379460000,
       "liquidez": 2976530,
@@ -1368,7 +1367,7 @@
       "cap_rate": 11.01,
       "vacancia": 0.4,
       "score": 100,
-      "spread_ntnb": 3.19,
+      "spread_ntnb": 2.38,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1384,7 +1383,7 @@
       "tipo": "FOF",
       "cotacao": 5.6,
       "ffo_yield": 13.61,
-      "dy": 12.79,
+      "dy": 11.79,
       "p_vp": 0.7653,
       "valor_mercado": 1216880000,
       "liquidez": 2832700,
@@ -1394,7 +1393,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.39,
+      "spread_ntnb": 4.39,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1410,7 +1409,7 @@
       "tipo": "Papel",
       "cotacao": 7.37,
       "ffo_yield": 14.55,
-      "dy": 17.75,
+      "dy": 16.26,
       "p_vp": 0.72,
       "valor_mercado": 1179930000,
       "liquidez": 2764960,
@@ -1419,12 +1418,13 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 46,
-      "spread_ntnb": 10.35,
-      "selos": [],
+      "score": 74,
+      "spread_ntnb": 8.86,
+      "selos": [
+        "High Yield"
+      ],
       "alertas": [
-        "Desconto forte em Papel (checar inadimplência)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "Desconto forte em Papel (checar inadimplência)"
       ],
       "segmento_declarado": "Títulos e Val. Mob.",
       "vp_cota": 10.2362,
@@ -1463,7 +1463,7 @@
       "tipo": "Tijolo",
       "cotacao": 110.89,
       "ffo_yield": 7.99,
-      "dy": 10.37,
+      "dy": 9.02,
       "p_vp": 0.7398,
       "valor_mercado": 1310470000,
       "liquidez": 2654900,
@@ -1473,7 +1473,7 @@
       "cap_rate": 11.31,
       "vacancia": 5.81,
       "score": 100,
-      "spread_ntnb": 2.97,
+      "spread_ntnb": 1.62,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1537,7 +1537,7 @@
       "tipo": "Híbrido",
       "cotacao": 3.95,
       "ffo_yield": 18.5,
-      "dy": 19.62,
+      "dy": 17.85,
       "p_vp": 0.4886,
       "valor_mercado": 650651000,
       "liquidez": 2409650,
@@ -1547,7 +1547,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 45,
-      "spread_ntnb": 12.22,
+      "spread_ntnb": 10.45,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -1588,7 +1588,7 @@
       "tipo": "Tijolo",
       "cotacao": 7.77,
       "ffo_yield": 11.67,
-      "dy": 13.9,
+      "dy": 12.74,
       "p_vp": 0.734,
       "valor_mercado": 1284130000,
       "liquidez": 2279500,
@@ -1598,7 +1598,7 @@
       "cap_rate": 13.25,
       "vacancia": 6.88,
       "score": 100,
-      "spread_ntnb": 6.5,
+      "spread_ntnb": 5.34,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1773,7 +1773,7 @@
       "tipo": "Papel",
       "cotacao": 65.19,
       "ffo_yield": 16.16,
-      "dy": 15.65,
+      "dy": 14.34,
       "p_vp": 0.7737,
       "valor_mercado": 1016470000,
       "liquidez": 2029030,
@@ -1782,11 +1782,9 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 74,
-      "spread_ntnb": 8.25,
-      "selos": [
-        "High Yield"
-      ],
+      "score": 80,
+      "spread_ntnb": 6.94,
+      "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)"
       ],
@@ -1851,7 +1849,7 @@
       "tipo": "Papel",
       "cotacao": 74.8,
       "ffo_yield": 13.79,
-      "dy": 14.12,
+      "dy": 12.94,
       "p_vp": 0.8397,
       "valor_mercado": 650876000,
       "liquidez": 1984910,
@@ -1861,7 +1859,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 79,
-      "spread_ntnb": 6.72,
+      "spread_ntnb": 5.54,
       "selos": [
         "Qualidade"
       ],
@@ -1876,7 +1874,7 @@
       "tipo": "Papel",
       "cotacao": 100.53,
       "ffo_yield": 10.04,
-      "dy": 11.6,
+      "dy": 10.82,
       "p_vp": 1.0989,
       "valor_mercado": 164869000,
       "liquidez": 1875310,
@@ -1886,7 +1884,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 64,
-      "spread_ntnb": 4.2,
+      "spread_ntnb": 3.42,
       "selos": [],
       "alertas": [
         "Ágio elevado para FII de Papel"
@@ -1901,7 +1899,7 @@
       "tipo": "FOF",
       "cotacao": 6.49,
       "ffo_yield": 15.23,
-      "dy": 14.79,
+      "dy": 13.56,
       "p_vp": 0.7471,
       "valor_mercado": 503126000,
       "liquidez": 1792560,
@@ -1910,8 +1908,8 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 91,
-      "spread_ntnb": 7.39,
+      "score": 97,
+      "spread_ntnb": 6.16,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -1927,7 +1925,7 @@
       "tipo": "Papel",
       "cotacao": 8.48,
       "ffo_yield": 10.11,
-      "dy": 16.21,
+      "dy": 14.92,
       "p_vp": 0.928,
       "valor_mercado": 318306000,
       "liquidez": 1753480,
@@ -1937,7 +1935,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 8.81,
+      "spread_ntnb": 7.52,
       "selos": [
         "Qualidade",
         "High Yield"
@@ -1953,7 +1951,7 @@
       "tipo": "Tijolo",
       "cotacao": 65.39,
       "ffo_yield": 14.96,
-      "dy": 12,
+      "dy": 10.09,
       "p_vp": 0.6088,
       "valor_mercado": 629379000,
       "liquidez": 1738530,
@@ -1963,7 +1961,7 @@
       "cap_rate": 14.76,
       "vacancia": 1.19,
       "score": 87,
-      "spread_ntnb": 4.6,
+      "spread_ntnb": 2.69,
       "selos": [
         "Vacância baixa"
       ],
@@ -2055,7 +2053,7 @@
       "tipo": "Tijolo",
       "cotacao": 79.99,
       "ffo_yield": 11.04,
-      "dy": 10.8,
+      "dy": 9.9,
       "p_vp": 0.7261,
       "valor_mercado": 1012680000,
       "liquidez": 1564790,
@@ -2065,7 +2063,7 @@
       "cap_rate": 12.08,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 3.4,
+      "spread_ntnb": 2.5,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2081,7 +2079,7 @@
       "tipo": "Tijolo",
       "cotacao": 6.4,
       "ffo_yield": 11.25,
-      "dy": 17.98,
+      "dy": 16.81,
       "p_vp": 0.6954,
       "valor_mercado": 344088000,
       "liquidez": 1554300,
@@ -2090,12 +2088,10 @@
       "aluguel_m2": 1040.05,
       "cap_rate": 12.51,
       "vacancia": 12.76,
-      "score": 41,
-      "spread_ntnb": 10.58,
+      "score": 63,
+      "spread_ntnb": 9.41,
       "selos": [],
-      "alertas": [
-        "Possível Yield Trap (DY > 17,5%)"
-      ],
+      "alertas": [],
       "segmento_declarado": "Outros",
       "vp_cota": 9.2037,
       "fonte_oficial": "CVM/B3"
@@ -2132,7 +2128,7 @@
       "tipo": "Tijolo",
       "cotacao": 8.79,
       "ffo_yield": 8.54,
-      "dy": 9.97,
+      "dy": 9.01,
       "p_vp": 0.9426,
       "valor_mercado": 230841000,
       "liquidez": 1457210,
@@ -2141,8 +2137,8 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 98,
-      "spread_ntnb": 2.57,
+      "score": 92,
+      "spread_ntnb": 1.61,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -2208,7 +2204,7 @@
       "tipo": "Híbrido",
       "cotacao": 7.55,
       "ffo_yield": 9.82,
-      "dy": 12.12,
+      "dy": 11.13,
       "p_vp": 0.8743,
       "valor_mercado": 316516000,
       "liquidez": 1299700,
@@ -2218,7 +2214,7 @@
       "cap_rate": 9.14,
       "vacancia": 0,
       "score": 94,
-      "spread_ntnb": 4.72,
+      "spread_ntnb": 3.73,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2261,7 +2257,7 @@
       "tipo": "Papel",
       "cotacao": 72,
       "ffo_yield": 14.45,
-      "dy": 14.31,
+      "dy": 12.5,
       "p_vp": 0.8584,
       "valor_mercado": 450000000,
       "liquidez": 1259720,
@@ -2271,7 +2267,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 79,
-      "spread_ntnb": 6.91,
+      "spread_ntnb": 5.1,
       "selos": [
         "Qualidade"
       ],
@@ -2286,7 +2282,7 @@
       "tipo": "Papel",
       "cotacao": 7.59,
       "ffo_yield": 21.95,
-      "dy": 19.7,
+      "dy": 17.72,
       "p_vp": 0.7884,
       "valor_mercado": 516427000,
       "liquidez": 1223520,
@@ -2296,7 +2292,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 39,
-      "spread_ntnb": 12.3,
+      "spread_ntnb": 10.32,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -2337,7 +2333,7 @@
       "tipo": "FOF",
       "cotacao": 76.86,
       "ffo_yield": 11.8,
-      "dy": 12.49,
+      "dy": 11.45,
       "p_vp": 0.9025,
       "valor_mercado": 539139000,
       "liquidez": 1136930,
@@ -2347,7 +2343,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 97,
-      "spread_ntnb": 5.09,
+      "spread_ntnb": 4.05,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2363,7 +2359,7 @@
       "tipo": "Papel",
       "cotacao": 101.2,
       "ffo_yield": 13.68,
-      "dy": 13.14,
+      "dy": 12.33,
       "p_vp": 1.009,
       "valor_mercado": 50600000,
       "liquidez": 1119080,
@@ -2373,7 +2369,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 92,
-      "spread_ntnb": 5.74,
+      "spread_ntnb": 4.93,
       "selos": [
         "Qualidade"
       ],
@@ -2414,7 +2410,7 @@
       "tipo": "Papel",
       "cotacao": 88.99,
       "ffo_yield": 13.33,
-      "dy": 13.99,
+      "dy": 12.92,
       "p_vp": 0.8799,
       "valor_mercado": 343266000,
       "liquidez": 1056890,
@@ -2424,7 +2420,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 6.59,
+      "spread_ntnb": 5.52,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Outros",
@@ -2437,7 +2433,7 @@
       "tipo": "Tijolo",
       "cotacao": 2289.99,
       "ffo_yield": 7.35,
-      "dy": 9.11,
+      "dy": 8.35,
       "p_vp": 0.8833,
       "valor_mercado": 593346000,
       "liquidez": 1055680,
@@ -2446,8 +2442,8 @@
       "aluguel_m2": 450.09,
       "cap_rate": 10.12,
       "vacancia": 0.66,
-      "score": 97,
-      "spread_ntnb": 1.71,
+      "score": 90,
+      "spread_ntnb": 0.95,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -2490,7 +2486,7 @@
       "tipo": "Tijolo",
       "cotacao": 76.54,
       "ffo_yield": 14,
-      "dy": 14.11,
+      "dy": 12.93,
       "p_vp": 0.7548,
       "valor_mercado": 918480000,
       "liquidez": 1043720,
@@ -2500,7 +2496,7 @@
       "cap_rate": 14.42,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 6.71,
+      "spread_ntnb": 5.53,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2516,7 +2512,7 @@
       "tipo": "Papel",
       "cotacao": 8.17,
       "ffo_yield": 11.63,
-      "dy": 13.34,
+      "dy": 12.36,
       "p_vp": 0.8686,
       "valor_mercado": 422274000,
       "liquidez": 973028,
@@ -2526,7 +2522,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 79,
-      "spread_ntnb": 5.94,
+      "spread_ntnb": 4.96,
       "selos": [
         "Qualidade"
       ],
@@ -2619,7 +2615,7 @@
       "tipo": "Papel",
       "cotacao": 61.87,
       "ffo_yield": 17.46,
-      "dy": 18.36,
+      "dy": 16.83,
       "p_vp": 0.6615,
       "valor_mercado": 502804000,
       "liquidez": 910866,
@@ -2628,12 +2624,13 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 39,
-      "spread_ntnb": 10.96,
-      "selos": [],
+      "score": 61,
+      "spread_ntnb": 9.43,
+      "selos": [
+        "High Yield"
+      ],
       "alertas": [
-        "Desconto forte em Papel (checar inadimplência)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "Desconto forte em Papel (checar inadimplência)"
       ],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 93.5249,
@@ -2698,7 +2695,7 @@
       "tipo": "Tijolo",
       "cotacao": 132.9,
       "ffo_yield": 7.52,
-      "dy": 10.44,
+      "dy": 9.73,
       "p_vp": 0.7,
       "valor_mercado": 490493000,
       "liquidez": 867716,
@@ -2707,8 +2704,8 @@
       "aluguel_m2": 1375.09,
       "cap_rate": 12.2,
       "vacancia": 0,
-      "score": 95,
-      "spread_ntnb": 3.04,
+      "score": 89,
+      "spread_ntnb": 2.33,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -2724,7 +2721,7 @@
       "tipo": "Tijolo",
       "cotacao": 4.92,
       "ffo_yield": 18.45,
-      "dy": 21.75,
+      "dy": 19.92,
       "p_vp": 0.5353,
       "valor_mercado": 231099000,
       "liquidez": 824409,
@@ -2734,7 +2731,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": 14.35,
+      "spread_ntnb": 12.52,
       "selos": [
         "Vacância baixa"
       ],
@@ -2752,7 +2749,7 @@
       "tipo": "Tijolo",
       "cotacao": 60.35,
       "ffo_yield": 9.17,
-      "dy": 12.56,
+      "dy": 11.76,
       "p_vp": 0.9072,
       "valor_mercado": 329066000,
       "liquidez": 799740,
@@ -2762,7 +2759,7 @@
       "cap_rate": 11.99,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 5.16,
+      "spread_ntnb": 4.36,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2778,7 +2775,7 @@
       "tipo": "Papel",
       "cotacao": 7.63,
       "ffo_yield": 15.35,
-      "dy": 15.41,
+      "dy": 14.07,
       "p_vp": 0.7988,
       "valor_mercado": 284475000,
       "liquidez": 796405,
@@ -2787,11 +2784,9 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 64,
-      "spread_ntnb": 8.01,
-      "selos": [
-        "High Yield"
-      ],
+      "score": 70,
+      "spread_ntnb": 6.67,
+      "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)"
       ],
@@ -2882,7 +2877,7 @@
       "tipo": "FOF",
       "cotacao": 5.86,
       "ffo_yield": 14.09,
-      "dy": 14.33,
+      "dy": 13.14,
       "p_vp": 0.8066,
       "valor_mercado": 253751000,
       "liquidez": 712857,
@@ -2892,7 +2887,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 94,
-      "spread_ntnb": 6.93,
+      "spread_ntnb": 5.74,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -2908,7 +2903,7 @@
       "tipo": "Híbrido",
       "cotacao": 42.61,
       "ffo_yield": 13.4,
-      "dy": 21.97,
+      "dy": 20.72,
       "p_vp": 0.569,
       "valor_mercado": 329763000,
       "liquidez": 676782,
@@ -2918,7 +2913,7 @@
       "cap_rate": 16.32,
       "vacancia": 0,
       "score": 38,
-      "spread_ntnb": 14.57,
+      "spread_ntnb": 13.32,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -2986,7 +2981,7 @@
       "tipo": "Tijolo",
       "cotacao": 32,
       "ffo_yield": 1.74,
-      "dy": 2.5,
+      "dy": 2.34,
       "p_vp": 0.9371,
       "valor_mercado": 111278000,
       "liquidez": 606930,
@@ -2996,7 +2991,7 @@
       "cap_rate": 5.14,
       "vacancia": 17.34,
       "score": 61,
-      "spread_ntnb": -4.9,
+      "spread_ntnb": -5.06,
       "selos": [
         "Desconto raro"
       ],
@@ -3011,7 +3006,7 @@
       "tipo": "Tijolo",
       "cotacao": 101.98,
       "ffo_yield": 15.08,
-      "dy": 11.85,
+      "dy": 10.79,
       "p_vp": 0.7745,
       "valor_mercado": 286583000,
       "liquidez": 603374,
@@ -3021,7 +3016,7 @@
       "cap_rate": 11.12,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 4.45,
+      "spread_ntnb": 3.39,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -3037,7 +3032,7 @@
       "tipo": "Tijolo",
       "cotacao": 5.97,
       "ffo_yield": 23.02,
-      "dy": 23.7,
+      "dy": 21.69,
       "p_vp": 0.6421,
       "valor_mercado": 237377000,
       "liquidez": 588553,
@@ -3047,7 +3042,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 50,
-      "spread_ntnb": 16.3,
+      "spread_ntnb": 14.29,
       "selos": [
         "Vacância baixa"
       ],
@@ -3091,7 +3086,7 @@
       "tipo": "Papel",
       "cotacao": 6.48,
       "ffo_yield": 15.72,
-      "dy": 19.14,
+      "dy": 17.44,
       "p_vp": 0.6719,
       "valor_mercado": 294990000,
       "liquidez": 565494,
@@ -3100,12 +3095,13 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 36,
-      "spread_ntnb": 11.74,
-      "selos": [],
+      "score": 58,
+      "spread_ntnb": 10.04,
+      "selos": [
+        "High Yield"
+      ],
       "alertas": [
-        "Desconto forte em Papel (checar inadimplência)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "Desconto forte em Papel (checar inadimplência)"
       ],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 9.6436,
@@ -3142,7 +3138,7 @@
       "tipo": "Papel",
       "cotacao": 8.18,
       "ffo_yield": 15.92,
-      "dy": 13.81,
+      "dy": 12.71,
       "p_vp": 0.844,
       "valor_mercado": 294480000,
       "liquidez": 541967,
@@ -3152,7 +3148,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 6.41,
+      "spread_ntnb": 5.31,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -3191,7 +3187,7 @@
       "tipo": "Híbrido",
       "cotacao": 69.71,
       "ffo_yield": 16.65,
-      "dy": 16.35,
+      "dy": 14.99,
       "p_vp": 0.0827,
       "valor_mercado": 176113000,
       "liquidez": 511496,
@@ -3201,7 +3197,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 66,
-      "spread_ntnb": 8.95,
+      "spread_ntnb": 7.59,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -3241,7 +3237,7 @@
       "tipo": "Papel",
       "cotacao": 47.01,
       "ffo_yield": 27.99,
-      "dy": 23.48,
+      "dy": 21.46,
       "p_vp": 0.4609,
       "valor_mercado": 215960000,
       "liquidez": 501953,
@@ -3251,7 +3247,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 36,
-      "spread_ntnb": 16.08,
+      "spread_ntnb": 14.06,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3267,7 +3263,7 @@
       "tipo": "Papel",
       "cotacao": 80.52,
       "ffo_yield": 13.4,
-      "dy": 12.95,
+      "dy": 11.89,
       "p_vp": 0.8554,
       "valor_mercado": 299457000,
       "liquidez": 501841,
@@ -3277,7 +3273,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 76,
-      "spread_ntnb": 5.55,
+      "spread_ntnb": 4.49,
       "selos": [],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -3342,7 +3338,7 @@
       "tipo": "Tijolo",
       "cotacao": 4.92,
       "ffo_yield": 13.71,
-      "dy": 13.01,
+      "dy": 11.28,
       "p_vp": 0.5073,
       "valor_mercado": 487675000,
       "liquidez": 481681,
@@ -3352,7 +3348,7 @@
       "cap_rate": 13.58,
       "vacancia": 1.37,
       "score": 81,
-      "spread_ntnb": 5.61,
+      "spread_ntnb": 3.88,
       "selos": [
         "Vacância baixa"
       ],
@@ -3369,7 +3365,7 @@
       "tipo": "Papel",
       "cotacao": 7.7,
       "ffo_yield": 14.74,
-      "dy": 15.03,
+      "dy": 13.79,
       "p_vp": 0.8086,
       "valor_mercado": 170456000,
       "liquidez": 481527,
@@ -3378,11 +3374,9 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 58,
-      "spread_ntnb": 7.63,
-      "selos": [
-        "High Yield"
-      ],
+      "score": 64,
+      "spread_ntnb": 6.39,
+      "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)"
       ],
@@ -3396,7 +3390,7 @@
       "tipo": "Papel",
       "cotacao": 50.44,
       "ffo_yield": 18.58,
-      "dy": 17.74,
+      "dy": 15.94,
       "p_vp": 0.601,
       "valor_mercado": 315647000,
       "liquidez": 481098,
@@ -3405,12 +3399,13 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 30,
-      "spread_ntnb": 10.34,
-      "selos": [],
+      "score": 58,
+      "spread_ntnb": 8.54,
+      "selos": [
+        "High Yield"
+      ],
       "alertas": [
-        "Desconto forte em Papel (checar inadimplência)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "Desconto forte em Papel (checar inadimplência)"
       ],
       "segmento_declarado": "Outros",
       "vp_cota": 83.9283,
@@ -3422,7 +3417,7 @@
       "tipo": "Papel",
       "cotacao": 58.74,
       "ffo_yield": 17.41,
-      "dy": 17.64,
+      "dy": 16.14,
       "p_vp": 0.872,
       "valor_mercado": 57504600,
       "liquidez": 470402,
@@ -3431,12 +3426,12 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 36,
-      "spread_ntnb": 10.24,
-      "selos": [],
-      "alertas": [
-        "Possível Yield Trap (DY > 17,5%)"
+      "score": 64,
+      "spread_ntnb": 8.74,
+      "selos": [
+        "High Yield"
       ],
+      "alertas": [],
       "segmento_declarado": "Outros",
       "vp_cota": 67.3598,
       "fonte_oficial": "CVM/B3"
@@ -3447,7 +3442,7 @@
       "tipo": "Papel",
       "cotacao": 5.4,
       "ffo_yield": 19.4,
-      "dy": 17.87,
+      "dy": 15.42,
       "p_vp": 0.6251,
       "valor_mercado": 129801000,
       "liquidez": 468045,
@@ -3456,12 +3451,13 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 30,
-      "spread_ntnb": 10.47,
-      "selos": [],
+      "score": 58,
+      "spread_ntnb": 8.02,
+      "selos": [
+        "High Yield"
+      ],
       "alertas": [
-        "Desconto forte em Papel (checar inadimplência)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "Desconto forte em Papel (checar inadimplência)"
       ],
       "segmento_declarado": "Outros",
       "vp_cota": 8.6386,
@@ -3473,7 +3469,7 @@
       "tipo": "Papel",
       "cotacao": 6.8,
       "ffo_yield": 15.73,
-      "dy": 16.25,
+      "dy": 14.85,
       "p_vp": 0.7091,
       "valor_mercado": 139697000,
       "liquidez": 467021,
@@ -3483,7 +3479,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 8.85,
+      "spread_ntnb": 7.45,
       "selos": [
         "High Yield"
       ],
@@ -3500,7 +3496,7 @@
       "tipo": "Híbrido",
       "cotacao": 53,
       "ffo_yield": 27.79,
-      "dy": 27.32,
+      "dy": 25.38,
       "p_vp": 0.5471,
       "valor_mercado": 172376000,
       "liquidez": 456360,
@@ -3510,7 +3506,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 32,
-      "spread_ntnb": 19.92,
+      "spread_ntnb": 17.98,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -3580,7 +3576,7 @@
       "tipo": "Papel",
       "cotacao": 14.62,
       "ffo_yield": 26.35,
-      "dy": 25.92,
+      "dy": 23.53,
       "p_vp": 0.1719,
       "valor_mercado": 171550000,
       "liquidez": 409629,
@@ -3590,7 +3586,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 18.52,
+      "spread_ntnb": 16.13,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3659,7 +3655,7 @@
       "tipo": "Papel",
       "cotacao": 60.4,
       "ffo_yield": 23.06,
-      "dy": 20.13,
+      "dy": 18.38,
       "p_vp": 0.5884,
       "valor_mercado": 60270600,
       "liquidez": 370481,
@@ -3669,7 +3665,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 12.73,
+      "spread_ntnb": 10.98,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -3685,7 +3681,7 @@
       "tipo": "Híbrido",
       "cotacao": 50.93,
       "ffo_yield": 19.51,
-      "dy": 21.17,
+      "dy": 19.46,
       "p_vp": 0.6065,
       "valor_mercado": 113204000,
       "liquidez": 369464,
@@ -3695,7 +3691,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 32,
-      "spread_ntnb": 13.77,
+      "spread_ntnb": 12.06,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -3736,7 +3732,7 @@
       "tipo": "Papel",
       "cotacao": 6.84,
       "ffo_yield": 17.32,
-      "dy": 16.58,
+      "dy": 14.9,
       "p_vp": 0.7323,
       "valor_mercado": 101254000,
       "liquidez": 365454,
@@ -3745,8 +3741,8 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 52,
-      "spread_ntnb": 9.18,
+      "score": 58,
+      "spread_ntnb": 7.5,
       "selos": [
         "High Yield"
       ],
@@ -3787,7 +3783,7 @@
       "tipo": "Papel",
       "cotacao": 56.3,
       "ffo_yield": 15.32,
-      "dy": 18.72,
+      "dy": 17.46,
       "p_vp": 0.8676,
       "valor_mercado": 225420000,
       "liquidez": 357237,
@@ -3796,12 +3792,12 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 36,
-      "spread_ntnb": 11.32,
-      "selos": [],
-      "alertas": [
-        "Possível Yield Trap (DY > 17,5%)"
+      "score": 58,
+      "spread_ntnb": 10.06,
+      "selos": [
+        "High Yield"
       ],
+      "alertas": [],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 64.8928,
       "fonte_oficial": "CVM/B3"
@@ -3837,7 +3833,7 @@
       "tipo": "Tijolo",
       "cotacao": 7.87,
       "ffo_yield": 11.99,
-      "dy": 12.2,
+      "dy": 11.18,
       "p_vp": 0.8162,
       "valor_mercado": 194389000,
       "liquidez": 339619,
@@ -3847,7 +3843,7 @@
       "cap_rate": 11.89,
       "vacancia": 0,
       "score": 94,
-      "spread_ntnb": 4.8,
+      "spread_ntnb": 3.78,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -3865,7 +3861,7 @@
       "tipo": "Papel",
       "cotacao": 7.64,
       "ffo_yield": 16,
-      "dy": 18.3,
+      "dy": 15.58,
       "p_vp": 0.7571,
       "valor_mercado": 225864000,
       "liquidez": 339385,
@@ -3874,12 +3870,13 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 30,
-      "spread_ntnb": 10.9,
-      "selos": [],
+      "score": 58,
+      "spread_ntnb": 8.18,
+      "selos": [
+        "High Yield"
+      ],
       "alertas": [
-        "Desconto forte em Papel (checar inadimplência)",
-        "Possível Yield Trap (DY > 17,5%)"
+        "Desconto forte em Papel (checar inadimplência)"
       ],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 10.0912,
@@ -3891,7 +3888,7 @@
       "tipo": "Papel",
       "cotacao": 59.7,
       "ffo_yield": 25,
-      "dy": 16.95,
+      "dy": 15.34,
       "p_vp": 0.6404,
       "valor_mercado": 239108000,
       "liquidez": 335098,
@@ -3900,8 +3897,8 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 52,
-      "spread_ntnb": 9.55,
+      "score": 58,
+      "spread_ntnb": 7.94,
       "selos": [
         "High Yield"
       ],
@@ -3944,7 +3941,7 @@
       "tipo": "Papel",
       "cotacao": 8.03,
       "ffo_yield": 13.57,
-      "dy": 14.94,
+      "dy": 13.7,
       "p_vp": 0.8838,
       "valor_mercado": 248226000,
       "liquidez": 334108,
@@ -3953,11 +3950,10 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 80,
-      "spread_ntnb": 7.54,
+      "score": 86,
+      "spread_ntnb": 6.3,
       "selos": [
-        "Qualidade",
-        "High Yield"
+        "Qualidade"
       ],
       "alertas": [],
       "segmento_declarado": "Multicategoria",
@@ -4022,7 +4018,7 @@
       "tipo": "Tijolo",
       "cotacao": 3.94,
       "ffo_yield": 3.9,
-      "dy": 13.02,
+      "dy": 11.75,
       "p_vp": 0.4012,
       "valor_mercado": 326336000,
       "liquidez": 313904,
@@ -4032,7 +4028,7 @@
       "cap_rate": 18.77,
       "vacancia": 8.61,
       "score": 76,
-      "spread_ntnb": 5.62,
+      "spread_ntnb": 4.35,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)"
@@ -4047,7 +4043,7 @@
       "tipo": "Tijolo",
       "cotacao": 133.9,
       "ffo_yield": 5.62,
-      "dy": 11.95,
+      "dy": 11.02,
       "p_vp": 0.9293,
       "valor_mercado": 386716000,
       "liquidez": 312930,
@@ -4057,7 +4053,7 @@
       "cap_rate": 7.28,
       "vacancia": 0,
       "score": 100,
-      "spread_ntnb": 4.55,
+      "spread_ntnb": 3.62,
       "selos": [
         "Qualidade",
         "Desconto raro"
@@ -4175,7 +4171,7 @@
       "tipo": "Papel",
       "cotacao": 59.5,
       "ffo_yield": 13.85,
-      "dy": 16.03,
+      "dy": 14.69,
       "p_vp": 0.6719,
       "valor_mercado": 128993000,
       "liquidez": 267003,
@@ -4185,7 +4181,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": 8.63,
+      "spread_ntnb": 7.29,
       "selos": [
         "High Yield"
       ],
@@ -4202,7 +4198,7 @@
       "tipo": "Tijolo",
       "cotacao": 28.57,
       "ffo_yield": 11.13,
-      "dy": 29.61,
+      "dy": 25.87,
       "p_vp": 0.2933,
       "valor_mercado": 194276000,
       "liquidez": 263125,
@@ -4212,7 +4208,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 44,
-      "spread_ntnb": 22.21,
+      "spread_ntnb": 18.47,
       "selos": [
         "Vacância baixa"
       ],
@@ -4311,7 +4307,7 @@
       "tipo": "Tijolo",
       "cotacao": 67.97,
       "ffo_yield": 13.29,
-      "dy": 13.48,
+      "dy": 12.14,
       "p_vp": 0.6994,
       "valor_mercado": 266748000,
       "liquidez": 242751,
@@ -4321,7 +4317,7 @@
       "cap_rate": 15.88,
       "vacancia": 0,
       "score": 86,
-      "spread_ntnb": 6.08,
+      "spread_ntnb": 4.74,
       "selos": [
         "Qualidade",
         "Vacância baixa"
@@ -4465,7 +4461,7 @@
       "tipo": "Tijolo",
       "cotacao": 4.31,
       "ffo_yield": 24.41,
-      "dy": 24.01,
+      "dy": 21.23,
       "p_vp": 0.5207,
       "valor_mercado": 150944000,
       "liquidez": 216146,
@@ -4475,7 +4471,7 @@
       "cap_rate": 40.14,
       "vacancia": 31.78,
       "score": 18,
-      "spread_ntnb": 16.61,
+      "spread_ntnb": 13.83,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -4491,7 +4487,7 @@
       "tipo": "Papel",
       "cotacao": 6.8,
       "ffo_yield": 9.24,
-      "dy": 20,
+      "dy": 18.09,
       "p_vp": 0.8043,
       "valor_mercado": 241176000,
       "liquidez": 205848,
@@ -4501,7 +4497,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 12.6,
+      "spread_ntnb": 10.69,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4517,7 +4513,7 @@
       "tipo": "Papel",
       "cotacao": 2.85,
       "ffo_yield": 19.61,
-      "dy": 28.77,
+      "dy": 25.61,
       "p_vp": 0.3366,
       "valor_mercado": 59071900,
       "liquidez": 205723,
@@ -4527,7 +4523,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 30,
-      "spread_ntnb": 21.37,
+      "spread_ntnb": 18.21,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4543,7 +4539,7 @@
       "tipo": "Tijolo",
       "cotacao": 95,
       "ffo_yield": 6.56,
-      "dy": 5.75,
+      "dy": 5.19,
       "p_vp": 0.9574,
       "valor_mercado": 94507300,
       "liquidez": 204359,
@@ -4553,7 +4549,7 @@
       "cap_rate": 8.27,
       "vacancia": 0,
       "score": 58,
-      "spread_ntnb": -1.65,
+      "spread_ntnb": -2.21,
       "selos": [
         "Vacância baixa"
       ],
@@ -4700,7 +4696,7 @@
       "tipo": "Tijolo",
       "cotacao": 106.99,
       "ffo_yield": 7.3,
-      "dy": 7.47,
+      "dy": 6.99,
       "p_vp": 0.811,
       "valor_mercado": 314582000,
       "liquidez": 185210,
@@ -4710,7 +4706,7 @@
       "cap_rate": 8.91,
       "vacancia": null,
       "score": 56,
-      "spread_ntnb": 0.07,
+      "spread_ntnb": -0.41,
       "selos": [
         "Desconto raro"
       ],
@@ -4728,7 +4724,7 @@
       "tipo": "Tijolo",
       "cotacao": 56.5,
       "ffo_yield": 16.52,
-      "dy": 13.03,
+      "dy": 11.68,
       "p_vp": 0.5314,
       "valor_mercado": 254934000,
       "liquidez": 180077,
@@ -4738,7 +4734,7 @@
       "cap_rate": 16.5,
       "vacancia": 0.84,
       "score": 70,
-      "spread_ntnb": 5.63,
+      "spread_ntnb": 4.28,
       "selos": [
         "Vacância baixa"
       ],
@@ -4857,7 +4853,7 @@
       "tipo": "Papel",
       "cotacao": 6.33,
       "ffo_yield": 20.95,
-      "dy": 21.33,
+      "dy": 19.27,
       "p_vp": 0.6453,
       "valor_mercado": 66174900,
       "liquidez": 168652,
@@ -4867,7 +4863,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 13.93,
+      "spread_ntnb": 11.87,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4883,7 +4879,7 @@
       "tipo": "Tijolo",
       "cotacao": 420,
       "ffo_yield": 9.05,
-      "dy": 8.68,
+      "dy": 7.83,
       "p_vp": 0.7059,
       "valor_mercado": 287700000,
       "liquidez": 165039,
@@ -4893,7 +4889,7 @@
       "cap_rate": 10.29,
       "vacancia": 0.69,
       "score": 61,
-      "spread_ntnb": 1.28,
+      "spread_ntnb": 0.43,
       "selos": [
         "Vacância baixa"
       ],
@@ -4910,7 +4906,7 @@
       "tipo": "Papel",
       "cotacao": 48.64,
       "ffo_yield": 7.4,
-      "dy": 24.69,
+      "dy": 22.53,
       "p_vp": 0.5152,
       "valor_mercado": 92100100,
       "liquidez": 159504,
@@ -4920,7 +4916,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 17.29,
+      "spread_ntnb": 15.13,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -4958,7 +4954,7 @@
       "tipo": "Tijolo",
       "cotacao": 47.07,
       "ffo_yield": 12.27,
-      "dy": 12.28,
+      "dy": 11.26,
       "p_vp": 0.6699,
       "valor_mercado": 134150000,
       "liquidez": 150491,
@@ -4968,7 +4964,7 @@
       "cap_rate": 12.57,
       "vacancia": 7.45,
       "score": 64,
-      "spread_ntnb": 4.88,
+      "spread_ntnb": 3.86,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
@@ -5007,7 +5003,7 @@
       "tipo": "Papel",
       "cotacao": 8.25,
       "ffo_yield": -120.91,
-      "dy": 77.45,
+      "dy": 61.09,
       "p_vp": 0.0909,
       "valor_mercado": 39899700,
       "liquidez": 145893,
@@ -5017,7 +5013,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 18,
-      "spread_ntnb": 70.05,
+      "spread_ntnb": 53.69,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -5085,7 +5081,7 @@
       "tipo": "Tijolo",
       "cotacao": 71.04,
       "ffo_yield": 12.88,
-      "dy": 13.25,
+      "dy": 12.04,
       "p_vp": 0.6863,
       "valor_mercado": 148518000,
       "liquidez": 140331,
@@ -5095,7 +5091,7 @@
       "cap_rate": 14.41,
       "vacancia": 0,
       "score": 74,
-      "spread_ntnb": 5.85,
+      "spread_ntnb": 4.64,
       "selos": [
         "Vacância baixa"
       ],
@@ -5112,7 +5108,7 @@
       "tipo": "Tijolo",
       "cotacao": 184.93,
       "ffo_yield": 18.02,
-      "dy": 13.47,
+      "dy": 12.73,
       "p_vp": 0.7354,
       "valor_mercado": 239167000,
       "liquidez": 136928,
@@ -5122,7 +5118,7 @@
       "cap_rate": 16.37,
       "vacancia": 0,
       "score": 88,
-      "spread_ntnb": 6.07,
+      "spread_ntnb": 5.33,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5140,7 +5136,7 @@
       "tipo": "Tijolo",
       "cotacao": 384.39,
       "ffo_yield": 7.03,
-      "dy": 2.13,
+      "dy": 2.08,
       "p_vp": 0.9048,
       "valor_mercado": 20602200,
       "liquidez": 134856,
@@ -5150,7 +5146,7 @@
       "cap_rate": 14.36,
       "vacancia": 0,
       "score": 54,
-      "spread_ntnb": -5.27,
+      "spread_ntnb": -5.32,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5281,7 +5277,7 @@
       "tipo": "Papel",
       "cotacao": 58,
       "ffo_yield": 2.56,
-      "dy": 12.78,
+      "dy": 11.72,
       "p_vp": 0.808,
       "valor_mercado": 52228700,
       "liquidez": 119112,
@@ -5291,7 +5287,7 @@
       "cap_rate": 0,
       "vacancia": 0,
       "score": 52,
-      "spread_ntnb": 5.38,
+      "spread_ntnb": 4.32,
       "selos": [],
       "alertas": [
         "Desconto forte em Papel (checar inadimplência)",
@@ -5388,7 +5384,7 @@
       "tipo": "Híbrido",
       "cotacao": 2.32,
       "ffo_yield": 16.44,
-      "dy": 12.75,
+      "dy": 8.91,
       "p_vp": 0.6345,
       "valor_mercado": 62515200,
       "liquidez": 104662,
@@ -5397,8 +5393,8 @@
       "aluguel_m2": 910.22,
       "cap_rate": 46.27,
       "vacancia": 0,
-      "score": 54,
-      "spread_ntnb": 5.35,
+      "score": 41,
+      "spread_ntnb": 1.51,
       "selos": [],
       "alertas": [
         "P/VP muito baixo (checar risco estrutural)",
@@ -5468,7 +5464,7 @@
       "tipo": "Papel",
       "cotacao": 83,
       "ffo_yield": -0.82,
-      "dy": 6.27,
+      "dy": 5.78,
       "p_vp": 0.8448,
       "valor_mercado": 55691500,
       "liquidez": 98487,
@@ -5477,8 +5473,8 @@
       "aluguel_m2": 0,
       "cap_rate": 0,
       "vacancia": 0,
-      "score": 38,
-      "spread_ntnb": -1.13,
+      "score": 30,
+      "spread_ntnb": -1.62,
       "selos": [],
       "alertas": [
         "Liquidez baixa"
@@ -5493,7 +5489,7 @@
       "tipo": "Tijolo",
       "cotacao": 955,
       "ffo_yield": 7.75,
-      "dy": 6.75,
+      "dy": 6.39,
       "p_vp": 0.9208,
       "valor_mercado": 581547000,
       "liquidez": 95209,
@@ -5503,7 +5499,7 @@
       "cap_rate": 8.41,
       "vacancia": 2.42,
       "score": 65,
-      "spread_ntnb": -0.65,
+      "spread_ntnb": -1.01,
       "selos": [
         "Desconto raro",
         "Vacância baixa"
@@ -5598,7 +5594,7 @@
       "tipo": "Tijolo",
       "cotacao": 95.61,
       "ffo_yield": 13.66,
-      "dy": 15.43,
+      "dy": 13.23,
       "p_vp": 0.9212,
       "valor_mercado": 152020000,
       "liquidez": 86808,
@@ -5607,8 +5603,8 @@
       "aluguel_m2": 1417.06,
       "cap_rate": 15.69,
       "vacancia": 10.93,
-      "score": 74,
-      "spread_ntnb": 8.03,
+      "score": 80,
+      "spread_ntnb": 5.83,
       "selos": [
         "Desconto raro"
       ],
@@ -5625,7 +5621,7 @@
       "tipo": "Tijolo",
       "cotacao": 109.84,
       "ffo_yield": 3.91,
-      "dy": 6.15,
+      "dy": 5.14,
       "p_vp": 1.1521,
       "valor_mercado": 83775500,
       "liquidez": 83243,
@@ -5634,8 +5630,8 @@
       "aluguel_m2": 718.45,
       "cap_rate": 15.34,
       "vacancia": 45.36,
-      "score": 14,
-      "spread_ntnb": -1.25,
+      "score": 6,
+      "spread_ntnb": -2.26,
       "selos": [],
       "alertas": [
         "Negociado com ágio",
@@ -5676,7 +5672,7 @@
       "tipo": "Tijolo",
       "cotacao": 71.66,
       "ffo_yield": 10.05,
-      "dy": 9.77,
+      "dy": 8.86,
       "p_vp": 0.646,
       "valor_mercado": 337453000,
       "liquidez": 77819,
@@ -5685,8 +5681,8 @@
       "aluguel_m2": 595.58,
       "cap_rate": 12.65,
       "vacancia": 4,
-      "score": 54,
-      "spread_ntnb": 2.37,
+      "score": 47,
+      "spread_ntnb": 1.46,
       "selos": [
         "Vacância baixa"
       ],
