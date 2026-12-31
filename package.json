@@ -1,6 +1,6 @@
 {
   "name": "diario-trader",
-  "version": "1823.0.0",
+  "version": "1824.0.0",
   "private": true,
   "scripts": {
     "build": "node scripts/export-tecnica.cjs && npm run bundle && node scripts/build.cjs",
@@ -9,6 +9,7 @@
     "test": "node --test --test-concurrency=1 tests/*.test.cjs tests/*.test.mjs test-*.cjs",
     "verify": "npm run check && npm test",
     "audit:dados": "node scripts/auditar-dados-publicos.mjs",
+    "audit:perf": "node scripts/auditar-performance-v1824.mjs",
     "bundle": "node scripts/generate-bundles.cjs"
   },
   "devDependencies": {
