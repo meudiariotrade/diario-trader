@@ -30,6 +30,8 @@ const metodoV1007 = new Map(Object.entries({
 }));
 const qualidadeV1007 = "Apresente tese própria explícita no fluxo Fato relevante → interpretação → consequência → condição de confirmação ou invalidação, com evidências concretas e a relação causal entre elas, cenário alternativo e próximos dados a observar. Não repita indicadores sem explicar seu efeito. Diferencie observação, estimativa e hipótese; se faltarem dados, declare exatamente quais, sem preencher com memória. Não invente preço, probabilidade, fonte, data ou informação privada. Use parágrafos curtos com títulos claros, sem aula genérica. Apoie decisão condicional e preserve a decisão final do usuário; não dê ordens."+PROTOCOLO_EDITORIAL_V1057;
 for(const [id,regra] of metodoV1007) if(!conselho.has(id)) conselho.set(id,regra);
+/* v1831: só o método do conselheiro, sem as regras editoriais de trader (OBV, gatilhos) que não cabem em todos. */
+export function metodoConselheiroV1831(id){return metodoV1007.get(id)||''}
 export function metodoConselhoV1007(edition,prompt){
  const id=edition==='ativo'?(/ATIVO TÉCNICO|parecer técnico|setup técnico/i.test(prompt)?'livermore':'graham'):edition==='carteira'?'markowitz':edition;
  return (metodoV1007.get(id)||'')+' '+qualidadeV1007;
@@ -56,6 +58,14 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
  /* v1806: regra extra do sistema (ex.: Briefing 30s preso à agenda do app); vem do código do Worker, nunca do texto do usuário. */
  const instrucao=instruction+(typeof opcoes.regraExtra==='string'&&opcoes.regraExtra?' '+opcoes.regraExtra:'');
  let error='Serviço temporariamente indisponível';
+ /* v1831: a Áurea usa um projeto do Google só dela (GEMINI_API_KEY_AUREA), para os robôs (Radar, Jornal, voz,
+  * aulas automáticas) não gastarem a cota dela. Sem a chave nova, segue com a de sempre. `chave:'geral'` força a antiga. */
+ const chaveGemini=opcoes.chave==='geral'?env.GEMINI_API_KEY:(env.GEMINI_API_KEY_AUREA||env.GEMINI_API_KEY);
+ const projetoGemini=opcoes.chave!=='geral'&&env.GEMINI_API_KEY_AUREA?'aurea':'geral';
+ /* v1831: cada tentativa (provedor, modelo, tempo, resultado) vai para `opcoes.registro`, para a Saúde da Áurea dizer
+  * quem respondeu e por que os outros falharam. Nada de pergunta, dado ou resposta entra no registro. */
+ const registro=Array.isArray(opcoes.registro)?opcoes.registro:null;
+ const anotar=(provedor,modelo,inicio,resultado)=>{if(registro&&registro.length<24)registro.push({provedor,modelo:String(modelo||'').slice(0,60),ms:Date.now()-inicio,resultado:String(resultado||'').slice(0,80)});};
  const mistral={nome:'Mistral',key:env.MISTRAL_API_KEY,url:'https://api.mistral.ai/v1/chat/completions',model:env.MISTRAL_MODEL||'mistral-small-latest'};
  const maitoken={nome:'MaiToken',key:env.MAITOKEN_API_KEY,url:(env.MAITOKEN_BASE_URL||'https://api.maitoken.net').replace(/\/+$/,'')+'/v1/chat/completions',model:env.MAITOKEN_MODEL||'gemini-3.8-flash'};
  const reservas=[
@@ -104,13 +114,16 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
   }catch{return null}
  }
  async function chamarReserva(reserva,timeoutMs){
+  const inicioReserva=Date.now();
   const res=await fetch(reserva.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(timeoutMs),
    headers:{'Content-Type':'application/json',...(reserva.key?{Authorization:'Bearer '+reserva.key}:{})},
    body:JSON.stringify({model:reserva.model,messages:[{role:'system',content:instrucao},{role:'user',content:prompt}],
     temperature:0.2,max_tokens:tetoSaida,...(estruturado?{response_format:{type:'json_object'}}:{})})});
-  if(!res.ok)return null;
+  if(!res.ok){anotar(reserva.nome,reserva.model,inicioReserva,'http '+res.status);return null;}
   const json=await res.json();
-  return aceitar(json.choices?.[0]?.message?.content,reserva.nome+' · '+(json.model||reserva.model));
+  const ok=aceitar(json.choices?.[0]?.message?.content,reserva.nome+' · '+(json.model||reserva.model));
+  anotar(reserva.nome,reserva.model,inicioReserva,ok?'ok':'resposta inválida');
+  return ok;
  }
  // Permite escolher MaiToken ou Mistral como provedor principal via env.AI_PRIMARY
  if(env.AI_PRIMARY==='maitoken'&&maitoken.key){
@@ -125,37 +138,41 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
    if(r)return r;
   }catch{/* segue para Gemini e demais reservas */}
  }
- const chamar=(model,comThinking)=>fetch(base+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},redirect:'manual',signal:AbortSignal.timeout(Math.max(1,Math.min(porChamada,prazoGemini-Date.now()))),
+ const chamar=(model,comThinking)=>fetch(base+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':chaveGemini},redirect:'manual',signal:AbortSignal.timeout(Math.max(1,Math.min(porChamada,prazoGemini-Date.now()))),
   body:JSON.stringify({systemInstruction:{parts:[{text:instrucao}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:tetoSaida,temperature:0.2,...(comThinking?{thinkingConfig:{thinkingLevel:/3\.8/i.test(model)?'low':'minimal'}}:{}),...(estruturado?{responseMimeType:'application/json'}:{})}})});
  for(const model of modelos){
-  if(!env.GEMINI_API_KEY||Date.now()>=prazoGemini)break;
+  if(!chaveGemini||Date.now()>=prazoGemini)break;
   /* v1806: com orçamento próprio, não abre chamada que não tem tempo de terminar; o resto vai para as reservas. */
   if(P&&prazoGemini-Date.now()<5000)break;
-  let response=null;try{
+  let response=null;const inicioG=Date.now();try{
    response=await chamar(model,true);
    if(response.status===400)response=await chamar(model,false);
   }catch(err){
    const nome=String(err?.name||'');
    error=/Timeout|Abort/i.test(nome)?'Timeout do provedor de IA ('+model+')':'Falha de rede com a IA ('+(nome||'erro')+')';
+   anotar('Gemini',model,inicioG,/Timeout|Abort/i.test(nome)?'passou do tempo':'falha de rede');
    continue;
   }
-  if(response.status===429){error='Limite dos modelos de IA gratuita atingido; use o resumo local.';continue;}
-  if(!response.ok){error='Provedor de IA HTTP '+response.status+' ('+model+')';if([400,404,500,502,503,504].includes(response.status))continue;break;}
+  if(response.status===429){error='Limite dos modelos de IA gratuita atingido; use o resumo local.';anotar('Gemini',model,inicioG,'cota do Google acabou ('+projetoGemini+')');continue;}
+  if(!response.ok){error='Provedor de IA HTTP '+response.status+' ('+model+')';anotar('Gemini',model,inicioG,'http '+response.status);if([400,404,500,502,503,504].includes(response.status))continue;break;}
   const json=await response.json().catch(()=>({}));
   const text=(json.candidates?.[0]?.content?.parts||[]).map(x=>String(x.text||'')).join('\n').trim();
   const result=aceitar(text,model);
+  const fim=json.candidates?.[0]?.finishReason;
+  anotar('Gemini',model,inicioG,result?'ok':(fim==='MAX_TOKENS'?'resposta cortada':'resposta inválida'));
   if(result)return result;
-  error='IA não retornou conteúdo válido';
+  error=fim==='MAX_TOKENS'?'A resposta da IA veio cortada ('+model+')':'IA não retornou conteúdo válido';
  }
  for(const reserva of reservas){
   if((env.AI_PRIMARY==='mistral'&&reserva.nome==='Mistral')||(env.AI_PRIMARY==='maitoken'&&reserva.nome==='MaiToken'))continue;
   // Reserva final nativa precisa de tempo para atuar antes do timeout do cliente.
   const restante=prazoTotal-Date.now()-(env.AI?5000:500);
   if(restante<500)break;
+  const inicioR=Date.now();
   try{
    const result=await chamarReserva(reserva,Math.min(porReserva||(material?18000:(reserva.nome==='Mistral'||reserva.nome==='MaiToken')?7000:4500),restante));
    if(result)return result;
-  }catch{ /* tenta a próxima reserva configurada */ }
+  }catch(e){ anotar(reserva.nome,reserva.model,inicioR,/Timeout|Abort/i.test(String(e?.name||''))?'passou do tempo':'falhou'); /* tenta a próxima reserva configurada */ }
 
  }
  // Cloudflare Workers AI (v1410): mantém Llama 3.1 8B primeiro (contrato v930) e cai para Llama 3.3 70B / Gemma 4 26B se falhar.
@@ -167,6 +184,7 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
   ];
   for(const [cfId,cfRotulo] of cfModelos){
    if(Date.now()>=prazoTotal-1200)break;
+   const inicioCf=Date.now();
    try{
     const output=await env.AI.run(cfId,{
      messages:[{role:'system',content:instrucao},{role:'user',content:prompt}],
@@ -175,8 +193,9 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
     const bruto=typeof output==='string'?output:(output?.response||output?.choices?.[0]?.message?.content||'');
     const limpo=String(bruto||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
     const validado=aceitar(limpo,cfRotulo);
+    anotar('Cloudflare',cfId,inicioCf,validado?'ok':'resposta inválida');
     if(validado)return validado;
-   }catch{ /* tenta o próximo modelo Cloudflare Workers AI */ }
+   }catch{ anotar('Cloudflare',cfId,inicioCf,'falhou'); /* tenta o próximo modelo Cloudflare Workers AI */ }
   }
  }
  // v1489: IA gratuita como reserva final (Pollinations e OpenRouter :free), depois das IAs com chave e do Workers AI.

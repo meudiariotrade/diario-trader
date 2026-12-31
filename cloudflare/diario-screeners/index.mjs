@@ -10,6 +10,7 @@ import {radioAureaV1406} from './aurea-radio-v1406.mjs';
 import {aureaImagem} from './aurea-imagem-v1004.mjs';
 import {debateV1013} from './aurea-debate-v1013.mjs';
 import {investigacaoAureaV1407} from './aurea-investigacao-v1407.mjs';
+import {saudeAureaV1831} from './conselho-partes-v1831.mjs';
 import {revisarTeseV1439} from './aurea-tese-v1439.mjs';
 import {debaterCaixaV1496} from './caixa-debate-v1496.mjs';
 import {analisarGraficoV1502} from './analista-grafico-v1502.mjs';
@@ -129,6 +130,7 @@ const screenersWorker={
   if(url.pathname==='/v1/aurea-radio')return radioAureaV1406(request,env);
   if(url.pathname==='/v1/aurea-imagem')return aureaImagem(request,env,ctx,{fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-debate')return debateV1013(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
+  if(url.pathname==='/v1/aurea-saude')return saudeAureaV1831(request,env);/* v1831: Saúde da Áurea (rodadas do Conselho, D1) */
   if(url.pathname==='/v1/aurea-investigacao')return investigacaoAureaV1407(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-tese')return revisarTeseV1439(request,env);/* v1439: Conselho revisa uma tese registrada */
   if(url.pathname==='/v1/caixa-debate')return debaterCaixaV1496(request,env);/* v1496: debate da tese sobre o caixa real (ficha) */

@@ -80,7 +80,7 @@ test('1. Caso META: 4 etapas (Graham, Descobertas, Munger independente, Mesa), 1
       auth: async () => 'uid-meta',
       snapshot: snapshotUS,
       generate: async (_env, prompt) => {
-        promptRecebido = prompt;
+        promptRecebido += '\n' + prompt; // v1831: o Conselho em partes faz várias chamadas
         return {
           model: 'gemini-test-equity',
           text: JSON.stringify({
@@ -175,7 +175,7 @@ test('1. Caso META: 4 etapas (Graham, Descobertas, Munger independente, Mesa), 1
   assert.equal(data.fallback_deterministico, false);
   // Confirms carregarGrahamV1014 enriched the prompt with META profile
   assert.match(promptRecebido, /"ticker":"META"/);
-  assert.match(promptRecebido, /"tipo":"(?:software|tecnologia)"/);
+  assert.match(promptRecebido, /"modelo_setorial":"(?:software|tecnologia)"/); // v1831: dado do conselheiro
   // Confirms 4 distinct stages + Markowitz with portfolio
   assert.ok(data.resultado.especialistas_acionados.includes('graham'));
   assert.ok(data.resultado.especialistas_acionados.includes('munger'));

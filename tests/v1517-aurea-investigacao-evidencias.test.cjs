@@ -84,7 +84,7 @@ test('v1517 Caso META (CAPEX em IA, valuation, juros e transmissão para WIN/WDO
 
   let promptCapturado = '';
   const fakeGenerate = async (_env, prompt) => {
-    promptCapturado = prompt;
+    promptCapturado += '\n' + prompt; // v1831: o Conselho em partes faz várias chamadas
     return {
       model: 'modelo-existente-preservado',
       text: JSON.stringify({
