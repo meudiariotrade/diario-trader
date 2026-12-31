@@ -2136,7 +2136,7 @@
         </button>
       </div>`;
       if (deb && deb.fallback_deterministico) {
-        /* v1822: sem IA, uma linha só; os números continuam na Matriz de Evidências. */
+        /* v1823: sem IA, uma linha só; os números continuam na Matriz de Evidências. */
         const mot = String(deb.motivo_falha || '').replace(/[.\s]+$/, '');
         corpoAba += `<div style="padding:12px;border-radius:10px;border:1px solid rgba(245,158,11,.45);font-size:13px;line-height:1.5">O Conselho não conseguiu analisar agora${mot ? ` (${esc(mot)})` : ''}. Toque em Rodar Debate do Conselho para refazer; os números das empresas estão na Matriz de Evidências.</div>`;
       } else if (deb) {
@@ -2793,7 +2793,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     const r = out?.resultado || {};
     const t = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).filter((v) => typeof v === 'string' && v.trim()).join(' — ') : '');
     const analisadas = (dossie.encontradas || []).slice(0, 8).map((e) => e.ticker);
-    /* v1822: sem IA, uma linha diz que falhou e ficam só os números, sem repetir o mesmo parágrafo em cada seção. */
+    /* v1823: sem IA, uma linha diz que falhou e ficam só os números, sem repetir o mesmo parágrafo em cada seção. */
     if (out?.fallback_deterministico || r.fallback_deterministico) {
       const motivo = String(out?.motivo || r.motivo_falha || '').replace(/[.\s]+$/, '');
       const nums = (r.comparativo_dimensoes || []).slice(0, 8).map((c) => `${c.ticker}: ${c.qualidade_financeira} · ${c.preco_acao}`);

@@ -82,7 +82,7 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
  const porChamada=msOk(P?.chamada)||(material?24000:7500);
  const porReserva=msOk(P?.reserva);
  const modelos=Array.isArray(opcoes.modelos)&&opcoes.modelos.length?opcoes.modelos:MODELS;
- /* v1822: contratos grandes (Investigação do Conselho) passam o próprio teto de saída; o padrão de 2400 tokens
+ /* v1823: contratos grandes (Investigação do Conselho) passam o próprio teto de saída; o padrão de 2400 tokens
   * e 10 mil caracteres cortava o JSON no meio e a resposta inteira ia para o modo sem IA. */
  const tetoSaida=msOk(opcoes.maxTokens)?Math.min(12000,opcoes.maxTokens):(material?6500:estruturado?2400:1400);
  const limiteJson=msOk(opcoes.limiteTexto)?Math.min(60000,opcoes.limiteTexto):null;

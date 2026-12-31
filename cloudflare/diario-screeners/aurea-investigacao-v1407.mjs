@@ -618,9 +618,9 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
  };
 }
 
-/* v1822: orçamento da Investigação (o app espera 90 s): modelo mais rápido primeiro. */
-export const PRAZO_INVESTIGACAO_V1822=Object.freeze({total:80000,gemini:62000,chamada:45000,reserva:16000});
-export const MODELOS_INVESTIGACAO_V1822=Object.freeze(['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite']);
+/* v1823: orçamento da Investigação (o app espera 90 s): modelo mais rápido primeiro. */
+export const PRAZO_INVESTIGACAO_V1823=Object.freeze({total:80000,gemini:62000,chamada:45000,reserva:16000});
+export const MODELOS_INVESTIGACAO_V1823=Object.freeze(['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite']);
 
 /** Fallback determinístico quando provedores de IA estão fora do ar — 100% baseado nos dados reais. */
 export function gerarFallbackDeterministicoV1407({pergunta='',filtros=[],finalistas=[],especialistas=[],cobertura={},perfisGraham=[],carteira=null,contextoMacro=null}={}){
@@ -909,9 +909,9 @@ export async function investigacaoAureaV1407(request,env,deps={}){
    SYS_INVESTIGACAO+'\n'+contrato+'\nDados da Investigação (use APENAS estes dados):\n'+JSON.stringify(payload),
    'central',
    validar,
-   /* v1822: o app espera 90 s por esta resposta; antes ela tinha 7,5 s por modelo e 2400 tokens, e o JSON
+   /* v1823: o app espera 90 s por esta resposta; antes ela tinha 7,5 s por modelo e 2400 tokens, e o JSON
     * do contrato (8 pareceres + relatório) nunca cabia: a Investigação caía sempre no modo sem IA. */
-   {json:true,prazo:PRAZO_INVESTIGACAO_V1822,modelos:MODELOS_INVESTIGACAO_V1822,maxTokens:9000,limiteTexto:48000}
+   {json:true,prazo:PRAZO_INVESTIGACAO_V1823,modelos:MODELOS_INVESTIGACAO_V1823,maxTokens:9000,limiteTexto:48000}
   );
  }catch{gen=null;}
 

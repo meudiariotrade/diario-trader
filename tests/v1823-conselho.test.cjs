@@ -1,4 +1,4 @@
-/* v1822 — Conselho da Áurea (Investigação): a resposta grande da IA cabe no limite e no tempo; sem IA, uma linha diz que falhou.
+/* v1823 — Conselho da Áurea (Investigação): a resposta grande da IA cabe no limite e no tempo; sem IA, uma linha diz que falhou.
  * Tudo com dados simulados (sem rede). */
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const raiz=path.join(__dirname,'..'),ler=f=>fs.readFileSync(path.join(raiz,f),'utf8');
@@ -6,7 +6,7 @@ const imp=f=>import(path.join(raiz,f));
 async function comFetch(f,fn){const antigo=globalThis.fetch;globalThis.fetch=f;try{return await fn();}finally{globalThis.fetch=antigo;}}
 const grande={resultado:{sintese_aurea:'Síntese '+'x'.repeat(30),pareceres:Array.from({length:8},(_,i)=>({id:'graham',foco:'f'+i,leitura:'Leitura detalhada '.repeat(120)}))}};
 
-test('v1822: generate aceita JSON grande e manda o teto de saída pedido; sem opção, o padrão segue igual',async()=>{
+test('v1823: generate aceita JSON grande e manda o teto de saída pedido; sem opção, o padrão segue igual',async()=>{
   const {generate}=await imp('cloudflare/diario-screeners/aurea-resumao-v904.mjs');
   const corpos=[];
   const f=async(url,o={})=>{if(!/generativelanguage/.test(String(url)))return new Response('{}',{status:503});corpos.push(JSON.parse(o.body));return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(grande)}]}}]});};
@@ -21,7 +21,7 @@ test('v1822: generate aceita JSON grande e manda o teto de saída pedido; sem op
   assert.equal(corpos[0].generationConfig.maxOutputTokens,9000);
 });
 
-test('v1822: a Investigação pede prazo, modelos e teto próprios, e o modo sem IA devolve o motivo',async()=>{
+test('v1823: a Investigação pede prazo, modelos e teto próprios, e o modo sem IA devolve o motivo',async()=>{
   const mod=await imp('cloudflare/diario-screeners/aurea-investigacao-v1407.mjs');
   const req=()=>new Request('https://x/v1/aurea-investigacao',{method:'POST',headers:{Origin:'https://meudiariotrade.github.io','Content-Type':'application/json',Authorization:'Bearer t'},
     body:JSON.stringify({pergunta:'Conselho, analise as 5 finalistas',estagio:'equity_research',finalistas:['BMOB3','TOTS3','QUSW3','CTCA3','EMBJ3'].map(t=>({ticker:t,mercado:'BR',pl:13,roe:16}))})});
@@ -38,7 +38,7 @@ test('v1822: a Investigação pede prazo, modelos e teto próprios, e o modo sem
   assert.match(j.resultado.motivo_falha,/Timeout/);
 });
 
-test('v1822: no chat, o Conselho sem IA vira uma linha com o motivo e os números, sem repetir o parágrafo',()=>{
+test('v1823: no chat, o Conselho sem IA vira uma linha com o motivo e os números, sem repetir o parágrafo',()=>{
   const s=ler('src/shared/aurea-investigacao-v1407.js');
   const i=s.indexOf('function montarRespostaDebateChat');
   const corpo=s.slice(i,s.indexOf('\n  }\n',i)+4);
@@ -54,7 +54,7 @@ test('v1822: no chat, o Conselho sem IA vira uma linha com o motivo e os número
   assert.equal(r.o_que_observar.length,0);
 });
 
-test('v1822: no Research, o Conselho sem IA mostra uma linha e não os pareceres repetidos',()=>{
+test('v1823: no Research, o Conselho sem IA mostra uma linha e não os pareceres repetidos',()=>{
   const s=ler('src/shared/aurea-investigacao-v1407.js');
   assert.match(s,/if \(deb && deb\.fallback_deterministico\)[\s\S]{0,400}O Conselho não conseguiu analisar agora/);
 });
