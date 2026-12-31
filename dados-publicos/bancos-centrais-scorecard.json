@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2026-12-31T02:34:49.442Z",
+  "atualizado_em": "2026-12-31T18:09:20.670Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -57,7 +57,7 @@
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "duro com a inflação",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2026-12-31T02:34:49.439Z"
+        "travadoEm": "2026-12-31T18:09:20.666Z"
       }
     },
     {
@@ -67,12 +67,12 @@
       "dataReuniao": "2027-01-27",
       "prev": {
         "decisao": "alta de 25 pb",
-        "chance": 84.8,
+        "chance": 89.6,
         "argumentos": "Inflação em 3,68% em 12 meses (11/2026), contra meta de 2%. Juro acima da inflação: 0,43% ao ano. Último movimento: alta de 25 pb em 12/2026",
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2026-12-31T02:34:49.439Z"
+        "travadoEm": "2026-12-31T18:09:20.666Z"
       }
     }
   ],
@@ -84,7 +84,7 @@
     },
     "FOMC": {
       "taxa": "4.00%–4.25%",
-      "data": "2026-12-30",
+      "data": "2026-12-31",
       "fonte": "FRED DFEDTARL/DFEDTARU"
     }
   },
@@ -550,16 +550,6 @@
       "previsto": "manter",
       "decisao": "manter",
       "acertou": true
-    },
-    {
-      "banco": "BOE",
-      "data": "2025-06-19",
-      "antes": 4.25,
-      "esperado": 4.25,
-      "veio": 4.25,
-      "previsto": "manter",
-      "decisao": "manter",
-      "acertou": true
     }
   ],
   "proximas": {
@@ -608,15 +598,15 @@
       "taxa_atual": 4.25,
       "decisao": "alta de 25 pb",
       "mov_pb": 25,
-      "chance": 84.8,
+      "chance": 89.6,
       "chances": [
         {
           "mov_pb": 25,
-          "prob": 84.8
+          "prob": 89.6
         },
         {
           "mov_pb": 0,
-          "prob": 15.2
+          "prob": 10.4
         }
       ],
       "consenso": null,
