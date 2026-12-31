@@ -1776,7 +1776,7 @@
       fallback_deterministico: true,
     };
 
-    if (!token || typeof fetch !== 'function') return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
+    if (!token || typeof fetch !== 'function') return { ok: true, resultado: { ...fallbackLocal, motivo_falha: 'sua sessão expirou; entre de novo na conta' }, fallback_deterministico: true, motivo: 'sua sessão expirou; entre de novo na conta' };
 
     /* v1767: as finalistas da B3 vão com os números da ficha do app (a mesma base da ficha e dos Rankings). */
     let fichaApp1767 = [];
@@ -1819,9 +1819,9 @@
       });
       const out = await r.json().catch(() => null);
       if (r.ok && out?.ok && out?.resultado) return out;
-      return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
-    } catch {
-      return { ok: true, resultado: fallbackLocal, fallback_deterministico: true };
+      return { ok: true, resultado: { ...fallbackLocal, motivo_falha: r.status === 401 ? 'sua sessão expirou; entre de novo na conta' : 'o servidor respondeu com erro ' + r.status }, fallback_deterministico: true, motivo: r.status === 401 ? 'sua sessão expirou; entre de novo na conta' : 'o servidor respondeu com erro ' + r.status };
+    } catch (e) {
+      return { ok: true, resultado: { ...fallbackLocal, motivo_falha: /Timeout|Abort/i.test(String(e?.name || '')) ? 'a IA passou de 90 segundos' : 'sem conexão com o servidor' }, fallback_deterministico: true, motivo: /Timeout|Abort/i.test(String(e?.name || '')) ? 'a IA passou de 90 segundos' : 'sem conexão com o servidor' };
     }
   }
 
@@ -2135,7 +2135,11 @@
           ${uiState.carregandoIA ? '⏳ Debatendo no Conselho…' : '🧠 Rodar Debate do Conselho'}
         </button>
       </div>`;
-      if (deb) {
+      if (deb && deb.fallback_deterministico) {
+        /* v1823: sem IA, uma linha só; os números continuam na Matriz de Evidências. */
+        const mot = String(deb.motivo_falha || '').replace(/[.\s]+$/, '');
+        corpoAba += `<div style="padding:12px;border-radius:10px;border:1px solid rgba(245,158,11,.45);font-size:13px;line-height:1.5">O Conselho não conseguiu analisar agora${mot ? ` (${esc(mot)})` : ''}. Toque em Rodar Debate do Conselho para refazer; os números das empresas estão na Matriz de Evidências.</div>`;
+      } else if (deb) {
         corpoAba += `<div style="display:grid;gap:10px">
           <div style="padding:12px;border-radius:10px;background:rgba(192,132,252,.08);border:1px solid rgba(192,132,252,.3)">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>Áurea · Síntese Estratégica</b>${badgeStatusHtml(deb.rotulo_interpretacao || STATUS_EVIDENCIA.IA)}</div>
@@ -2789,6 +2793,18 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     const r = out?.resultado || {};
     const t = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).filter((v) => typeof v === 'string' && v.trim()).join(' — ') : '');
     const analisadas = (dossie.encontradas || []).slice(0, 8).map((e) => e.ticker);
+    /* v1823: sem IA, uma linha diz que falhou e ficam só os números, sem repetir o mesmo parágrafo em cada seção. */
+    if (out?.fallback_deterministico || r.fallback_deterministico) {
+      const motivo = String(out?.motivo || r.motivo_falha || '').replace(/[.\s]+$/, '');
+      const nums = (r.comparativo_dimensoes || []).slice(0, 8).map((c) => `${c.ticker}: ${c.qualidade_financeira} · ${c.preco_acao}`);
+      return {
+        titulo: `Áurea · Conselho sem resposta (${analisadas.length ? analisadas.join(', ') : 'lista curta'})`,
+        resumo: `O Conselho não conseguiu analisar agora${motivo ? ` (${motivo})` : ''}. Pergunte de novo para refazer; abaixo ficam só os números das empresas.`,
+        explicacao: nums.length ? nums : analisadas.length ? [`Empresas: ${analisadas.join(', ')}.`] : [],
+        contraponto: '',
+        o_que_observar: [],
+      };
+    }
     const pareceres = (Array.isArray(r.pareceres) ? r.pareceres : []).map((p) => `${p.especialista || p.id}: ${t(p.leitura)}`).filter((x) => x.length > 4);
     const cm = r.contestacao_munger || {};
     const munger = [cm.tese_mais_fragil && `Munger contesta: ${cm.tese_mais_fragil}`, cm.condicao_invalidacao && `A tese cai se: ${cm.condicao_invalidacao}`]
@@ -2835,7 +2851,6 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         ...(analisadas.length ? [`Empresas analisadas: ${analisadas.join(', ')}${(dossie.encontradas || []).length > 8 ? ` (as 8 primeiras de ${(dossie.encontradas || []).length})` : ''}.`] : []),
         ...blocosInv,
         ...pareceres,
-        ...(out?.fallback_deterministico || r.fallback_deterministico ? ['Análise local sem IA: o servidor do Conselho não respondeu agora ou a sessão expirou.'] : []),
       ],
       contraponto: munger || (inv?.evidencias_contrarias?.condicao_invalidacao ? `Invalidação da tese: ${inv.evidencias_contrarias.condicao_invalidacao}` : ''),
       o_que_observar: [
