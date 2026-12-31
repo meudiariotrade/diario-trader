@@ -82,6 +82,10 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
  const porChamada=msOk(P?.chamada)||(material?24000:7500);
  const porReserva=msOk(P?.reserva);
  const modelos=Array.isArray(opcoes.modelos)&&opcoes.modelos.length?opcoes.modelos:MODELS;
+ /* v1822: contratos grandes (Investigação do Conselho) passam o próprio teto de saída; o padrão de 2400 tokens
+  * e 10 mil caracteres cortava o JSON no meio e a resposta inteira ia para o modo sem IA. */
+ const tetoSaida=msOk(opcoes.maxTokens)?Math.min(12000,opcoes.maxTokens):(material?6500:estruturado?2400:1400);
+ const limiteJson=msOk(opcoes.limiteTexto)?Math.min(60000,opcoes.limiteTexto):null;
  function aceitar(text,model){
   if(typeof text!=='string')return null;
   if(!estruturado){
@@ -96,14 +100,14 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
    if(!obj?.resultado||typeof obj.resultado!=='object'||Array.isArray(obj.resultado)||!Object.keys(obj.resultado).length)return null;
    if(typeof validarResultado==='function'&&!validarResultado(obj.resultado))return null;
    const serialized=JSON.stringify(obj);
-   return serialized.length<=(material?26000:10000)?{text:serialized,model}:null;
+   return serialized.length<=(limiteJson||(material?26000:10000))?{text:serialized,model}:null;
   }catch{return null}
  }
  async function chamarReserva(reserva,timeoutMs){
   const res=await fetch(reserva.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(timeoutMs),
    headers:{'Content-Type':'application/json',...(reserva.key?{Authorization:'Bearer '+reserva.key}:{})},
    body:JSON.stringify({model:reserva.model,messages:[{role:'system',content:instrucao},{role:'user',content:prompt}],
-    temperature:0.2,max_tokens:material?6500:estruturado?2400:1400,...(estruturado?{response_format:{type:'json_object'}}:{})})});
+    temperature:0.2,max_tokens:tetoSaida,...(estruturado?{response_format:{type:'json_object'}}:{})})});
   if(!res.ok)return null;
   const json=await res.json();
   return aceitar(json.choices?.[0]?.message?.content,reserva.nome+' · '+(json.model||reserva.model));
@@ -122,7 +126,7 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
   }catch{/* segue para Gemini e demais reservas */}
  }
  const chamar=(model,comThinking)=>fetch(base+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},redirect:'manual',signal:AbortSignal.timeout(Math.max(1,Math.min(porChamada,prazoGemini-Date.now()))),
-  body:JSON.stringify({systemInstruction:{parts:[{text:instrucao}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:material?6500:estruturado?2400:1400,temperature:0.2,...(comThinking?{thinkingConfig:{thinkingLevel:/3\.8/i.test(model)?'low':'minimal'}}:{}),...(estruturado?{responseMimeType:'application/json'}:{})}})});
+  body:JSON.stringify({systemInstruction:{parts:[{text:instrucao}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:tetoSaida,temperature:0.2,...(comThinking?{thinkingConfig:{thinkingLevel:/3\.8/i.test(model)?'low':'minimal'}}:{}),...(estruturado?{responseMimeType:'application/json'}:{})}})});
  for(const model of modelos){
   if(!env.GEMINI_API_KEY||Date.now()>=prazoGemini)break;
   /* v1806: com orçamento próprio, não abre chamada que não tem tempo de terminar; o resto vai para as reservas. */
@@ -166,7 +170,7 @@ export async function generate(env,prompt,edition,validarResultado=null,opcoes={
    try{
     const output=await env.AI.run(cfId,{
      messages:[{role:'system',content:instrucao},{role:'user',content:prompt}],
-     max_tokens:material?6500:estruturado?2400:1400,temperature:0.3
+     max_tokens:tetoSaida,temperature:0.3
     });
     const bruto=typeof output==='string'?output:(output?.response||output?.choices?.[0]?.message?.content||'');
     const limpo=String(bruto||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
