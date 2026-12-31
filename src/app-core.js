@@ -27383,6 +27383,11 @@ function render0() {
       swbt: () => segT("swbt") + vSwBt(),
       dtrpy: () => segT("dtrpy") + vDtReplay(),
       term: () => vTerm(),
+      jr: () => {
+        tab = "mercado";
+        if (typeof MKT !== "undefined" && MKT) MKT.tab = "jr";
+        return segM("mercado:jr") + vMercado();
+      },
     }[tab]());
   const t =
     {
