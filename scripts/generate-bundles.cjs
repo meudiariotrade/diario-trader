@@ -15,7 +15,7 @@ const PINNED_INDEX_SCRIPTS = new Set([
   'terminal-launcher-v1563.js', 'src/intelligence/editorial-estudio-v1501.js',
   'src/intelligence/contexto-editorial.js', 'terminal-fonte-v533.js',
 ]);
-function bundleIndexDeferScripts(html, outputs, version) {
+async function bundleIndexDeferScripts(html, outputs, version) {
   const tagRe = /<script\s+defer\s+src="([^"?]+)\?v=[^"]+"><\/script>/g;
   const matches = [];
   let m;
@@ -48,11 +48,12 @@ function bundleIndexDeferScripts(html, outputs, version) {
       const code = outputs[it.file] !== undefined
         ? outputs[it.file]
         : fs.readFileSync(path.join(root, it.file), 'utf8').replaceAll('__APP_VERSION__', String(version));
-      return `/* === ${it.file} === */\n${code.replace(/\n+$/, '')}\n;\n`;
+      return `${code.replace(/\n+$/, '')}\n;\n`;
     });
-    const body = parts.join('');
-    const digest = crypto.createHash('sha256').update(body).digest('hex');
-    outputs[loteName] = `/* Lote de boot (${run.length} módulos) · SHA256 ${digest} */\n` + body;
+    const rawBody = parts.join('');
+    const digest = crypto.createHash('sha256').update(rawBody).digest('hex');
+    const minBody = (await minify(rawBody, { compress: false, mangle: false, format: { comments: false } })).code;
+    outputs[loteName] = `/* Lote de boot (${run.length} módulos) · SHA256 ${digest} */\n` + minBody.replace(/\n+$/, '') + '\n';
     const replacement = `<script defer src="${loteName}?v=${version}"></script>`;
     outHtml = outHtml.slice(0, run[0].start) + replacement + outHtml.slice(run[run.length - 1].end);
   }
@@ -79,7 +80,7 @@ async function generate(check = false) {
   for (const [output,input] of Object.entries(config.templates || {})) {
     let tpl = fs.readFileSync(path.join(root,input),'utf8').replaceAll('__APP_VERSION__',String(config.version));
     if (output === 'index.html') {
-      const bundled = bundleIndexDeferScripts(tpl, outputs, config.version);
+      const bundled = await bundleIndexDeferScripts(tpl, outputs, config.version);
       tpl = bundled.html;
       bootLotes = bundled.lotes;
     }
