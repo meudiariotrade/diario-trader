@@ -49,6 +49,26 @@ const isoFromSec = (v) => {
   return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : null;
 };
 
+/* v1826: o Conselho da Áurea compara os números do app com o consenso das corretoras de qualquer empresa analisada,
+ * não só das ~100 líquidas. Depois da lista fixa, um pedido a mais pega as outras ações da B3 que têm preço-alvo publicado
+ * (filtro do próprio scanner). Se esse pedido falhar, fica só a lista fixa, como antes. */
+async function tickersComAlvoTradingView() {
+  try {
+    const r = await fetch('https://scanner.tradingview.com/brazil/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': UA, Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' },
+      body: JSON.stringify({
+        filter: [{ left: 'price_target_average', operation: 'nempty' }, { left: 'type', operation: 'equal', right: 'stock' }],
+        columns: ['name'], sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' }, range: [0, 450], markets: ['brazil'],
+      }),
+      signal: AbortSignal.timeout(18000),
+    });
+    if (!r.ok) { console.warn('TradingView cobertura HTTP ' + r.status); return []; }
+    const j = await r.json();
+    return [...new Set((j?.data || []).map((x) => String(x?.s || '').split(':').pop().toUpperCase()).filter((t) => /^[A-Z][A-Z0-9]{3}\d{1,2}$/.test(t)))];
+  } catch (e) { console.warn('TradingView cobertura erro:', e?.message || e); return []; }
+}
+
 async function coletarConsensoTradingView(tickers) {
   const out = {};
   const cols = [
@@ -399,7 +419,7 @@ async function main() {
   try { anterior = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch {}
 
   const [consenso, consensoUs, criptoDeriv, opcoesCripto, btc] = await Promise.all([
-    coletarConsensoTradingView(B3_LIQUIDAS),
+    tickersComAlvoTradingView().then((extra) => coletarConsensoTradingView([...new Set([...B3_LIQUIDAS, ...extra])])),
     coletarConsensoUsTradingView(),
     coletarCriptoDerivativos(),
     coletarOpcoesDeribit(),

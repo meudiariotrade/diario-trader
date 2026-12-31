@@ -1785,6 +1785,19 @@
       const tks = [...new Set([...(Array.isArray(opts.ativos) ? opts.ativos.map((a) => a?.ticker) : []), ...finalistasPayload.map((f) => f?.ticker)].map((t) => String(t || '').toUpperCase()).filter((t) => /^[A-Z]{4}\d{1,2}$/.test(t)))].slice(0, 3);
       if (AF && tks.length) fichaApp1767 = (await Promise.all(tks.map((t) => AF.foto(t, { timeoutMs: 8000 }).catch(() => null)))).filter(Boolean).map((f) => AF.servidor(f)).filter(Boolean);
     } catch { fichaApp1767 = []; }
+    /* v1826: livros de cada conselheiro (cursos do app e Biblioteca do aparelho) e opinião real do mercado (consenso das
+     * corretoras, CVM, imprensa, Focus), juntados no aparelho em no máximo 12 s; sem eles a rodada segue como antes. */
+    let fontes1826 = null;
+    try {
+      const CF = w.DiarioConselhoFontes;
+      if (CF) {
+        const pg = perguntaExtra || dossie.pergunta_original || '';
+        const ids = ['graham', 'munger', 'helmer', 'dalio', 'schwartz', 'markowitz', ...(/(tecnic|grafico|gráfico|tenden|pivo|pivô|suporte|livermore)/i.test(pg) ? ['livermore'] : [])];
+        const empresas = finalistasPayload.slice(0, 5).map((f) => ({ ticker: f.ticker, preco: f.preco, empresa: f.nome }));
+        const setor = [...new Set(finalistasPayload.map((f) => f.setor).filter(Boolean))].slice(0, 3).join(' ');
+        fontes1826 = await CF.juntar({ ids, pergunta: pg + ' ' + finalistasPayload.map((f) => f.ticker).join(' '), empresas, setor });
+      }
+    } catch { fontes1826 = null; }
     try {
       const r = await fetch(SCREENERS_BASE + '/v1/aurea-investigacao', {
         method: 'POST',
@@ -1803,6 +1816,8 @@
           finalistas: finalistasPayload,
           ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
           ...(fichaApp1767.length ? { ficha_app: fichaApp1767 } : {}),
+          ...(fontes1826 && Object.keys(fontes1826.biblioteca || {}).length ? { biblioteca: fontes1826.biblioteca } : {}),
+          ...(fontes1826?.opinioes?.empresas?.length || fontes1826?.opinioes?.focus ? { opinioes: fontes1826.opinioes } : {}),
           ...(lerResumoCarteira() ? { carteira: lerResumoCarteira() } : {}),
           ...(opts.contexto_macro || coletarContextoMacroLocal() ? { contexto_macro: opts.contexto_macro || coletarContextoMacroLocal() } : {}),
           ...(opts.revisao && dossie.tese_original
@@ -1818,6 +1833,10 @@
         }),
       });
       const out = await r.json().catch(() => null);
+      /* v1826: cada postura favorável ou contrária entra no Placar do Conselho (aparelho), com o preço do app de hoje. */
+      if (r.ok && out?.ok && out?.resultado && !out.fallback_deterministico) {
+        try { w.DiarioPlacarConselho?.registrar?.(out.resultado, Object.fromEntries(finalistasPayload.filter((f) => f.preco > 0).map((f) => [String(f.ticker).toUpperCase(), Number(f.preco)]))); } catch {}
+      }
       if (r.ok && out?.ok && out?.resultado) return out;
       return { ok: true, resultado: { ...fallbackLocal, motivo_falha: r.status === 401 ? 'sua sessão expirou; entre de novo na conta' : 'o servidor respondeu com erro ' + r.status }, fallback_deterministico: true, motivo: r.status === 401 ? 'sua sessão expirou; entre de novo na conta' : 'o servidor respondeu com erro ' + r.status };
     } catch (e) {
@@ -2139,6 +2158,7 @@
         /* v1823: sem IA, uma linha só; os números continuam na Matriz de Evidências. */
         const mot = String(deb.motivo_falha || '').replace(/[.\s]+$/, '');
         corpoAba += `<div style="padding:12px;border-radius:10px;border:1px solid rgba(245,158,11,.45);font-size:13px;line-height:1.5">O Conselho não conseguiu analisar agora${mot ? ` (${esc(mot)})` : ''}. Toque em Rodar Debate do Conselho para refazer; os números das empresas estão na Matriz de Evidências.</div>`;
+        try { corpoAba += w.DiarioConselhoFontes?.html?.(deb.fontes_conselho_v1826, []) || ''; } catch {}
       } else if (deb) {
         corpoAba += `<div style="display:grid;gap:10px">
           <div style="padding:12px;border-radius:10px;background:rgba(192,132,252,.08);border:1px solid rgba(192,132,252,.3)">
@@ -2152,6 +2172,8 @@
                 <p style="margin:0 0 6px;font-size:12.5px;line-height:1.45">${esc(p.leitura)}</p>
                 ${p.evidencias_citadas?.length ? `<div style="font-size:11px;opacity:.8"><b>Evidências:</b> ${p.evidencias_citadas.map(esc).join(' · ')}</div>` : ''}
                 ${p.lacunas?.length ? `<div style="font-size:11px;color:var(--gf-amb-tx,#fbbf24);margin-top:3px"><b>Lacunas:</b> ${p.lacunas.map(esc).join(' · ')}</div>` : ''}
+                ${p.livros_citados?.length ? `<div style="font-size:11px;opacity:.85;margin-top:3px"><b>Livros:</b> ${p.livros_citados.map((l) => esc(l.obra + (l.capitulo ? ' · ' + l.capitulo : '') + (l.ideia ? ': ' + l.ideia : ''))).join(' · ')}</div>` : ''}
+                ${p.postura ? `<div style="font-size:11px;opacity:.85;margin-top:3px"><b>Postura:</b> ${esc({ favoravel: 'favorável à tese', neutra: 'neutra', desfavoravel: 'contrária à tese' }[p.postura] || p.postura)}${p.ativos?.length ? ' · ' + esc(p.ativos.join(', ')) : ''}</div>` : ''}
               </div>`
             )
             .join('')}
@@ -2173,10 +2195,19 @@
                 </div>`
               : ''
           }
+          ${(() => { try { return w.DiarioConselhoFontes?.html?.(deb.fontes_conselho_v1826, deb.fato_vs_opiniao) || ''; } catch { return ''; } })()}
         </div>`;
       } else {
         corpoAba += '<p style="font-size:13px;opacity:.8">Clique em <b>🧠 Rodar Debate do Conselho</b> para acionar Graham, Munger, Helmer e demais especialistas relevantes sobre as finalistas atuais.</p>';
       }
+      /* v1826: placar de cada conselheiro (aparelho). A conferência das leituras vencidas roda uma vez por abertura. */
+      try {
+        const PC = w.DiarioPlacarConselho;
+        if (PC) {
+          corpoAba += `<div style="margin-top:10px">${PC.html()}</div>`;
+          PC.atualizar().then((n) => { if (n && uiState.aba === 'conselho') { try { montarNaTela(); } catch {} } }).catch(() => {});
+        }
+      } catch {}
     } else if (uiState.aba === 'eliminadas') {
       const elim = dossie.eliminadas || [];
       corpoAba = elim.length
@@ -2791,12 +2822,14 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
   /** v1435: debate do Conselho formatado para o chat. */
   function montarRespostaDebateChat(dossie, out) {
     const r = out?.resultado || {};
+    /* v1826: consenso das corretoras, CVM, imprensa, Focus e livros consultados, em linhas para o chat. */
+    const linhasFontes1826 = (x) => { try { const g = typeof window !== 'undefined' ? window : globalThis; return g.DiarioConselhoFontes?.linhasChat?.(x?.fontes_conselho_v1826) || []; } catch { return []; } };
     const t = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).filter((v) => typeof v === 'string' && v.trim()).join(' — ') : '');
     const analisadas = (dossie.encontradas || []).slice(0, 8).map((e) => e.ticker);
     /* v1823: sem IA, uma linha diz que falhou e ficam só os números, sem repetir o mesmo parágrafo em cada seção. */
     if (out?.fallback_deterministico || r.fallback_deterministico) {
       const motivo = String(out?.motivo || r.motivo_falha || '').replace(/[.\s]+$/, '');
-      const nums = (r.comparativo_dimensoes || []).slice(0, 8).map((c) => `${c.ticker}: ${c.qualidade_financeira} · ${c.preco_acao}`);
+      const nums = [...(r.comparativo_dimensoes || []).slice(0, 8).map((c) => `${c.ticker}: ${c.qualidade_financeira} · ${c.preco_acao}`), ...linhasFontes1826(r)];
       return {
         titulo: `Áurea · Conselho sem resposta (${analisadas.length ? analisadas.join(', ') : 'lista curta'})`,
         resumo: `O Conselho não conseguiu analisar agora${motivo ? ` (${motivo})` : ''}. Pergunte de novo para refazer; abaixo ficam só os números das empresas.`,
@@ -2805,7 +2838,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         o_que_observar: [],
       };
     }
-    const pareceres = (Array.isArray(r.pareceres) ? r.pareceres : []).map((p) => `${p.especialista || p.id}: ${t(p.leitura)}`).filter((x) => x.length > 4);
+    const pareceres = (Array.isArray(r.pareceres) ? r.pareceres : []).map((p) => `${p.especialista || p.id}: ${t(p.leitura)}${p.livros_citados?.length ? ` (livros: ${p.livros_citados.map((l) => l.obra + (l.capitulo ? ', ' + l.capitulo : '')).join('; ')})` : ''}`).filter((x) => x.length > 4);
+    const fatoOp = (Array.isArray(r.fato_vs_opiniao) ? r.fato_vs_opiniao : []).map((x) => `Fato × opinião · ${x.ticker}: ${x.leitura}`);
     const cm = r.contestacao_munger || {};
     const munger = [cm.tese_mais_fragil && `Munger contesta: ${cm.tese_mais_fragil}`, cm.condicao_invalidacao && `A tese cai se: ${cm.condicao_invalidacao}`]
       .filter(Boolean)
@@ -2851,6 +2885,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         ...(analisadas.length ? [`Empresas analisadas: ${analisadas.join(', ')}${(dossie.encontradas || []).length > 8 ? ` (as 8 primeiras de ${(dossie.encontradas || []).length})` : ''}.`] : []),
         ...blocosInv,
         ...pareceres,
+        ...fatoOp,
+        ...linhasFontes1826(r),
       ],
       contraponto: munger || (inv?.evidencias_contrarias?.condicao_invalidacao ? `Invalidação da tese: ${inv.evidencias_contrarias.condicao_invalidacao}` : ''),
       o_que_observar: [

@@ -4,9 +4,10 @@ import {LENTES} from './aurea-debate-v1013.mjs';
 import {carregarGrahamV1014,PROTOCOLO_GRAHAM_V1014,aplicarFichaAppV1767,PROTOCOLO_FICHA_APP_V1767} from './graham-fundamentos-v1014.mjs';
 import {PROTOCOLO_EDITORIAL_V1057} from './aurea-qualidade-v1048.mjs';
 import {semOrdemV1439} from './aurea-tese-v1439.mjs';
+import {normalizarBibliotecaV1826,normalizarOpinioesV1826,normalizarLivrosCitadosV1826,normalizarPosturaV1826,normalizarFatoOpiniaoV1826,resumoFontesV1826,PROTOCOLO_FONTES_V1826,EXEMPLOS_CONSELHO_V1826} from './conselho-fontes-v1826.mjs';
 
 const ORIGIN='https://meudiariotrade.github.io';
-const MAX_BODY=48000;
+const MAX_BODY=72000; // v1826: livros e opiniões do mercado vêm junto (antes 48 mil)
 const CORS={
  'Access-Control-Allow-Origin':ORIGIN,
  'Access-Control-Allow-Methods':'POST, OPTIONS',
@@ -453,6 +454,7 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
  const sintese=clean(raw.sintese_aurea,1800);
  if(sintese.length<20)return null;
  const permitidos=new Set(especialistasSelecionados.length?especialistasSelecionados:IDS_VALIDOS);
+ const tickersOk=new Set([...(ctx.finalistas||[]).map(f=>String(f?.ticker||f||'').toUpperCase()),...((ctx.opinioes?.empresas)||[]).map(e=>e.ticker)].filter(Boolean));
 
  const pareceres=(Array.isArray(raw.pareceres)?raw.pareceres:[]).slice(0,8).flatMap(p=>{
   const id=String(p?.id||'').toLowerCase();
@@ -465,7 +467,11 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
    foco:clean(p.foco,120)||'Análise especializada',
    leitura,
    evidencias_citadas:(Array.isArray(p.evidencias_citadas)?p.evidencias_citadas:[]).slice(0,6).map(x=>clean(x,240)).filter(Boolean),
-   lacunas:(Array.isArray(p.lacunas)?p.lacunas:[]).slice(0,5).map(x=>clean(x,240)).filter(Boolean)
+   lacunas:(Array.isArray(p.lacunas)?p.lacunas:[]).slice(0,5).map(x=>clean(x,240)).filter(Boolean),
+   /* v1826: livro só fica se veio na biblioteca; postura e ativos alimentam o placar do Conselho no aparelho. */
+   livros_citados:normalizarLivrosCitadosV1826(p.livros_citados,ctx.biblioteca||{},id),
+   postura:normalizarPosturaV1826(p.postura),
+   ativos:(Array.isArray(p.ativos)?p.ativos:[]).slice(0,8).map(x=>txt(String(x||''),12).toUpperCase()).filter(t=>tickersOk.has(t))
   }];
  });
  if(!pareceres.length)return null;
@@ -614,6 +620,7 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
    modoDeterministico:false
   }),
   ...(revisaoComparativa?{revisao_comparativa:revisaoComparativa}:{}),
+  fato_vs_opiniao:normalizarFatoOpiniaoV1826(raw.fato_vs_opiniao,ctx.opinioes),
   rotulo_interpretacao:'INTERPRETAÇÃO DA IA'
  };
 }
@@ -797,7 +804,7 @@ const SYS_INVESTIGACAO='Você é Áurea, estrategista-chefe do Conselho do Diár
  +'8) RELATÓRIO GESTORA (16 seções): redação editorial profunda, objetiva e rastreável. Em veredito_evidencia use EXATAMENTE uma das 4 chaves: "sustentada", "parcialmente_sustentada", "inconclusiva" ou "enfraquecida". '
  +'9) NUNCA recomende compra, venda, aumento ou redução de posição nem prometa retorno. '
  +'10) Nas perguntas_sugeridas, sugira 3 a 4 próximos passos coerentes com os filtros JÁ aplicados — NUNCA repita filtros ativos. '
- +PROTOCOLO_INVESTIGACAO_V1517+' '+PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_FICHA_APP_V1767+' '+PROTOCOLO_EDITORIAL_V1057;
+ +PROTOCOLO_INVESTIGACAO_V1517+' '+PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_FICHA_APP_V1767+' '+PROTOCOLO_EDITORIAL_V1057+' '+PROTOCOLO_FONTES_V1826+' '+EXEMPLOS_CONSELHO_V1826;
 
 export async function investigacaoAureaV1407(request,env,deps={}){
  if(request.headers.get('Origin')!==ORIGIN)return json({erro:'Origem não autorizada'},403);
@@ -833,6 +840,11 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  const especialistas=selecionarEspecialistasV1407({
   pergunta,filtros,estagio,finalistas,solicitados:body?.especialistas,carteira
  });
+ /* v1826: livros de cada conselheiro escolhido e opiniões do mercado (consenso, CVM, manchetes, Focus), juntados no aparelho. */
+ const bibTodas=normalizarBibliotecaV1826(body?.biblioteca);
+ const biblioteca=Object.fromEntries(Object.entries(bibTodas).filter(([id])=>especialistas.includes(id)));
+ const opinioes=normalizarOpinioesV1826(body?.opinioes);
+ const fontesConselho=resumoFontesV1826(biblioteca,opinioes);
 
  // Rate limit diário em SCREENER_CACHE
  if(env.SCREENER_CACHE){
@@ -879,12 +891,14 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   finalistas:finalistas.slice(0,8),
   ...(carteira?{carteira}:{}),
   ...(contextoMacro?{contexto_macro:contextoMacro}:{}),
-  ...(teseAnterior?{tese_anterior:teseAnterior}:{})
+  ...(teseAnterior?{tese_anterior:teseAnterior}:{}),
+  ...(Object.keys(biblioteca).length?{biblioteca_conselho:biblioteca}:{}),
+  ...(opinioes.empresas.length||opinioes.focus?{opinioes_mercado:opinioes}:{})
  };
 
  const contrato='Contrato JSON obrigatório em "resultado": {'
   +'"sintese_aurea":"síntese executiva da Áurea integrando cobertura real, evidências e divergências",'
-  +'"pareceres":[{"id":"graham|munger|helmer|schwartz|dalio|livermore|markowitz|dow","foco":"tema","leitura":"análise aprofundada no papel do especialista","evidencias_citadas":["fato real com fonte/período"],"lacunas":["dado ausente"]}],'
+  +'"pareceres":[{"id":"graham|munger|helmer|schwartz|dalio|livermore|markowitz|dow","foco":"tema","leitura":"análise aprofundada no papel do especialista","evidencias_citadas":["fato real com fonte/período"],"lacunas":["dado ausente"],"postura":"favoravel|neutra|desfavoravel","ativos":["TICKER"],"livros_citados":[{"obra":"obra da biblioteca_conselho","capitulo":"capítulo","ideia":"conceito aplicado a esta empresa"}]}],'
   +'"etapa_a_graham":{"modelo_setorial":"geral|banco|imobiliario|semicondutores|software|tecnologia|ciclico|fii","resumo_fundamentalista":"modelo de negócio, receita, margens, ROE/ROIC aplicáveis, caixa/FCF, CAPEX, dívida, diluição, valuation e retorno ao acionista","pontos_fortes":["..."],"pontos_atencao":["..."],"valuation":"leitura condicional de valuation","lacunas":["..."]},'
   +'"etapa_b_descobertas":[{"o_que_identificado":"mudança estrutural","evidencia":"fato ou lacuna","por_que_gera_valor":"mecanismo econômico","impacto_financeiro":"efeito potencial","prazo_condicao":"horizonte/condição","como_invalidar":"critério de refutação","natureza":"fato_confirmado|estimativa|hipotese"}],'
   +'"contestacao_munger":{"tese_mais_fragil":"...","argumentos_contrarios":["argumento contrário com evidência"],"riscos_ocultos":["..."],"premissas_frageis":["..."],"condicao_invalidacao":"..."},'
@@ -897,10 +911,11 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   +'"fontes_rastreaveis":[{"fonte":"SEC EDGAR / CVM / RI","periodo":"exercício/trimestre","data_referencia":"YYYY-MM-DD","natureza":"fato_confirmado|estimativa|hipotese|lacuna"}],'
   +(teseAnterior?'"revisao_comparativa":{"o_que_confirmou":["..."],"o_que_falhou":["..."],"segue_inconclusivo":["..."]},':'')
   +'"investigacao_estruturada":{"pergunta_central":"...","o_que_aconteceu":"...","evidencias_numeros":[{"dado":"...","valor":"...","fonte":"...","data_referencia":"YYYY-MM-DD","classificacao":"fato_confirmado|expectativa_mercado|interpretacao_aurea|hipotese"}],"expectativa_mercado":"consenso/guidance ou declaração de ausência","surpresa":"o que o mercado ainda não esperava ou declaração de impossibilidade de medir","transmissao_mercados":{"mecanismo":"...","ativos_verificados":[{"ativo":"Nasdaq|US10Y|DXY|IBOV|WIN|WDO|DI","comportamento":"...","evidencia_transmissao":"..."}],"correlacao_vs_causalidade":"...","evidencia_suficiente":true,"fatores_locais":"..."},"precificacao":{"ja_precificado":"...","espaco_surpresa":"...","base":"..."},"evidencias_contrarias":{"argumentos_contrarios":["..."],"explicacoes_alternativas":["..."],"condicao_invalidacao":"..."},"conclusao_fundamentada":"...","avaliacao_qualidade":{"grau_confianca":"alto|medio|baixo","qualidade_evidencias":"forte|moderada|limitada","principal_evidencia_favoravel":"...","principal_risco_tese":"...","o_que_falta_descobrir":["..."]}},'
+  +'"fato_vs_opiniao":[{"ticker":"...","fato_app":"número do app com fonte","opiniao_mercado":"consenso/analista com quem e data","leitura":"onde concordam ou divergem e por quê"}],'
   +'"perguntas_sugeridas":["próxima pergunta contextual que NÃO repete filtros já ativos"]'
   +'}.';
 
- const ctxNorm={pergunta,perfisGraham,finalistas,contextoMacro};
+ const ctxNorm={pergunta,perfisGraham,finalistas,contextoMacro,biblioteca,opinioes};
  const validar=raw=>normalizarInvestigacaoV1407(raw,especialistas,ctxNorm);
  let gen=null;
  try{
@@ -918,7 +933,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  if(!gen||gen.error||!gen.text){
   const fb=gerarFallbackDeterministicoV1407({pergunta,filtros,finalistas,especialistas,cobertura,perfisGraham,carteira,contextoMacro});
   const motivo=txt(gen?.error||'A IA não respondeu',160);
-  return json({ok:true,resultado:{...fb,motivo_falha:motivo},perfis_graham:perfisResumo,modelo:'deterministico-local',fallback_deterministico:true,motivo});
+  return json({ok:true,resultado:{...fb,motivo_falha:motivo,fontes_conselho_v1826:fontesConselho},perfis_graham:perfisResumo,modelo:'deterministico-local',fallback_deterministico:true,motivo});
  }
 
  let rawObj=null;
@@ -926,12 +941,12 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  const resultado=validar(rawObj);
  if(!resultado){
   const fb=gerarFallbackDeterministicoV1407({pergunta,filtros,finalistas,especialistas,cobertura,perfisGraham,carteira,contextoMacro});
-  return json({ok:true,resultado:{...fb,motivo_falha:'A resposta da IA veio incompleta'},perfis_graham:perfisResumo,modelo:'deterministico-local',fallback_deterministico:true,motivo:'A resposta da IA veio incompleta'});
+  return json({ok:true,resultado:{...fb,motivo_falha:'A resposta da IA veio incompleta',fontes_conselho_v1826:fontesConselho},perfis_graham:perfisResumo,modelo:'deterministico-local',fallback_deterministico:true,motivo:'A resposta da IA veio incompleta'});
  }
 
  return json({
   ok:true,
-  resultado,
+  resultado:{...resultado,fontes_conselho_v1826:fontesConselho},
   perfis_graham:perfisResumo,
   modelo:txt(gen.model,100),
   fallback_deterministico:false
