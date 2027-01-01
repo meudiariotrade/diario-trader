@@ -60,7 +60,7 @@ async function termometro(csv) {
 /* ---------- apostas ---------- */
 const MES = { january: 'janeiro', february: 'fevereiro', march: 'março', april: 'abril', may: 'maio', june: 'junho', july: 'julho', august: 'agosto', september: 'setembro', october: 'outubro', november: 'novembro', december: 'dezembro' };
 /** "until December 31" em inglês → "31 de dezembro de 2026", pelo prazo do mercado (hora de Nova York). */
-const prazo = (iso) => { const t = new Date(Date.parse(iso) - 6 * 36e5).toISOString().slice(0, 10).split('-'); return `${+t[2]} de ${Object.values(MES)[+t[1] - 1]}` + (t[0] === String(new Date().getUTCFullYear()) ? '' : ' de ' + t[0]); };
+const prazo = (iso, agora = Date.now()) => { const t = new Date(Date.parse(iso) - 6 * 36e5).toISOString().slice(0, 10).split('-'); return `${+t[2]} de ${Object.values(MES)[+t[1] - 1]}` + (t[0] === String(new Date(agora).getUTCFullYear()) ? '' : ' de ' + t[0]); };
 /** [chave, região, busca, pergunta aceita, texto em português, +1 = subir é mais tensão, −1 = subir é menos, quantos prazos (2 se não disser)] */
 const TEMAS = [
   ['cuba-ataque', 'cuba', 'us strike cuba', /^(US|U\.S\.) (strike|military action) (on|against) Cuba by /i, 'EUA atacam Cuba', 1], ['cuba-invasao', 'cuba', 'us invade cuba', /^Will the (US|U\.S\.) invade Cuba\b/i, 'EUA invadem Cuba', 1],
@@ -74,7 +74,7 @@ const arr = (v) => { try { return Array.isArray(v) ? v : JSON.parse(v); } catch 
 /** Mercados abertos do tema: o de prazo mais perto (3 dias ou mais) e o seguinte. Mercado parado (menos de US$ 10 mil no total) não entra. */
 function escolhe(tema, eventos, agora) {
   const v = new Map(); for (const e of eventos) for (const m of e.markets || []) if (tema[3].test(String(m.question || '').trim()) && !m.closed && m.active !== false && Date.parse(m.endDate) - agora > 3 * DIA && Number(m.volume) >= 1e4 && arr(m.outcomes)[0] === 'Yes' && Number.isFinite(Number(arr(m.outcomePrices)[0]))) v.set(String(m.id), { id: String(m.id), tok: arr(m.clobTokenIds)[0] || '', slug: e.slug, fim: m.endDate, p: r(Number(arr(m.outcomePrices)[0]) * 100), vol: Math.round(Number(m.volume)) });
-  const porFim = new Map(); for (const m of [...v.values()].sort((a, b) => b.vol - a.vol)) if (!porFim.has(m.fim.slice(0, 10))) porFim.set(m.fim.slice(0, 10), m); const l = [...porFim.values()].sort((a, b) => Date.parse(a.fim) - Date.parse(b.fim)); /* um prazo só: o primeiro que ainda está em aberto (2% ou mais) */ return (tema[6] === 1 ? [l.find((m) => m.p >= 2) || l[0]].filter(Boolean) : l.slice(0, 2)).map((m) => ({ ...m, k: tema[0], reg: tema[1], nome: `${tema[4]} até ${prazo(m.fim)}`, sent: tema[5] }));
+  const porFim = new Map(); for (const m of [...v.values()].sort((a, b) => b.vol - a.vol)) if (!porFim.has(m.fim.slice(0, 10))) porFim.set(m.fim.slice(0, 10), m); const l = [...porFim.values()].sort((a, b) => Date.parse(a.fim) - Date.parse(b.fim)); /* um prazo só: o primeiro que ainda está em aberto (2% ou mais) */ return (tema[6] === 1 ? [l.find((m) => m.p >= 2) || l[0]].filter(Boolean) : l.slice(0, 2)).map((m) => ({ ...m, k: tema[0], reg: tema[1], nome: `${tema[4]} até ${prazo(m.fim, agora)}`, sent: tema[5] }));
 }
 /** Uma leitura por dia (vale a última), 180 dias. Se a fonte parar de dar o histórico, ele continua crescendo com as nossas leituras. */
 const junta = (l) => [...new Map(l).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-180);
