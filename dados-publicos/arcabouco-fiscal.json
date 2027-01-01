@@ -1,6 +1,6 @@
 {
   "versao": "v1387",
-  "gerado_em": "2026-12-31T02:56:53.216Z",
+  "gerado_em": "2026-12-31T23:49:29.056Z",
   "fonte": "Tesouro Nacional (RTN · IPCA), Banco Central (SGS Estatísticas Fiscais + Boletim Focus · Olinda), IBGE, Yahoo Finance (correlações diárias) e Ministério da Fazenda (07/12/2026)",
   "termometro_fiscal": {
     "score": 74,
@@ -108,7 +108,7 @@
         "formula": "clamp(0, 100, (juro_real_expost − 3,0) × 12,5)",
         "nota_metodologica": "Mede exclusivamente o juro real ex-post da política monetária (Fisher); juros nominais (% PIB) são referência informativa.",
         "calculo": "(8,52 − 3,00) × 12,5 = 69,00 → 69",
-        "data_referencia": "30/12/2026 / IPCA 01/11/2026",
+        "data_referencia": "31/12/2026 / IPCA 01/11/2026",
         "fonte": "BCB SGS + Fisher"
       },
       {
@@ -149,7 +149,7 @@
   },
   "impacto_mercado": {
     "dolar_ptax": 5.68,
-    "dolar_data": "30/12/2026",
+    "dolar_data": "31/12/2026",
     "selic_meta": 13.75,
     "juro_real_expost": 8.52,
     "juros_nominais_12m_pib": 9.03,
@@ -649,12 +649,12 @@
     },
     "selic_meta": {
       "valor": 13.75,
-      "data": "30/12/2026",
+      "data": "31/12/2026",
       "fonte": "BCB · SGS 432"
     },
     "dolar_ptax": {
       "valor": 5.68,
-      "data": "30/12/2026",
+      "data": "31/12/2026",
       "fonte": "BCB · PTAX"
     },
     "juro_real_expost": {
