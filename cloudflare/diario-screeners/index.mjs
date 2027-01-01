@@ -4,6 +4,7 @@ import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {sintetizarGeminiV1504,pcmDeWavV1504} from './tts-gemini-v1504.mjs';
 import {vozAulaV1742,guardarVozV1742} from './voz-aulas-v1742.mjs';
+import {provaAureaV1832} from './prova-aurea-v1832.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
 import {resumoAurea} from './aurea-resumao-v904.mjs';
 import {radioAureaV1406} from './aurea-radio-v1406.mjs';
@@ -155,6 +156,7 @@ const screenersWorker={
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});
   if(request.method!=='GET')return json({error:'Somente leitura'},405);
   if(url.pathname==='/health')return json({ok:true,servico:'screeners-edge',sem_dados_privados:true});
+  if(url.pathname==='/v1/aurea-prova')return provaAureaV1832(url,env,request,json);
   if(url.pathname==='/v1/voz-aula')return vozAulaV1742(url,env,request,geminiTTS,json);
   if(url.pathname==='/v1/voz'){
    const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon',estilo=url.searchParams.get('s')==='radio'?'radio':'aula';

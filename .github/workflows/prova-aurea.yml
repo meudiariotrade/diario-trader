@@ -1,0 +1,39 @@
+name: Prova da Áurea (v1832)
+# Mede a leitura dos conselheiros com perguntas e dados congelados. Pedido que não mudou sai do guardado, sem gastar cota.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/diario-screeners/prova/**'
+      - 'cloudflare/diario-screeners/prova-aurea-v1832.mjs'
+      - 'cloudflare/diario-screeners/conselho-partes-v1831.mjs'
+      - 'cloudflare/diario-screeners/aurea-resumao-v904.mjs'
+      - 'cloudflare/diario-screeners/graham-fundamentos-v1014.mjs'
+      - 'cloudflare/diario-screeners/conselho-fontes-v1826.mjs'
+      - scripts/prova-aurea.mjs
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: prova-aurea
+  cancel-in-progress: false
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/prova-aurea.mjs
+      - name: Guardar a nota
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados-publicos/aurea-prova.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "dados: nota da prova da Áurea (v1832)"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep $((i*7)); done; exit 1
