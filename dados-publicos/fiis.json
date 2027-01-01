@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "gerado_em": "2027-01-01T02:45:04.754Z",
+  "gerado_em": "2027-01-01T18:14:39.190Z",
   "fonte": "Fallback CVM/B3 + snapshot anterior (Fundamentus HTTP 403) · referência NTN-B 7,3% a.a.",
   "fonte_aviso": "Fundamentus HTTP 403",
   "ntnb_ref": 7.35,
@@ -5357,7 +5357,7 @@
       "tipo": "Híbrido",
       "cotacao": 6.24,
       "ffo_yield": 0.75,
-      "dy": 5.73,
+      "dy": 30.12,
       "p_vp": 0.8075,
       "valor_mercado": 206661000,
       "liquidez": 107803,
@@ -5366,12 +5366,13 @@
       "aluguel_m2": 58.49,
       "cap_rate": 4.95,
       "vacancia": 100,
-      "score": 48,
-      "spread_ntnb": -1.62,
+      "score": 42,
+      "spread_ntnb": 22.77,
       "selos": [
         "Desconto raro"
       ],
       "alertas": [
+        "Possível Yield Trap (DY > 17,5%)",
         "Liquidez baixa"
       ],
       "segmento_declarado": "Multicategoria",
