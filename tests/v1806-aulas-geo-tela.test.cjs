@@ -23,7 +23,7 @@ for (const [nome, vp, claro] of [['celular', { width: 390, height: 844 }, false]
   /* A demonstração às vezes redesenha a tela sozinha: mede tudo de uma vez, no próprio navegador, e tenta de novo se o elemento sumiu no meio. */
   const medida = await (await p.waitForFunction(() => { const q = (s) => document.querySelector(s)?.getBoundingClientRect(); const a = q('.ag-card'), b = q('.ag-wrap .fa-cv-head small'); return a && b ? [a.x, a.right, b.x, b.right] : null; })).jsonValue();
   for (const [x, r, nome] of [[medida[0], medida[1], 'cartão'], [medida[2], medida[3], 'contagem de aulas']]) assert.ok(x >= 0 && r <= vp.width + 1, nome + ' cabe na tela (' + Math.round(r) + ' de ' + vp.width + ')');
-  const raio = await p.locator('.ag-card').first().evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)); assert.equal(raio, 16, 'cartão de 16 px, não pílula');
+  const raio = await (await p.waitForFunction(() => { const e = document.querySelector('.ag-card'); return e ? parseFloat(getComputedStyle(e).borderTopLeftRadius) || null : null; })).jsonValue(); assert.equal(raio, 16, 'cartão de 16 px, não pílula');
   const lado = await p.locator('.ag-card').evaluateAll((l) => l.slice(0, 2).map((e) => e.getBoundingClientRect().top)); if (vp.width < 700) assert.ok(lado[1] > lado[0], 'no celular, um cartão embaixo do outro');
   await foto(p, 'v1806-lista-' + nome);
   await p.locator('[data-ag-mais]').click(); assert.equal(await p.locator('.ag-card').count(), 8);
