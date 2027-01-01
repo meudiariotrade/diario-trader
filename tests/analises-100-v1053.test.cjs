@@ -1,9 +1,10 @@
 const test=require('node:test');const assert=require('node:assert');
 const mod=import('../cloudflare/diario-screeners/graham-fundamentos-v1014.mjs');
-const h={tickers:{ABCD3:'1'},empresas:{'1':{n:'ABC',s:'Ind',a:{2021:{rec:100,luc:10,pl:100,dvd:5,acoes:10,div:50,cx:10},2022:{rec:110,luc:11,pl:105,dvd:6,acoes:10},2023:{rec:120,luc:12,pl:110,dvd:6,acoes:10},2024:{rec:130,luc:13,pl:120,dvd:7,acoes:10},2025:{rec:140,luc:14,pl:130,dvd:8,acoes:10,div:60,cx:20}}}}};
+const Y=new Date().getUTCFullYear()-1;
+const h={tickers:{ABCD3:'1'},empresas:{'1':{n:'ABC',s:'Ind',a:{[Y-4]:{rec:100,luc:10,pl:100,dvd:5,acoes:10,div:50,cx:10},[Y-3]:{rec:110,luc:11,pl:105,dvd:6,acoes:10},[Y-2]:{rec:120,luc:12,pl:110,dvd:6,acoes:10},[Y-1]:{rec:130,luc:13,pl:120,dvd:7,acoes:10},[Y]:{rec:140,luc:14,pl:130,dvd:8,acoes:10,div:60,cx:20}}}}};
 test('v1053 histórico CVM gera LPA, VPA, DPA, dividendos, payout e crescimento',async()=>{
  const G=await mod,c=G.cvmPerfilV1053('ABCD3',h);
- assert.equal(c.ano,'2025');assert.equal(c.lpa,1.4);assert.equal(c.vpa,13);assert.equal(c.dpa,0.8);
+ assert.equal(c.ano,String(Y));assert.equal(c.lpa,1.4);assert.equal(c.vpa,13);assert.equal(c.dpa,0.8);
  assert.equal(c.dividendos_anuais.length,5);assert.ok(c.cagr_receita_3a>8&&c.cagr_receita_3a<9);assert.equal(c.divida_liquida_pl,Math.round(40/130*10000)/10000);
  const p=G.enriquecerCvmV1053({market:'BR',metricas:{preco_referencia:20},dados:[],valuationInput:{preco_referencia:20},lacunas:['Crescimento sem indicador no snapshot','Série histórica não incluída; x','Valuation sem indicador no snapshot']},c);
  assert.equal(p.valuationInput.lpa,1.4);assert.equal(p.metricas.pl,14.29);assert.deepEqual(p.lacunas,[]);assert.ok(p.historico_cvm.serie.length===5);
