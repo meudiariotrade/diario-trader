@@ -346,7 +346,11 @@
       desenharSug(p);
     }).observe(st, { childList: true, characterData: true, subtree: true });
     var hist = p.querySelector('.wf-chat-history');
+    var tese = function () { if (!p.hidden && window.DiarioTeseMudou) window.DiarioTeseMudou.desenhar(hist.querySelector('.wf-chat-empty')); }; // v1840: só com o chat aberto, nunca na carga do app
+    new MutationObserver(tese).observe(p, { attributes: true, attributeFilter: ['hidden'] });
+    tese();
     new MutationObserver(function () {
+      tese();
       hist.querySelectorAll('[data-aurea-message]').forEach(function (a) {
         var id = a.getAttribute('data-aurea-message');
         var nova = !!pedido && !mensagensVistas.has(id);

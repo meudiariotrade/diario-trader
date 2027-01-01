@@ -142,6 +142,9 @@
   /** Último relatório guardado do ativo, antes da pergunta de agora. */
   function ultimo(tk, dono = '') { const j = ler(), a = j.ativos[String(dono || '') + '|' + String(tk || '').toUpperCase()]; return a?.[0] || null; }
 
+  /** v1840: ativos com relatório guardado, do mais novo ao mais velho. */
+  function guardados(dono = '') { const pre = String(dono || '') + '|', j = ler(); return Object.keys(j.ativos).filter((k) => k.startsWith(pre) && j.ativos[k]?.[0]).map((k) => ({ ticker: k.slice(pre.length), em: j.ativos[k][0].em })).sort((a, b) => String(b.em).localeCompare(String(a.em))); }
+
   const NOMES = { preco: 'Preço', nota: 'Nota do app', justo: 'Preço justo do app', pl: 'P/L', pvp: 'P/VP', ev_ebitda: 'EV/EBITDA', roe: 'ROE', roic: 'ROIC', margem_bruta: 'Margem bruta', margem_ebitda: 'Margem EBITDA', margem_liquida: 'Margem líquida', div_liq_ebitda: 'Dívida líquida ÷ EBITDA', fcf_yield: 'Caixa livre ÷ valor de mercado', dy: 'Dividendo anunciado', dyPago: 'Dividendo pago', payout: 'Payout', cresc_receita_12m: 'Receita em 12 meses', cresc_lucro_12m: 'Lucro em 12 meses', lpa: 'Lucro por ação', vpa: 'Patrimônio por ação', f_score: 'F-Score' };
   const PCT = new Set(['roe', 'roic', 'margem_bruta', 'margem_ebitda', 'margem_liquida', 'fcf_yield', 'dy', 'dyPago', 'payout', 'cresc_receita_12m', 'cresc_lucro_12m']);
   const VEREDITO = { favoravel: 'Favorável', desfavoravel: 'Desfavorável', aguardar: 'Aguardar', inconclusivo: 'Inconclusivo' };
@@ -215,5 +218,5 @@
     return /\b(o que|oque|que)\s+(mudou|muda|mudaram|ha de novo|tem de novo)\b|\bmudou\b|\bmudanc\w*\b|\b(em relacao|comparad\w*|frente)\s+ao\s+(seu\s+|teu\s+|meu\s+|o\s+)?(ultimo|anterior)\b|\bdesde\s+o\s+(seu\s+|ultimo|relatorio)\b|\bultimo\s+relatorio\b|\brelatorio\s+anterior\b/.test(n) || /\b(diferenc\w*|compar\w*|evoluiu|evolucao)\b[^.?!]*\b(anterior|ultimo|passad\w*|antes)\b/.test(n); // v1773: \"qual a diferença do relatório anterior para o atual\"
   }
 
-  return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
+  return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, guardados, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
 });

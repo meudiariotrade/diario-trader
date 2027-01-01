@@ -1745,7 +1745,7 @@
   }
   async function solicitarDebateConselho(dossie, perguntaExtra = '', opts = {}) {
     const out = await solicitarDebateConselhoBaseV1831(dossie, perguntaExtra, opts);
-    if (opts.somente || opts.revisao || out?.parcial) return out;
+    if (opts.somente || opts.rodada2 || opts.revisao || out?.parcial) return out;
     const chave = chaveUltimaV1831(dossie);
     if (out?.ok && out?.resultado && !out.fallback_deterministico) {
       await ultimaV1831('gravar', chave, { ts: new Date().toISOString(), resultado: out.resultado, perfis_graham: out.perfis_graham || [] });
@@ -1866,6 +1866,8 @@
           total_eliminadas: dossie.eliminadas.length,
           finalistas: finalistasPayload,
           ...(Array.isArray(opts.somente) && opts.somente.length ? { somente: opts.somente } : {}),
+          ...(opts.rodada2 ? { rodada2: true, pareceres: opts.pareceres } : {}),
+          ...(w.DiarioPlacarConselho?.historico?.().length ? { historico_acerto: w.DiarioPlacarConselho.historico() } : {}),
           ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
           ...(fichaApp1767.length ? { ficha_app: fichaApp1767 } : {}),
           ...(fontes1826 && Object.keys(fontes1826.biblioteca || {}).length ? { biblioteca: fontes1826.biblioteca } : {}),
@@ -2241,6 +2243,7 @@
             .join('')}
           ${revisaoHtmlV1833(deb)}
           ${faltaramHtmlV1831(deb)}
+          ${rodada2HtmlV1840(deb)}
           ${
             deb.contestacao_munger
               ? `<div style="padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3)">
@@ -2702,6 +2705,19 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         montarNaTela();
         return;
       }
+      if (t?.closest?.('[data-inv-rodada2]') && !uiState.rodada2) {
+        const uni = await carregarUniversoReal();
+        const { atual } = garantirDossieAtivo(uni), deb = atual?.debate_conselho;
+        if (!deb) return;
+        uiState.rodada2 = true; uiState.rodada2Erro = '';
+        montarNaTela();
+        const resp = await solicitarDebateConselho(atual, '', { estagio: 'equity_research', rodada2: true, pareceres: (deb.pareceres || []).filter((p) => p.id === 'graham' || p.id === 'munger').map((p) => ({ id: p.id, postura: p.postura || '', leitura: String(p.leitura || '').slice(0, 2200) })) });
+        uiState.rodada2 = false;
+        if (resp?.rodada2) atualizarDossieNaLista({ ...atual, debate_conselho: { ...deb, rodada2_v1840: resp.rodada2 } });
+        else uiState.rodada2Erro = String(resp?.motivo || resp?.resultado?.motivo_falha || 'a IA não respondeu').replace(/[.\s]+$/, '');
+        montarNaTela();
+        return;
+      }
       if (t?.closest?.('[data-inv-rodar-conselho]')) {
         const uni = await carregarUniversoReal();
         const { atual } = garantirDossieAtivo(uni);
@@ -2933,6 +2949,19 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     const l = (p?.previsoes || []).filter((x) => ESPERA_V1833[x.espera]);
     return (l.length ? `<div style="font-size:12px;margin-top:6px;line-height:1.45"><b>O que espera</b>${l.map((x) => `<div style="margin-top:3px">${esc(x.ticker)}: ${ESPERA_V1833[x.espera]}${x.espera === 'sem_vantagem' ? '' : ` em ${x.prazo_pregoes === 20 ? '20' : '60'} pregões`}.${x.porque ? ' ' + esc(x.porque) : ''}${x.confirma ? ` <b>Confirma:</b> ${esc(x.confirma)}` : ''}${x.invalida ? ` <b>Errou se:</b> ${esc(x.invalida)}` : ''}</div>`).join('')}</div>` : '')
       + (p?.revisao?.length ? `<div style="font-size:12px;margin-top:6px;line-height:1.45;color:var(--gf-amb-tx,#fbbf24)"><b>Revisão do app:</b> ${p.revisao.map(esc).join(' ')}</div>` : '');
+  }
+  /* v1840: segunda rodada. Só aparece a discordância que sobrou e o que a resolveria; ponto aceito vira correção. */
+  function rodada2HtmlV1840(deb) {
+    const ids = new Set((deb?.pareceres || []).filter((p) => String(p.leitura || '').length > 60).map((p) => p.id)), r = deb?.rodada2_v1840;
+    if (!ids.has('graham')) return '';
+    const cx = (c) => `<section aria-label="Segunda rodada" style="padding:12px;border-radius:12px;background:var(--gf-l2,rgba(128,128,128,.06));border:1px solid var(--gf-bd,rgba(128,128,128,.25));font-size:12.5px;line-height:1.5"><b style="font-size:13px">Segunda rodada: Munger contra Graham</b>${c}</section>`;
+    const bt = (t) => `<div style="margin-top:8px"><button type="button" class="btn s" data-inv-rodada2 ${uiState.rodada2 ? 'disabled' : ''} style="min-height:40px">${uiState.rodada2 ? 'Debatendo, até 1 minuto…' : t}</button></div>`;
+    if (!r) return cx(`<div style="margin-top:4px;color:var(--gf-tx2,inherit)">Munger ataca o ponto mais fraco da leitura do Graham, e Graham responde com número. Fica só o que continuar em aberto.</div>${uiState.rodada2Erro ? `<div role="status" style="margin-top:6px">Não saiu: ${esc(uiState.rodada2Erro)}.</div>` : ''}${bt('Fazer a segunda rodada')}`);
+    if (r.sem_ataque) return cx('<div style="margin-top:4px">Munger não achou ponto fraco que os dados sustentem. A leitura do Graham fica como está.</div>');
+    const item = (t, l) => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--gf-bd,rgba(128,128,128,.2))"><b>${esc(t)}</b>${l.filter((x) => x[1]).map((x) => `<div style="margin-top:3px"><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`;
+    return cx(((r.discordancias || []).map((d) => item(d.ticker + ' · continuam em desacordo', [['Ponto atacado', d.afirmacao], ['Munger', d.munger], ['Graham', d.graham], ['O que resolve', d.resolve]])).join('') || '<div style="margin-top:4px">Não sobrou discordância.</div>')
+      + (r.correcoes || []).map((d) => item(d.ticker + ' · Graham aceitou e corrigiu', [['Munger', d.ataque], ['Correção', d.correcao]])).join('')
+      + `<div style="margin-top:8px;color:var(--gf-tx2,inherit);font-size:12px">Texto de IA${r.modelo ? ' (' + esc(r.modelo) + ')' : ''}, com os números conferidos pelo app.</div>`);
   }
   function revisaoHtmlV1833(deb) {
     const l = deb?.revisao || [];

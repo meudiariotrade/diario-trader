@@ -14,6 +14,7 @@ import {generate as generatePadrao,metodoConselheiroV1831} from './aurea-resumao
 import {LENTES} from './aurea-debate-v1013.mjs';
 import {PROTOCOLO_GRAHAM_V1014,PROTOCOLO_FICHA_APP_V1767,PROTOCOLO_ANALISTA_V1833} from './graham-fundamentos-v1014.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
+import {textoPesoV1840} from './debate-v1840.mjs';
 import {PROTOCOLO_PREVISAO_V1833,PROTOCOLO_MEDIDAS_V1833,revisarParecerV1833} from './analista-v1833.mjs';
 import {PROTOCOLO_FONTES_V1826} from './conselho-fontes-v1826.mjs';
 
@@ -130,13 +131,14 @@ export function parecerValidoV1831(id,tickers=[]){
 
 const CAMPOS_SINTESE='{"resultado":{"revisao":[{"conselheiro":"nome","erro":"frase do parecer que contradiz a conta do app","certo":"o que a conta mostra"}],"sintese_aurea":"síntese executiva: o que os conselheiros concluíram de cada empresa, onde concordam e onde divergem (até 1500 caracteres)","concordancias":["ponto em que concordam, com o número"],"divergencias":[{"tema":"...","lado_a":"conselheiro + argumento","lado_b":"conselheiro + argumento","resumo":"por que divergem"}],"contestacao_munger":{"tese_mais_fragil":"...","argumentos_contrarios":["..."],"riscos_ocultos":["..."],"premissas_frageis":["..."],"condicao_invalidacao":"..."},"riscos_nao_resolvidos":["..."],"comparativo_dimensoes":[{"ticker":"...","qualidade_empresa":"...","qualidade_financeira":"...","preco_acao":"...","potencial_crescimento":"...","atratividade":"..."}],"etapa_d_mesa":{"evidencias_mais_fortes":["..."],"premissas_nao_comprovadas":["..."],"condicoes_confirmacao":["..."],"condicoes_invalidacao":["..."]},"conclusao_evidencia":"sustentada|parcialmente_sustentada|inconclusiva|enfraquecida","fato_vs_opiniao":[{"ticker":"...","fato_app":"número do app com fonte","opiniao_mercado":"consenso/analista com quem e data","leitura":"onde concordam ou divergem"}],"perguntas_sugeridas":["próximo passo que não repete os filtros já aplicados"]}}';
 
-export function promptSinteseV1831({pergunta='',filtros=[],pareceres=[],empresas=[],opinioes=null}){
+export function promptSinteseV1831({pergunta='',filtros=[],pareceres=[],empresas=[],opinioes=null,historico=[]}){
  const resumoEmp=empresas.map(e=>({ticker:e.ticker,empresa:e.empresa,setor:e.setor,fonte:e.fonte,referencia:e.referencia,indicadores:e.indicadores,...(e.contas_de_analista?{contas_de_analista:e.contas_de_analista}:{})}));
  const par=pareceres.map(p=>({id:p.id,conselheiro:LENTES[p.id]||p.id,postura:p.postura||'',leitura:txt(p.leitura,2200),evidencias:(p.evidencias_citadas||[]).slice(0,6),...(Array.isArray(p.previsoes)&&p.previsoes.length?{previsoes:p.previsoes.slice(0,5)}:{}),...(p.revisao?.length?{revisao_do_app:p.revisao}:{})}));
  const op=obj(opinioes)?{empresas:(opinioes.empresas||[]).slice(0,5).map(e=>({ticker:e.ticker,consenso:e.consenso||null})),focus:opinioes.focus||null}:null;
  return 'Você é Áurea, estrategista-chefe do Conselho do Diário de Trader. Os conselheiros já escreveram os pareceres abaixo. '
   +'PRIMEIRO REVISE: compare cada parecer com "contas_de_analista" das empresas e com "revisao_do_app"; em "revisao" liste só contradição de verdade entre a frase e a conta (lista vazia se não houver) e não use a parte errada na síntese. '
   +'DEPOIS junte-os: diga o que cada empresa mostrou, onde eles concordam, onde divergem e por quê, a tese mais frágil (Munger, se ele falou) e o que confirma ou invalida. '
+  +textoPesoV1840(historico)
   +'Use SOMENTE os pareceres e os números abaixo; não crie número novo; cite quem disse. Opinião de mercado é opinião, com quem disse. '
   +'Nunca recomende compra ou venda. Nada de frase genérica. Se só um conselheiro respondeu, diga isso. '
   +'Responda SOMENTE este JSON: '+CAMPOS_SINTESE
@@ -160,7 +162,7 @@ export function motivoDasTentativasV1831(tentativas=[]){
  return texto||('a IA falhou ('+top+')');
 }
 
-async function chamarParte(gerar,env,prompt,validar,opcoes){
+export async function chamarParte(gerar,env,prompt,validar,opcoes){
  const registro=[];const ini=Date.now();
  let gen=null;
  try{gen=await gerar(env,prompt,'central',validar,{...opcoes,json:true,chave:'aurea',registro});}catch{gen=null;}
@@ -173,7 +175,7 @@ async function chamarParte(gerar,env,prompt,validar,opcoes){
  * Roda os conselheiros em paralelo e depois a síntese.
  * Devolve {raw, partes, sintese, tentativas}: `raw` já no formato que normalizarInvestigacaoV1407 lê.
  */
-export async function conselhoEmPartesV1831({env,deps={},especialistas=[],pergunta='',estagio='',filtros=[],perfis=[],finalistas=[],opinioes=null,contextoMacro=null,carteira=null,biblioteca={},sintetizar=true,investigacao=null}){
+export async function conselhoEmPartesV1831({env,deps={},especialistas=[],pergunta='',estagio='',filtros=[],perfis=[],finalistas=[],opinioes=null,contextoMacro=null,carteira=null,biblioteca={},sintetizar=true,investigacao=null,historico=[]}){
  const gerar=deps.generate||generatePadrao;
  const tickers=(Array.isArray(finalistas)?finalistas:[]).slice(0,5).map(f=>String(f?.ticker||'').toUpperCase()).filter(Boolean);
  const ids=[...new Set(especialistas)].filter(id=>LENTES[id]).slice(0,8);
@@ -199,7 +201,7 @@ export async function conselhoEmPartesV1831({env,deps={},especialistas=[],pergun
  let sintese=null,infoSintese={ok:false,modelo:'',ms:0,motivo:''};
  if(sintetizar&&pareceres.length){
   const empresas=dadosDoConselheiroV1831('graham',ctxDados).empresas;
-  const s=await chamarParte(gerar,env,promptSinteseV1831({pergunta,filtros,pareceres,empresas,opinioes}),sinteseValidaV1831,{prazo:PRAZO_SINTESE_V1831,modelos:MODELOS_SINTESE_V1831,maxTokens:TOKENS_SINTESE_V1831,limiteTexto:30000});
+  const s=await chamarParte(gerar,env,promptSinteseV1831({pergunta,filtros,pareceres,empresas,opinioes,historico}),sinteseValidaV1831,{prazo:PRAZO_SINTESE_V1831,modelos:MODELOS_SINTESE_V1831,maxTokens:TOKENS_SINTESE_V1831,limiteTexto:30000});
   sintese=s.resultado;infoSintese={ok:Boolean(sintese),modelo:s.modelo,ms:s.ms,motivo:sintese?'':motivoParte(s)};
   tentativas.push(...s.tentativas.map(t=>({...t,parte:'aurea'})));
  }
