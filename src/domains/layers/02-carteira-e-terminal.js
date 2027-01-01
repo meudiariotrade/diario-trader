@@ -3286,7 +3286,10 @@ try {
     ) {
       window.TraderUI.onRender("design-v402", {
         before: () => {
-          r.getElementById("app")?.removeAttribute("data-dt393-decorated");
+          const app = r.getElementById("app");
+          /* v1841: o Laboratório não é remontado na atualização (keepEco em render0); refazer a moldura em volta dele tirava o cursor do campo. */
+          if (tab === "estudos" && typeof ESV < "u" && ESV === "eco" && app?.querySelector(".eco-root")) return;
+          app?.removeAttribute("data-dt393-decorated");
         },
         after: () => {
           j();
