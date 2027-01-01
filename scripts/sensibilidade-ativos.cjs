@@ -4,7 +4,10 @@
  * Só entra com |t| ≥ 3,5 (são muitas contas ao mesmo tempo; erro-padrão que aceita semanas mais agitadas) E com o mesmo sinal e |t| ≥ 1,5
  * em cada metade do período. Reprovou, não aparece: não baixe o corte para encher a tela. Mede preço da ação, não lucro. */
 const fs = require('node:fs'), path = require('node:path'), PUB = path.join(__dirname, '../dados-publicos'), ler = (f) => JSON.parse(fs.readFileSync(path.join(PUB, f), 'utf8'));
-const REGRA = Object.freeze({ t: 3.5, tMetade: 1.5, minSemanas: 180 });
+const REGRA = Object.freeze({ t: 3.5, tMetade: 1.5, minSemanas: 180, minEfeito: 0.15 });
+/* Cada força só é medida onde há motivo econômico, decidido antes de ver o resultado: soja contra loja de roupa dá ligação por acaso. Dólar e petróleo mexem com custo ou receita de qualquer setor. */
+const METAL = /mineração|siderurg|^materiais$/i, AGRO = /consumo básico|indústria de base|distribui/i, ONDE = { MINERIO: METAL, OURO: METAL, COBRE: METAL, SOJA: AGRO, MILHO: AGRO, ACUCAR: AGRO, BOI: AGRO, GAS: /energia|petróleo|indústria de base|gás/i };
+const cabe = (id, setor) => !ONDE[id] || ONDE[id].test(setor || '');
 const FORCAS = { BR: [['USDBRL', 'dólar', 'BRL=X'], ['BRENT', 'petróleo Brent', 'BZ=F'], ['MINERIO', 'minério de ferro', 'TIO=F'], ['OURO', 'ouro', 'GC=F'], ['COBRE', 'cobre', 'HG=F'], ['SOJA', 'soja', 'ZS=F'], ['MILHO', 'milho', 'ZC=F'], ['ACUCAR', 'açúcar', 'SB=F'], ['BOI', 'boi gordo', 'LE=F']],
   US: [['DXY', 'dólar no mundo (DXY)', 'DX-Y.NYB'], ['BRENT', 'petróleo Brent', 'BZ=F'], ['GAS', 'gás natural', 'NG=F'], ['OURO', 'ouro', 'GC=F'], ['COBRE', 'cobre', 'HG=F']] };
 /** Mínimos quadrados com constante e duas variáveis. Devolve o coeficiente e o t da segunda, com erro-padrão robusto (White, HC1). */
@@ -16,7 +19,7 @@ function regressao(y, m, x) {
   let v = 0; for (const l of L) { const a = l[1] - mm, b = l[2] - mx, e = l[0] - my - bm * a - bx * b, h = (smm * b - smx * a) / det; v += h * h * e * e; } const ep = Math.sqrt(v * n / (n - 3)); return { b: bx, t: ep > 0 ? bx / ep : 0, n };
 }
 function medir(y, m, x, R = REGRA) {
-  const g = regressao(y, m, x); if (!g || g.n < R.minSemanas || Math.abs(g.t) < R.t) return null; const k = y.length >> 1, a = regressao(y.slice(0, k), m.slice(0, k), x.slice(0, k)), b = regressao(y.slice(k), m.slice(k), x.slice(k));
+  const g = regressao(y, m, x); if (!g || g.n < R.minSemanas || Math.abs(g.t) < R.t || Math.abs(g.b) < R.minEfeito) return null; const k = y.length >> 1, a = regressao(y.slice(0, k), m.slice(0, k), x.slice(0, k)), b = regressao(y.slice(k), m.slice(k), x.slice(k));
   if (!a || !b || Math.sign(a.b) !== Math.sign(g.b) || Math.sign(b.b) !== Math.sign(g.b) || Math.abs(a.t) < R.tMetade || Math.abs(b.t) < R.tMetade) return null; return { b: Math.round(g.b * 1000) / 1000, t: Math.round(g.t * 10) / 10, n: g.n };
 }
 /** Sextas-feiras do período e o último preço conhecido até cada uma (no máximo 6 dias antes). */
@@ -27,15 +30,15 @@ async function fecha(sym) { for (let i = 0; i < 4; i++) { try { const r = await 
 async function varios(l, f) { const o = {}; let i = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (i < l.length) { const x = l[i++], m = await f(x); if (m) o[x] = m; await pausa(120); } })); return o; }
 async function main() {
   const br = ler('fundamentos-complemento-br.json').rows.filter((x) => /^[A-Z]{4}\d{1,2}$/.test(x.ticker) && x.liquidez_diaria_brl >= 5e6).sort((a, b) => b.liquidez_diaria_brl - a.liquidez_diaria_brl).slice(0, 170).map((x) => x.ticker), us = Object.entries(ler('teia-ativos.json').ativos).filter(([, v]) => v.b === 'US').map(([k]) => k);
-  const ativos = {}, resumo = {};
+  const ativos = {}, resumo = {}, setor = Object.fromEntries(Object.entries(ler('teia-ativos.json').ativos).map(([k, v]) => [k, v.s]));
   for (const [mk, idx, lista, sym] of [['BR', '^BVSP', br, (t) => t + '.SA'], ['US', '^GSPC', us, (t) => t.replace('.', '-')]]) {
     const ib = await fecha(idx); if (!ib) throw new Error('sem ' + idx); const fim = [...ib.keys()].sort().at(-1), m = ret(sextas(ib, fim)), F = []; for (const [id, , s] of FORCAS[mk]) { const x = await fecha(s); if (x) F.push([id, ret(sextas(x, fim))]); else console.log('sem', id); }
     if (F.length < FORCAS[mk].length - 2) throw new Error('faltam forças demais em ' + mk); const P = await varios(lista, (t) => fecha(sym(t))); let com = 0;
-    for (const [t, mp] of Object.entries(P)) { const y = ret(sextas(mp, fim)), l = F.map(([id, x]) => { const r = medir(y, m, x); return r && [id, r.b, r.t, r.n]; }).filter(Boolean).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2])).slice(0, 3); ativos[t] = l; if (l.length) com++; }
-    resumo[mk] = { ate: fim, medidas: Object.keys(P).length, com_ligacao: com, contas: Object.keys(P).length * F.length }; console.log(mk, resumo[mk]); if (Object.keys(P).length < lista.length * 0.7) throw new Error('poucas ações em ' + mk);
+    for (const [t, mp] of Object.entries(P)) { const y = ret(sextas(mp, fim)), l = F.filter(([id]) => cabe(id, setor[t])).map(([id, x]) => { const r = medir(y, m, x); return r && [id, r.b, r.t, r.n]; }).filter(Boolean).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2])).slice(0, 3); ativos[t] = l; if (l.length) com++; }
+    resumo[mk] = { ate: fim, medidas: Object.keys(P).length, com_ligacao: com, contas: Object.keys(P).reduce((n, t) => n + F.filter(([id]) => cabe(id, setor[t])).length, 0) }; console.log(mk, resumo[mk]); if (Object.keys(P).length < lista.length * 0.7) throw new Error('poucas ações em ' + mk);
   }
   for (const t of ['PETR4', 'PRIO3', 'VALE3', 'SUZB3', 'KLBN11', 'EMBJ3', 'WEGE3', 'JBSS3', 'SLCE3', 'GGBR4', 'XOM', 'NEM', 'FCX']) console.log(t, JSON.stringify(ativos[t] || null));
   fs.writeFileSync(path.join(PUB, 'sensibilidade-ativos.json'), JSON.stringify({ versao: 1839, gerado_em: new Date().toISOString(), fonte: 'Yahoo Finance, 5 anos, fechamento semanal', regra: REGRA, resumo, forcas: Object.fromEntries(Object.entries(FORCAS).map(([k, l]) => [k, Object.fromEntries(l.map((x) => [x[0], x[1]]))])), ativos }) + '\n');
 }
-module.exports = { REGRA, FORCAS, regressao, medir, sextas, ret };
+module.exports = { REGRA, FORCAS, regressao, medir, sextas, ret, cabe };
 if (require.main === module) main().catch((e) => { console.error('Falha:', e.message); process.exit(1); });
