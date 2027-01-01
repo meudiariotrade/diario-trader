@@ -16,7 +16,7 @@
   if (root) root.DiarioPlacarConselho = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const REGRAS_VERSAO = 1833, HORIZONTES = Object.freeze([20, 60]), AMOSTRA_MIN = 20, T_MIN = 2, LIMITE = 600;
+  const REGRAS_VERSAO = 1837, HORIZONTES = Object.freeze([20, 60]), AMOSTRA_MIN = 20, T_MIN = 2, LIMITE = 600;
   const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
   const NOMES = Object.freeze({ graham: 'Graham', munger: 'Munger', helmer: 'Helmer', markowitz: 'Markowitz', schwartz: 'Schwartz', dalio: 'Dalio', livermore: 'Livermore', dow: 'Dow' });
   const fin = (v) => typeof v === 'number' && Number.isFinite(v);
