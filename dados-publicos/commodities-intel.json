@@ -1,6 +1,6 @@
 {
   "versao": "v1555",
-  "atualizado_em": "2027-01-01T00:06:30.379Z",
+  "atualizado_em": "2027-01-01T03:20:42.580Z",
   "regras_integridade": [
     "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
     "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
@@ -43,10 +43,10 @@
       "inflacao": 0.6,
       "inflacao_per": "2026-11",
       "inflacao_fonte": "BIS",
-      "pib": 5,
-      "pib_per": "2025",
+      "pib": 4.5,
+      "pib_per": "2026",
       "pib_fonte": "FMI (anual)",
-      "data": "2026-12-31",
+      "data": "2027-01-01",
       "fonte": "Macro Global (BIS/FMI · dados-publicos/macro-global.json)"
     }
   },
@@ -962,9 +962,9 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": {
-        "preco": 281.45,
-        "var_pct": -0.81,
-        "var_abs": -2.3,
+        "preco": 282,
+        "var_pct": -0.62,
+        "var_abs": -1.75,
         "max_dia": 284.85,
         "min_dia": 280.1,
         "volume": 8604,
@@ -1136,9 +1136,9 @@
       "moeda": "USD",
       "casas": 2,
       "cotacao": {
-        "preco": 84.23,
-        "var_pct": -0.33,
-        "var_abs": -0.28,
+        "preco": 84.32,
+        "var_pct": -0.22,
+        "var_abs": -0.19,
         "max_dia": 84.74,
         "min_dia": 83.5,
         "volume": 22128,
