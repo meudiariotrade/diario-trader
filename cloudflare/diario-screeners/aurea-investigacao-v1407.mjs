@@ -3,6 +3,7 @@ import {LENTES} from './aurea-debate-v1013.mjs';
 import {carregarGrahamV1014,PROTOCOLO_GRAHAM_V1014,aplicarFichaAppV1767,PROTOCOLO_FICHA_APP_V1767} from './graham-fundamentos-v1014.mjs';
 import {PROTOCOLO_EDITORIAL_V1057} from './aurea-qualidade-v1048.mjs';
 import {semOrdemV1439} from './aurea-tese-v1439.mjs';
+import {normalizarPrevisoesV1833} from './analista-v1833.mjs';
 import {conselhoEmPartesV1831,motivoDasTentativasV1831,registrarRodadaV1831,linhaRodadaV1831,VERSAO_CONSELHO_V1831} from './conselho-partes-v1831.mjs';
 import {normalizarBibliotecaV1826,normalizarOpinioesV1826,normalizarLivrosCitadosV1826,normalizarPosturaV1826,normalizarFatoOpiniaoV1826,resumoFontesV1826,PROTOCOLO_FONTES_V1826,EXEMPLOS_CONSELHO_V1826} from './conselho-fontes-v1826.mjs';
 
@@ -79,6 +80,8 @@ export function normalizarContextoMacroV1517(raw){
    return [{titulo:txt(n.titulo,180),fonte:txt(n.fonte,80)||'Web',data:txt(n.data,32)||'n/d',resumo:txt(n.resumo||n.trecho,240)}];
   });
  }
+ /* v1833: economia medida pelo app (juro real, Focus, chance no preço do mercado, ligações com amostra). */
+ if(Array.isArray(raw.medidas)){const l=raw.medidas.filter(x=>typeof x==='string').slice(0,12).map(x=>txt(x,600)).filter(Boolean);if(l.length)out.medidas=l;}
  if(typeof raw.resumo_ao_vivo==='string'&&raw.resumo_ao_vivo.trim())out.resumo_ao_vivo=txt(raw.resumo_ao_vivo,1200);
  return Object.keys(out).length?out:null;
 }
@@ -473,6 +476,8 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
    /* v1826: livro só fica se veio na biblioteca; postura e ativos alimentam o placar do Conselho no aparelho. */
    livros_citados:normalizarLivrosCitadosV1826(p.livros_citados,ctx.biblioteca||{},id),
    postura:normalizarPosturaV1826(p.postura),
+   previsoes:normalizarPrevisoesV1833(p.previsoes,tickersOk),
+   ...(Array.isArray(p.revisao)&&p.revisao.length?{revisao:p.revisao.slice(0,6).map(x=>clean(x,260)).filter(Boolean)}:{}),
    ativos:(Array.isArray(p.ativos)?p.ativos:[]).slice(0,8).map(x=>txt(String(x||''),12).toUpperCase()).filter(t=>tickersOk.has(t))
   }];
  });
@@ -601,6 +606,7 @@ export function normalizarInvestigacaoV1407(raw,especialistasSelecionados=[],ctx
   contestacao_munger:contestacaoMunger,
   concordancias,
   divergencias,
+  ...(Array.isArray(raw.revisao)&&raw.revisao.length?{revisao:raw.revisao.slice(0,6).flatMap(x=>{const q=clean(x?.conselheiro,60),e=clean(x?.erro,300);return q&&e?[{conselheiro:q,erro:e,certo:clean(x?.certo,300)}]:[];})}:{}),
   riscos_nao_resolvidos:riscosNaoResolvidos,
   comparativo_dimensoes:comparativo,
   perguntas_sugeridas:perguntas,
@@ -882,7 +888,8 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   ...(p.historico_cvm?{historico_cvm:p.historico_cvm}:{}),
   ...(p.serie_receita_sec?{serie_receita_sec:p.serie_receita_sec,cagr_receita_3a_sec:p.cagr_receita_3a_sec}:{}),
   pares:(p.pares||[]).slice(0,5),amostra:p.amostra,lacunas:p.lacunas,
-  ...(p.fonte_app_v1767?{fonte_app_v1767:true,preco_justo_app:p.preco_justo_app||null,amostra_app:p.amostra_app||null,nota_app:p.nota_app??null}:{})
+  ...(p.fonte_app_v1767?{fonte_app_v1767:true,preco_justo_app:p.preco_justo_app||null,amostra_app:p.amostra_app||null,nota_app:p.nota_app??null}:{}),
+  ...(p.contas_de_analista?{contas_de_analista:p.contas_de_analista}:{})
  }));
 
  const payload={

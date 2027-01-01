@@ -7,7 +7,7 @@ const B = J('base.json'), prova = J('prova.json'), gab = J('gabarito.json');
 const mod = () => import('../cloudflare/diario-screeners/prova-aurea-v1832.mjs');
 
 test('prova e gabarito são os que o script monta a partir da base congelada', () => {
-  const g = M.gerar(B); assert.deepEqual(JSON.parse(JSON.stringify(g.gabarito)), gab); assert.deepEqual(prova.casos.map((c) => c.id), g.prova.casos.map((c) => c.id));
+  const g = M.gerar(B, M.contas(B)); assert.deepEqual(JSON.parse(JSON.stringify(g.gabarito)), gab); assert.deepEqual(prova.casos.map((c) => c.id), g.prova.casos.map((c) => c.id));
   const t = Object.values(gab.casos).flatMap((c) => Object.values(c.q)); assert.ok(t.length >= 30);
   for (const k of ['conta', 'leitura', 'honestidade']) assert.ok(t.filter((x) => x[1] === k).length >= 8, k);
   for (const l of 'abcd') assert.ok(t.filter((x) => x[0] === l).length <= t.length * 0.4, 'letra ' + l + ' não domina');

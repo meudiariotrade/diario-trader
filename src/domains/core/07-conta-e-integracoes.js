@@ -5322,7 +5322,7 @@ function ecoResp(e) {
           .join("")}</div>`
       : ""
   }
-  ${t.cenarios && t.cenarios.length ? `<h3>Cenários</h3>${t.cenarios.map((o) => `<div class="eco-cen"><div class="top"><b>${esc(o.nome)}</b><b>${o.probabilidade_pct}%</b></div><div class="eco-pb"><i style="width:${o.probabilidade_pct}%"></i></div><div class="sm">${esc(o.descricao)}</div>${o.gatilhos ? `<div class="sm mut">Confirma se: ${esc(o.gatilhos)}</div>` : ""}</div>`).join("")}` : ""}
+  ${t.cenarios && t.cenarios.length ? `<h3>Cenários</h3>${t.cenarios.map((o) => `<div class="eco-cen"><div class="top"><b>${esc(o.nome)}</b>${o.probabilidade_pct!=null?`<b>${o.probabilidade_pct}%</b></div><div class="eco-pb"><i style="width:${o.probabilidade_pct}%"></i></div>`:"</div>"}<div class="sm">${esc(o.descricao)}</div>${o.gatilhos ? `<div class="sm mut">Confirma se: ${esc(o.gatilhos)}</div>` : ""}</div>`).join("")}` : ""}
   ${t.o_que_observar && t.o_que_observar.length ? `<h3>O que observar</h3>${a(t.o_que_observar)}` : ""}
   ${t.visoes && t.visoes.length ? `<h3>Como as escolas leem</h3>${t.visoes.map((o) => `<div class="sm" style="margin:4px 0"><b>${esc(o.escola)}:</b> ${esc(o.argumento)}</div>`).join("")}` : ""}
   ${t.contraponto ? `<div class="eco-ctr"><b>Contraponto</b><div class="sm">${esc(t.contraponto)}</div></div>` : ""}

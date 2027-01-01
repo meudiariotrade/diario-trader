@@ -2,7 +2,8 @@
  * Pedido do dono (31/12/2026): conferir depois se a leitura acertou, para saber qual conselheiro vale mais.
  * Mesmo desenho do Placar do Jornal (v1816): o aparelho guarda cada leitura uma vez e confere uma vez; nada é refeito.
  * Regras (só aqui):
- *  - Entra a leitura com postura favorável ou contrária à tese de uma empresa da rodada (neutra não conta), com o preço do app no dia.
+ *  - v1833: vale a previsão por empresa ("acima" ou "abaixo" do Ibovespa); sem ela, a postura do parecer. "Sem vantagem" e neutra não contam.
+ *    Entra com o preço do app no dia, o que o conselheiro disse que provaria o erro e o prazo.
  *  - Confere depois de 20 e de 60 pregões: retorno da ação contra o Ibovespa no mesmo período, pelo fechamento
  *    do último pregão até o dia da leitura (velas diárias de /v1/candles). Favorável acerta se a ação ganhou do Ibovespa;
  *    contrária acerta se perdeu. Empate exato não conta.
@@ -15,7 +16,7 @@
   if (root) root.DiarioPlacarConselho = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
-  const REGRAS_VERSAO = 1826, HORIZONTES = Object.freeze([20, 60]), AMOSTRA_MIN = 20, T_MIN = 2, LIMITE = 600;
+  const REGRAS_VERSAO = 1833, HORIZONTES = Object.freeze([20, 60]), AMOSTRA_MIN = 20, T_MIN = 2, LIMITE = 600;
   const PUB = 'https://diario-trader.lucianosilva43567.workers.dev';
   const NOMES = Object.freeze({ graham: 'Graham', munger: 'Munger', helmer: 'Helmer', markowitz: 'Markowitz', schwartz: 'Schwartz', dalio: 'Dalio', livermore: 'Livermore', dow: 'Dow' });
   const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -32,11 +33,14 @@
   function leituras(resultado, precos, dia = hojeBr()) {
     const out = [];
     for (const p of Array.isArray(resultado?.pareceres) ? resultado.pareceres : []) {
-      if (!NOMES[p?.id] || !['favoravel', 'desfavoravel'].includes(p?.postura)) continue;
-      for (const tk of [...new Set(Array.isArray(p.ativos) ? p.ativos : [])]) {
+      if (!NOMES[p?.id]) continue;
+      const prev = new Map((Array.isArray(p.previsoes) ? p.previsoes : []).map((x) => [x?.ticker, x]));
+      for (const tk of [...new Set([...prev.keys(), ...(Array.isArray(p.ativos) ? p.ativos : [])])]) {
+        const x = prev.get(tk), postura = x ? { acima_do_ibov: 'favoravel', abaixo_do_ibov: 'desfavoravel' }[x.espera] : p.postura;
+        if (!['favoravel', 'desfavoravel'].includes(postura)) continue;
         const preco = Number(precos?.[tk]);
         if (!/^[A-Z][A-Z0-9]{3}\d{1,2}$/.test(tk) || !(preco > 0)) continue;
-        out.push({ k: p.id + '|' + tk + '|' + dia, lente: p.id, ticker: tk, dia, preco, postura: p.postura, regras: REGRAS_VERSAO, conf: {} });
+        out.push({ k: p.id + '|' + tk + '|' + dia, lente: p.id, ticker: tk, dia, preco, postura, regras: REGRAS_VERSAO, ...(x ? { prazo: x.prazo_pregoes, invalida: String(x.invalida || '').slice(0, 160) } : {}), conf: {} });
       }
     }
     return out;

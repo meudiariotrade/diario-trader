@@ -6217,7 +6217,7 @@ Dados do terminal agora:
         )
       : ""
   }
-  ${(te.cenarios || []).map((_) => `<p><b>${d(_.nome)} (${_.probabilidade_pct}%)</b> ${d(_.descricao)}</p>`).join("")}${(te.o_que_observar || []).length ? `<p class="mut">Acompanhar: ${d(te.o_que_observar.join(" · "))}</p>` : ""}</div>`;
+  ${(te.cenarios || []).map((_) => `<p><b>${d(_.nome)}${_.probabilidade_pct != null ? ` (${_.probabilidade_pct}%)` : ""}</b> ${d(_.descricao)}</p>`).join("")}${(te.o_que_observar || []).length ? `<p class="mut">Acompanhar: ${d(te.o_que_observar.join(" · "))}</p>` : ""}</div>`;
   }
   function Fe() {
     const E = [],

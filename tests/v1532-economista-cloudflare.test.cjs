@@ -37,8 +37,7 @@ test('v1532: normalizaEco segue a semântica do Supabase e preserva resposta_dir
   assert.deepEqual(n.explicacao, ['p1', 'p2 objeto']);
   assert.equal(n.impactos.length, 1); assert.equal(n.impactos[0].direcao, 'baixa');
   assert.equal(n.cenarios.length, 2);
-  assert.equal(n.cenarios.reduce((s, c) => s + c.probabilidade_pct, 0), 100, 'probabilidades somam 100');
-  assert.deepEqual(n.cenarios.map((c) => c.probabilidade_pct), [67, 33]);
+  assert.deepEqual(n.cenarios.map((c) => c.probabilidade_pct), [60, 30], 'v1833: a chance não é refeita para somar 100; sem fonte nos dados, ela sai depois');
   assert.equal(n.visoes.length, 1); assert.equal(n.glossario.length, 1);
   assert.equal(n.confianca, 'média');
   assert.equal(normalizaEcoV1532({ confianca: 'Alta' }).confianca, 'alta');
