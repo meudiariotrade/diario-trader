@@ -221,6 +221,7 @@
     per: '1D',
     chartMode: 'area', // 'area' | 'candle'
     showMA: true,
+    showEvents: true,
     monTab: 'WEI', // 'WEI' | 'CMDS' | 'WCRS'
     mapModo: 'juros',
     mapReg: 'mundo',
@@ -1466,6 +1467,10 @@
       drawMA(50, 'rgba(0,212,255,0.75)');
     }
 
+    if (state.showEvents && root.DiarioTerminalEventosGrafico?.desenhar) {
+      root.DiarioTerminalEventosGrafico.desenhar(ctx, { rows, xAt, padT, padB, H, tk: state.tk, brtDateKey, isIntraday });
+    }
+
     ctx.restore();
     // Rótulo do último preço no eixo Y direito
     const last = rows[rows.length - 1];
@@ -1554,9 +1559,10 @@
         const r = vis[idx];
         const dec = state.chartData.sym.dec ?? 2;
         tip.classList.add('on');
+        const evTip = state.showEvents ? (root.DiarioTerminalEventosGrafico?.tooltipHtml?.(state.tk, brtDateKey(r.t)) || '') : '';
         tip.innerHTML = `<div class="amb">${E(fmtDt(r.t, state.chartData.iv === '5m'))}</div>` +
           `<div>Ab <b>${fmtN(r.o, dec)}</b> · Mx <b>${fmtN(r.h, dec)}</b></div>` +
-          `<div>Mn <b>${fmtN(r.l, dec)}</b> · Fec <b>${fmtN(r.c, dec)}</b></div>`;
+          `<div>Mn <b>${fmtN(r.l, dec)}</b> · Fec <b>${fmtN(r.c, dec)}</b></div>${evTip}`;
       }
     });
 
@@ -2782,6 +2788,7 @@
           <button type="button" class="pbtn${state.chartMode === 'area' ? ' on' : ''}" data-cmode="area">Área</button>
           <button type="button" class="pbtn${state.chartMode === 'candle' ? ' on' : ''}" data-cmode="candle">Candles</button>
           <button type="button" class="pbtn${state.showMA ? ' on' : ''}" data-toggle-ma="1">MM</button>
+          <button type="button" class="pbtn${state.showEvents ? ' on' : ''}" data-toggle-ev="1" title="Marcadores de Dividendos (D), Balanços (B) e Fed (C)">Eventos</button>
           <button type="button" class="pbtn" data-gip-zin="1" title="Aproximar zoom">+</button><button type="button" class="pbtn" data-gip-zout="1" title="Afastar zoom">−</button><button type="button" class="pbtn" data-gip-reset="1" title="Resetar zoom e escala (ou duplo clique no gráfico)">Reset</button>
           <button type="button" class="pbtn" data-fn="FICHA">Ficha ↗</button>
           <button type="button" class="pbtn" data-send-aurea="1" title="Enviar ativo + contexto macro para Áurea">Áurea ✦</button>
@@ -6345,6 +6352,11 @@
     }
     if (t.closest('[data-toggle-ma]')) {
       state.showMA = !state.showMA;
+      renderWorkspace();
+      return;
+    }
+    if (t.closest('[data-toggle-ev]')) {
+      state.showEvents = !state.showEvents;
       renderWorkspace();
       return;
     }
