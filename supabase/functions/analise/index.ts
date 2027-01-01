@@ -3831,7 +3831,7 @@ async function jrPrep(E: { dia: string; ed: Edicao }, sp: Date, novo: boolean, b
 /** Escreve uma parte. A manchete (A) e as 2 matérias principais (B1) pesquisam na internet por até 70 s; se não der, escrevem sem pesquisa. */
 async function jrParteGera(E: { dia: string; ed: Edicao }, P: any, id: JrId, ate: number) {
   if (id === 'D') return jrParteD(E, P, ate);
-  IA_ULTIMA.falha = '';
+  IA_ULTIMA.falha = ''; BUSCA_RECUSADA.status = 0;
   const notaBal = Array.isArray(P.bal_saiu) && P.bal_saiu.length ? `\n\nBALANÇOS: os resultados de ${P.bal_saiu.map((x: any) => x.tk).join(', ')} ganham matéria própria de outra equipe, com os números. NÃO escreva matéria sobre esses balanços; se precisar citar, cite em uma frase.` : '';
   const txt = P.pedido + notaBal + (id === 'A' ? PARTE_A + (E.ed === 'fds' ? AULA_PEDIDO : '') : id === 'B1' ? PARTE_B1 : id === 'B2' ? PARTE_B2 : PARTE_C);
   const mJ = Deno.env.get('GEMINI_MODEL_JORNAL') || Deno.env.get('GEMINI_MODEL_GIRO') || (await modelosReserva())[0] || MODELO;
@@ -3880,7 +3880,7 @@ async function jrParteGera(E: { dia: string; ed: Edicao }, P: any, id: JrId, ate
   }
   if (r && typeof r === 'object' && IA_ULTIMA.rotulo) r.__ia = IA_ULTIMA.rotulo;
   // v1812: motivo da falha do Gemini (sem chave nem pedido), para saber por que a parte saiu pela reserva
-  if (r && typeof r === 'object' && (IA_ULTIMA.falha || obs)) r.__falha_gemini = String(IA_ULTIMA.falha || obs).slice(0, 200);
+  if (r && typeof r === 'object' && (IA_ULTIMA.falha || obs)) r.__falha_gemini = String(IA_ULTIMA.falha || obs).slice(0, 200); if (r && typeof r === 'object' && BUSCA_RECUSADA.status) r.__busca_recusada = BUSCA_RECUSADA.status;
   await cachePut(jrParteK(E, id, P.prep_id), { r, ts: Date.now() });
   return r;
 }
@@ -4021,16 +4021,18 @@ export const IA_CONTA = { gemini: 0, groq: 0, openrouter: 0, falhasGemini: 0 };
  *  Mistral, Hugging Face, DeepSeek, Pollinations). Com busca na web ou imagens → Gemini; se falhar, o roteador
  *  responde sem busca. IA_ULTIMA guarda quem respondeu (vai para o rodapé da edição). */
 export const IA_ULTIMA = { rotulo: '', falha: '' };
+export const BUSCA_RECUSADA = { status: 0 }; // v1835: último código HTTP com que o Google recusou a pesquisa
 // v1485/v1489: dados privados (diário, posições, estatísticas, coach e carteira) vão primeiro só para IAs com chave;
 // Pollinations e OpenRouter :free ficam como reserva e recebem o pedido anonimizado (gerarTextoPrivado).
 export const EXCLUIR_PRIVADO = ['pollinations', 'openrouter', 'openrouter-reserva'];
 async function gemini(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number; prefer?: 'or' | 'gemini'; privado?: boolean; cfMaxTokens?: number } = {}) {
   const soTexto = parts.every((p) => p && typeof p.text === 'string');
   const reservaJornal = soTexto && !!opt.search && system.includes('PROTOCOLO EDITORIAL OBRIGATÓRIO');
-  const viaRoteador = async (semBusca: boolean) => {
+  const viaRoteador = async (semBusca: boolean, geminiSemBusca = false) => {
     const reserva = reservaJornal && semBusca;
     // v1645: no Jornal a reserva do Cloudflare vem logo depois do Groq e tem tokens e tempo para fechar a parte.
-    const optIA = { json: opt.json, temp: opt.temp, ate: opt.ate, ...(opt.cfMaxTokens ? { cfMaxTokens: opt.cfMaxTokens } : {}), ...(reserva ? { preferir:['groq','cloudflare'], excluir:['gemini'], porTentativaMs: 12000 } : {}) };
+    // v1835: se o Google só recusou a pesquisa (o Gemini respondeu), o próprio Gemini escreve primeiro com os dados coletados (SEM_BUSCA).
+    const optIA = { json: opt.json, temp: opt.temp, ate: opt.ate, ...(opt.cfMaxTokens ? { cfMaxTokens: opt.cfMaxTokens } : {}), ...(reserva ? (geminiSemBusca ? { preferir:['gemini','groq','cloudflare'], porTentativaMs: 12000 } : { preferir:['groq','cloudflare'], excluir:['gemini'], porTentativaMs: 12000 }) : {}) };
     // v1489: privado tenta só IAs com chave; a gratuita entra como reserva, com o pedido anonimizado.
     const r = opt.privado ? await gerarTextoPrivado(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), optIA) : await gerarTexto(system + (semBusca ? SEM_BUSCA : ''), parts.map((p) => p.text).join('\n\n'), optIA);
     IA_ULTIMA.rotulo = r.rotulo;
@@ -4056,7 +4058,7 @@ async function gemini(system: string, parts: any[], opt: { json?: boolean; searc
     IA_ULTIMA.falha = msg.replace(/\s+/g, ' ').slice(0, 200); // v1812: o Jornal guarda por que o Gemini não respondeu
     if (!soTexto || (opt.ate && opt.ate - Date.now() < 12_000)) throw e;
     console.log('Gemini falhou, indo para o Roteador Multi-IA:', msg.slice(0, 200));
-    try { return await viaRoteador(!!opt.search); } catch (e2) { throw new Error(msg + ' · Roteador: ' + (e2 as Error).message); }
+    try { return await viaRoteador(!!opt.search, /^Pesquisa Gemini indisponível/.test(msg)); } catch (e2) { throw new Error(msg + ' · Roteador: ' + (e2 as Error).message); }
   }
 }
 async function geminiG(system: string, parts: any[], opt: { json?: boolean; search?: boolean; model?: string; ate?: number; temp?: number } = {}) {
@@ -4118,7 +4120,7 @@ async function geminiG(system: string, parts: any[], opt: { json?: boolean; sear
   let buscaUsada=!!opt.search;
   let r = await chamar(buscaUsada);
   // sem cota/permissão para busca na web (plano grátis): tenta de novo sem a busca
-  if (!r.ok && opt.search) { buscaUsada=false; r = await chamar(false); }
+  if (!r.ok && opt.search) { BUSCA_RECUSADA.status = r.status; buscaUsada=false; r = await chamar(false); } // v1835: guarda por que o Google recusou a pesquisa
   // modelo que não aceita o ajuste de raciocínio: tenta sem ele
   if (!r.ok && r.status === 400 && pensar.thinkingConfig) {
     const t = await r.text();
