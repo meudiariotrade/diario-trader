@@ -267,7 +267,7 @@
     const original = atualFn;
     const wrapped = async function ecoPerguntaCicloV1509(e, opt) {
       const q = String((opt && opt.pergunta) || e || '').trim();
-      if (!q || !detectar(q, opt)) return original.apply(this, arguments);
+      if (!q || w.DiarioMeusTrades?.interpretar?.(q) || !detectar(q, opt)) return original.apply(this, arguments);
       const eco = ecoChat();
       if (!eco || eco.busy) return original.apply(this, arguments);
       eco.busy = 1; eco.err = ''; eco.rascunho = '';

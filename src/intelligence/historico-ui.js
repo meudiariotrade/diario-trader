@@ -279,6 +279,7 @@
     if (s.length < 6 || /^[@/]/.test(s)) return false;
     /* v1798: janela de sazonalidade (fim de ano, um mês, Copom, eleição) responde com os dados do app, não com a memória histórica. */
     try { const z = w.DiarioAureaDadosApp?.interpretar?.(s)?.saz; if (z && z.tipo !== 'geral') return false; } catch {}
+    if (w.DiarioMeusTrades?.interpretar?.(s)) return false; // v1838
     return RE_HIST.test(nrm(s));
   }
   /* Pergunta de seguimento ("Qual o caso mais parecido?") sem tema: herda o tema da última pergunta histórica. */

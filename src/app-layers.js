@@ -3751,7 +3751,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
             E.preventDefault();
             const u=O.querySelector("textarea"),P=u.value.trim(),anexo=imagemChat,geracao=ECO.geracao;
             if((P.length<3&&!anexo)||ECO.busy||carregandoImagem)return;
-            if(window.DIARIO_DEMO){ECO.err="Demonstração: a consulta externa está desativada.";i();return;}
+            if(window.DIARIO_DEMO&&!(P&&!anexo&&window.DiarioMeusTrades?.interpretar(P))){ECO.err="Demonstração: a consulta externa está desativada.";i();return;}
             const pergunta=P||(anexo.length>1?"Compare os gráficos anexados com o Conselho.":"Analise esta imagem com o Conselho.");
             const m=pergunta+(O.querySelector('[name="context"]').checked?"\n\nContexto autorizado:\n"+F():"");
             O.querySelector(".wf-chat-options").open=false;
