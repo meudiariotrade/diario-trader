@@ -65,10 +65,32 @@
     const me = resto.match(new RegExp(`(?:^|\\s)${NUM}`)), entrada = me ? numero(me[1].replace(/[.,]+$/, '')) : null;
     return { at, lado, entrada, pontos: pts, stop: pts == null ? pega(new RegExp(`stop\\w*(?: loss)?(?: de| em| no| na| a| nos)*:? ${NUM}`)) : null, alvo: pega(new RegExp(`alvo(?: de| em| no| na)*:? ${NUM}(?! ?(?:pontos?|pts))`)), qtd: pega(new RegExp(`${NUM} ?(?:contratos?|acoes|minis?|opcoes)\\b`)) };
   }
+  /* v1841: o plano por contrato, escrito em português ("meu plano: R$ 150 por contrato no dia, 3 entradas, 4 contratos…"). */
+  const EX_PLANO = 'Meu plano: R$ 150 de perda por contrato no dia, no máximo 3 entradas, 4 contratos, 2 com stop largo, stop largo acima de 300 pontos no WIN e 10 pontos no WDO, sem aumentar com o trade aberto';
+  function lerPlano(q) {
+    const n = nrm(q).replace(/r\$\s*/g, ''); if (!/\bmeu plano\b/.test(n)) return null; const o = {}, v = (m) => (m ? numero(m[1].replace(/[.,]+$/, '')) : null), poe = (k, x) => { if (x != null && x > 0) o[k] = x; };
+    poe('pctr', v(n.match(new RegExp(`${NUM}(?: reais)?(?: de)?(?: perda| stop| loss| prejuizo)?(?: no dia| diari[ao]| por dia)? por contrato`))));
+    poe('maxTr', v(n.match(/(?:\d+ ?(?:-|a|ou) ?)?(\d+) ?(?:entradas|trades|operacoes)\b/)));
+    const so = (a) => { const w = n.match(new RegExp(`${NUM} ?pontos? (?:no|do|para o) (?:mini ?)?(?:${a})`)); return v(w); }, largo = /stop largo[^.;]{0,30}?(?:acima|mais|maior|a partir)/.test(n);
+    if (largo) { poe('slWIN', so('win|indice')); poe('slWDO', so('wdo|dolar')); if (!o.slWIN && !o.slWDO) poe('slWIN', v(n.match(new RegExp(`stop largo[^.;]{0,30}?(?:acima|mais|maior|a partir)(?: de| que| do que)* ${NUM} ?pontos?`)))); }
+    const RQ = new RegExp(`${NUM}(?: ?contratos?)?,? (?:com|quando|se|em dia de|nos dias de)(?: o)? stop(?: esta| estiver| for)? largo`), qs = n.match(RQ); poe('qs', v(qs));
+    poe('qn', v((qs ? n.replace(qs[0], ' ') : n).match(new RegExp(`${NUM} ?contratos?\\b`))));
+    if (/\b(sem|nao) (aumentar|aumento)\b/.test(n)) o.semAum = 1;
+    return Object.keys(o).length ? o : null;
+  }
+  const frasesPlano = (p) => [p.pctr && `Perda do dia: até ${din(p.pctr)} por contrato.`, p.maxTr && `No máximo ${num(p.maxTr)} entradas no dia.`, p.qn && `${num(p.qn)} ${p.qn === 1 ? 'contrato' : 'contratos'} no dia normal.`, p.qs && `${num(p.qs)} ${p.qs === 1 ? 'contrato' : 'contratos'} com stop largo.`, p.slWIN && `No WIN, stop largo é acima de ${num(p.slWIN)} pontos.`, p.slWDO && `No WDO, stop largo é acima de ${num(p.slWDO)} pontos.`, p.semAum && 'Não aumentar contratos com o trade aberto.'].filter(Boolean);
+  const faltaPlano = (p) => [!p.pctr && 'a perda do dia por contrato', !p.qn && 'quantos contratos no dia normal', p.qs && !p.slWIN && !p.slWDO && 'a partir de quantos pontos o stop é largo', (p.slWIN || p.slWDO) && !p.qs && 'quantos contratos com stop largo'].filter(Boolean);
+  function responderPlano(it, F) {
+    const dep = it.grava ? F.gravarPlano(it.grava) || [] : [], p = F.meuPlano(), L = frasesPlano(p), falta = faltaPlano(p), ex = ['Edite também em Rotina › Ferramentas, no cartão Mentor, em Regras da trava.'];
+    if (!L.length) return RESP('Seu plano', 'alta', 'Você ainda não gravou o seu plano.', 'Escreva aqui, com os seus números: "' + EX_PLANO + '".', { explicacao: ex });
+    return RESP('Seu plano', 'alta', it.grava ? (dep.length === Object.keys(it.grava).length ? 'O dia está travado: a mudança afrouxa o plano e só vale amanhã.' : 'Plano gravado. Confira se entendi certo:') : 'O seu plano gravado:', it.grava && dep.length && dep.length < Object.keys(it.grava).length ? 'O que afrouxa o plano só vale amanhã, porque o dia está travado.' : 'A checagem de risco usa estas regras no WIN e no WDO.', { fatos: L, o_que_observar: falta.length ? ['Falta dizer ' + falta.join(' e ') + '.'] : [], explicacao: ex });
+  }
   /** null = a pergunta não é sobre os trades do dono; segue o caminho normal da Áurea. */
   function interpretar(q, hoje) {
     const n = nrm(q); if (n.length < 5 || n.length > 400 || /https?:/.test(n) || /^\s*@|\[/.test(n)) return null; // com dado colado (@trade, @hoje), a conversa segue com a Áurea
-    const p = plano(q);
+    const g = lerPlano(q), p = plano(q);
+    if (g && p.stop == null && p.pontos == null && !RE_RISCO.test(n)) return { tipo: 'plano', grava: g };
+    if (/^(qual( e)?( o)? |mostr\w+( o)? |ver( o)? |como (esta|ficou)( o)? |o )?meu plano\b( gravado| de risco| por contrato)?[ ?.!]*$/.test(n)) return { tipo: 'plano' };
     if (RE_RISCO.test(n) || (p.stop ?? p.pontos) != null && p.entrada != null && p.qtd != null) {
       if (/\bposso operar\b/.test(n) && p.entrada == null && p.stop == null) return { tipo: 'risco', plano: p, soDia: true };
       if (p.stop != null || p.pontos != null || /\b((no|do) (meu )?(plano|risco)|(confer|chec)\w* (o |de )?risco|risco (desta|dessa|da) (entrada|operacao))\b/.test(n)) return { tipo: 'risco', plano: p };
@@ -164,6 +186,9 @@
     if (R.pausaMin > 0) fora.push(`Você está na pausa depois do stop. ${R.pausaMin === 1 ? 'Falta 1 minuto' : 'Faltam ' + R.pausaMin + ' minutos'}.`);
     if (R.semStop) fora.push(`Há ${R.semStop === 1 ? 'uma posição aberta' : R.semStop + ' posições abertas'} sem stop registrado.`);
     if (!(R.motivos || []).some((m) => /trades no dia/.test(m))) ok.push(`Entradas do dia: esta seria a ${R.ntr + 1}ª de ${R.nd}.`);
+    /* v1841: com o plano por contrato gravado, ele vale para WIN e WDO no lugar do risco por porcentagem do capital. */
+    const K = R.plano || {}, mini = p.at === 'WIN' || p.at === 'WDO', porC = mini && K.pctr > 0;
+    if (porC) R = { ...R, risco: 0, lim: R.limDono ? R.lim : 0 };
     const livre = R.lim > 0 ? R.lim - R.perda - R.aberto : null;
     if (R.noticia) fora.push(`Notícia forte ${R.noticia.min >= 0 ? 'em ' + Math.round(R.noticia.min) + ' minutos' : 'há ' + Math.round(-R.noticia.min) + ' minutos'}: ${R.noticia.t}.`); else if (R.agendaOk) ok.push('Sem notícia forte do Brasil ou dos EUA na próxima meia hora.'); else sem.push('A agenda ainda não carregou: confira se há notícia forte por perto.');
     const fim = (direta, resumo, conf = 'alta', obs = []) => RESP('Checagem de risco' + (p.at ? ' · ' + p.at : ''), conf, direta, resumo, { fatos: fora.concat(ok), o_que_observar: sem.concat(obs), explicacao: ['A checagem compara a entrada com o seu plano. Ela não diz se o trade vai dar certo.', 'Conta feita no aparelho; nada foi enviado para a IA.'], risco_v1838: { fora: fora.length } });
@@ -175,21 +200,26 @@
     if (pv == null) return fim('Não sei o valor do ponto deste ativo.', 'A checagem vale para WIN, WDO, índice e dólar cheios, Bitcoin da B3, ações e opções da B3. No Forex, use a calculadora de lote.', 'baixa');
     if (p.entrada != null && p.stop != null && p.lado && (p.lado === 'C') !== (p.stop < p.entrada)) { fora.unshift(`O stop está do lado errado: na ${p.lado === 'C' ? 'compra, ele fica abaixo' : 'venda, ele fica acima'} da entrada.`); return fim('Fora do seu plano.', fora[0]); }
     if (!(dist > 0)) { fora.unshift('O stop está no mesmo preço da entrada.'); return fim('Fora do seu plano.', fora[0]); }
-    const r1 = dist * pv, risco = r1 * p.qtd, cabe = Math.floor(Math.min(R.risco > 0 ? R.risco : Infinity, livre != null ? Math.max(0, livre) : Infinity) / r1 + 1e-9);
+    const r1 = dist * pv, risco = r1 * p.qtd, sl = mini ? K['sl' + p.at] || 0 : 0, larg = sl > 0 && dist > sl, qmax = mini ? (larg && K.qs > 0 ? K.qs : K.qn || 0) : 0, sobraC = porC ? Math.max(0, K.pctr - (K.perdaCtr || 0)) : null, passouC = porC && r1 > sobraC * 1.0001;
+    const cabe = passouC ? 0 : Math.min(qmax || Infinity, Math.floor(Math.min(R.risco > 0 ? R.risco : Infinity, livre != null ? Math.max(0, livre) : Infinity) / r1 + 1e-9));
     const conta = `Risco desta entrada: ${din(risco)} (${num(dist)} ${fut ? 'pontos' : 'de distância'} × ${din(pv)} × ${num(p.qtd)} ${p.qtd === 1 ? un : uns}).`, n0 = fora.length;
-    if (R.risco > 0) (risco > R.risco * 1.0001 ? fora : ok).push(`Por operação, o seu plano aceita perder ${din(R.risco)} (${num(R.pct)}% de ${din(R.cap)}).`); else sem.push('O risco por operação não está configurado: preencha capital e porcentagem na tela Contratos.');
+    if (R.risco > 0) (risco > R.risco * 1.0001 ? fora : ok).push(`Por operação, o seu plano aceita perder ${din(R.risco)} (${num(R.pct)}% de ${din(R.cap)}).`); else if (!porC && !(mini && qmax)) sem.push(mini ? 'Você ainda não gravou o seu plano. Escreva aqui: "' + EX_PLANO + '".' : 'O app não sabe quanto você aceita perder por operação neste ativo.');
+    if (porC) (passouC ? fora : ok).push(`Por contrato, o plano aceita perder ${din(K.pctr)} no dia${K.perdaCtr > 0 ? '; já foram ' + din(K.perdaCtr) : ''}. Esta entrada arrisca ${din(r1)} por contrato.`);
+    if (qmax) (p.qtd > qmax ? fora : ok).push(larg && K.qs > 0 ? `O stop é largo (${num(dist)} pontos; o limite é ${num(sl)}): com ele, o plano é de ${num(qmax)} ${qmax === 1 ? 'contrato' : 'contratos'}.` : `O plano é de até ${num(qmax)} ${qmax === 1 ? 'contrato' : 'contratos'}.`);
+    if (mini && K.semAum && (K.abertos || []).includes(p.at)) fora.push(`Você já tem ${p.at} aberto, e o plano diz para não aumentar contratos com o trade aberto.`);
     if (livre != null) (risco > livre * 1.0001 ? fora : ok).push(`No dia, o limite é ${din(R.lim)}; já usou ${din(R.perda)}${R.aberto > 0 ? ` e tem ${din(R.aberto)} em risco aberto` : ''}. Livre: ${din(Math.max(0, livre))}.`);
     ok.unshift(conta); const tamanho = fora.length > n0, obs = [];
     if (p.alvo != null && p.entrada != null) { const g = (p.alvo - p.entrada) * (lado === 'V' ? -1 : 1); if (g > 0) ok.push(`Até o alvo, o ganho possível é ${num(g / dist)} vezes o risco.`); else fora.push('O alvo está do lado errado da entrada.'); }
-    if (tamanho && Number.isFinite(cabe)) obs.push(cabe >= 1 ? `Com este stop, cabem ${cabe === 1 ? '1 ' + un : num(cabe) + ' ' + uns}.` : 'Com este stop, nem 1 ' + un + ' cabe. Só um stop mais curto, se o gráfico permitir.');
-    return fim(fora.length ? 'Fora do seu plano.' : sem.length && !(R.risco > 0) ? 'Falta configurar o plano para responder.' : 'Dentro do seu plano.', fora.length ? fora[0] + (obs[0] ? ' ' + obs[0] : '') : conta, R.risco > 0 ? 'alta' : 'baixa', obs);
+    if (tamanho && Number.isFinite(cabe)) obs.push(cabe >= 1 ? `Com este stop, cabem ${cabe === 1 ? '1 ' + un : num(cabe) + ' ' + uns}.` : passouC && sobraC > 0 ? `O stop máximo que cabe agora é de ${num(Math.floor(sobraC / pv * 2 + 1e-9) / 2)} pontos. Se o gráfico pede mais que isso, o trade não é para hoje.` : passouC ? 'O limite do dia por contrato acabou. Pare por hoje.' : 'Com este stop, nem 1 ' + un + ' cabe. Só um stop mais curto, se o gráfico permitir.');
+    return fim(fora.length ? 'Fora do seu plano.' : sem.length && !(R.risco > 0) && !porC && !qmax ? 'Falta gravar o seu plano para responder.' : 'Dentro do seu plano.', fora.length ? fora[0] + (obs[0] ? ' ' + obs[0] : '') : conta, R.risco > 0 || porC ? 'alta' : qmax ? 'média' : 'baixa', obs);
   }
   function quer(q) { const n = nrm(q), p = /\b(perco|perdi|perdendo|prejuizo|pior(es)?|custa\w*|custou)\b/.test(n), g = /\b(ganho|ganhei|ganhando|lucro|melhor(es)?|da dinheiro|paga|rende)\b/.test(n); return p === g ? null : p ? 'perda' : 'ganho'; }
   /** fontes: {hoje, trades(), fiscal(), risco(plano)}. Devolve a resposta no formato da Áurea ou null. */
   function responder(q, fontes) {
     const it = interpretar(q, fontes.hoje); if (!it) return null;
+    if (it.tipo === 'plano') return responderPlano(it, fontes);
     if (it.tipo === 'risco') return responderRisco(it, fontes.risco(it.plano));
     it.quer = quer(q); return responderTrades(it, fontes.trades(), it.tema === 'stop' ? fontes.fiscal() : []);
   }
-  return Object.freeze({ MIN, numero, ativoDe, periodo, plano, interpretar, grupo, comparar, responderTrades, responderRisco, responder, quer });
+  return Object.freeze({ MIN, numero, ativoDe, periodo, plano, lerPlano, EX_PLANO, interpretar, grupo, comparar, responderTrades, responderRisco, responder, quer });
 });
