@@ -4,12 +4,14 @@ import {materialEstudoV1140} from './material-estudo-v1140.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {sintetizarGeminiV1504,pcmDeWavV1504} from './tts-gemini-v1504.mjs';
 import {vozAulaV1742,guardarVozV1742} from './voz-aulas-v1742.mjs';
+import {provaAureaV1832} from './prova-aurea-v1832.mjs';
 import {servePublicSnapshot,refreshBoth,SCREENER_CRON} from './snapshot-cache-v896.mjs';
 import {resumoAurea} from './aurea-resumao-v904.mjs';
 import {radioAureaV1406} from './aurea-radio-v1406.mjs';
 import {aureaImagem} from './aurea-imagem-v1004.mjs';
 import {debateV1013} from './aurea-debate-v1013.mjs';
 import {investigacaoAureaV1407} from './aurea-investigacao-v1407.mjs';
+import {saudeAureaV1831} from './conselho-partes-v1831.mjs';
 import {revisarTeseV1439} from './aurea-tese-v1439.mjs';
 import {debaterCaixaV1496} from './caixa-debate-v1496.mjs';
 import {analisarGraficoV1502} from './analista-grafico-v1502.mjs';
@@ -129,6 +131,7 @@ const screenersWorker={
   if(url.pathname==='/v1/aurea-radio')return radioAureaV1406(request,env);
   if(url.pathname==='/v1/aurea-imagem')return aureaImagem(request,env,ctx,{fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-debate')return debateV1013(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
+  if(url.pathname==='/v1/aurea-saude')return saudeAureaV1831(request,env);/* v1831: Saúde da Áurea (rodadas do Conselho, D1) */
   if(url.pathname==='/v1/aurea-investigacao')return investigacaoAureaV1407(request,env,{ctx,fiis:()=>screenersWorker.fetch(new Request(url.origin+'/v1/fiis'),env,ctx)});
   if(url.pathname==='/v1/aurea-tese')return revisarTeseV1439(request,env);/* v1439: Conselho revisa uma tese registrada */
   if(url.pathname==='/v1/caixa-debate')return debaterCaixaV1496(request,env);/* v1496: debate da tese sobre o caixa real (ficha) */
@@ -153,6 +156,7 @@ const screenersWorker={
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:CORS});
   if(request.method!=='GET')return json({error:'Somente leitura'},405);
   if(url.pathname==='/health')return json({ok:true,servico:'screeners-edge',sem_dados_privados:true});
+  if(url.pathname==='/v1/aurea-prova')return provaAureaV1832(url,env,request,json);
   if(url.pathname==='/v1/voz-aula')return vozAulaV1742(url,env,request,geminiTTS,json);
   if(url.pathname==='/v1/voz'){
    const texto=String(url.searchParams.get('t')||'').replace(/\s+/g,' ').trim(),voz=url.searchParams.get('v')||'Charon',estilo=url.searchParams.get('s')==='radio'?'radio':'aula';

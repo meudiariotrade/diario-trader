@@ -1713,7 +1713,54 @@
     return Object.keys(out).length ? out : null;
   }
 
+  /* v1831: a última análise do Conselho com IA fica no aparelho (IndexedDB, por grupo de empresas). Se a rodada nova
+   * falhar, o app mostra essa, com a data e o motivo da falha, em vez de uma tela vazia. Nada vai para a nuvem. */
+  const BANCO_ULTIMA_V1831 = 'diario-conselho-ultima-v1831';
+  function chaveUltimaV1831(dossie) {
+    return (dossie?.encontradas || []).slice(0, 5).map((e) => String(e?.ticker || '').toUpperCase()).filter(Boolean).sort().join(',');
+  }
+  function bancoUltimaV1831() {
+    return new Promise((ok, erro) => {
+      try {
+        if (typeof indexedDB === 'undefined') return erro(new Error('sem IndexedDB'));
+        const r = indexedDB.open(BANCO_ULTIMA_V1831, 1);
+        r.onupgradeneeded = () => { try { r.result.createObjectStore('rodadas'); } catch {} };
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => erro(r.error);
+      } catch (e) { erro(e); }
+    });
+  }
+  async function ultimaV1831(acao, chave, valor) {
+    if (!chave) return null;
+    try {
+      const db = await bancoUltimaV1831();
+      return await new Promise((ok) => {
+        const tx = db.transaction('rodadas', acao === 'ler' ? 'readonly' : 'readwrite');
+        const st = tx.objectStore('rodadas');
+        const q = acao === 'ler' ? st.get(chave) : st.put(valor, chave);
+        q.onsuccess = () => ok(acao === 'ler' ? q.result || null : true);
+        q.onerror = () => ok(null);
+      });
+    } catch { return null; }
+  }
   async function solicitarDebateConselho(dossie, perguntaExtra = '', opts = {}) {
+    const out = await solicitarDebateConselhoBaseV1831(dossie, perguntaExtra, opts);
+    if (opts.somente || opts.revisao || out?.parcial) return out;
+    const chave = chaveUltimaV1831(dossie);
+    if (out?.ok && out?.resultado && !out.fallback_deterministico) {
+      await ultimaV1831('gravar', chave, { ts: new Date().toISOString(), resultado: out.resultado, perfis_graham: out.perfis_graham || [] });
+      return out;
+    }
+    const salva = await ultimaV1831('ler', chave);
+    if (salva?.resultado && Date.now() - Date.parse(salva.ts || 0) < 30 * 864e5) {
+      return { ok: true, resultado: { ...salva.resultado, ultima_boa_v1831: { data: salva.ts, motivo_nova: out?.motivo || out?.resultado?.motivo_falha || '' } }, perfis_graham: salva.perfis_graham || [], fallback_deterministico: false, de_cache_v1831: true };
+    }
+    return out;
+  }
+
+  async function solicitarDebateConselhoBaseV1831(dossie, perguntaExtra = '', opts = {}) {
+    /* v1831: renova o login antes da rodada (o token vence em 1 h e o Conselho caía em "sessão expirou"). */
+    try { if (typeof tok === 'function') await tok(); } catch {}
     const token = getToken();
     const finalistasPayload = (dossie.encontradas || []).slice(0, 8).map((e) => ({
       ticker: e.ticker,
@@ -1782,7 +1829,7 @@
     let fichaApp1767 = [];
     try {
       const AF = w.DiarioAureaFicha;
-      const tks = [...new Set([...(Array.isArray(opts.ativos) ? opts.ativos.map((a) => a?.ticker) : []), ...finalistasPayload.map((f) => f?.ticker)].map((t) => String(t || '').toUpperCase()).filter((t) => /^[A-Z]{4}\d{1,2}$/.test(t)))].slice(0, 3);
+      const tks = [...new Set([...(Array.isArray(opts.ativos) ? opts.ativos.map((a) => a?.ticker) : []), ...finalistasPayload.map((f) => f?.ticker)].map((t) => String(t || '').toUpperCase()).filter((t) => /^[A-Z]{4}\d{1,2}$/.test(t)))].slice(0, 5); /* v1831: as 5 finalistas (antes 3) */
       if (AF && tks.length) fichaApp1767 = (await Promise.all(tks.map((t) => AF.foto(t, { timeoutMs: 8000 }).catch(() => null)))).filter(Boolean).map((f) => AF.servidor(f)).filter(Boolean);
     } catch { fichaApp1767 = []; }
     /* v1826: livros de cada conselheiro (cursos do app e Biblioteca do aparelho) e opinião real do mercado (consenso das
@@ -1805,7 +1852,8 @@
           'Content-Type': 'application/json',
           Authorization: 'Bearer ' + token,
         },
-        ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(90000) } : {}),
+        /* v1831: o servidor usa até 80 s (conselheiros em paralelo + síntese); o app espera 100 s. */
+        ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(100000) } : {}),
         body: JSON.stringify({
           pergunta: perguntaExtra || dossie.pergunta_original || 'Analisar finalistas da investigação',
           estagio: opts.estagio || (finalistasPayload.length <= 6 ? 'equity_research' : 'debate'),
@@ -1814,6 +1862,7 @@
           total_encontradas: dossie.encontradas.length,
           total_eliminadas: dossie.eliminadas.length,
           finalistas: finalistasPayload,
+          ...(Array.isArray(opts.somente) && opts.somente.length ? { somente: opts.somente } : {}),
           ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
           ...(fichaApp1767.length ? { ficha_app: fichaApp1767 } : {}),
           ...(fontes1826 && Object.keys(fontes1826.biblioteca || {}).length ? { biblioteca: fontes1826.biblioteca } : {}),
@@ -1838,9 +1887,11 @@
         try { w.DiarioPlacarConselho?.registrar?.(out.resultado, Object.fromEntries(finalistasPayload.filter((f) => f.preco > 0).map((f) => [String(f.ticker).toUpperCase(), Number(f.preco)]))); } catch {}
       }
       if (r.ok && out?.ok && out?.resultado) return out;
+      if (r.ok && out?.ok && out?.parcial) return out;
+      if (r.status === 429) return { ok: true, resultado: { ...fallbackLocal, motivo_falha: String(out?.erro || 'limite de rodadas do dia atingido') }, fallback_deterministico: true, motivo: String(out?.erro || 'limite de rodadas do dia atingido') };
       return { ok: true, resultado: { ...fallbackLocal, motivo_falha: r.status === 401 ? 'sua sessão expirou; entre de novo na conta' : 'o servidor respondeu com erro ' + r.status }, fallback_deterministico: true, motivo: r.status === 401 ? 'sua sessão expirou; entre de novo na conta' : 'o servidor respondeu com erro ' + r.status };
     } catch (e) {
-      return { ok: true, resultado: { ...fallbackLocal, motivo_falha: /Timeout|Abort/i.test(String(e?.name || '')) ? 'a IA passou de 90 segundos' : 'sem conexão com o servidor' }, fallback_deterministico: true, motivo: /Timeout|Abort/i.test(String(e?.name || '')) ? 'a IA passou de 90 segundos' : 'sem conexão com o servidor' };
+      return { ok: true, resultado: { ...fallbackLocal, motivo_falha: /Timeout|Abort/i.test(String(e?.name || '')) ? 'a IA passou de 100 segundos' : 'sem conexão com o servidor' }, fallback_deterministico: true, motivo: /Timeout|Abort/i.test(String(e?.name || '')) ? 'a IA passou de 100 segundos' : 'sem conexão com o servidor' };
     }
   }
 
@@ -1858,6 +1909,9 @@
     erro: '',
     aviso: '',
     input: '',
+    saudeAberta: false, // v1831: Saúde da Áurea
+    saudeDados: null,
+    refazendo: '', // v1831: conselheiro sendo refeito
   };
 
   function garantirDossieAtivo(universoObj) {
@@ -2150,10 +2204,13 @@
       const deb = dossie.debate_conselho;
       corpoAba = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <span style="font-size:12px;opacity:.85">Aciona apenas os especialistas relevantes + contestação obrigatória de Munger sobre as finalistas reais.</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn s" data-inv-saude-v1831 aria-expanded="${uiState.saudeAberta ? 'true' : 'false'}" style="min-height:40px">${uiState.saudeAberta ? 'Fechar Saúde da Áurea' : 'Saúde da Áurea'}</button>
         <button type="button" class="btn s" data-inv-rodar-conselho ${uiState.carregandoIA ? 'disabled' : ''} style="background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.55);color:var(--ac,var(--gf-amb-tx,#9a6b16))">
           ${uiState.carregandoIA ? '⏳ Debatendo no Conselho…' : '🧠 Rodar Debate do Conselho'}
         </button>
-      </div>`;
+        </span>
+      </div>${uiState.saudeAberta ? saudeHtmlV1831(uiState.saudeDados) : ''}`;
       if (deb && deb.fallback_deterministico) {
         /* v1823: sem IA, uma linha só; os números continuam na Matriz de Evidências. */
         const mot = String(deb.motivo_falha || '').replace(/[.\s]+$/, '');
@@ -2165,6 +2222,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>Áurea · Síntese Estratégica</b>${badgeStatusHtml(deb.rotulo_interpretacao || STATUS_EVIDENCIA.IA)}</div>
             <p style="margin:0;font-size:13px;line-height:1.5">${esc(deb.sintese_aurea)}</p>
           </div>
+          ${seloConselhoHtmlV1831(deb)}
           ${(deb.pareceres || [])
             .map(
               (p) => `<div style="padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid rgba(255,255,255,.1)">
@@ -2177,6 +2235,7 @@
               </div>`
             )
             .join('')}
+          ${faltaramHtmlV1831(deb)}
           ${
             deb.contestacao_munger
               ? `<div style="padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3)">
@@ -2614,6 +2673,30 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         montarNaTela();
         return;
       }
+      if (t?.closest?.('[data-inv-saude-v1831]')) {
+        uiState.saudeAberta = !uiState.saudeAberta;
+        uiState.saudeDados = null;
+        montarNaTela();
+        if (uiState.saudeAberta) {
+          uiState.saudeDados = await carregarSaudeV1831();
+          montarNaTela();
+        }
+        return;
+      }
+      const refazerBtn = t?.closest?.('[data-inv-refazer-v1831]');
+      if (refazerBtn && !uiState.refazendo) {
+        const id = String(refazerBtn.getAttribute('data-inv-refazer-v1831') || '');
+        const uni = await carregarUniversoReal();
+        const { atual } = garantirDossieAtivo(uni);
+        if (!atual?.debate_conselho) return;
+        uiState.refazendo = id;
+        montarNaTela();
+        const resp = await solicitarDebateConselho(atual, '', { estagio: 'equity_research', somente: [id] });
+        atualizarDossieNaLista({ ...atual, debate_conselho: juntarParecerV1831(atual.debate_conselho, resp, id) });
+        uiState.refazendo = '';
+        montarNaTela();
+        return;
+      }
       if (t?.closest?.('[data-inv-rodar-conselho]')) {
         const uni = await carregarUniversoReal();
         const { atual } = garantirDossieAtivo(uni);
@@ -2819,6 +2902,79 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     };
   }
 
+  /* v1831: selo de cada rodada: quem respondeu, quanto tempo e com quantas empresas; ou por que não saiu. */
+  function seloConselhoTextoV1831(r) {
+    const d = r?.diag_v1831;
+    const ub = r?.ultima_boa_v1831;
+    const dataTxt = (iso) => { try { return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+    const linhas = [];
+    if (ub) linhas.push(`A rodada de agora não saiu${ub.motivo_nova ? ` (${String(ub.motivo_nova).replace(/[.\s]+$/, '')})` : ''}. Esta é a última análise com IA, de ${dataTxt(ub.data)}.`);
+    if (d && Array.isArray(d.partes) && d.partes.length) {
+      const ok = d.partes.filter((p) => p.ok).length;
+      const modelos = [...new Set([d.sintese?.modelo, ...d.partes.map((p) => p.modelo)].filter(Boolean))].slice(0, 2).join(', ');
+      linhas.push(`Analisado por IA${modelos ? ' · ' + modelos : ''} · ${Math.round((d.ms || 0) / 1000)} s · ${ok} de ${d.partes.length} conselheiros${d.empresas ? ` · ${d.empresas_lidas || 0} de ${d.empresas} empresas com ficha completa` : ''}${d.sintese && !d.sintese.ok ? ' · síntese da Áurea não saiu' : ''}.`);
+    }
+    return linhas;
+  }
+  function seloConselhoHtmlV1831(deb) {
+    const linhas = seloConselhoTextoV1831(deb);
+    if (!linhas.length) return '';
+    return `<div role="status" style="padding:8px 12px;border-radius:10px;border:1px solid var(--gf-bd,rgba(128,128,128,.3));font-size:12px;line-height:1.45;color:var(--gf-tx2,inherit)">${linhas.map(esc).join('<br>')}</div>`;
+  }
+  function faltaramHtmlV1831(deb) {
+    const f = Array.isArray(deb?.conselheiros_sem_resposta) ? deb.conselheiros_sem_resposta : [];
+    if (!f.length) return '';
+    return f
+      .map((x) => `<div style="padding:10px 12px;border-radius:10px;border:1px dashed var(--gf-bd,rgba(128,128,128,.35));display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:12.5px"><b>${esc(x.especialista || x.id)}</b> não respondeu${x.motivo ? ` (${esc(x.motivo)})` : ''}.</span>
+        <button type="button" class="btn s" data-inv-refazer-v1831="${esc(x.id)}" ${uiState.refazendo ? 'disabled' : ''} style="min-height:40px">${uiState.refazendo === x.id ? 'Refazendo…' : 'Tentar de novo'}</button>
+      </div>`)
+      .join('');
+  }
+  /* v1831: Saúde da Áurea: rodadas dos últimos 7 dias, quantas com IA e por que as outras falharam. */
+  function saudeHtmlV1831(sd) {
+    const box = (c) => `<div style="margin:0 0 12px;padding:12px;border-radius:12px;background:var(--gf-l2,rgba(128,128,128,.06));border:1px solid var(--gf-bd,rgba(128,128,128,.25));font-size:12.5px;line-height:1.5">${c}</div>`;
+    if (!sd) return box('Lendo o registro…');
+    if (sd.erro) return box(esc(sd.erro));
+    const sim = (v) => (v ? 'sim' : 'não');
+    const res = sd.reservas || {};
+    const reservas = [['Cloudflare', res.cloudflare], ['Mistral', res.mistral], ['Groq', res.groq], ['OpenRouter', res.openrouter], ['MaiToken', res.maitoken]].map(([n, v]) => `${n}: ${sim(v)}`).join(' · ');
+    const dt = (iso) => { try { return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+    const topo = sd.total
+      ? `<b>Últimos 7 dias:</b> ${sd.total} rodada(s), <b style="font-variant-numeric:tabular-nums">${sd.pct_com_ia}%</b> com IA e ${sd.pct_completas}% completas (todos os conselheiros e a síntese).${sd.ms_mediano ? ` Tempo típico: ${Math.round(sd.ms_mediano / 1000)} s.` : ''}`
+      : '<b>Últimos 7 dias:</b> nenhuma rodada registrada ainda. O registro começa na próxima rodada do Conselho.';
+    const motivos = (sd.motivos || []).length ? `<div style="margin-top:6px"><b>Por que falhou:</b> ${sd.motivos.map((m) => `${esc(m.motivo)} (${m.n})`).join(' · ')}</div>` : '';
+    const modelos = (sd.modelos || []).length ? `<div style="margin-top:4px"><b>Quem respondeu:</b> ${sd.modelos.map((m) => `${esc(m.modelo)} (${m.n})`).join(' · ')}</div>` : '';
+    const ult = (sd.ultimas || []).length
+      ? `<div style="margin-top:6px"><b>Últimas rodadas:</b><ul style="margin:4px 0 0;padding-left:18px">${sd.ultimas.slice(0, 6).map((u) => `<li style="font-variant-numeric:tabular-nums">${esc(dt(u.ts))} · ${u.com_ia ? `com IA, ${u.ok} de ${u.pedidos} conselheiros${u.sintese ? '' : ', sem síntese'}` : 'sem IA' + (u.motivo ? ` (${esc(u.motivo)})` : '')} · ${Math.round((u.ms || 0) / 1000)} s</li>`).join('')}</ul></div>`
+      : '';
+    const cfg = `<div style="margin-top:6px;color:var(--gf-tx2,inherit)">Chave própria da Áurea no Google: ${sim(sd.chave_propria)}. Reservas: ${reservas}.</div>`;
+    return box(topo + motivos + modelos + ult + cfg);
+  }
+  async function carregarSaudeV1831() {
+    try {
+      try { if (typeof tok === 'function') await tok(); } catch {}
+      const token = getToken();
+      if (!token) return { erro: 'Entre na sua conta para ver a Saúde da Áurea.' };
+      const r = await fetch(SCREENERS_BASE + '/v1/aurea-saude', { headers: { Authorization: 'Bearer ' + token }, ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.ok) return { erro: j?.erro || 'O registro não respondeu agora.' };
+      return j;
+    } catch { return { erro: 'O registro não respondeu agora.' }; }
+  }
+  /* v1831: junta o parecer refeito de um conselheiro ao debate que já está na tela. */
+  function juntarParecerV1831(deb, resp, id) {
+    if (!deb || !resp) return deb;
+    const novos = Array.isArray(resp.pareceres) ? resp.pareceres.filter((p) => p?.id === id) : [];
+    if (!novos.length) {
+      const mot = resp.motivo || resp.diag?.motivo || '';
+      return { ...deb, conselheiros_sem_resposta: (deb.conselheiros_sem_resposta || []).map((x) => (x.id === id ? { ...x, motivo: mot || x.motivo } : x)) };
+    }
+    const pareceres = [...(deb.pareceres || []).filter((p) => p.id !== id), ...novos];
+    const partes = (deb.diag_v1831?.partes || []).map((p) => (p.id === id ? { ...p, ok: true, modelo: resp.diag?.partes?.[0]?.modelo || p.modelo, motivo: '' } : p));
+    return { ...deb, pareceres, especialistas_acionados: pareceres.map((p) => p.id), conselheiros_sem_resposta: (deb.conselheiros_sem_resposta || []).filter((x) => x.id !== id), ...(deb.diag_v1831 ? { diag_v1831: { ...deb.diag_v1831, partes } } : {}) };
+  }
+
   /** v1435: debate do Conselho formatado para o chat. */
   function montarRespostaDebateChat(dossie, out) {
     const r = out?.resultado || {};
@@ -2849,7 +3005,8 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
       ...(Array.isArray(r.riscos_nao_resolvidos) ? r.riscos_nao_resolvidos.map((x) => `Risco em aberto: ${t(x)}`) : []),
       ...(Array.isArray(cm.riscos_ocultos) ? cm.riscos_ocultos.map((x) => `Risco oculto: ${t(x)}`) : []),
     ].filter((x) => x.length > 12);
-    const inv = r.investigacao_estruturada || null;
+    /* v1831: Investigação estruturada montada só por código (a parte da IA não saiu) não entra no chat: são frases de modelo. */
+    const inv = r.investigacao_estruturada_local ? null : r.investigacao_estruturada || null;
     const blocosInv = [];
     if (inv) {
       if (inv.pergunta_central) blocosInv.push(`1. Pergunta central: ${inv.pergunta_central}`);
@@ -2880,13 +3037,16 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     }
     return {
       titulo: inv?.pergunta_central ? `Áurea · Investigação (${analisadas.length ? analisadas.join(', ') : 'Macro & Fundamentos'})` : `Conselho · lista curta (${analisadas.length})`,
-      resumo: inv?.conclusao_fundamentada || t(r.sintese_aurea) || 'O Conselho analisou a lista curta.',
+      /* v1831: o resumo é a síntese do Conselho; os pareceres vêm antes da Investigação estruturada. */
+      resumo: [...seloConselhoTextoV1831(r).slice(0, r.ultima_boa_v1831 ? 1 : 0), t(r.sintese_aurea) || inv?.conclusao_fundamentada || 'O Conselho analisou a lista curta.'].join(' '),
       explicacao: [
         ...(analisadas.length ? [`Empresas analisadas: ${analisadas.join(', ')}${(dossie.encontradas || []).length > 8 ? ` (as 8 primeiras de ${(dossie.encontradas || []).length})` : ''}.`] : []),
-        ...blocosInv,
         ...pareceres,
+        ...(Array.isArray(r.conselheiros_sem_resposta) ? r.conselheiros_sem_resposta.map((x) => `${x.especialista || x.id} não respondeu${x.motivo ? ` (${x.motivo})` : ''}; em Research › Conselho dá para refazer só ele.`) : []),
+        ...blocosInv,
         ...fatoOp,
         ...linhasFontes1826(r),
+        ...seloConselhoTextoV1831(r).slice(r.ultima_boa_v1831 ? 1 : 0),
       ],
       contraponto: munger || (inv?.evidencias_contrarias?.condicao_invalidacao ? `Invalidação da tese: ${inv.evidencias_contrarias.condicao_invalidacao}` : ''),
       o_que_observar: [

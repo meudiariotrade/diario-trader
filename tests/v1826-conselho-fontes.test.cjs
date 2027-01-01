@@ -61,16 +61,18 @@ test('v1826: o servidor põe livros, opiniões, protocolo e exemplos no pedido e
     opinioes: { empresas: [{ ticker: 'TOTS3', preco: 40, consenso: { alvo_medio: 46, alvo_min: 37, alvo_max: 56, recomendacao: 'strong_buy', distancia_alvo_pct: 999, data: '2026-12-30' } }, { ticker: 'BMOB3', preco: 20 }], focus: { ipca_12m: { valor: 4.1, data: '2026-12-26' } } },
   };
   const req = (b) => new Request('https://x/v1/aurea-investigacao', { method: 'POST', headers: { Origin: 'https://meudiariotrade.github.io', 'Content-Type': 'application/json', Authorization: 'Bearer t' }, body: JSON.stringify(b) });
-  let prompt = '';
-  const r = await mod.investigacaoAureaV1407(req(corpo), {}, { auth: async () => 'u', skipGraham: true, generate: async (env, p) => { prompt = p; return { error: 'Timeout' }; } });
+  /* v1831: o Conselho vai em partes; cada conselheiro recebe só os livros dele e as opiniões das empresas. */
+  const prompts = [];
+  const r = await mod.investigacaoAureaV1407(req(corpo), {}, { auth: async () => 'u', skipGraham: true, generate: async (env, p) => { prompts.push(p); return { error: 'Timeout' }; } });
   const j = await r.json();
-  assert.match(prompt, /PROTOCOLO DE FONTES DO CONSELHO/);
-  assert.match(prompt, /EXEMPLOS DE PARECER BEM FEITO/);
-  const dados = JSON.parse(prompt.slice(prompt.indexOf('{"pergunta"')));
-  assert.equal(dados.biblioteca_conselho.graham[0].obra, 'Curso Fundamentalista e Valuation');
-  assert.ok(!dados.biblioteca_conselho.livermore, 'livro só de conselheiro chamado');
-  assert.equal(dados.opinioes_mercado.empresas[0].consenso.distancia_alvo_pct, 15, 'distância refeita no servidor');
-  assert.equal(dados.opinioes_mercado.empresas[1].consenso, null);
+  const pg = prompts.find((p) => p.includes('com id "graham"'));
+  assert.ok(pg, 'Graham teve o próprio pedido');
+  assert.match(pg, /PROTOCOLO DE FONTES DO CONSELHO/);
+  const dados = JSON.parse(pg.slice(pg.indexOf('{"pergunta"')));
+  assert.equal(dados.biblioteca_conselho[0].obra, 'Curso Fundamentalista e Valuation');
+  assert.ok(!prompts.some((p) => p.includes('y'.repeat(80))), 'livro só de conselheiro chamado');
+  assert.equal(dados.opinioes_mercado[0].consenso.distancia_alvo_pct, 15, 'distância refeita no servidor');
+  assert.equal(dados.opinioes_mercado[1].consenso, null);
   const f = j.resultado.fontes_conselho_v1826;
   assert.equal(j.fallback_deterministico, true);
   assert.equal(f.consenso[0].recomendacao, 'compra forte');

@@ -6,7 +6,8 @@ const FIELDS=['roe','roic','pl','pvp','p_l','p_vp','ev_ebitda','fcf_yield','marg
 const PEERS=['roe','roic','pl','pvp','ev_ebitda','fcf_yield','fcf_margin','forward_pe','ev_fcf','div_liq_ebitda','net_debt_ebitda','peg_ratio','price_sales','price_ffo','price_affo','total_shareholder_yield'];
 const metrics=row=>Object.fromEntries(FIELDS.flatMap(k=>num(row?.[k])===null?[]:[[k,row[k]]]));
 const US_CONHECIDOS_V1542=new Set(['AAPL','MSFT','NVDA','AMZN','GOOGL','GOOG','TSLA','AVGO','NFLX','ORCL','CRM','ADBE','AMD','INTC','QCOM','TSM','ASML','TXN','MU','AMAT','LRCX','KLAC','NOW','PANW','CRWD','SNOW','PLTR','UBER','ABNB','SHOP','SQ','PYPL','JPM','BAC','WFC','GS','MS','C','BLK','SCHW','V','MA','AXP','UNH','JNJ','LLY','ABBV','MRK','PFE','TMO','DHR','XOM','CVX','COP','SLB','WMT','COST','HD','LOW','TGT','KO','PEP','PG','MCD','SBUX','NKE','DIS','CMCSA','T','VZ','CAT','DE','BA','GE','HON','UNP','RTX','LMT','NEE','DUK','SO','AMT','PLD','SPG','BRK.B','MELI','NU','STNE','PAGS','PBR','VALE','ITUB','BBD','ABEV']);
-export function tickersGrahamV1014(q){
+/* v1831: `max` (padrão 3) deixa a Investigação do Conselho ler as 5 finalistas; as outras rotas seguem com 3. */
+export function tickersGrahamV1014(q,max=3){
  const s=String(q||''),br=[...new Set((s.match(/\b[A-Za-z]{4}(?:3|4|5|6|7|8|11B?)\b/g)||[]).map(x=>x.toUpperCase()))],us=[...new Set([...s.matchAll(/\b(?:ticker|NASDAQ|NYSE|AMEX)\s*:\s*([A-Za-z]{1,5}(?:\.[A-Za-z])?)\b/gi)].map(x=>x[1].toUpperCase()))];
  const standalone=s.trim().match(/^(?:@graham\s+)?\$?([A-Z]{1,5}(?:\.[A-Z])?)$/),tagged=[...s.matchAll(/(?:^|\s)\$([A-Z]{1,5}(?:\.[A-Z])?)\b/g)].map(x=>x[1]);
  const paren=[...s.matchAll(/\(([A-Z]{2,5}(?:\.[A-Z])?)\)/g)].map(x=>x[1]);
@@ -15,7 +16,8 @@ export function tickersGrahamV1014(q){
  for(const m of s.matchAll(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/g)){const x=m[1];if(US_CONHECIDOS_V1542.has(x)&&!us.includes(x)&&!br.includes(x))us.push(x);}
  if(/\bMETA\b/.test(s)&&!/\bmeta\s+(?:fiscal|de\s+infla|selic|prim[aá]ri|orcament)/i.test(s)&&!us.includes('META'))us.push('META');
  const all=[...br.map(ticker=>({ticker,market:'BR'})),...us.map(ticker=>({ticker,market:'US'}))];
- return all.length<=3?all:all.slice(0,3);
+ const lim=Math.max(1,Math.min(5,Number(max)||3));
+ return all.length<=lim?all:all.slice(0,lim);
 }
 /* v1542: resumo textual compacto e 100% factual dos perfis carregados (KV + CVM/SEC + pares) para todos os especialistas do Conselho. */
 export function resumoFactualParaEspecialistaV1542(perfis){
@@ -415,8 +417,8 @@ export async function snapshotGithubV1053(market,ctx){
  const d=await res.json();
  return d?.ok===true&&d.market===market&&d.universe_complete===true&&d.pipeline_origin==='github-actions-public'&&Array.isArray(d.universe_rows)?d:null;
 }
-export async function carregarGrahamV1014(env,ctx,q,load=servePublicSnapshot,loadFiis){
- const targets=tickersGrahamV1014(q),cache=new Map();
+export async function carregarGrahamV1014(env,ctx,q,load=servePublicSnapshot,loadFiis,max=3){
+ const targets=tickersGrahamV1014(q,max),cache=new Map();
  const fiis=loadFiis&&targets.some(t=>t.market==='BR'&&/11B?$/.test(t.ticker))?Promise.resolve().then(()=>loadFiis()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null);
  return (await Promise.all(targets.map(async t=>{
   try{
@@ -448,9 +450,9 @@ export const PROTOCOLO_GRAHAM_V1014='Graham deve formar tese própria e condicio
 const FICHA_CAMPOS_V1767=['preco_referencia','pl','pvp','ev_ebitda','roe','roic','margem_ebitda','margem_liquida','div_liq_ebitda','fcf_yield','dividend_yield','dividendo_pago','payout_implicito','revenue_growth_yoy','eps_growth_yoy','lpa','vpa','valor_mercado_brl'];
 const FICHA_PJ_V1767=['justo','graham','bazin','gordon','yield_bazin_pct','margem_pct'];
 const okNum1767=(v,lim=1e14)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<lim?v:null;
-export function normalizarFichaAppV1767(arr){
+export function normalizarFichaAppV1767(arr,max=3){
  const out=new Map();
- for(const x of (Array.isArray(arr)?arr:[]).slice(0,3)){
+ for(const x of (Array.isArray(arr)?arr:[]).slice(0,Math.max(1,Math.min(5,Number(max)||3)))){
   const tk=txt(x?.ticker,12).toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(tk)||x?.mercado!=='BR')continue;
   const ind={};for(const k of FICHA_CAMPOS_V1767){const v=okNum1767(x?.indicadores?.[k]);if(v!==null)ind[k]=v;}
   if(!(ind.preco_referencia>0))continue;
@@ -461,8 +463,8 @@ export function normalizarFichaAppV1767(arr){
  return out;
 }
 function obj1767(x){return x&&typeof x==='object'&&!Array.isArray(x);}
-export function aplicarFichaAppV1767(perfis,fichaApp){
- const F=fichaApp instanceof Map?fichaApp:normalizarFichaAppV1767(fichaApp);
+export function aplicarFichaAppV1767(perfis,fichaApp,max=3){
+ const F=fichaApp instanceof Map?fichaApp:normalizarFichaAppV1767(fichaApp,max);
  if(!F.size||!Array.isArray(perfis))return perfis;
  return perfis.map(p=>{
   const f=p&&p.market==='BR'&&p.classe!=='FII'?F.get(p.ticker):null;if(!f)return p;

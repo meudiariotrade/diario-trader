@@ -21,17 +21,20 @@ test('v1823: generate aceita JSON grande e manda o teto de saída pedido; sem op
   assert.equal(corpos[0].generationConfig.maxOutputTokens,9000);
 });
 
-test('v1823: a Investigação pede prazo, modelos e teto próprios, e o modo sem IA devolve o motivo',async()=>{
+test('v1823→v1831: a Investigação vai em partes, cada uma com prazo, modelos e teto próprios, e o modo sem IA devolve o motivo',async()=>{
   const mod=await imp('cloudflare/diario-screeners/aurea-investigacao-v1407.mjs');
   const req=()=>new Request('https://x/v1/aurea-investigacao',{method:'POST',headers:{Origin:'https://meudiariotrade.github.io','Content-Type':'application/json',Authorization:'Bearer t'},
     body:JSON.stringify({pergunta:'Conselho, analise as 5 finalistas',estagio:'equity_research',finalistas:['BMOB3','TOTS3','QUSW3','CTCA3','EMBJ3'].map(t=>({ticker:t,mercado:'BR',pl:13,roe:16}))})});
-  let opcoes=null;
-  const r=await mod.investigacaoAureaV1407(req(),{},{auth:async()=>'u',generate:async(env,p,ed,val,o)=>{opcoes=o;return {error:'Timeout do provedor de IA (gemini-3.5-flash-lite)'};}});
+  const opcoes=[];
+  const r=await mod.investigacaoAureaV1407(req(),{},{auth:async()=>'u',generate:async(env,p,ed,val,o)=>{opcoes.push(o);return {error:'Timeout do provedor de IA (gemini-3.5-flash-lite)'};}});
   const j=await r.json();
-  assert.equal(opcoes.json,true);assert.equal(opcoes.maxTokens,9000);assert.ok(opcoes.limiteTexto>=40000);
-  assert.ok(opcoes.prazo.total>=60000&&opcoes.prazo.total<90000,'cabe nos 90 s do app');
-  assert.ok(opcoes.prazo.chamada>=30000);
-  assert.equal(opcoes.modelos[0],'gemini-3.5-flash-lite');
+  assert.ok(opcoes.length>=3,'um pedido por conselheiro e um da Investigação');
+  for(const o of opcoes){
+    assert.equal(o.json,true);assert.equal(o.chave,'aurea');
+    assert.ok(o.maxTokens>=2000&&o.maxTokens<=6000,'resposta curta, que cabe');
+    assert.ok(o.prazo.total+32000<=90000,'parte + síntese cabem nos 100 s do app');
+  }
+  assert.equal(new Set(opcoes.map(o=>o.modelos[0])).size>1,true,'conselheiros começam por modelos diferentes');
   assert.equal(j.fallback_deterministico,true);
   assert.match(j.motivo,/Timeout/);
   assert.equal(j.resultado.fallback_deterministico,true);

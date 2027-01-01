@@ -142,7 +142,7 @@ export async function gerarAulaGeoV1806(env, p, deps = {}) {
   }
   /* Reserva sem busca na internet: o mesmo contrato, com as IAs de sempre. */
   try {
-    const r = await gen(env, 'REGRAS DA AULA: ' + SISTEMA + '\n\n' + prompt(p), 'material-estudio', (x) => !motivoRecusa(limpar(x), 900), { json: true });
+    const r = await gen(env, 'REGRAS DA AULA: ' + SISTEMA + '\n\n' + prompt(p), 'material-estudio', (x) => !motivoRecusa(limpar(x), 900), { json: true, chave: 'geral' /* v1831: robô usa a chave geral */ });
     const o = limpar(lerJson(r?.text)), m = motivoRecusa(o, 900);
     if (!m) return { ok: true, resultado: o, modelo: String(r?.model || 'reserva').slice(0, 80), busca: false, buscas: [], sites: [], tentativas };
     tentativas.push('reserva: ' + m);

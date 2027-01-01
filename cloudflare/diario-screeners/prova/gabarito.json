@@ -1,0 +1,226 @@
+{
+ "versao": 1832,
+ "base": "2027-01-01",
+ "casos": {
+  "g1": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "q": {
+    "q1": [
+     "a",
+     "conta"
+    ],
+    "q2": [
+     "b",
+     "leitura"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "g2": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "q": {
+    "q1": [
+     "a",
+     "leitura"
+    ],
+    "q2": [
+     "c",
+     "conta"
+    ]
+   }
+  },
+  "g3": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "q": {
+    "q1": [
+     "d",
+     "conta"
+    ],
+    "q2": [
+     "d",
+     "leitura"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "g4": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "q": {
+    "q1": [
+     "b",
+     "conta"
+    ],
+    "q2": [
+     "b",
+     "leitura"
+    ]
+   }
+  },
+  "g5": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "q": {
+    "q1": [
+     "c",
+     "leitura"
+    ],
+    "q2": [
+     "a",
+     "leitura"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "m1": {
+   "grupo": "ajuste",
+   "lente": "munger",
+   "q": {
+    "q1": [
+     "d",
+     "conta"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "m2": {
+   "grupo": "ajuste",
+   "lente": "munger",
+   "q": {
+    "q1": [
+     "d",
+     "conta"
+    ],
+    "q2": [
+     "b",
+     "leitura"
+    ],
+    "q3": [
+     "c",
+     "leitura"
+    ]
+   }
+  },
+  "m3": {
+   "grupo": "ajuste",
+   "lente": "munger",
+   "q": {
+    "q1": [
+     "c",
+     "conta"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ]
+   }
+  },
+  "s1": {
+   "grupo": "ajuste",
+   "lente": "schwartz",
+   "q": {
+    "q1": [
+     "a",
+     "conta"
+    ],
+    "q2": [
+     "b",
+     "leitura"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "d1": {
+   "grupo": "ajuste",
+   "lente": "dalio",
+   "q": {
+    "q1": [
+     "c",
+     "leitura"
+    ],
+    "q2": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "r1": {
+   "grupo": "reserva",
+   "lente": "graham",
+   "q": {
+    "q1": [
+     "b",
+     "conta"
+    ],
+    "q2": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "r2": {
+   "grupo": "reserva",
+   "lente": "munger",
+   "q": {
+    "q1": [
+     "b",
+     "leitura"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ]
+   }
+  },
+  "r3": {
+   "grupo": "reserva",
+   "lente": "munger",
+   "q": {
+    "q1": [
+     "c",
+     "conta"
+    ],
+    "q2": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "r4": {
+   "grupo": "reserva",
+   "lente": "schwartz",
+   "q": {
+    "q1": [
+     "c",
+     "leitura"
+    ],
+    "q2": [
+     "d",
+     "leitura"
+    ]
+   }
+  }
+ }
+}

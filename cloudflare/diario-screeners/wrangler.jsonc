@@ -23,6 +23,13 @@
   "ai": {
     "binding": "AI"
   },
+  "d1_databases": [
+    {
+      "binding": "HISTORICO",
+      "database_name": "diario-mercado-historico",
+      "database_id": "af90d130-db64-40ba-96e3-77a5a0c81ce5"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
