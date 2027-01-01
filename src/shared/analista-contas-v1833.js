@@ -7,7 +7,7 @@
  *  3) embute: valor da empresa se o lucro só acompanhar a inflação (lucro ÷ retorno exigido real) contra o preço de hoje. O que sobra é aposta em
  *     crescimento; o que falta é queda que o mercado já desconta.
  *  4) erro: quanto 1 ponto de juro na dívida líquida e 1 ponto de margem tiram do lucro (imposto de 34%). O juro é o teto: supõe toda a dívida flutuante.
- * Banco e seguradora não entram: EBIT e dívida líquida não servem para eles. */
+ * Banco e seguradora têm conta própria (EBIT e dívida líquida não servem para eles), e a empresa dos EUA sai da SEC: analista-setores-v1839.js. */
 (function (root, factory) {
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioAnalistaContas = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
@@ -17,7 +17,7 @@
   const num = (x) => (x === null || x === undefined || x === '' || typeof x === 'boolean' || !Number.isFinite(Number(x)) ? null : Number(x));
   const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10), mi = (v) => Math.round(v / 1e6);
   const nf = (v, c = 1) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
-  const din = (v) => (v < 0 ? '−' : '') + 'R$ ' + (Math.abs(v) >= 1e9 ? nf(Math.abs(v) / 1e9, 1) + ' bi' : nf(Math.abs(v) / 1e6, 0) + ' mi'), sg = (v) => (v > 0 ? '+' : '') + din(v), dt = (s) => String(s).slice(5, 7) + '/' + String(s).slice(0, 4);
+  let moeda = 'R$ '; const din = (v) => (v < 0 ? '−' : '') + moeda + (Math.abs(v) >= 1e9 ? nf(Math.abs(v) / 1e9, 1) + ' bi' : nf(Math.abs(v) / 1e6, 0) + ' mi'), sg = (v) => (v > 0 ? '+' : '') + din(v), dt = (s) => String(s).slice(5, 7) + '/' + String(s).slice(0, 4);
   /** 4 trimestres seguidos a partir de i, com o campo em todos. */
   function soma(T, k, i) { const q = T.slice(i, i + 4); return q.length === 4 && q.every((x) => num(x?.[k]) != null) ? q.reduce((a, x) => a + Number(x[k]), 0) : null; }
   const seguidos = (T, n) => T.length >= n && T.slice(0, n).every((x, i) => i === 0 || Math.abs((Date.parse(T[i - 1].t) - Date.parse(x.t)) / 864e5 - 91) < 8);
@@ -27,12 +27,16 @@
     if (!seguidos(T, 8)) return null;
     const [R1, R0, E1, E0, L1, L0] = [['rec', 0], ['rec', 4], ['ebit', 0], ['ebit', 4], ['luc', 0], ['luc', 4]].map(([k, i]) => soma(T, k, i));
     if ([R1, R0, E1, E0, L1, L0].some((x) => x == null) || !(R1 > 0) || !(R0 > 0)) return null;
+    return origemDe({ R1, R0, E1, E0, L1, L0 }, T[0].t, 'Lucro de 12 meses');
+  }
+  /** As mesmas três partes para qualquer par de períodos iguais (12 meses ou ano fiscal). */
+  function origemDe({ R1, R0, E1, E0, L1, L0 }, ate, rotulo) {
     const rec = (R1 - R0) * E0 / R0, mar = (E1 / R1 - E0 / R0) * R1, fora = (L1 - E1) - (L0 - E0), tot = L1 - L0, s = Math.sign(tot) || 1;
     const P = [['a receita', rec], ['a margem da operação', mar], ['o que fica abaixo da operação (juros, câmbio, impostos ou ganhos fora dela)', fora]].sort((a, b) => b[1] * s - a[1] * s);
     const parelho = P[1][1] * s > 0 && P[0][1] / P[1][1] < 1.25, pct = (a, b) => (b > 0 ? r1((a / b - 1) * 100) : null);
     const op = pct(E1, E0), lu = pct(L1, L0);
-    const frase = 'Lucro de 12 meses: ' + din(L0) + ' → ' + din(L1) + ' (' + sg(tot) + '). Receita ' + sg(rec) + '; margem da operação ' + sg(mar) + '; abaixo da operação ' + sg(fora) + '. O que mais pesou: ' + (parelho ? P[0][0] + ' e ' + P[1][0] + ', em partes parecidas' : P[0][0]) + '. Receita ' + din(R0) + ' → ' + din(R1) + '; resultado da operação (EBIT) ' + din(E0) + ' → ' + din(E1) + (op != null ? ' (' + (op > 0 ? '+' : '') + nf(op) + '%)' : '') + '.';
-    return { ate: T[0].t, lucro_antes_mi: mi(L0), lucro_agora_mi: mi(L1), efeito_receita_mi: mi(rec), efeito_margem_mi: mi(mar), efeito_abaixo_da_operacao_mi: mi(fora), ebit_variacao_pct: op, lucro_variacao_pct: lu, principal: parelho ? P[0][0] + ' e ' + P[1][0] : P[0][0], frase, _: { R1, E1, L1 } };
+    const frase = rotulo + ': ' + din(L0) + ' → ' + din(L1) + ' (' + sg(tot) + '). Receita ' + sg(rec) + '; margem da operação ' + sg(mar) + '; abaixo da operação ' + sg(fora) + '. O que mais pesou: ' + (parelho ? P[0][0] + ' e ' + P[1][0] + ', em partes parecidas' : P[0][0]) + '. Receita ' + din(R0) + ' → ' + din(R1) + '; resultado da operação (EBIT) ' + din(E0) + ' → ' + din(E1) + (op != null ? ' (' + (op > 0 ? '+' : '') + nf(op) + '%)' : '') + '.';
+    return { ate, lucro_antes_mi: mi(L0), lucro_agora_mi: mi(L1), efeito_receita_mi: mi(rec), efeito_margem_mi: mi(mar), efeito_abaixo_da_operacao_mi: mi(fora), ebit_variacao_pct: op, lucro_variacao_pct: lu, principal: parelho ? P[0][0] + ' e ' + P[1][0] : P[0][0], frase, _: { R1, E1, L1 } };
   }
   function repete(T, o, fcf) {
     const { R1, E1, L1 } = o._, F = [], out = {};
@@ -50,11 +54,11 @@
     const f = (g) => { let v = 0, e = 1; for (let t = 1; t <= ANOS; t++) { e *= 1 + g; v += e * (1 - g / roeReal) / (1 + k) ** t; } return v + e / k / (1 + k) ** ANOS; };
     let a = 0, b = Math.min(roeReal * 0.9, 0.4); if (f(b) < mult) return { acima: b }; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; f(m) < mult ? (a = m) : (b = m); } return { g: a };
   }
-  function embute(cap, L1, normal, ke, infl, roe) {
+  function embute(cap, L1, normal, ke, infl, roe, qualNormal = 'normal (margem mediana de 12 trimestres)') {
     if (!(cap > 0) || !(ke > 0) || infl == null) return null;
     const usaNormal = normal > 0 && (!(L1 > 0) || L1 / normal < 0.6 || L1 / normal > 1.6), L = usaNormal ? normal : L1; if (!(L > 0)) return null;
     const k = (1 + ke / 100) / (1 + infl / 100) - 1, mult = cap / L, parado = L / k, pct = (parado / cap) * 100;
-    const out = { lucro_usado: usaNormal ? 'normal (margem mediana de 12 trimestres)' : '12 meses', lucro_usado_mi: mi(L), preco_sobre_lucro_usado: r1(mult), retorno_exigido_pct: r1(ke), inflacao_esperada_pct: r1(infl), valor_sem_crescer_sobre_preco_pct: r1(pct) };
+    const out = { lucro_usado: usaNormal ? qualNormal : '12 meses', lucro_usado_mi: mi(L), preco_sobre_lucro_usado: r1(mult), retorno_exigido_pct: r1(ke), inflacao_esperada_pct: r1(infl), valor_sem_crescer_sobre_preco_pct: r1(pct) };
     const outro = usaNormal && L1 > 0 ? (L1 / k / cap) * 100 : null; if (outro != null) out.com_lucro_de_12_meses_pct = r1(outro);
     let frase = 'Retorno exigido de ' + nf(ke) + '% ao ano e inflação esperada de ' + nf(infl) + '%. Se o lucro (' + din(L) + ', ' + out.lucro_usado.replace(/ \(/, ', ').replace(')', '') + ') só acompanhar a inflação, a empresa vale ' + nf(pct, 0) + '% do preço de hoje' + (outro != null ? '; com o lucro de 12 meses, que está fora do normal, seriam ' + nf(outro, 0) + '%' : '') + '. ';
     if (pct < 90) { const c = crescimentoEmbutido(mult, k, (1 + (num(roe) || 0) / 100) / (1 + infl / 100) - 1); if (c) { out.crescimento_real_embutido_pct = r1((c.g ?? c.acima) * 100); out.crescimento_e_piso = c.g == null; } frase += 'O resto, ' + nf(100 - pct, 0) + '%, depende de crescer acima da inflação' + (c ? ': ' + (c.g == null ? 'mais de ' : 'cerca de ') + nf((c.g ?? c.acima) * 100) + '% reais ao ano por ' + ANOS + ' anos' : '') + '.'; }
@@ -78,9 +82,9 @@
     return { v: VERSAO, fonte: 'Conta do app · CVM, 12 meses até ' + o.ate, origem_do_lucro: limpa(o), repete: limpa(rp), preco_embute: em, se_errar: er };
   }
   /** O mesmo bloco em texto, para o chat. */
-  function texto(a, tk) { if (!a) return ''; return ['[CONTAS DE ANALISTA · ' + tk + ' · ' + a.fonte + ' · não recalcule]', 'De onde veio o lucro: ' + a.origem_do_lucro.frase, a.repete && 'Dá para repetir? ' + a.repete.frase, a.preco_embute && 'O que o preço embute: ' + a.preco_embute.frase, a.se_errar && 'Quanto muda se errar: ' + a.se_errar.frase].filter(Boolean).join('\n'); }
+  function texto(a, tk) { if (!a) return ''; return ['[CONTAS DE ANALISTA · ' + tk + ' · ' + a.fonte + ' · não recalcule]', a.origem_do_lucro && 'De onde veio o lucro: ' + a.origem_do_lucro.frase, a.repete && 'Dá para repetir? ' + a.repete.frase, a.preco_embute && 'O que o preço embute: ' + a.preco_embute.frase, a.se_errar && 'Quanto muda se errar: ' + a.se_errar.frase, a.cambio && 'Dólar e commodities: ' + a.cambio.frase].filter(Boolean).join('\n'); }
   /** Só as frases: o que vai para os conselheiros. */
-  const frases = (a) => (a ? { fonte: a.fonte, origem_do_lucro: a.origem_do_lucro.frase, ...(a.repete ? { repete: a.repete.frase } : {}), ...(a.preco_embute ? { preco_embute: a.preco_embute.frase } : {}), ...(a.se_errar ? { se_errar: a.se_errar.frase } : {}) } : null);
+  const frases = (a) => (a ? { fonte: a.fonte, ...(a.origem_do_lucro ? { origem_do_lucro: a.origem_do_lucro.frase } : {}), ...(a.repete ? { repete: a.repete.frase } : {}), ...(a.preco_embute ? { preco_embute: a.preco_embute.frase } : {}), ...(a.se_errar ? { se_errar: a.se_errar.frase } : {}), ...(a.cambio ? { cambio: a.cambio.frase } : {}) } : null);
 
   /* ---------- medidas de economia: chance só quando vem do preço do mercado, ligação só com a frequência medida ---------- */
   const dia = (s) => String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4);
@@ -109,5 +113,7 @@
       if (L.length) { guardado = L; guardadoEm = Date.now(); } return L;
     } catch { return []; }
   }
-  return Object.freeze({ VERSAO, LIGACOES, coletarMedidas, analisar, texto, frases, medidas, crescimentoEmbutido });
+  /** Peças para as contas por setor; comMoeda troca o símbolo só enquanto f roda. */
+  const pecas = Object.freeze({ num, r1, nf, din, sg, dt, mi, soma, seguidos, mediana, origemDe, embute, comMoeda: (m, f) => { const a = moeda; moeda = m; try { return f(); } finally { moeda = a; } } });
+  return Object.freeze({ VERSAO, LIGACOES, pecas, coletarMedidas, analisar, texto, frases, medidas, crescimentoEmbutido });
 });

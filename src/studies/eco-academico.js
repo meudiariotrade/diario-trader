@@ -105,7 +105,7 @@ async function extractPdf(f){
   }
   const text=parts.join('\n\n').slice(0,60000).trim();
   if(text.length<100)throw Error('PDF sem texto selecionável. Para documento digitalizado, use uma versão com OCR antes do upload.');
-  S.uniText=text;S.uniTitle=f.name.replace(/\.pdf$/i,'');S.uniSource='PDF · '+f.name;S.uniPdfStatus='Texto extraído de '+parts.length+' página(s). Confira o trecho antes de gerar.';
+  S.uniText=text;S.uniTitle=f.name.replace(/\.pdf$/i,'');{const t=document.querySelector('[data-uni-title]'),x=document.querySelector('[data-uni-text]');if(t)t.value=S.uniTitle;if(x)x.value=text;}S.uniSource='PDF · '+f.name;S.uniPdfStatus='Texto extraído de '+parts.length+' página(s). Confira o trecho antes de gerar.';
  }catch(err){S.uniPdfStatus='PDF: '+String(err.message||err).slice(0,180);}
  refresh();
  const ta=document.querySelector('[data-uni-text]');if(ta)ta.value=S.uniText;

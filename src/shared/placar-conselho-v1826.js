@@ -120,6 +120,9 @@
       .sort((a, b) => (b.conferidas - a.conferidas) || (b.leituras - a.leituras));
   }
 
+  /** v1840: quem já tem 20 leituras conferidas; o servidor dá mais peso a quem está acima do acaso e menos a quem está abaixo. */
+  function historico(l = ler()) { return placar(l, 20).filter((x) => x.conferidas >= AMOSTRA_MIN).map((x) => ({ id: x.lente, conferidas: x.conferidas, acertos: x.acertos })); }
+
   let emVoo = null, ultimaTentativa = 0;
   /** Busca velas só do que venceu e grava as conferências. Uma vez por abertura (no máximo a cada 10 min). */
   async function atualizar(opts = {}) {
@@ -152,8 +155,8 @@
     const linhas = p20.map((x) => { const y = p60[x.lente]; return '<tr><td><b>' + E(x.nome) + '</b></td><td data-l="Leituras">' + x.leituras + '</td><td data-l="20 pregões">' + (x.conferidas ? x.acertos + ' de ' + x.conferidas + '<br><small>' + pct(x.excessoMedio) + ' vs Ibov</small>' : 'aguardando') + '</td><td data-l="60 pregões">' + (y?.conferidas ? y.acertos + ' de ' + y.conferidas + '<br><small>' + pct(y.excessoMedio) + ' vs Ibov</small>' : 'aguardando') + '</td><td data-l="Leitura" style="font-size:11px">' + E(x.rotulo.texto) + '</td></tr>'; }).join('');
     return '<div class="pc1826" style="padding:10px 12px;border-radius:10px;border:1px solid var(--gf-bd,rgba(255,255,255,.12))"><div style="font-weight:700;font-size:13px;margin-bottom:6px">Placar do Conselho</div>'
       + '<div style="overflow-x:auto"><table class="inv-t" style="width:100%;font-size:12px;font-variant-numeric:tabular-nums"><thead><tr><th>Conselheiro</th><th>Leituras</th><th>20 pregões</th><th>60 pregões</th><th>Leitura</th></tr></thead><tbody>' + linhas + '</tbody></table></div>'
-      + '<p style="margin:6px 0 0;font-size:11px;opacity:.8">Acerto: postura favorável com a ação acima do Ibovespa, ou contrária com a ação abaixo, no período. Guardado só neste aparelho. Postura não é recomendação de compra ou venda.</p></div>';
+      + '<p style="margin:6px 0 0;font-size:11px;opacity:.8">Acerto: postura favorável com a ação acima do Ibovespa, ou contrária com a ação abaixo, no período. Com 20 leituras conferidas, quem acerta acima do acaso pesa mais na síntese da Áurea, e quem fica abaixo pesa menos. Guardado só neste aparelho. Postura não é recomendação de compra ou venda.</p></div>';
   }
 
-  return Object.freeze({ REGRAS_VERSAO, HORIZONTES, AMOSTRA_MIN, leituras, registrar, conferir, vencidos, conferirNovos, placar, rotulo, atualizar, html, ler });
+  return Object.freeze({ REGRAS_VERSAO, HORIZONTES, AMOSTRA_MIN, leituras, registrar, conferir, vencidos, conferirNovos, placar, rotulo, atualizar, html, ler, historico });
 });

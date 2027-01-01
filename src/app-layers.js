@@ -3751,7 +3751,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
             E.preventDefault();
             const u=O.querySelector("textarea"),P=u.value.trim(),anexo=imagemChat,geracao=ECO.geracao;
             if((P.length<3&&!anexo)||ECO.busy||carregandoImagem)return;
-            if(window.DIARIO_DEMO){ECO.err="Demonstração: a consulta externa está desativada.";i();return;}
+            if(window.DIARIO_DEMO&&!(P&&!anexo&&window.DiarioMeusTrades?.interpretar(P))){ECO.err="Demonstração: a consulta externa está desativada.";i();return;}
             const pergunta=P||(anexo.length>1?"Compare os gráficos anexados com o Conselho.":"Analise esta imagem com o Conselho.");
             const m=pergunta+(O.querySelector('[name="context"]').checked?"\n\nContexto autorizado:\n"+F():"");
             O.querySelector(".wf-chat-options").open=false;
@@ -46413,8 +46413,11 @@ L.label=(s)=>L.esc(s).slice(0,900);
 const tabList=[['mon','Política monetária'],['mf','IS–LM–BP'],['eco','Econometria'],['quiz','Questões & ANPEC'],['tempo','Brasil pós-Real'],['ficha','Fichamentos'],['micro','Microeconomia'],['flash','Flashcards'],['series','Séries BCB / IBGE'],['revisao','Resumo de prova'],['port','Markowitz & Sharpe'],['real','Juro real & NTN-B'],['back','Backtester técnico'],['abnt','TCC & ABNT']];
 function tabeco(){return '<nav class="eco-nav" aria-label="Ferramentas de economia">'+tabList.map(([id,n])=>'<button type="button" data-eco-tool="'+id+'" class="'+(S.tool===id?'on':'')+'">'+n+'</button>').join('')+'</nav>';}
 function corpo(){return typeof L.views[S.tool]==='function'?L.views[S.tool]():'<p>Ferramenta indisponível.</p>';}
-L.paint=()=>{if(typeof tab==='undefined'||tab!=='estudos'||typeof ESV==='undefined'||ESV!=='eco')return;const e=document.getElementById('eco-body');if(!e)return;document.querySelectorAll('.eco-nav [data-eco-tool]').forEach(btn=>btn.classList.toggle('on',btn.dataset.ecoTool===S.tool));e.innerHTML=corpo();};
+/* v1840: antes de redesenhar, guarda o que está nos campos da ficha; sem isso o texto digitado podia sumir. */
+L.guardaCampos=()=>{const t=document.querySelector('#eco-body [data-uni-title]'),x=document.querySelector('#eco-body [data-uni-text]');if(t)S.uniTitle=t.value.slice(0,160);if(x)S.uniText=x.value.slice(0,60000);};
+L.paint=()=>{if(typeof tab==='undefined'||tab!=='estudos'||typeof ESV==='undefined'||ESV!=='eco')return;const e=document.getElementById('eco-body');if(!e)return;L.guardaCampos();document.querySelectorAll('.eco-nav [data-eco-tool]').forEach(btn=>btn.classList.toggle('on',btn.dataset.ecoTool===S.tool));e.innerHTML=corpo();};
 function viewEco(){
+L.guardaCampos();
 return '<h1>Estudos</h1><div class="eco-root"><header class="eco-head"><small>CIÊNCIAS ECONÔMICAS · FERRAMENTAS DIDÁTICAS</small><h2>Laboratório de Economia</h2><p>Quatorze ferramentas acadêmicas, sem alterações nas suas operações ou no banco de dados.</p></header>'+
 '<div class="eco-storage"><span>Histórico guardado somente neste navegador</span><button type="button" data-eco-btn="uniExport">Exportar JSON</button><label>Importar JSON<input type="file" data-eco-history accept="application/json,.json"></label></div>'+
 tabeco()+'<div id="eco-body" class="eco-body">'+corpo()+'</div></div>';
@@ -46873,7 +46876,7 @@ async function extractPdf(f){
   }
   const text=parts.join('\n\n').slice(0,60000).trim();
   if(text.length<100)throw Error('PDF sem texto selecionável. Para documento digitalizado, use uma versão com OCR antes do upload.');
-  S.uniText=text;S.uniTitle=f.name.replace(/\.pdf$/i,'');S.uniSource='PDF · '+f.name;S.uniPdfStatus='Texto extraído de '+parts.length+' página(s). Confira o trecho antes de gerar.';
+  S.uniText=text;S.uniTitle=f.name.replace(/\.pdf$/i,'');{const t=document.querySelector('[data-uni-title]'),x=document.querySelector('[data-uni-text]');if(t)t.value=S.uniTitle;if(x)x.value=text;}S.uniSource='PDF · '+f.name;S.uniPdfStatus='Texto extraído de '+parts.length+' página(s). Confira o trecho antes de gerar.';
  }catch(err){S.uniPdfStatus='PDF: '+String(err.message||err).slice(0,180);}
  refresh();
  const ta=document.querySelector('[data-uni-text]');if(ta)ta.value=S.uniText;

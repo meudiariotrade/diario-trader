@@ -28,6 +28,17 @@
 
   function tempo(p, ms, valor = null) { return Promise.race([Promise.resolve(p).catch(() => valor), new Promise((ok) => setTimeout(() => ok(valor), ms))]); }
 
+  /* v1839: bancos, seguradoras, EUA e o efeito medido do dólar e das commodities (src/shared/analista-setores-v1839.js). Um pedido de cada por sessão. */
+  let sens = null;
+  const lerSens = () => (sens ||= (async () => { try { const r = await w.fetch('./dados-publicos/sensibilidade-ativos.json', { credentials: 'omit' }); if (r.ok) { const j = await r.json(); if (j?.ativos) return j; } } catch {} setTimeout(() => { sens = null; }, 60000); return null; })());
+  async function contasSetor(t, mk, atual, x, ms) {
+    const S = w.DiarioAnalistaSetores; if (!S) return atual; let a = atual;
+    try { const [guia, j] = await Promise.all([a ? null : tempo(w.DiarioGuiaSetor?.carregar?.(mk === 'US' ? 'eua' : 'br'), ms), tempo(lerSens(), 5000)]);
+      if (!a && guia) a = S.analisar({ ...x, guia: mk === 'US' ? guia.tickers?.[t] : guia.empresas?.[guia.tickers?.[t]] });
+      const c = S.cambio(j, t, mk); if (c) a = a ? { ...a, cambio: c } : { v: S.VERSAO, fonte: 'Conta do app', cambio: c }; } catch {}
+    return a;
+  }
+
   /** A foto do ativo como a ficha mostra agora. null quando o app não tem o ativo. */
   async function foto(tk, o = {}) {
     const t = String(tk || '').trim().toUpperCase(); if (!t) return null;
@@ -48,6 +59,7 @@
       /* v1833: contas de analista (origem do lucro, o que o preço embute, quanto muda se errar), dos trimestres da CVM. */
       let analista = null;
       try { const A = w.DiarioAnalistaContas, FCs = w.DiarioFichasCompletas; if (A && FCs) { await tempo(FCs.carregar?.('br'), ms); analista = A.analisar({ tri: FCs.empresaBr?.(t)?.tri, cap: num(r.cap), fcfYield: num(r.raw?.fcf_yield), ke: num(r.valDin?.keNominalPct), inflacao: num(D?.macro?.focus12m?.()?.v), roe: num(r.raw?.roe), banco: !!r.isBanco || /segur|previd/i.test(String(r.segmento || '')) }); } } catch { analista = null; }
+      analista = await contasSetor(t, 'BR', analista, { tri: w.DiarioFichasCompletas?.empresaBr?.(t)?.tri, cap: num(r.cap), ke: num(r.valDin?.keNominalPct), inflacao: num(D?.macro?.focus12m?.()?.v), roe: num(r.raw?.roe) }, ms);
       return {
         v: VERSAO, ticker: t, mercado: 'BR', moeda: 'BRL', empresa: r.empresa || '', setor: setorPT(r.setor), segmento: r.segmento || '',
         preco: r2(r.preco), cap: r2(r.cap), precoFonte: r.precoFonte || 'Screener', precoEm: r.precoEm || null,
@@ -63,7 +75,9 @@
       let px = null; try { px = D?.px?.(t, 'US', r.preco_referencia) || null; } catch {}
       const base = px && px !== num(r.preco_referencia) && D?.reprecificar ? (() => { const c = { ...r }; try { D.reprecificar(c, px); c.preco_referencia = px; } catch {} return c; })() : r;
       const itens = C.ficha(base).flatMap((g) => g.itens.filter((x) => x.v != null).map((x) => ({ k: x.k, grupo: g.nome, nome: x.nome, v: r2(x.v), texto: x.texto, u: x.u })));
-      return { v: VERSAO, ticker: t, mercado: 'US', moeda: 'USD', empresa: r.empresa || '', setor: r.setor || '', segmento: '', preco: r2(num(base.preco_referencia)), precoFonte: px ? 'Preço único do app' : 'Rankings EUA', precoEm: null, balanco: r.fiscal?.ate || null, coleta: String(r.fundamentais_em || '').slice(0, 10) || null, nota: num(r.score_quant_us ?? r.score_total), banco: false, itens, amostra: {}, nPares: 0, documentos: [], precoJusto: num(r.preco_justo) ? { justo: r2(r.preco_justo) } : null, colhido: new Date().toISOString() };
+      const s12 = D?._cache?.sec12?.empresas?.[t] || null, jur = num(D?.macro?.us10y?.()?.v), P = w.DiarioPrecoJustoEUA?.PREMISSAS, pxU = num(base.preco_referencia), ac = num(s12?.acoes);
+      const analista = await contasSetor(t, 'US', null, { us: true, sec: s12, tri: s12?.tri, cap: num(base.valor_mercado) ?? num(base.market_cap) ?? (pxU > 0 && ac > 0 ? pxU * ac : null), ke: jur != null && P ? jur + P.premio : null, inflacao: w.DiarioAnalistaSetores?.META_FED, roe: num(base.roe) }, ms);
+      return { v: VERSAO, ticker: t, mercado: 'US', analista, moeda: 'USD', empresa: r.empresa || '', setor: r.setor || '', segmento: '', preco: r2(num(base.preco_referencia)), precoFonte: px ? 'Preço único do app' : 'Rankings EUA', precoEm: null, balanco: r.fiscal?.ate || null, coleta: String(r.fundamentais_em || '').slice(0, 10) || null, nota: num(r.score_quant_us ?? r.score_total), banco: false, itens, amostra: {}, nPares: 0, documentos: [], precoJusto: num(r.preco_justo) ? { justo: r2(r.preco_justo) } : null, colhido: new Date().toISOString() };
     }
     return null;
   }
@@ -127,6 +141,9 @@
   }
   /** Último relatório guardado do ativo, antes da pergunta de agora. */
   function ultimo(tk, dono = '') { const j = ler(), a = j.ativos[String(dono || '') + '|' + String(tk || '').toUpperCase()]; return a?.[0] || null; }
+
+  /** v1840: ativos com relatório guardado, do mais novo ao mais velho. */
+  function guardados(dono = '') { const pre = String(dono || '') + '|', j = ler(); return Object.keys(j.ativos).filter((k) => k.startsWith(pre) && j.ativos[k]?.[0]).map((k) => ({ ticker: k.slice(pre.length), em: j.ativos[k][0].em })).sort((a, b) => String(b.em).localeCompare(String(a.em))); }
 
   const NOMES = { preco: 'Preço', nota: 'Nota do app', justo: 'Preço justo do app', pl: 'P/L', pvp: 'P/VP', ev_ebitda: 'EV/EBITDA', roe: 'ROE', roic: 'ROIC', margem_bruta: 'Margem bruta', margem_ebitda: 'Margem EBITDA', margem_liquida: 'Margem líquida', div_liq_ebitda: 'Dívida líquida ÷ EBITDA', fcf_yield: 'Caixa livre ÷ valor de mercado', dy: 'Dividendo anunciado', dyPago: 'Dividendo pago', payout: 'Payout', cresc_receita_12m: 'Receita em 12 meses', cresc_lucro_12m: 'Lucro em 12 meses', lpa: 'Lucro por ação', vpa: 'Patrimônio por ação', f_score: 'F-Score' };
   const PCT = new Set(['roe', 'roic', 'margem_bruta', 'margem_ebitda', 'margem_liquida', 'fcf_yield', 'dy', 'dyPago', 'payout', 'cresc_receita_12m', 'cresc_lucro_12m']);
@@ -201,5 +218,5 @@
     return /\b(o que|oque|que)\s+(mudou|muda|mudaram|ha de novo|tem de novo)\b|\bmudou\b|\bmudanc\w*\b|\b(em relacao|comparad\w*|frente)\s+ao\s+(seu\s+|teu\s+|meu\s+|o\s+)?(ultimo|anterior)\b|\bdesde\s+o\s+(seu\s+|ultimo|relatorio)\b|\bultimo\s+relatorio\b|\brelatorio\s+anterior\b/.test(n) || /\b(diferenc\w*|compar\w*|evoluiu|evolucao)\b[^.?!]*\b(anterior|ultimo|passad\w*|antes)\b/.test(n); // v1773: \"qual a diferença do relatório anterior para o atual\"
   }
 
-  return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
+  return Object.freeze({ VERSAO, CHAVE, CHAVES, SERV, setorPT, foto, texto, servidor, guardar, ultimo, guardados, comparar, textoComparacao, pedeComparacao, historico, compararBase, textoBase, _retrato: retrato });
 });

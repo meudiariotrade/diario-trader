@@ -59,6 +59,7 @@ on:
       - 'Teia dos ativos (v1735)'
       - 'Dados da Tensão (v1733)'
       - 'Dados do Terminal (v1730)'
+      - 'Dólar e commodities em cada ação (v1839)'
       - 'Atualizar taxas da NTN-B (Tesouro Transparente / Tesouro Direto)'
       - 'Voz das videoaulas (v1742)'
   workflow_dispatch:
