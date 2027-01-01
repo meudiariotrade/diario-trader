@@ -39,7 +39,7 @@ async function main() {
   const res = corrigir(gab, resp), modelos = {}; for (const x of resp) modelos[x.modelo] = (modelos[x.modelo] || 0) + 1;
   const reg = { versao, base: gab.base, em: new Date().toISOString(), marcas: Object.values(marcas).map((m) => m.slice(0, 6)).join(''), faltou, modelos, ...res, respostas: resp.map(({ caso, r, modelo, prova: pv, postura, leitura, sem_lastro }) => ({ caso, r, modelo, prova: pv, postura, leitura, sem_lastro })) };
   const ant = fs.existsSync(SAIDA) ? ler(SAIDA) : { historico: [] }, hist = (ant.historico || []).filter((h) => h.marcas !== reg.marcas || h.base !== reg.base);
-  const { respostas, casos, ...curto } = reg; fs.writeFileSync(SAIDA, JSON.stringify({ atual: reg, historico: [...hist, curto].slice(-40) }, null, 1) + '\n');
+  const { respostas, casos, ...curto } = reg; fs.writeFileSync(SAIDA, JSON.stringify({ gerado_em: reg.em, atual: reg, historico: [...hist, curto].slice(-40) }, null, 1) + '\n');
   console.log('\nNota', res.nota, 'de 100 ·', res.certas + '/' + res.total, '· não soube', res.nao_soube, '· erradas', res.erradas, '· faltou', faltou.length); console.log(JSON.stringify({ tipo: res.tipo, grupo: res.grupo, lente: res.lente }, null, 1));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
