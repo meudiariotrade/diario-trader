@@ -1,4 +1,8 @@
-# CLAUDE.md — Diário de Trader (v1833)
+<<<<<<< HEAD
+# CLAUDE.md — Diário de Trader (v1837)
+=======
+# CLAUDE.md — Diário de Trader (v1836)
+>>>>>>> aurea-conselho-partes-v1831
 
 Guia de trabalho para qualquer IA neste repositório. Regra que virou código ou teste está citada pelo arquivo: na dúvida, vale o arquivo.
 Os números das seções são citados em comentários do código. Não renumere.

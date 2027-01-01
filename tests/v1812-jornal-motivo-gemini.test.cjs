@@ -9,7 +9,7 @@ test('falha do Gemini fica registrada antes de ir para a reserva', () => {
   assert.match(s, /export const IA_ULTIMA = \{ rotulo: '', falha: '' \}/);
   const g = corpo('async function gemini(');
   assert.ok(g.indexOf('IA_ULTIMA.falha = msg') > g.indexOf('IA_CONTA.falhasGemini++'));
-  assert.ok(g.indexOf('IA_ULTIMA.falha = msg') < g.indexOf('viaRoteador(!!opt.search)'));
+  assert.ok(g.indexOf('IA_ULTIMA.falha = msg') < g.indexOf('viaRoteador(!!opt.search'));
 });
 
 test('a parte começa limpa e grava o motivo junto do texto', () => {
