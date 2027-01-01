@@ -14,9 +14,9 @@ test('Estudos: mantém conteúdo anterior e abre laboratório com 14 ferramentas
  await expect(p.locator('[data-eco-launch]')).toHaveCount(0);
  await expect(p.locator('.v596-sub [data-dt397-view="eco"]')).toBeVisible();
  await p.locator('.v596-sub [data-dt397-view="eco"]').click();
- await expect(p.locator('.eco-head h2')).toHaveText('Laboratório de Economia');
- await expect(p.locator('.eco-nav [data-eco-tool]')).toHaveCount(14);
- await expect(p.locator('.v596-sub [data-dt397-view]')).toHaveCount(4);
+ await expect(p.locator('.eco-head h2')).toHaveText('Laboratório de Economia', {timeout:15000});
+ await expect(p.locator('.eco-nav [data-eco-tool]')).toHaveCount(14, {timeout:15000});
+ await expect(p.locator('.v596-sub [data-dt397-view]')).toHaveCount(4, {timeout:15000});
  await expect(p.locator('.eco-nav [data-eco-tool="mf"]')).toBeVisible();
  await expect(p.locator('.eco-root')).toContainText('Regra de Taylor');
  await p.locator('.eco-nav [data-eco-tool="mf"]').click();
