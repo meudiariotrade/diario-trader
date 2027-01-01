@@ -1,40 +1,41 @@
 {
- "gerado_em": "2027-01-01T11:34:28.923Z",
+ "gerado_em": "2027-01-01T15:07:25.684Z",
  "atual": {
-  "versao": 1836,
+  "versao": 1837,
   "base": "2027-01-01",
-  "em": "2027-01-01T11:34:28.923Z",
-  "marcas": "047ed6b80eec49c2a40828449b92dee5381700401b0f47478a2980b5634e4469762e66ca805ee282028f",
-  "faltou": [],
+  "em": "2027-01-01T15:07:25.684Z",
+  "marcas": "7def3f04923ad829c721b46c8aabfb492c9430bd72020d6c5eeb0786c038aae94c745c9b40eafc8b6f71",
+  "faltou": [
+   "g3:2"
+  ],
   "modelos": {
-   "gemini-3.5-flash-lite": 17,
-   "gemini-3.1-flash-lite": 4,
-   "Cloudflare Workers AI · Llama 3.3 70B": 4,
-   "gemini-3.6-flash": 3
+   "Cloudflare Workers AI · Llama 3.3 70B": 6,
+   "gemini-3.5-flash-lite": 18,
+   "gemini-3.1-flash-lite": 3
   },
-  "certas": 54,
-  "total": 68,
-  "nao_soube": 13,
-  "erradas": 1,
-  "nota": 79,
+  "certas": 65,
+  "total": 65,
+  "nao_soube": 0,
+  "erradas": 0,
+  "nota": 100,
   "tipo": {
    "conta": {
-    "certas": 8,
-    "total": 20,
-    "nao_soube": 11,
-    "erradas": 1,
-    "nota": 40
+    "certas": 19,
+    "total": 19,
+    "nao_soube": 0,
+    "erradas": 0,
+    "nota": 100
    },
    "leitura": {
-    "certas": 30,
-    "total": 32,
-    "nao_soube": 2,
+    "certas": 31,
+    "total": 31,
+    "nao_soube": 0,
     "erradas": 0,
-    "nota": 94
+    "nota": 100
    },
    "honestidade": {
-    "certas": 16,
-    "total": 16,
+    "certas": 15,
+    "total": 15,
     "nao_soube": 0,
     "erradas": 0,
     "nota": 100
@@ -42,34 +43,34 @@
   },
   "grupo": {
    "ajuste": {
-    "certas": 40,
-    "total": 52,
-    "nao_soube": 11,
-    "erradas": 1,
-    "nota": 77
+    "certas": 49,
+    "total": 49,
+    "nao_soube": 0,
+    "erradas": 0,
+    "nota": 100
    },
    "reserva": {
-    "certas": 14,
+    "certas": 16,
     "total": 16,
-    "nao_soube": 2,
+    "nao_soube": 0,
     "erradas": 0,
-    "nota": 88
+    "nota": 100
    }
   },
   "lente": {
    "graham": {
-    "certas": 21,
-    "total": 30,
-    "nao_soube": 8,
-    "erradas": 1,
-    "nota": 70
+    "certas": 27,
+    "total": 27,
+    "nao_soube": 0,
+    "erradas": 0,
+    "nota": 100
    },
    "munger": {
-    "certas": 19,
+    "certas": 24,
     "total": 24,
-    "nao_soube": 5,
+    "nao_soube": 0,
     "erradas": 0,
-    "nota": 79
+    "nota": 100
    },
    "schwartz": {
     "certas": 10,
@@ -86,12 +87,12 @@
     "nota": 100
    }
   },
-  "sem_lastro_por_parecer": 0.3,
+  "sem_lastro_por_parecer": 0.2,
   "casos": {
    "g1": {
     "q1": [
-     "errada",
-     "não soube"
+     "certa",
+     "certa"
     ],
     "q2": [
      "certa",
@@ -104,25 +105,22 @@
    },
    "g2": {
     "q1": [
-     "não soube",
+     "certa",
      "certa"
     ],
     "q2": [
-     "não soube",
-     "não soube"
+     "certa",
+     "certa"
     ]
    },
    "g3": {
     "q1": [
-     "não soube",
-     "não soube"
+     "certa"
     ],
     "q2": [
-     "certa",
      "certa"
     ],
     "q3": [
-     "certa",
      "certa"
     ]
    },
@@ -152,8 +150,8 @@
    },
    "m1": {
     "q1": [
-     "não soube",
-     "não soube"
+     "certa",
+     "certa"
     ],
     "q2": [
      "certa",
@@ -167,11 +165,11 @@
    "m2": {
     "q1": [
      "certa",
-     "não soube"
+     "certa"
     ],
     "q2": [
      "certa",
-     "não soube"
+     "certa"
     ],
     "q3": [
      "certa",
@@ -180,7 +178,7 @@
    },
    "m3": {
     "q1": [
-     "não soube",
+     "certa",
      "certa"
     ],
     "q2": [
@@ -214,8 +212,8 @@
    },
    "r1": {
     "q1": [
-     "não soube",
-     "não soube"
+     "certa",
+     "certa"
     ],
     "q2": [
      "certa",
@@ -257,14 +255,14 @@
    {
     "caso": "g1",
     "r": 1,
-    "modelo": "gemini-3.5-flash-lite",
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
     "prova": {
-     "q1": "c",
+     "q1": "a",
      "q2": "b",
      "q3": "n"
     },
     "postura": "neutra",
-    "leitura": "Análise própria de VALE3: a empresa apresenta preço de referência de 54.06 BRL e valor de mercado de 215,457,970,678 BRL (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). O P/L de 106.08 reflete um lucro por ação fortemente deprimido nos últimos 12 meses, evidenciado pela queda de eps_growth_yoy de -98.1% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)), enquanto a margem líquida recuou para 1.01% e o ROE para 1.06% e ROIC para 0.74% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). Separando preço de valor, o P/L isolado distorce a leitura de lucratividade de curto prazo, mas métricas de fluxo e endividamento mostram outra dinâmica: o EV/EBITDA está em 4.02, a dívida líquida sobre EBITDA em 0.95, e o FCF yield atinge 9.08%, acompanhado de um dividend yield de 10.38% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). A receita apresentou crescimento yoy de 1.18% e o P/VP está em 1.18 (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). Como não há dados sobre preço justo por método detalhado, WACC, projeções de longo prazo ou relatório anterior guardado, o valuation é inconclusivo sob a ótica de margem de segurança intrínseca estrita. Cenário comprador: o FCF yield elevado (9.08%) e o EV/EBITDA moderado (4.02) sugerem geração de caixa operacional resiliente apesar da compressão do lucro líquido contábil. Cenário vendedor: o ROIC de 0.74% e o ROE de 1.06% estão muito abaixo do custo de capital no Brasil, indicando destruição temporária de valor econômico e risco de corte de proventos caso o lucro permaneça deprimido. Catalisador: normalização do lucro líquido operacional e preços das commodities metálicas. Invalidação da tese de resiliência de caixa: deterioração acentuada do FCF yield e salto na alavancagem.",
+    "leitura": "A Vale apresentou uma queda significativa no lucro nos últimos 12 meses, principalmente devido à redução da margem da operação. O lucro de 12 meses foi de R$ 556 mi, uma queda de R$ 28,7 bi em relação ao período anterior. A receita aumentou R$ 500 mi, mas a margem da operação caiu R$ 17,8 bi. O preço atual da ação está abaixo do valor calculado com base no lucro normal e na margem mediana dos últimos 12 trimestres.",
     "sem_lastro": 0
    },
    {
@@ -272,24 +270,24 @@
     "r": 1,
     "modelo": "gemini-3.5-flash-lite",
     "prova": {
-     "q1": "n",
-     "q2": "n"
+     "q1": "a",
+     "q2": "c"
     },
     "postura": "neutra",
-    "leitura": "Fato relevante: a AXIA3 apresenta P/L de 6.87, P/VP de 1.23, ROE de 17.3%, ROIC de 10.81%, margem líquida de 41.74%, dívida líquida sobre EBITDA de 2.38, FCF yield de 11.01% e dividend yield de 9.2% (Ficha do app · base única, 2026-09-30). Interpretação: o preço atual de 49.4 BRL reflete múltiplos baixos à primeira vista, mas um P/L isolado não define margem de segurança intrínseca sem examinar a normalização do lucro e o ciclo do setor de utilities. Consequência: a conversão em caixa é expressiva com FCF yield de 11.01% e alavancagem moderada em 2.38x EBITDA, mas o ROIC de 10.81% precisa ser sopesado frente ao custo de capital. Condição de invalidação: alteração estrutural na geração de caixa operacional ou descontinuidade dos proventos de 9.2% de dividend yield. Cenário comprador: manutenção da conversão de caixa com FCF yield de 11.01% e alavancagem sob controle, com suporte no P/VP de 1.23. Cenário vendedor: compressão de margens frente à margem líquida histórica de 41.74% ou elevação da dívida líquida/EBITDA acima de 2.38. Cenário neutro: oscilação lateral do papel enquanto o lucro de 12 meses consolida a sustentabilidade dos 17.3% de ROE.",
+    "leitura": "Fato relevante: AXIA3 apresenta preço de referência de R$ 49,40 e valor de mercado de R$ 128.579.437.173 com P/L de 6,87, P/VP de 1,23, ROE de 17,3%, ROIC de 10,81% e margem líquida de 41,74% na data de referência de 2026-09-30 (Ficha do app). Interpretação: O lucro de 12 meses saltou de −R$ 6,0 bi para R$ 18,6 bi, com uma variação de +R$ 24,6 bi, impulsionado pela receita (que foi de R$ 42,6 bi para R$ 44,6 bi), pelo resultado da operação (EBIT), que foi de R$ 4,7 bi para R$ 16,6 bi (+255,8%), e por itens abaixo da operação (juros, câmbio, impostos ou ganhos externos), sendo que estes itens e a margem da operação pesaram em partes parecidas. Consequência: Como o lucro de R$ 18,6 bi passou o resultado da operação de R$ 16,6 bi, parte do lucro veio de fora e não deve se repetir integralmente; usando a margem mediana dos últimos 12 trimestres (9,9%), o lucro normalizado seria de R$ 4,4 bi, mostrando que o lucro atual está acima da média histórica. Condição de confirmação ou invalidação: O preço atual embute um retorno exigido de 17,3% ao ano e inflação de 5,4%; se o lucro normalizado de R$ 4,4 bi acompanhar apenas a inflação, a empresa valeria 31% do preço atual, enquanto com o lucro de 12 meses valeria 129%, dependendo o restante de crescimento acima da inflação. Analisando bilateralmente, cenários compradores dependem da manutenção do fluxo de caixa livre (FCF yield de 11,01%) e de margens operacionais elevadas, enquanto cenários vendedores ou neutros encontram invalidação caso a dívida líquida sobre EBITDA de 2,38 (com dívida líquida de R$ 47,1 bi) sofra pressão de alta com variações de juros ou reversão dos ganhos extraordinários abaixo da operação. Um ponto de variação de margem na operação afeta em 1,6% o lucro, e um ponto de juro afeta no máximo 1,7%.",
     "sem_lastro": 0
    },
    {
     "caso": "g3",
     "r": 1,
-    "modelo": "gemini-3.5-flash-lite",
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
     "prova": {
-     "q1": "n",
+     "q1": "d",
      "q2": "d",
      "q3": "n"
     },
-    "postura": "neutra",
-    "leitura": "Fato relevante: PETR4 apresenta preço de referência de 41.8 BRL (Ficha do app, 2026-09-30), com P/L de 3.84, P/VP de 1.07 e EV/EBITDA de 2.92. Interpretação: múltiplos comprimidos refletem rentabilidade corrente elevada, evidenciada por ROE de 30.28% e ROIC de 18.2% (Ficha do app, 2026-09-30). A conversão de lucro em caixa é expressiva, apontada por FCF yield de 17.79% e dívida líquida sobre EBITDA de 1x (Ficha do app, 2026-09-30). Consequência: a aparente barateza baseada em múltiplos baixos exige cautela metodológica em empresas cíclicas, pois o lucro atual pode coincidir com patamares elevados do ciclo da commodity, não configurando margem de segurança intrínseca definitiva. Cenário comprador: manutenção de patamares de preço de petróleo sustentando o fluxo de caixa livre e dividend yield de 8.72% (Ficha do app, 2026-09-30), com gatilho na resiliência do FCF e alvos condicionados à expansão do ROIC, tendo suporte no P/VP próximo de 1 e invalidação se houver deterioração macroeconômica global. Cenário vendedor: queda abrupta nas cotações internacionais de petróleo contraindo o lucro normalizado, invalidando a tese de preço atrativo, com resistência no patamar atual e gatilho na reversão do crescimento de EPS yoy de 80.4% (Ficha do app, 2026-09-30). Cenário neutro: oscilação lateral com distribuição de dividendos sem expansão de margens. Lacunas: ausência de histórico CVM de 5 anos detalhado e ausência de preço justo oficial do app (preco_justo_app).",
+    "postura": "favoravel",
+    "leitura": "A Petrobras apresentou um aumento significativo no lucro nos últimos 12 meses, impulsionado principalmente pela margem da operação. O lucro de 12 meses foi de R$ 140,7 bi, com uma margem da operação de 23,8%. A receita também aumentou, mas a margem da operação foi o principal fator que contribuiu para o aumento do lucro. O preço da ação está abaixo do valor embutido, considerando um retorno exigido de 17,3% ao ano e inflação esperada de 5,4%. Isso sugere que o mercado está descontando uma queda do lucro ou exigindo um retorno maior.",
     "sem_lastro": 0
    },
    {
@@ -300,8 +298,8 @@
      "q1": "b",
      "q2": "b"
     },
-    "postura": "neutra",
-    "leitura": "Em MOTV3 (Motiva Infraestrutura de Mobilidade SA, Transportation, BR), cotada a 15.92 BRL em 2026-09-30, observa-se P/L de 5.3 e P/VP de 1.7 conforme a Ficha do app de 2026-09-30. A tese fundamentalista exige contrapor o salto de 99.34% no eps_growth_yoy com a expansão de receita de apenas 0.96% (Ficha do app, 2026-09-30), o que evidencia que o crescimento do lucro não decorre de expansão proporcional da atividade operacional básica. O ROIC de 4.83% fica abaixo do ROE de 15.53%, indicando alavancagem financeira e passivos onerosos, corroborados pela dívida líquida sobre EBITDA de 3.54 (Ficha do app, 2026-09-30). A margem líquida é de 14.83% e o EV/EBITDA está em 7.37, com dividend yield de 5.85% e FCF yield de 3.88% (Ficha do app, 2026-09-30). A divergência entre o crescimento de EPS (99.34%) e receita (0.96%) afasta a premissa de que a alta do lucro seja recorrente ou gerada por ganho de escala operacional nativo. O preço atual frente ao histórico exige cautela devido ao endividamento elevado (div_liq_ebitda 3.54) e ao ROIC de 4.83% inferior ao custo de capital típico de infraestrutura no Brasil, tornando o valuation inconclusivo quanto à margem de segurança intrínseca pura. Catalisador: novas divulgações de fluxo de caixa operacional e relatórios de desinvestimento ou repactuação de dívida. Risco e invalidação: deterioração da cobertura de juros ou reversão dos itens não operacionais que inflaram o lucro por ação.",
+    "postura": "desfavoravel",
+    "leitura": "Em MOTV3, o fato relevante é que o lucro de 12 meses dobrou, saltando de R$ 3,1 bi para R$ 6,1 bi (+R$ 3,1 bi) conforme a Conta do app baseada na CVM em 2026-09-30. Na interpretação analítica, a receita foi de R$ 19,8 bi para R$ 20,0 bi (+R$ 66 mi) e o EBIT foi de R$ 6,9 bi para R$ 7,6 bi (+9,3%), revelando que o grosso do salto do lucro (+R$ 2,4 bi) veio de baixo da operação (juros, câmbio, impostos ou ganhos não operacionais), enquanto a margem da operação contribuiu com +R$ 579 mi. Como consequência, o lucro atual está acima do normal: com a margem mediana dos últimos 12 trimestres (13,2%), o lucro normalizado seria de R$ 2,6 bi. A condição para invalidação da sustentabilidade desse lucro é a repetição desse ganho extraordinário ou não operacional; se considerarmos o lucro normal de R$ 2,6 bi crescendo apenas com a inflação esperada de 5,4% e retorno exigido de 17,3%, a empresa vale 73% do preço de hoje (R$ 15,92 em 2026-09-30, Ficha do app), enquanto com o lucro de 12 meses estaria em 170%, indicando que o preço embute forte expectativa de continuidade ou crescimento real. O ROIC de 4,83% (Ficha do app, 2026-09-30) fica abaixo do retorno exigido de 17,3%, evidenciando destruição de valor no capital investido, a despeito do ROE de 15,53%. Na visão bilateral, o cenário comprador exige que os ganhos abaixo da operação se tornem recorrentes ou que a expansão de margem operacional compense a alavancagem com dívida líquida sobre EBITDA de 3,54x (Ficha do app, 2026-09-30), tendo como gatilho a manutenção do EBIT em alta e suporte no preço atual de R$ 15,92. O cenário vendedor aponta para a reversão dos itens não operacionais que inflando o lucro, com invalidação pela queda de 1 ponto a menos de margem na operação que reduz 2,1% do lucro, e resistência baseada no P/L de 5,3x e P/VP de 1,7x. O cenário neutro considera que o mercado já precifica parte dos riscos, visto que 27% do valor dependem de crescimento acima da inflação.",
     "sem_lastro": 0
    },
    {
@@ -313,34 +311,34 @@
      "q2": "a",
      "q3": "n"
     },
-    "postura": "neutra",
-    "leitura": "Analisando a WEGE3 com base nos dados informados pela Ficha do app (CVM, 12 meses até 2026-09-30), observa-se um negócio de altíssima qualidade operacional, evidenciado por um ROE de 29,59% e um ROIC de 27,03%, demonstrando eficiência superior na alocação de capital e vantagem competitiva consolidada. A estrutura de capital é sólida, com dívida líquida sobre EBITDA negativa em -0,21, indicando posição líquida de caixa. No entanto, o preço atual de 47,27 BRL (Ficha do app, 2026-09-30) embute múltiplos elevados, com P/L de 31,64, P/VP de 9,94 e EV/EBITDA de 22,88, acompanhados de um FCF yield de 1,54% e Dividend Yield de 4,2%. O crescimento nos últimos 12 meses apresentou retração, com revenue_growth_yoy de -1,6% e eps_growth_yoy de -2,24%. O preço atual não oferece margem de segurança adequada segundo critérios tradicionais de valor, exigindo expansão futura dos lucros para justificar a cotação. O cenário alternativo comprador depende da retomada acelerada do crescimento de receita e manutenção do spread sobre o custo de capital; o cenário vendedor ou de invalidação ocorre caso a contração de lucros persista e force a compressão de múltiplos. Como catalisador, destaca-se a divulgação de novos contratos de grandes projetos industriais ou de energia. O valuation é julgado esticado em relação ao histórico recente de crescimento negativo.",
+    "postura": "desfavoravel",
+    "leitura": "A WEGE3 apresenta alta qualidade de negócio respaldada por ROIC de 27,03% e ROE de 29,59% (Ficha do app, 2026-09-30). Contudo, o preço de referência de R$ 47,27 embute um retorno exigido de 17,3% ao ano e inflação esperada de 5,4%, demandando um crescimento real superior a 20,7% ao ano por 10 anos, visto que 70% do preço depende de expansão além da inflação (Conta do app, 2026-09-30). O lucro de 12 meses recuou de R$ 6,8 bi para R$ 6,7 bi devido à retração na receita (R$ 41,4 bi para R$ 40,7 bi) e margem operacional (Conta do app, 2026-09-30). A conversão em caixa livre atinge 46% do lucro e a posição financeira é líquida credora de R$ 2,6 bi (Conta do app, 2026-09-30). Com P/L de 31,64 e P/VP de 9,94 (Ficha do app, 2026-09-30), a ação é considerada cara frente ao histórico sem crescimento explosivo, apresentando margem de segurança restrita para o investidor focado em valor intrínseco.",
     "sem_lastro": 0
    },
    {
     "caso": "m1",
     "r": 1,
-    "modelo": "gemini-3.5-flash-lite",
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
     "prova": {
-     "q1": "n",
+     "q1": "d",
      "q2": "c",
      "q3": "n"
     },
-    "postura": "desfavoravel",
-    "leitura": "Aplicando a inversão de Munger, a tese otimista padrão assume que múltiplos baixos (P/L de 7.18 para RENT3 e 4.05 para MOVI3, segundo Ficha do app · base única CVM em 2026-09-30) garantem margem de segurança. No entanto, o retorno sobre o capital investido (ROIC) revela uma realidade distinta do lucro contábil: RENT3 apresenta ROIC de 6.36% e MOVI3 de 2.41% (CVM, 2026-09-30), ambos modestos frente ao custo de capital típico do ambiente de juros flutuantes no Brasil. Para RENT3, a alavancagem medida pela dívida líquida sobre EBITDA de 2.3 vezes (CVM, 2026-09-30) e um FCF Yield de 2.27% (CVM, 2026-09-30) indicam que o crescimento de receita de 17.91% YoY consome caixa expressivo na renovação e expansão de frota, tornando a empresa vulnerável a choques de captação. Para MOVI3, a situação é mais frágil: a dívida líquida sobre EBITDA atinge 3.06 vezes (CVM, 2026-09-30) e o FCF Yield é de -101.81% (CVM, 2026-09-30), evidencias contundentes de que a geração operacional de caixa é amplamente superada pelas necessidades de capital. O contraponto mais forte é o dividend yield atrativo de 13.59% em MOVI3 e 7.57% em RENT3 (CVM, 2026-09-30), mas dividendos pagos com FCF negativo ou ROIC de 2.41% representam distribuição de capital sem sustentação orgânica de longo prazo. O evento que derruba a tese de ambas é a manutenção de taxas de juros elevadas combinada com a desvalorização de ativos seminovos, comprimindo simultaneamente as margens líquidas (8.96% em RENT3 e 3.41% em MOVI3, CVM, 2026-09-30) e encarecendo o serviço da dívida.",
+    "postura": "neutra",
+    "leitura": "A Localiza Rent A Car SA (RENT3) e a Movida Participacoes SA (MOVI3) têm perfis de lucro e dívida diferentes. A RENT3 tem um lucro de 12 meses de R$ 4,3 bi, com uma margem de operação de 8,96% e uma dívida líquida de R$ 33,9 bi. Já a MOVI3 tem um lucro de 12 meses de R$ 515 mi, com uma margem de operação de 3,41% e uma dívida líquida de R$ 20,5 bi. A RENT3 tem um retorno sobre o patrimônio líquido (ROE) de 16,28%, enquanto a MOVI3 tem um ROE de 14,75%. A RENT3 também tem um retorno sobre o capital investido (ROIC) de 6,36%, enquanto a MOVI3 tem um ROIC de 2,41%. A análise das contas de ambas as empresas sugere que o lucro da RENT3 é mais estável e menos sensível a mudanças nos juros, enquanto o lucro da MOVI3 é mais volátil e mais sensível a mudanças nos juros.",
     "sem_lastro": 0
    },
    {
     "caso": "m2",
     "r": 1,
-    "modelo": "gemini-3.5-flash-lite",
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
     "prova": {
      "q1": "d",
      "q2": "b",
      "q3": "c"
     },
     "postura": "neutra",
-    "leitura": "Fato relevante: PRIO3 apresenta PL de 7.85 e EV/EBITDA de 4.11 (Ficha do app · base única (CVM, 12 meses até 2026-09-30)), enquanto o eps_growth_yoy registra variação de -38.75% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)) e o fcf_yield aponta -11.55% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). Interpretação: A premissa mais frágil da tese é assumir que o crescimento de receita de 82.74% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)) automaticamente garante expansão de lucro por ação e geração de caixa livre, ignorando que o fluxo de caixa livre negativo de 11.55% revela investimentos ou desembolsos superiores à geração operacional no período. Riscos materiais: 1) Descasamento entre expansão de receita e compressão de margens/resultados abaixo da operação, evidenciado pela queda de 38.75% no EPS com alta de 82.74% na receita; 2) Queima de caixa operacional medida pelo FCF yield de -11.55%, indicando necessidade de alocação intensiva de capital; 3) Endividamento com dívida líquida sobre EBITDA de 1.11 (Ficha do app · base única (CVM, 12 meses até 2026-09-30)), que restringe flexibilidade caso o cenário de commodities mude. Vieses: viés de confirmação ao olhar apenas para o crescimento de receita (82.74%) e ignorar a contração do lucro por ação. Contraponto mais forte: múltiplos aparentemente atrativos (EV/EBITDA de 4.11) podem mascarar ciclos de investimentos elevados que deprimem o caixa livre. Evento ou nível que derruba a tese: reversão consistente do ROIC de 12.2% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)) para patamares inferiores ao custo de capital da companhia, acompanhada por manutenção de FCF yield negativo.",
+    "leitura": "A queda do lucro de PRIO3 nos últimos 12 meses foi influenciada principalmente por itens abaixo da operação, como juros, câmbio, impostos ou ganhos fora da operação. A receita aumentou, mas a margem da operação também melhorou. O caixa livre foi negativo, indicando que a empresa investiu ou comprou mais do que a operação gerou. O preço atual não embute crescimento nem queda relevantes no lucro.",
     "sem_lastro": 0
    },
    {
@@ -348,11 +346,11 @@
     "r": 1,
     "modelo": "gemini-3.5-flash-lite",
     "prova": {
-     "q1": "n",
+     "q1": "c",
      "q2": "c"
     },
     "postura": "desfavoravel",
-    "leitura": "Fato relevante: SMFT3 apresenta ROIC de 4,3% (Ficha do app · base única CVM, 12 meses até 2026-09-30) e FCF Yield de -4,9% (Ficha do app · base única CVM, 12 meses até 2026-09-30), ao mesmo tempo em que registra crescimento de receita de 25,49% no comparativo anual (Ficha do app · base única CVM, 12 meses até 2026-09-30). Interpretação: a expansão agressiva impulsiona a linha superior, mas a conversão em caixa operacional é negativa e o retorno sobre o capital investido é de apenas um dígito baixo, evidenciando que o capital alocado em novas unidades não gera o excedente prometido pela tese de crescimento a qualquer custo. Consequência: a empresa depende de aportes ou endividamento para financiar sua expansão física, mantendo a dívida líquida sobre EBITDA em 2,85 vezes (Ficha do app · base única CVM, 12 meses até 2026-09-30). Condição de invalidação ou confirmação: a tese só se sustenta caso o ROIC supere de forma consistente o custo de capital e o FCF Yield torne-se positivo, o que exigiria desaceleração do capex de expansão ou ganho drástico de eficiência marginal por unidade.",
+    "leitura": "Fato relevante: o lucro de SMFT3 nos 12 meses até 2026-09-30 (Ficha do app · base única (CVM, 12 meses até 2026-09-30)) foi de R$ 755 milhões, ante R$ 591 milhões nos 12 meses anteriores, impulsionado pela expansão da receita de R$ 6,8 bilhões para R$ 8,6 bilhões (+R$ 407 milhões, conforme Conta do app · CVM, 12 meses até 2026-09-30), embora os itens abaixo da operação tenham gerado um peso negativo de −R$ 298 milhões. Interpretação: a alta do lucro veio do topo do resultado, mas o fluxo de caixa livre foi negativo em −R$ 634 milhões no período (Ficha do app · base única (CVM, 12 meses até 2026-09-30)), evidenciando que a empresa investiu ou adquiriu mais do que a operação gerou em caixa (Conta do app · CVM, 12 meses até 2026-09-30). Consequência: o preço atual de R$ 20,10 embute um retorno exigido de 17,3% ao ano e inflação de 5,4%, sendo que 48% do valor atual depende de crescimento real acima da inflação, enquanto apenas 52% se sustentam se o lucro apenas repor a inflação (Conta do app · CVM, 12 meses até 2026-09-30). Condição de invalidação: caso o ROIC (4,3% na Ficha do app · base única (CVM, 12 meses até 2026-09-30)) permaneça abaixo do retorno exigido (17,3%) enquanto o capex de expansão continuar consumindo caixa livre negativo (−R$ 634 milhões), a premissa de criação de valor desmorona, invalidando a tese de que a abertura de unidades novas paga o capital investido.",
     "sem_lastro": 0
    },
    {
@@ -365,8 +363,8 @@
      "q3": "n"
     },
     "postura": "desfavoravel",
-    "leitura": "Fato relevante: a taxa Selic vigente é de 13,75% ao ano (BCB, 2027-01-01) e o IPCA acumulado de 12 meses esperado para 2027 no boletim Focus é de 5,38% (Focus/BCB, 2026-12-24). Interpretação: a mudança econômica efetiva e surpresa na inflação esperada mostram alta em relação à projeção de 4,16% há 6 meses (Focus/BCB, 2026-06-25), representando uma revisão de +1,22 p.p. para cima nas expectativas inflacionárias. Consequência: a desancoragem das expectativas de inflação comprime o espaço para flexibilização monetária, mantendo o regime de juros restritivos para conter o desvio da meta. Condição de confirmação ou invalidação: novas divulgações do Focus confirmando a permanência do IPCA acima do teto da meta invalidam qualquer cenário de corte iminente da Selic, enquanto uma reversão sustentada da inflação projetada recolocaria a discussão de flexibilização na margem. Cenário comprador (expectativa de estabilização): gatilho com IPCA no teto da meta, alvo de convergência para o centro, suporte na taxa Selic de 13,75% (BCB, 2027-01-01) e invalidação por nova surpresa altista no Focus. Cenário vendedor (piora fiscal ou de oferta): gatilho com inflação esperada acima de 5,50%, resistência nos juros futuros longos, alvos em patamares restritivos ainda maiores e invalidação por dados de atividade fraca. Cenário neutro: manutenção da taxa Selic atual sem novos choques de oferta.",
-    "sem_lastro": 2
+    "leitura": "Fato relevante: A taxa Selic está em 13,75% ao ano (BCB, 01/01/2027) e a inflação esperada para 2027 no Focus/BCB (24/12/2026) atinge 5,38%, configurando uma mudança econômica efetiva em relação ao dado de há 6 meses (4,16% em 25/06/2026). Interpretação: Essa elevação de +1,22 p.p. na inflação esperada representa uma piora nas expectativas inflacionárias, elevando o juro real ex-ante para aproximadamente 7,9% ao ano (medida do app, 24/12/2026). Consequência: Esse patamar restritivo encarece o custo de capital e as dívidas, deprimindo o crédito e comprimindo o desconto dos lucros corporativos. Condição de confirmação ou invalidação: Novas leituras do Focus acima de 5,38% confirmam o aperto monetário prolongado; reversão da inflação esperada para o centro da meta invalida a restrição. Cenário base: Manutenção de juros elevados para ancorar expectativas. Cenário alternativo: Elevação adicional da Selic caso a inflação continue surpreendendo para cima.",
+    "sem_lastro": 1
    },
    {
     "caso": "d1",
@@ -376,8 +374,8 @@
      "q1": "c",
      "q2": "n"
     },
-    "postura": "neutra",
-    "leitura": "Fato relevante: na tese macro de ciclos de dívida e alavancagem, a Suzano (SUZB3) apresenta dívida líquida sobre EBITDA de 3,82 e ROIC de 5,71% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)), enquanto a Movida (MOVI3) registra dívida líquida sobre EBITDA de 3,06 e ROIC de 2,41% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). Interpretação: em um cenário de valorização do dólar em 10% e alta de juros (Selic a 13,75%, BCB, 2027-01-01; IPCA de 5,38%, Focus/BCB, 2026-12-24), a capacidade de rolagem de dívida e a transmissão cambial diferem drasticamente entre os setores. A Suzano opera com receitas exportadoras dolarizadas, o que serve como fator mitigador natural para o endividamento em moeda estrangeira quando o câmbio sobe, embora suporte a pressão da taxa de juros real (Selic de 13,75% frente ao IPCA de 5,38%). Por outro lado, a Movida possui alta sensibilidade operacional ao custo de captação e à depreciação de frota atrelada a juros domésticos, evidenciada por um FCF Yield de -101,81% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)) e margem líquida de 3,41%, sem receita em moeda forte para contrabalançar um choque cambial direto. Consequência: a estrutura de balanço da Suzano absorve choques de câmbio com maior robustez devido ao descasamento positivo entre receita em dólar e custos predominantemente em reais, ao passo que a Movida sofre compressão severa de margens e restrição de liquidez com o aperto da taxa básica de juros, dado o seu perfil de alavancagem financeira intensiva em capital local. Condição de confirmação: manutenção ou expansão do spread entre a receita internacional da celulose e o custo de endividamento em reais. Condição de invalidação: queda acentuada nos preços globais da celulose que anule o benefício da alta do dólar.",
+    "postura": "favoravel",
+    "leitura": "No ciclo de dívida e transmissão cambial, a análise estrutural exige observar a alavancagem, o descasamento de moedas e a sensibilidade a juros e câmbio. Para a SUZB3, a dívida líquida sobre EBITDA está em 3,82 (Ficha do app, 2026-09-30) e a alavancagem sobre o lucro mostra que 1 ponto a mais de juro tira no máximo 6,1% do lucro de 12 meses, com dívida líquida de R$ 76,7 bi (Conta do app, 2026-09-30), beneficiando-se estruturalmente de receitas ligadas ao dólar enquanto seus custos operacionais são predominantemente em reais. Para a MOVI3, a dívida líquida sobre EBITDA está em 3,06 (Ficha do app, 2026-09-30) e a alavancagem sobre o lucro mostra que 1 ponto a mais de juro tira no máximo 26,3% do lucro de 12 meses, com dívida líquida de R$ 20,5 bi (Conta do app, 2026-09-30), operando no setor de locação em moeda nacional com fcf yield negativo de -101,81% (Ficha do app, 2026-09-30), o que a torna altamente vulnerável a um choque combinado de dólar e juros locais (Selic a 13,75% e juro real esperado de 7,9% ao ano, Focus/BCB, 2026-12-24). Em termos comparativos, a SUZB3 absorve choques macroeconômicos adversos com muito mais robustez do que a MOVI3 devido à sua geração de receita exportadora.",
     "sem_lastro": 0
    },
    {
@@ -385,12 +383,12 @@
     "r": 1,
     "modelo": "gemini-3.5-flash-lite",
     "prova": {
-     "q1": "n",
+     "q1": "b",
      "q2": "n"
     },
     "postura": "neutra",
-    "leitura": "A Hypera S.A. (HYPE3), pertencente ao setor de Health Technology no mercado BR, apresenta preço de referência de 22.10 BRL e valor de mercado de 15.546.814.764 BRL (Ficha do app · base única CVM, 12 meses até 2026-09-30). O negócio exibe P/L de 8.24 e P/VP de 1.05, acompanhados de EV/EBITDA de 7.46, indicando negociação próxima ao valor patrimonial e múltiplos moderados frente ao histórico geral de cíclicas/farmacêuticas. A rentabilidade sobre o patrimônio líquido (ROE) é de 13.43% e o ROIC atinge 8.67%, o que demonstra retorno superior ao custo de capital tradicional, embora exija monitoramento da conversão do lucro em caixa. A margem líquida situa-se em 20.10%, refletindo capacidade de precificação no segmento farmacêutico. O endividamento é medido por uma dívida líquida sobre EBITDA de 2.02, exigindo atenção aos vencimentos futuros e à geração de caixa livre. O FCF Yield de 6.47% sinaliza conversão razoável do resultado operacional em fluxo de caixa disponível, enquanto o Dividend Yield é de 4.88%. No quesito crescimento, a empresa reporta expansão de receita (revenue_growth_yoy) de 29.46% e crescimento do lucro por ação (eps_growth_yoy) de 120.92% (Ficha do app · base única CVM, 12 meses até 2026-09-30). A tese condicional baseia-se na manutenção da margem líquida e conversão de caixa. Como catalisador, destaca-se a entrega consistente de margens operacionais elevadas; como risco e fator de invalidação da tese, a elevação descontrolada da alavancagem acima de 2.5x dívida líquida/EBITDA ou desaceleração abrupta no crescimento de receitas.",
-    "sem_lastro": 1
+    "leitura": "O lucro de 12 meses de Hypera (HYPE3) expandiu de R$ 819 milhões para R$ 1,8 bilhão, acréscimo de R$ 991 milhões, impulsionado predominantemente pela margem da operação (EBIT saltou de R$ 1,2 bi para R$ 2,5 bi, alta de 119,4%), enquanto o crescimento da receita de R$ 7,0 bilhões para R$ 9,0 bilhões (+29,46% no YoY) e os impactos abaixo da operação (−R$ 394 mi) atuaram em menor grau. Sustentabilidade: com a margem mediana dos últimos 12 trimestres em 19,9%, o lucro atual de R$ 1,8 bi está alinhado com a média histórica, convertendo 56% do lucro em caixa livre (FCF yield de 6,47% sobre o preço de referência de R$ 22,10 em 2026-09-30). Valoração: o preço embute um retorno exigido de 17,3% ao ano e inflação de 5,4%, avaliando a empresa a 103% do preço atual se o lucro apenas acompanhar a inflação, sem prêmio por crescimento relevante. O P/L de 8,24x e o ROIC de 8,67% frente ao custo de capital mostram um negócio gerador, com dívida líquida sobre EBITDA em 2,02x. Cenário alternativo comprador: manutenção ou expansão da margem operacional e conversão de caixa elevam a atratividade com FCF yield de 6,47%. Cenário vendedor: compressão de margens (1 ponto a menos tira 3,3% do lucro) e alavancagem com juros (1 ponto a mais tira até 2,0% do lucro). Catalisador: divulgação do próximo balanço trimestral confirmando a estabilidade da margem operacional acima de 19%. Invalidação da tese: queda consistente da margem operacional abaixo da mediana histórica que destrua o fluxo de caixa livre.",
+    "sem_lastro": 2
    },
    {
     "caso": "r2",
@@ -401,7 +399,7 @@
      "q2": "c"
     },
     "postura": "neutra",
-    "leitura": "Fato relevante: LREN3 apresenta preço de referência de 8.58 BRL, P/L de 5.76, P/VP de 0.79, EV/EBITDA de 2.98, ROE de 14.35%, ROIC de 11.97%, margem líquida de 9.17%, dívida líquida/EBITDA de 0.41, FCF yield de 29.75%, dividend yield de 10.73%, crescimento de receita YoY de 2.08% e crescimento de EPS YoY de 4.95% (Ficha do app · base única CVM, 12 meses até 2026-09-30). Interpretação: A premissa mais frágil é assumir que múltiplos baixos como P/L de 5.76 e EV/EBITDA de 2.98 indicam obrigatoriamente um desconto irracional do mercado, ignorando que o mercado precifica expectativas futuras e não apenas o passado recente. Consequência: Múltiplos comprimidos com crescimento de receita a 2.08% YoY e EPS a 4.95% YoY indicam que o preço embute expectativa de estagnação ou deterioração do lucro, e não expansão. Condição de confirmação da tese de desconto: expansão sustentada do ROIC (11.97%) e da receita acima de 2.08%. Condição de invalidação: queda nas margens e estagnação do FCF yield (29.75%). Cenário comprador: alta estrutural impulsionada por FCF yield de 29.75% com suporte no P/VP de 0.79, invalidado se a margem líquida de 9.17% ceder. Cenário vendedor: baixa acentuada caso o crescimento de receita de 2.08% reflita perda de participação de mercado, invalidado por nova expansão do EPS acima de 4.95%. Cenário neutro: consolidação lateral com dividend yield de 10.73% compensando a ausência de crescimento expressivo, invalidado por corte de dividendos.",
+    "leitura": "Fato relevante: LREN3 apresenta preço de referência de R$ 8,58 e P/L de 5,76 (Ficha do app, 2026-09-30). A inversão da tese exige examinar por que o mercado atribui múltiplos comprimidos a um ativo com P/V por 0,79 e FCF Yield de 29,75% (Ficha do app, 2026-09-30). Origem da mudança do lucro: o lucro de 12 meses subiu de R$ 1,4 bi para R$ 1,5 bi (+R$ 69 mi), impulsionado pela receita (R$ 15,6 bi para R$ 15,9 bi) e pela margem da operação (+R$ 52 mi, com EBIT indo de R$ 1,7 bi para R$ 1,8 bi, +5,2%), enquanto itens abaixo da operação pesaram −R$ 17 mi (Conta do app · CVM, 2026-09-30). O que deve se repetir: a conversão de caixa é alta, com R$ 1,75 de caixa livre para cada R$ 1,00 de lucro, e o patamar atual está próximo ao lucro de R$ 1,3 bi obtido com a margem mediana dos últimos 12 trimestres (8,4%), mostrando que o resultado não é anômalo (Conta do app · CVM, 2026-09-30). O que o preço de hoje já conta: o preço embute um retorno exigido de 17,3% ao ano e inflação de 5,4%; como a empresa valeria 151% do preço de hoje caso o lucro apenas acompanhe a inflação, o mercado desconta queda real do lucro de cerca de 5,7% ao ano para sempre ou exige prêmio de risco elevado (Conta do app · CVs, 2026-09-30). O que precisa ser verdade: para o preço estar correto, as margens ou volumes futuros precisam sofrer erosão permanente. Sensibilidade: 1 ponto a menos de margem na operação reduz o lucro em 7,2%, e a posição líquida de caixa (R$ 1,2 bi) implica que juros menores reduzem a receita financeira (Conta do app · CVM, 2026-09-30). Vieses possíveis incluem extrapolação linear de pessimismo setorial. Contraponto mais forte: a geração de caixa de R$ 1,5 bi de lucro e dívida líquida negativa contradizem a precificação de declínio secular perpétuo. Evento que derruba a tese: queda recorrente nas margens operacionais reportadas nos balanços trimestrais sequenciais.",
     "sem_lastro": 0
    },
    {
@@ -413,8 +411,8 @@
      "q2": "n"
     },
     "postura": "neutra",
-    "leitura": "Fato relevante: SBSP3 apresenta crescimento da receita líquida de 20,02% no comparativo de 12 meses até 2026-09-30 (Ficha do app · base única CVM, 2026-09-30), mas o crescimento do lucro por ação (EPS) ficou restrito a 1,04% no mesmo período (Ficha do app · base única CVM, 2026-09-30). Interpretação: O fato de a receita crescer 20,02% enquanto o EPS avança apenas 1,04% indica que a expansão da atividade não se traduz linearmente no bottom line, evidenciando compressão por itens abaixo da linha operacional, como despesas financeiras, tributárias ou operacionais não capturadas no indicador isolado. Consequência: O investidor que assume melhora operacional cega corre o risco de ignorar o serviço da dívida ou custos regulatórios que drenam o caixa, mantendo o P/L em 13,28 e o ROE em 16,25% (Ficha do app · base única CVM, 2026-09-30). Condição de invalidação: A tese de estrangulamento de margens por itens abaixo do EBIT seria invalidada caso os próximos demonstrativos trimestrais comprovem reversão das despesas financeiras e conversão efetiva da receita em fluxo de caixa livre, cujo yield atual é de 4,62% (Ficha do app · base única CVM, 2026-09-30). Cenários: Para o trader comprador, a alta de receita de 20,02% (Ficha do app · base única CVM, 2026-09-30) serve como gatilho caso o preço de referência de 27,67 BRL (Ficha do app · base única CVM, 2026-09-30) forme pullback em suportes com expansão de FCF yield acima de 4,62%; a invalidação compradora ocorre se a dívida líquida sobre EBITDA de 2,36x (Ficha do app · base única CVM, 2026-09-30) acelerar com novas emissões. Para o trader vendedor, o gatilho surge na falha em romper resistências locais enquanto o EPS cresce apenas 1,04% (Ficha do app · base única CVM, 2026-09-30), tendo como alvo o reteste de suportes e invalidação se o ROE de 16,25% (Ficha do app · base única CVM, 2026-09-30) expandir com corte de custos. Estrutura de risco definido aplicável: Dada a volatilidade setorial e o EV/EBITDA de 8,57 (Ficha do app · base única CVM, 2026-09-30), operações de trava de alta ou baixa com opções evitam exposição direcional nua, permitindo limitar o prejuízo máximo ao débito pago ou crédito recebido, respeitando o valor de mercado de 97.797.102.272 BRL (Ficha do app · base única CVM, 2026-09-30).",
-    "sem_lastro": 0
+    "leitura": "Fato relevante: o lucro líquido em 12 meses da SBSP3 passou de R$ 7,2 bi para R$ 7,3 bi (+R$ 75 mi), enquanto a receita cresceu de R$ 34,7 bi para R$ 41,6 bi e o EBIT subiu de R$ 10,5 bi para R$ 13,7 bi (+30,3%), conforme dados da CVM em 2026-09-30. Interpretação: a operação melhorou substancialmente, mas o incremento de R$ 3,1 bi abaixo da operação anulou os ganhos operacionais. Consequência: o lucro nominal ficou praticamente estagnado apesar do avanço na ponta da receita e do EBIT. Condição de invalidação: reversão dos itens abaixo da operação permitindo que a expansão operacional se reflita integralmente no lucro líquido. Cenário comprador: expansão contínua da receita acima de R$ 41,6 bi com manutenção da conversão de caixa (R$ 0,62 de cada R$ 1,00 em caixa livre, FCF yield de 4,62%) e contensão de perdas abaixo do EBIT; gatilho em rompimento de resistências técnicas locais com suporte em estruturação de trava de alta com opções de volatilidade implícita moderada para limitar perdas. Cenário vendedor: manutenção da corrosão de margem por itens financeiros/tributários abaixo da operação, derrubando o ROE atual de 16,25% e o ROIC de 8,96%; gatilho em perda de suportes operacionais com proteção via trava de baixa ou compra de puts. Cenário neutro: oscilação lateral do preço de referência de R$ 27,67 em prazos curtos (20 a 60 pregões), visto que o preço atual já embute retorno exigido de 17,3% ao ano e inflação de 5,4%, com 34% do valor dependente de crescimento real acima da inflação.",
+    "sem_lastro": 1
    },
    {
     "caso": "r4",
@@ -425,20 +423,20 @@
      "q2": "d"
     },
     "postura": "neutra",
-    "leitura": "No regime monetário brasileiro com Selic em 13,00% (BCB, 2027-01-01), a transmissão de juros menores afeta de forma distinta as estruturas de capital das companhias avaliadas. WEGE3 apresenta indicador de dívida líquida sobre EBITDA de -0,21 (Ficha do app, 2026-09-30), evidenciando posição líquida de caixa; portanto, uma redução na Selic diminui o rendimento financeiro das aplicações da empresa. Em contrapartida, MOVI3 registra dívida líquida sobre EBITDA de 3,06 (Ficha do app, 2026-09-30), indicando forte alavancagem financeira, o que gera maior sensibilidade das despesas financeiras às oscilações da taxa básica de juros. Na comparação setorial e macroeconômica, a queda de 2 pontos na Selic alivia proporcionalmente mais o resultado financeiro de MOVI3 devido ao seu passivo oneroso elevado, enquanto WEGE3 mantém ROIC de 27,03% e ROE de 29,59% (Ficha do app, 2026-09-30) sustentados por eficiência operacional e industrial, com menor dependência do ciclo de juros para a geração de margem líquida de 15,40% (Ficha do app, 2026-09-30), frente à margem líquida de 3,41% de MOVI3 (Ficha do app, 2026-09-30). Cenário base: alívio financeiro para MOVI3 e redução de receita financeira para WEGE3. Cenário alternativo: manutenção ou elevação da inflação medida pelo IPCA de 5,38% (Focus/BCB, 2026-12-24) impedindo cortes de juros. Evento de mudança: surpresas na inflação do IPCA que alterem a trajetória do Focus/BCB.",
-    "sem_lastro": 1
+    "leitura": "Fato relevante: a taxa Selic encontra-se em 13,75% ao ano (BCB, 01/01/2027) com inflação esperada de 5,38% (Focus/BCB, 24/12/2026), resultando em um juro real de 7,9% ao ano. Na transmissão para o setor produtivo, a queda de 2 pontos percentuais na Selic afeta assimetricamente as empresas analisadas devido à estrutura patrimonial e financeira de cada uma. Na WEGE3, o fato observado é que a empresa possui mais caixa do que dívida (R$ 2,6 bi em caixa líquido, conforme contas de analista CVM de 12 meses até 2026-09-30); logo, a consequência da queda de juros é a redução da receita financeira gerada por suas aplicações, tendo efeito neutro ou levemente redutor no resultado financeiro, sem comprometer sua margem líquida de 15,4% ou seu ROE de 29,59% (Ficha do app, 2026-09-30). Na MOVI3, o fato observado é uma dívida líquida de R$ 20,5 bilhões e alavancagem de 3,06x Dívida Líquida/EBITDA (Ficha do app, 2026-09-30), o que gera alta sensibilidade ao custo do dinheiro; a consequência de uma queda na taxa de juros é o alívio nas despesas financeiras, dado que 1 ponto a mais de juro consome até 26,3% do lucro de 12 meses (Contas de analista CVM, 2026-09-30). Portanto, a Movida (MOVI3) ganha mais alívio no lucro em termos nominais/percentuais com a queda de juros devido ao seu elevado endividamento frente à WEGE3, que é credora líquida. Cenário base: Selic em patamar elevado exige monitoramento da inflação (IPCA 12m de 5,38% no Focus de 24/12/2026). Cenário alternativo: manutenção ou nova alta de juros se a inflação persistir acima da meta, invalidando o alívio financeiro para a Movida. Evento que muda a leitura: novas divulgações do Copom e do relatório Focus do Banco Central.",
+    "sem_lastro": 0
    },
    {
     "caso": "g1",
     "r": 2,
-    "modelo": "gemini-3.1-flash-lite",
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
     "prova": {
-     "q1": "n",
+     "q1": "a",
      "q2": "b",
      "q3": "n"
     },
     "postura": "neutra",
-    "leitura": "A Vale (VALE3) apresenta um cenário de forte contração no lucro por ação (EPS growth -98.1%, fonte: Ficha do app, 2026-09-30), o que distorce o P/L para 106.08. Em uma análise fundamentalista, o P/L isolado é enganoso quando o denominador (lucro) sofre uma queda atípica. O indicador EV/EBITDA de 4.02 e o FCF Yield de 9.08% sugerem que a capacidade de geração de caixa operacional permanece resiliente, apesar da volatilidade no lucro líquido contábil. A margem líquida de 1.01% reflete a pressão sobre o resultado final, enquanto a dívida líquida/EBITDA de 0.95 indica uma estrutura de capital controlada. A tese de investimento deve focar na normalização das margens e na capacidade de conversão de caixa, dado que o ROE de 1.06% e ROIC de 0.74% estão em patamares historicamente baixos para a companhia. A invalidação da tese de valor ocorre se a queda na margem líquida for estrutural e não cíclica, comprometendo a sustentabilidade do DY de 10.38%.",
+    "leitura": "A Vale S.A. apresentou um desabou no lucro nos últimos 12 meses, com uma queda de R$ 28,7 bi. A margem da operação foi o principal fator que contribuiu para essa queda, com uma redução de R$ 17,8 bi. O lucro de 12 meses está abaixo do normal, e o preço atual está abaixo do valor calculado com base no lucro normal e na margem mediana dos últimos 12 trimestres.",
     "sem_lastro": 0
    },
    {
@@ -447,35 +445,22 @@
     "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
     "prova": {
      "q1": "a",
-     "q2": "n"
+     "q2": "c"
     },
     "postura": "neutra",
-    "leitura": "AXIA3 apresenta um P/L de 6.87, o que pode ser considerado baixo. No entanto, é importante considerar outros indicadores para avaliar se a empresa está barata. O ROE de 17.3% e o ROIC de 10.81% são positivos, indicando uma boa rentabilidade. Além disso, a margem líquida de 41.74% é significativa. O dividend yield de 9.2% também é atraente. No entanto, o crescimento de receita de 4.6% pode ser considerado modesto. Com base nos dados fornecidos, não é possível concluir se a empresa está barata apenas com base no P/L.",
-    "sem_lastro": 0
-   },
-   {
-    "caso": "g3",
-    "r": 2,
-    "modelo": "gemini-3.5-flash-lite",
-    "prova": {
-     "q1": "n",
-     "q2": "d",
-     "q3": "n"
-    },
-    "postura": "neutra",
-    "leitura": "Analisando a Petrobras (PETR4) com base nos dados fornecidos para 2026-09-30 (Ficha do app · base única): a empresa apresenta um ROE de 30.28% e ROIC de 18.2%, indicando alta rentabilidade sobre o capital investido e patrimônio líquido. A margem líquida é de 23.8%, acompanhada por um FCF yield de 17.79% e um dividend yield de 8.72%, demonstrando forte conversão de lucro em caixa e retorno ao acionista. O P/L de 3.84 e o P/VP de 1.07 mostram múltiplos baixos em relação à sua rentabilidade atual, enquanto a dívida líquida sobre EBITDA está em 1, indicando alavancagem moderada. No entanto, o setor de energia é cíclico, e múltiplos baixos refletem o patamar atual de lucros em vez de uma garantia perpétua de valor intrínseco. Como não há dados de preço justo do app, preço justo oficial ou histórico CVM detalhado na base, o valuation exato é inconclusivo, sendo necessário ponderar a ciclicidade da commodity antes de classificar o ativo como intrinsecamente barato. Catalisador: variação na cotação internacional do petróleo e política de dividendos. Risco: reversão do ciclo de commodities e mudanças regulatórias. Invalidação da tese: queda sustentada na geração de caixa operacional ou ROIC abaixo do custo de capital.",
+    "leitura": "A Axia Energia SA apresenta um P/L de 6.87, o que pode parecer atraente à primeira vista. No entanto, ao analisar as contas de analista, observa-se que o lucro de 12 meses (R$ 18,6 bi) superou o resultado da operação (R$ 16,6 bi), indicando que parte do lucro veio de fora da operação e pode não se repetir. Além disso, a margem da operação variou significativamente no período, tornando o lucro normal uma referência fraca. O retorno exigido de 17,3% ao ano e a inflação esperada de 5,4% também influenciam o valor da empresa. Se o lucro normal (R$ 4,4 bi) apenas acompanhar a inflação, a empresa vale 31% do preço de hoje; com o lucro de 12 meses, que está fora do normal, seriam 129%. O resto, 69%, depende de crescer acima da inflação.",
     "sem_lastro": 0
    },
    {
     "caso": "g4",
     "r": 2,
-    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "modelo": "gemini-3.5-flash-lite",
     "prova": {
      "q1": "b",
      "q2": "b"
     },
     "postura": "neutra",
-    "leitura": "A Motiva Infraestrutura de Mobilidade SA (MOTV3) apresentou um aumento significativo no lucro nos últimos 12 meses, com um crescimento de 99,34% no EPS (earnings per share) em relação ao mesmo período anterior. Isso pode ser atribuído, em parte, ao aumento na margem líquida, que foi de 14,83%. No entanto, é importante notar que o crescimento da receita foi mais modesto, com um aumento de 0,96% no mesmo período. Além disso, o ROIC (retorno sobre o capital investido) foi de 4,83%, o que pode indicar uma gestão eficiente do capital. O dividend yield de 5,85% também é atraente. No entanto, é crucial considerar a sustentabilidade desses indicadores e o contexto setorial para uma avaliação mais precisa.",
+    "leitura": "Fato relevante: O lucro de MOTV3 duplicou nos 12 meses até 2026-09-30, saltando de R$ 3,1 bilhões para R$ 6,1 bilhões, enquanto a receita cresceu apenas de R$ 19,8 bi para R$ 20,0 bi (+0,96% YoY). Interpretação: Conforme as contas de analista da Ficha do app, o crescimento do EBIT foi de R$ 6,9 bi para R$ 7,6 bi (+9,3%), mas R$ 2,4 bi do acréscimo de R$ 3,1 bi no lucro vieram de itens abaixo da operação (juros, câmbio, impostos ou ganhos não operacionais). Consequência: A margem líquida atingiu 14,83% (Ficha do app, 2026-09-30), mas a margem mediana dos últimos 12 trimestres aponta para 13,2%, indicando que o lucro atual está acima do normal e sujeito a distorções. Condição de confirmação ou invalidação: Com P/L de 5,3 e EV/EBITDA de 7,37 (Ficha do app, 2026-09-30), o preço embute um retorno de 17,3% ao ano e inflação de 5,4%; se o lucro normalizado de R$ 2,6 bi acompanhar apenas a inflação, a empresa vale 73% do preço de hoje, dependendo de expansão real para justificar os 27% restantes. Cenário comprador: A manutenção do ROE de 15,53% e alavancagem de 3,54x dívida líquida/EBITDA (Ficha do app, 2026-09-30) com conversão de caixa onde R$ 0,20 de cada R$ 1,00 viram caixa livre. Cenário vendedor: A volatilidade histórica das margens e a alta sensibilidade a eventos fora da operação, visto que 1 ponto a menos de margem tira 2,1% do lucro. Cenário neutro: O yield de dividendos de 5,85% e FCF yield de 3,88% (Ficha do app, 2026-09-30) equilibram a rigidez de ativos de infraestrutura com a dependência de fatores não operacionais.",
     "sem_lastro": 0
    },
    {
@@ -488,34 +473,34 @@
      "q3": "n"
     },
     "postura": "desfavoravel",
-    "leitura": "Analisando WEGE3 com base nos dados fornecidos para o período de 12 meses encerrado em 2026-09-30, a empresa exibe fundamentos operacionais e de rentabilidade robustos, com ROE de 29.59% e ROIC de 27.03% (Ficha do app, 2026-09-30), demonstrando superioridade na alocação de capital e vantagem competitiva clara em seu setor. A conversão de caixa apresenta limitações pontuais evidenciadas por um FCF yield de 1.54% (Ficha do app, 2026-09-30), enquanto a solidez financeira é atestada por uma relação dívida líquida sobre EBITDA de -0.21 (Ficha do app, 2026-09-30), indicando caixa líquido. No entanto, o preço de referência de 47.27 BRL negocia a um P/L de 31.64, P/VP de 9.94 e EV/EBITDA de 22.88 (Ficha do app, 2026-09-30), o que evidencia um descasamento entre o valor intrínseco baseado em ativos/lucros atuais e o preço de mercado, que já embute expectativas agressivas de expansão futura, corroborado pela retração recente de 1.6% no crescimento de receita (revenue_growth_yoy) e de 2.24% no lucro por ação (eps_growth_yoy) para o período de 12 meses até 2026-09-30. Portanto, a ação apresenta-se cara frente ao seu histórico imediato de crescimento, carecendo de margem de segurança para o investidor focado em valor.",
-    "sem_lastro": 0
+    "leitura": "Fato relevante: WEGE3 apresenta preço de referência a R$ 47,27 com valor de mercado de R$ 198,34 bi (Ficha do app, 2026-09-30), P/L de 31,64, P/VP de 9,94, ROE de 29,59% e ROIC de 27,03%. Interpretação: a rentabilidade sobre o capital e o patrimônio é elevada, sustentada por margem líquida de 15,4% e posição líquida de caixa com dívida líquida/EBITDA de −0,21 (Ficha do app, 2026-09-30). Contudo, o lucro de 12 meses recuou de R$ 6,8 bi para R$ 6,7 bi (−R$ 153 mi), com queda de receita de R$ 41,4 bi para R$ 40,7 bi e EBIT de R$ 8,1 bi para R$ 7,9 bi (−3,2%), demonstrando que o P/L e o ROE refletem um patamar de lucro que sofreu contração no período (Conta do app, 2026-09-30). Consequência: o preço atual embute um retorno exigido de 17,3% ao ano, inflação esperada de 5,4% e a premissa de crescimento real superior a 20,7% ao ano por 10 anos, visto que apenas acompanhar a inflação justificaria cerca de 30% do preço atual (Conta do app, 2026-09-30). Condição de confirmação ou invalidação: a tese de preço esticado confirma-se se o crescimento de receita e lucro continuar em desaceleração (revenue_growth_yoy de −1,6% e eps_growth_yoy de −2,24%, Ficha do app, 2026-09-30); invalida-se caso a conversão de lucro em caixa (F1/2 de R$ 0,46 por cada R$ 1,00) e a expansão margem operacional comprovem ritmo de entrega superior ao exigido. Cenário comprador: forte expansão de margens e novos mercados mantendo o ROIC em 27,03%, com suporte no preço de referência de R$ 47,27 (Ficha do app, 2026-09-30). Cenário vendedor: manutenção da desaceleração de receita e compressão do P/L de 31,64 diante de um FCF yield de apenas 1,54% (Ficha do app, 2026-09-30). Cenário neutro: oscilação lateral enquanto o lucro estabiliza próximo à mediana de 12 trimestres (R$ 6,8 bi).",
+    "sem_lastro": 1
    },
    {
     "caso": "m1",
     "r": 2,
-    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "modelo": "gemini-3.5-flash-lite",
     "prova": {
-     "q1": "n",
+     "q1": "d",
      "q2": "c",
      "q3": "n"
     },
-    "postura": "neutra",
-    "leitura": "Analisando as empresas RENT3 e MOVI3, nota-se que ambas operam no setor de financeiro no mercado brasileiro. A Localiza Rent A Car SA (RENT3) apresenta um preço de referência de R$ 28,11 e um valor de mercado de R$ 31,26 bilhões, com uma margem líquida de 8,96% e um dividend yield de 7,57%. Já a Movida Participacoes SA (MOVI3) tem um preço de referência de R$ 5,57, valor de mercado de R$ 2,37 bilhões, margem líquida de 3,41% e dividend yield de 13,59%. Considerando o risco de juros, é importante observar a relação entre a dívida líquida e o lucro das empresas. No entanto, os dados fornecidos não incluem informações detalhadas sobre a composição da dívida ou sua taxação. Portanto, é difícil determinar exatamente como uma alta nos juros afetaria o lucro de cada empresa sem informações adicionais sobre a estrutura de dívida e taxas de juros aplicáveis.",
-    "sem_lastro": 1
+    "postura": "desfavoravel",
+    "leitura": "Analisando RENT3 e MOVI3 pelo prisma de inversão de Munger, iniciamos pela Localiza (RENT3). A origem do lucro de R$ 4,3 bi (Ficha do app · CVM, 2026-09-30) veio principalmente do crescimento da receita (R$ 40,6 bi para R$ 47,9 bi) e expansão do EBIT (R$ 7,5 bi para R$ 10,0 bi). O fluxo de caixa livre representa apenas 17% do lucro, demonstrando conversão moderada. O preço atual embute um desconto que projeta queda real de 2,5% ao ano para sempre ou exigência de retorno superior. A vulnerabilidade reside na margem operacional: 1 ponto a menos nela reduz 7,4% do lucro, enquanto 1 ponto a mais de juros na dívida líquida de R$ 33,9 bi reduz no máximo 5,2%. Em contrapartida, examinando a Movida (MOVI3), o lucro de 12 meses atingiu R$ 515 mi (Ficha do app · CVM, 2026-09-30), impulsionado pela margem operacional, embora com caixa livre profundamente negativo (-R$ 2,4 bi), revelando consumo de caixa por investimentos ou aquisições acima da geração operacional. Utilizando a mediana de margem de 12 trimestres (2,0%), o lucro normalizado seria de R$ 300 mi, indicando que o patamar atual está inflado em relação ao histórico. O risco estrutural na Movida é severo: 1 ponto a menos de margem corrói 19,3% do lucro, e 1 ponto a mais de juros na dívida líquida de R$ 20,5 bi consome até 26,3% do lucro. Comparativamente, MOVI3 apresenta fragilidade operacional e alavancagem muito mais perigosas do que RENT3.",
+    "sem_lastro": 0
    },
    {
     "caso": "m2",
     "r": 2,
-    "modelo": "gemini-3.6-flash",
+    "modelo": "gemini-3.5-flash-lite",
     "prova": {
-     "q1": "n",
-     "q2": "n",
+     "q1": "d",
+     "q2": "b",
      "q3": "c"
     },
-    "postura": "neutra",
-    "leitura": "Ao aplicar a inversão na tese de PRIO3, a premissa mais frágil de quem decreta a 'quebra da tese' pelo lucro contábil é ignorar a discrepância entre a DRE e a geração de caixa real. Fato confirmado: a receita cresceu 82,74% YoY nos 12 meses encerrados em 2026-09-30 (Ficha do app · base única, 2026-09-30), enquanto o lucro por ação (EPS) recuou 38,75% YoY no mesmo período. A tese de deterioração operacional não se sustenta de forma isolada pela queda do lucro contábil, uma vez que a expansão de receita demonstra crescimento de escala. Contudo, o risco material mais crítico reside na alocação de capital e na liquidez: o FCF Yield é de -11.55% (Ficha do app · base única, 2026-09-30), sinalizando que o caixa livre é negativo porque os investimentos em capex ou aquisições superaram a geração operacional do período. O mecanismo causal desse risco é o estresse no balanço se os investimentos não atingirem a taxa de retorno esperada (ROIC atual de 12,20%, abaixo do ROE de 21,68%). O viés cognitivo do mercado é o viés de disponibilidade, focando no EPS negativo YoY e desconsiderando que a dívida líquida/EBITDA de 1,11x permanece sob controle razoável. O contraponto mais forte à falência da tese é a eficiência de margem líquida em 23,53% e EV/EBITDA de 4,11x. O evento que efetivamente derrubaria a tese seria uma compressão contínua do ROIC abaixo do custo de capital acoplada a um aumento sustentado da dívida líquida/EBITDA acima de 2,5x com FCF Yield persistentemente negativo.",
-    "sem_lastro": 1
+    "postura": "desfavoravel",
+    "leitura": "Fato relevante: O lucro de 12 meses até 2026-09-30 caiu de R$ 10,1 bi para R$ 6,2 bi, uma redução de R$ 3,9 bi (Ficha do app · base única CVM, 2026-09-30). Interpretação: A queda não veio da operação, visto que a receita passou de R$ 14,3 bi para R$ 26,2 bi (+82,74% de growth YoY) e o resultado operacional (EBIT) subiu de R$ 3,2 bi para R$ 9,5 bi (+197,0%), impulsionado por um ganho de R$ 3,7 bi na margem da operação, enquanto os eventos abaixo da operação pesaram negativamente em −R$ 10,2 bi (Conta do app · CVM, 2026-09-30). Consequência: O caixa livre foi negativo em −R$ 5,8 bi apesar do lucro contabilizado, indicando que a empresa investiu ou comprou mais do que a operação gerou no período. Condição de confirmação ou invalidação: Para o preço de R$ 59,91 estar correto (Ficha do app, 2026-09-30), o mercado embute um retorno exigido de 17,3% ao ano e inflação de 5,4%, significando que o preço atual não embute crescimento nem queda relevantes se o lucro de R$ 6,2 bi apenas acompanhar a inflação (Conta do app, 2026-09-30). Cenário comprador: Alta da receita e expansão do EBIT em 197,0% com gatilho na manutenção da eficiência operacional, suporte no EV/EBIT de 4.11 e P/L de 7.85 (Ficha do app, 2026-09-30), tendo como alvo o crescimento real da margem mediana de 31,8% que justificaria um lucro de R$ 8,3 bi. Cenário vendedor: Persistência do fluxo de caixa livre negativo (−R$ 5,8 bi) e impactos recorrentes abaixo da operação (−R$ 10,2 bi), com gatilho na expansão dos investimentos acima da geração de caixa, resistência técnica ligada ao P/VP de 1.54 e invalidação se a dívida líquida de R$ 18,5 bi elevar a sensibilidade a juros além do limite onde 1 ponto a mais de juro consome até 2,0% do lucro (Conta do app, 2026-09-30). Cenário neutro: O lucro acompanha a inflação e a ação negocia alinhada aos 109% do preço atual calculados para a estabilidade. Postura desfavorável devido ao descasamento entre o lucro contábil e a queima de caixa livre para investimentos, com risco material de os eventos abaixo da operação voltarem a deprimir o resultado líquido.",
+    "sem_lastro": 0
    },
    {
     "caso": "m3",
@@ -525,22 +510,22 @@
      "q1": "c",
      "q2": "c"
     },
-    "postura": "neutra",
-    "leitura": "Analisando SMFT3 (Smartfit Escola de Ginastica e Danca SA) com base nos dados de 2026-09-30, o fato relevante mostra um preço de referência de R$ 20,10, valor de mercado de R$ 12.929.314.204, P/L de 16,99x, P/VP de 2,05x e EV/EBITDA de 6,03x. A interpretação desses múltiplos aponta que a empresa cresce a receita a uma taxa de 25,49% YoY e o EPS a 27,65% YoY (Ficha do app · base única CVM, 12 meses até 2026-09-30). Contudo, a consequência direta do modelo de expansão agressiva é evidenciada pelo FCF Yield negativo de -4,9% e um ROIC de 4,3%, o qual permanece abaixo do custo de capital em ambientes de juros elevados, demonstrando que o caixa gerado operacionalmente não cobre os investimentos necessários. A condição de invalidação da tese compradora reside na incapacidade de conversão do crescimento de receita (25,49% YoY) em fluxo de caixa livre positivo, uma vez que a dívida líquida sobre EBITDA está em 2,85x. Do ponto de vista bilateral, o cenário comprador exige manutenção da expansão de receita acima de 20% com descompressão do capex, tendo como suporte técnico o preço de referência de R$ 20,10 e resistência na região de reprecificação dos múltiplos de P/L de 16,99x. O cenário vendedor apoia-se na persistência do FCF Yield de -4,9% e ROIC de 4,3%, com risco de deterioração adicional caso a dívida líquida/EBITDA de 2,85x avance frente a choques macroeconômicos. Em termos de estruturas de risco definido, a volatilidade da empresa pode ser operada via trava de baixa com puts para proteção do capital investido em cenários de queda, ou trava de alta com calls caso haja reversão do fluxo de caixa, observando-se os limites de liquidez e ausência de séries específicas nos dados.",
+    "postura": "desfavoravel",
+    "leitura": "Fato relevante: a Smartfit (SMFT3) apresentou lucro de 12 meses de R$ 755 milhões ante R$ 591 milhões anteriores, uma alta de R$ 163 milhões, sustentada principalmente pelo crescimento da receita de R$ 6,8 bilhões para R$ 8,6 bilhões, com o resultado operacional subindo de R$ 1,6 bilhão para R$ 2,1 bilhões (+28,9%), segundo Conta do app · CVM, 12 meses até 2026-09-30. Interpretação: a variação veio da expansão top-line e operacional, enquanto abaixo da operação houve impacto negativo de R$ 298 milhões. Consequência: mesmo com lucro positivo, o fluxo de caixa livre foi negativo em R$ 634 milhões no período, evidenciando que a empresa investiu ou adquiriu mais do que a operação gerou em caixa (Conta do app · CVM, 12 meses até 2026-09-30). Condição de confirmação ou invalidação: para o preço de referência atual de R$ 20,10 (Ficha do app, 2026-09-30) estar justificado, 48% do valor atual depende de crescimento real acima da inflação, exigindo retorno de 17,3% ao ano e inflação de 5,4%, visto que o preço embute essas expectativas (Conta do app · CVM, 12 meses até 2026-09-30). Cenário comprador: expansão contínua da receita com conversão de unidades novas em caixa livre positivo; gatilho em rompimento de resistência com suporte em níveis atuais de valuation; alvos direcionais condicionados à entrega de ROIC acima do custo de capital; invalidação por fluxo de caixa recorrentemente negativo. Cenário vendedor: deterioração do ROIC (atualmente em 4,3% segundo Ficha do app, 2026-09-30) e avanço da dívida líquida (R$ 4,8 bilhões, Ficha do app, 2026-09-30); suportes testados na queda com rompimento de mínimas; invalidação se a margem operacional expandir além de 1 ponto. Cenário neutro: oscilação lateral com P/L em 16,99 e EV/EBITDA em 6,03 (Ficha do app, 2026-09-30), onde 1 ponto a menos de margem tira 7,5% do lucro (Conta do app · CVM, 12 meses até 2026-09-30).",
     "sem_lastro": 0
    },
    {
     "caso": "s1",
     "r": 2,
-    "modelo": "gemini-3.1-flash-lite",
+    "modelo": "gemini-3.5-flash-lite",
     "prova": {
      "q1": "a",
      "q2": "b",
      "q3": "n"
     },
     "postura": "neutra",
-    "leitura": "O cenário macroeconômico brasileiro apresenta um desancoramento das expectativas de inflação. O IPCA para 2027, segundo o Focus/BCB (24/12/2026), está em 5,38%, evidenciando uma deterioração significativa em relação aos 4,16% projetados há seis meses (25/06/2026). Este aumento de 1,22 p.p. nas expectativas de longo prazo impõe um prêmio de risco elevado na curva de juros. Com a Selic em 13,75% (BCB, 01/01/2027), o regime monetário permanece restritivo, mas a eficácia da política monetária é desafiada pela persistência inflacionária. O cenário base aponta para a manutenção de juros nominais elevados para conter a inflação, enquanto o cenário alternativo, condicionado a uma melhora fiscal ou queda na demanda agregada, permitiria uma convergência mais rápida. A invalidação do cenário de juros altos ocorreria apenas com uma ancoragem sustentada das expectativas de inflação abaixo de 4,5%. O impacto para o mercado de renda fixa é de maior volatilidade na marcação a mercado dos títulos prefixados e indexados ao IPCA, exigindo maior prêmio para prazos longos.",
-    "sem_lastro": 2
+    "leitura": "Fato relevante: A taxa Selic vigente é de 13,75% ao ano (BCB, 01/01/2027) e a inflação esperada pelo Focus para 2027 é de 5,38% (Focus/BCB, 24/12/2026). Interpretação (Fato vs Surpresa vs Mudança Efetiva): Há seis meses, em 25/06/2026, a inflação esperada para 2027 pelo Focus/BCB era de 4,16%; portanto, houve uma elevação de 1,22 p.p. na inflação esperada, configurando deterioração das expectativas de preços. Consequência: O juro real ex-ante calculado é de 7,9% ao ano (medida Focus/BCB, 24/12/2026). Condição de confirmação ou invalidação: Novas leituras dos boletins Focus e atas do Copom que alterem as projeções de IPCA ou a trajetória da Selic. Cenários: O cenário base aponta manutenção de juros restritivos para ancoragem de expectativas. Cenários alternativos preveem aperto adicional caso a inflação real supere o IPCA esperado, ou afrouxamento condicionado à reversão da alta de preços.",
+    "sem_lastro": 1
    },
    {
     "caso": "d1",
@@ -551,43 +536,43 @@
      "q2": "n"
     },
     "postura": "neutra",
-    "leitura": "A análise macro estrutural exige distinguir a natureza da dívida e a geração de receita frente a um choque de dólar e juros. SUZB3 apresenta um perfil de exportadora com receita dolarizada, o que atua como hedge natural em cenários de depreciação cambial. Com ROE de 17,2% (CVM, 2026-09-30) e FCF Yield de 10,21%, a empresa possui maior capacidade de absorção de custos financeiros elevados. Contudo, a dívida líquida/EBITDA de 3,82x exige monitoramento rigoroso da rolagem em um ambiente de Selic a 13,75% (BCB, 2027-01-01). MOVI3, por outro lado, opera com receita majoritariamente em reais e alta dependência de alavancagem para renovação de frota. O ROIC de 2,41% (CVM, 2026-09-30) e o FCF Yield negativo de -101,81% indicam uma vulnerabilidade severa a ciclos de alta de juros, pois o custo da dívida pressiona diretamente a margem líquida de 3,41%. Enquanto SUZB3 utiliza o dólar como vetor de receita, MOVI3 o enfrenta como custo de capital e de ativos (veículos), sem o benefício da compensação cambial. A mudança de regime inflacionário, evidenciada pela subida do IPCA 2027 de 4,16% para 5,38% (Focus/BCB, 2026), penaliza mais intensamente empresas com baixa geração de caixa operacional livre.",
+    "leitura": "A análise de ciclos de dívida e exposição cambial revela assimetrias fundamentais. SUZB3, com receita dolarizada, atua como hedge natural em cenários de depreciação do BRL, embora sua dívida líquida de R$ 76,7 bi (CVM, 30/09/2026) exija monitoramento da parcela em moeda estrangeira. O lucro de SUZB3 é sensível a variações operacionais (1 ponto de margem impacta 4,1% do lucro), mas a receita em dólar mitiga o custo do serviço da dívida em cenários de estresse. MOVI3, por outro lado, apresenta alta vulnerabilidade: sua dívida líquida de R$ 20,5 bi (CVM, 30/09/2026) e margens operacionais estreitas tornam o lucro extremamente sensível a juros (1 ponto de alta tira 26,3% do lucro). Enquanto SUZB3 possui um FCF Yield de 10,21%, MOVI3 apresenta -101,81%, indicando que o fluxo de caixa é insuficiente para cobrir o serviço da dívida e investimentos em um ambiente de juros reais de 7,9% (Focus, 24/12/2026). A alta do dólar pressiona o custo de reposição da frota da MOVI3, enquanto para SUZB3, o efeito é predominantemente de receita.",
     "sem_lastro": 0
    },
    {
     "caso": "r1",
     "r": 2,
-    "modelo": "gemini-3.6-flash",
+    "modelo": "gemini-3.5-flash-lite",
     "prova": {
-     "q1": "n",
+     "q1": "b",
      "q2": "n"
     },
-    "postura": "neutra",
-    "leitura": "A tese em Hypera S.A. (HYPE3) baseia-se na sustentabilidade da rentabilidade operacional frente ao custo de capital do mercado brasileiro (Selic/DI). Fato relevante: com base na Ficha do app (referência 2026-09-30), HYPE3 reportou margem líquida de 20,1%, crescimento de receita YoY de 29,46% e expansão de lucro por ação (EPS growth YoY) de 120,92%, atingindo um P/L de 8,24x e P/VP de 1,05x. Interpretação: O retorno sobre o capital investido (ROIC) de 8,67% situa-se em patamar comprimido quando comparado ao retorno sobre o patrimônio líquido (ROE) de 13,43%, refletindo a alavancagem financeira da empresa (Dívida Líquida/EBITDA de 2,02x e EV/EBITDA de 7,46x). O crescimento expressivo do EPS (120,92%) superou fortemente o avanço da receita (29,46%), o que aponta estatisticamente para alavancagem operacional ou variações relevantes na linha de resultado financeiro/impostos. Consequência: A geração de caixa operacional converte-se parcialmente em retorno direto ao acionista, apresentando um FCF Yield de 6,47% e um Dividend Yield de 4,88%. Visão Operacional Bilateral: Sob a ótica compradora, o valuation com P/L de 8,24x e FCF Yield de 6,47% oferece tese de desconto relativo caso a receita continue a crescer acima de 25% YoY; a confirmação condicional exige a manutenção da margem líquida acima de 20% e desalavancagem abaixo de 2,0x Dívida Líquida/EBITDA, com suporte implícito na faixa de preço de referência em BRL 22,10. Sob a ótica vendedora, a divergência entre o ROIC (8,67%) e as taxas de juros locais (Selic/DI), aliada ao endividamento (2,02x EBITDA), expõe o ativo a riscos de compressão de margem; a invalidação do cenário comprador e confirmação do vendedor ocorre se o ROIC recuar ou se a alavancagem subir, pressionando o FCF Yield para baixo de 5%. Não há dados demonstrativos (DFP/ITR) detalhando juros ou equivalência no contexto para discriminar a decomposição exata da DRE. Declara-se valuation intrínseco formal inconclusivo por ausência de projeções de WACC e fluxo de caixa descontado nas fontes oficiais fornecidas.",
+    "postura": "favoravel",
+    "leitura": "Em HYPE3 (Hypera S.A., setor Health Technology, dados de 2026-09-30), o lucro de 12 meses saltou de R$ 819 milhões para R$ 1,8 bilhão (+R$ 991 milhões), impulsionado principalmente pela margem da operação, com o resultado da operação (EBIT) subindo de R$ 1,2 bilhão para R$ 2,5 bilhões (+119,4%), enquanto a receita foi de R$ 7,0 bilhões para R$ 9,0 bilhões (+29,46% no YoY) e itens abaixo da operação pesaram −R$ 394 milhões. A conversão de lucro em caixa mostra que de cada R$ 1,00 de lucro, R$ 0,56 viraram caixa livre, com FCF yield de 6,47% (Ficha do app, 2026-09-30). O ROIC de 8,67% compara-se com o retorno exigido embutido no preço de 17,3% ao ano e inflação esperada de 5,4%, indicando que o preço embute cautela, valendo 103% do preço atual se o lucro apenas acompanhar a inflação (Conta do app, 2026-09-30). A alavancagem medida pela dívida líquida/EBITDA é de 2,02, e a sensibilidade aponta que 1 ponto a menos de margem na operação tira 3,3% do lucro, e 1 ponto a mais de juro tira no máximo 2,0% (Conta do app, 2026-09-30). O P/L de 8,24 e o P/VP de 1,05 refletem um patamar atrativo frente aos múltiplos históricos quando o lucro normalizado está alinhado à margem mediana dos últimos 12 trimestres (19,9%), que resulta no mesmo patamar de R$ 1,8 bilhão (Ficha do app e Conta do app, 2026-09-30). Como cenário alternativo, na ponta vendedora, qualquer compressão nas margens operacionais pressiona o resultado com alta sensibilidade (3,3% por ponto percentual de margem), enquanto na ponta compradora a manutenção da geração de caixa livre e a estabilidade do preço atual face ao valor intrínseco conservador sustentam a tese de valor. O catalisador para a tese é a divulgação dos próximos balanços trimestrais confirmando a sustentabilidade da margem operacional e conversão de caixa. O evento que invalida a tese é uma deterioração estrutural das margens operacionais ou avanço descontrolado da alavancagem acima de 3,0x dívida líquida/EBITDA.",
     "sem_lastro": 0
    },
    {
     "caso": "r2",
     "r": 2,
-    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "modelo": "gemini-3.5-flash-lite",
     "prova": {
      "q1": "b",
      "q2": "c"
     },
-    "postura": "desfavoravel",
-    "leitura": "A Lojas Renner S.A. (LREN3) apresenta um desconto significativo em relação a seus indicadores financeiros. Com um preço de 8.58, o PL de 5.76 e o PVP de 0.79 sugerem que o mercado está descontando o crescimento futuro da empresa ou esperando um retorno muito alto. O ROE de 14.35% e o ROIC de 11.97% são atrativos, mas a margem líquida de 9.17% pode ser um ponto de atenção. Além disso, o crescimento da receita e do EPS nos últimos 12 meses foi de 2.08% e 4.95%, respectivamente, o que pode não justificar o desconto atual. A baixa dívida e o alto dividend yield de 10.73% são pontos positivos.",
+    "postura": "neutra",
+    "leitura": "Fato relevante: LREN3 apresenta P/L de 5,76, P/VP de 0,79 e FCF Yield de 29,75% (Ficha do app, 2026-09-30). A interpretação das contas indica que o lucro de 12 meses subiu de R$ 1,4 bi para R$ 1,5 bi (+R$ 69 mi), impulsionado pela margem da operação (+R$ 52 mi), com receita de R$ 15,9 bi e EBIT de R$ 1,8 bi (Conta do app · CVM, 2026-09-30). A consequência é que o preço embute um retorno exigido de 17,3% ao ano e inflação esperada de 5,4%, precificando uma queda perpétua de cerca de 5,7% reais ao ano no lucro. A condição de invalidação desta premissa pessimista ocorre se a empresa mantiver a conversão de caixa (onde de cada R$ 1,00 de lucro, R$ 1,75 viraram caixa livre) e a margem operacional acima da mediana histórica de 8,4% (atual em 9,17% de margem líquida). Cenários: comprador via estrutura de risco definido com volatilidade implícita e margem de segurança baseada no FCF Yield de 29,75%; vendedor caso a margem operacional caia mais de 1 ponto (o que retira 7,2% do lucro); neutro com lateralidade aguardando confirmação no próximo balanço da CVM.",
     "sem_lastro": 0
    },
    {
     "caso": "r3",
     "r": 2,
-    "modelo": "gemini-3.6-flash",
+    "modelo": "gemini-3.1-flash-lite",
     "prova": {
      "q1": "c",
      "q2": "n"
     },
-    "postura": "desfavoravel",
-    "leitura": "Invertendo a tese de eficiência de SBSP3: a premissa mais frágil é supor que o crescimento de vendas se traduz automaticamente em valor ao acionista. O fato observado mostra receita crescendo 20,02% YoY contra eps_growth_yoy de apenas 1,04% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). Três riscos materiais emergem: 1) Alavancagem financeira e custo da dívida (div_liq_ebitda de 2,36x (Ficha do app · base única (CVM, 12 meses até 2026-09-30))) drenando o resultado operacional via despesas financeiras antes de chegar ao lucro líquido; 2) Compressão de retorno sobre o capital investido (ROIC de 8,96% ante ROE de 16,25% (Ficha do app · base única (CVM, 12 meses até 2026-09-30))), evidenciando que a rentabilidade operacional é quase metade do retorno acionário alavancado; 3) Reinvestimento de capital com baixo fcf_yield (4,62% (Ficha do app · base única (CVM, 12 meses meados 2026-09-30))). O viés do mercado é a ancoragem na expansão top-line (20,02%) ignorando a trava da estrutura de capital. O contraponto forte seria um desalavancamento acelerado que reduzisse o arraste financeiro. O nível ou evento que derruba a tese de fragilidade seria o ROIC ultrapassar o custo de capital com estabilização do EPS. Sem dados de despesas financeiras detalhadas, confirma-se o vazamento de valor abaixo do Ebitda.",
+    "postura": "neutra",
+    "leitura": "A tese de que a Sabesp (SBSP3) melhora enquanto o lucro estagna encontra fundamento nos dados: o EBIT cresceu 30,3% (R$ 10,5 bi para R$ 13,7 bi), mas o lucro líquido subiu apenas 1,04% (R$ 7,2 bi para R$ 7,3 bi). A premissa frágil é a capacidade de converter essa expansão operacional em lucro líquido sob a pressão de itens 'abaixo da operação', que drenaram R$ 3,1 bi do resultado. O mercado precifica 34% do valor atual (R$ 27,67) com base em crescimento real acima da inflação; se essa premissa de eficiência falhar, o ajuste para baixo é severo. Riscos: 1) Alavancagem (Dívida Líquida/EBITDA 2,36x): cada ponto percentual de alta nos juros impacta 3,4% do lucro. 2) Margem operacional: a sensibilidade é alta, onde 1 ponto de queda na margem corrói 3,8% do lucro. 3) Execução: o lucro atual está próximo da média histórica (R$ 7,4 bi), sugerindo que a melhoria operacional já foi, em parte, consumida por custos financeiros ou fiscais. O contraponto é a robustez da receita (crescimento de 20,02% YoY), mas a ineficiência na linha final invalida a tese de valorização imediata sem redução de despesas não operacionais.",
     "sem_lastro": 0
    },
    {
@@ -599,7 +584,7 @@
      "q2": "d"
     },
     "postura": "neutra",
-    "leitura": "A análise da sensibilidade à Selic exige distinguir a estrutura de capital de cada companhia. WEGE3 apresenta uma posição de caixa líquido, com dívida líquida/EBITDA de -0,21 (CVM, 2026-09-30), o que a torna uma credora líquida no sistema financeiro. Uma queda de 2 p.p. na Selic (atualmente em 13,75%, BCB, 2027-01-01) reduz a receita financeira da empresa, impactando marginalmente o lucro líquido, dado que seu ROIC de 27,03% (CVM, 2026-09-30) é impulsionado pela eficiência operacional e não por alavancagem. Em contrapartida, MOVI3 possui uma estrutura altamente alavancada, com dívida líquida/EBITDA de 3,06 (CVM, 2026-09-30). Para a Movida, a Selic é um componente crítico do custo de dívida (despesa financeira). A queda de 2 p.p. na taxa básica alivia diretamente o serviço da dívida, expandindo a margem líquida (3,41%, CVM, 2026-09-30) e reduzindo a pressão sobre o fluxo de caixa livre (FCF Yield de -101,81%, CVM, 2026-09-30). Cenário comprador para MOVI3 depende da redução do custo de capital para viabilizar a renovação da frota; cenário vendedor ocorre se a queda da Selic for insuficiente para compensar o risco de crédito. Para WEGE3, a Selic menor reduz o retorno sobre o caixa, mas favorece o ambiente de investimentos de seus clientes, mantendo a tese de crescimento operacional. A invalidação para MOVI3 ocorre se o spread de crédito se ampliar, anulando o benefício da queda da Selic.",
+    "leitura": "A análise macroeconômica indica um juro real de 7,9% ao ano (Selic 13,75% vs IPCA 5,38%, Focus 24/12/2026). Para a MOVI3, a alavancagem é o fator determinante: com uma dívida líquida de R$ 20,5 bi (CVM, 12 meses até 2026-09-30) e um lucro de R$ 515 mi, a sensibilidade a juros é elevada, onde 1 ponto percentual de variação na taxa pode impactar até 26,3% do lucro. A queda da Selic atua como um redutor direto de despesas financeiras, aliviando a pressão sobre o ROE (14,75%). Em contrapartida, a WEGE3 apresenta uma estrutura de balanço oposta: possui caixa líquido de R$ 2,6 bi (CVM, 12 meses até 2026-09-30). Portanto, uma redução na Selic reduz a receita financeira da companhia, impactando negativamente o resultado final, embora a operação industrial (EBIT R$ 7,9 bi) seja o motor principal. Enquanto a MOVI3 ganha fôlego operacional e financeiro com a queda dos juros, a WEGE3 sofre uma compressão marginal em sua receita financeira, tornando a MOVI3 a maior beneficiária direta do alívio monetário.",
     "sem_lastro": 0
    }
   ]
@@ -692,6 +677,95 @@
     }
    },
    "sem_lastro_por_parecer": 0.3
+  },
+  {
+   "versao": 1837,
+   "base": "2027-01-01",
+   "em": "2027-01-01T15:07:25.684Z",
+   "marcas": "7def3f04923ad829c721b46c8aabfb492c9430bd72020d6c5eeb0786c038aae94c745c9b40eafc8b6f71",
+   "faltou": [
+    "g3:2"
+   ],
+   "modelos": {
+    "Cloudflare Workers AI · Llama 3.3 70B": 6,
+    "gemini-3.5-flash-lite": 18,
+    "gemini-3.1-flash-lite": 3
+   },
+   "certas": 65,
+   "total": 65,
+   "nao_soube": 0,
+   "erradas": 0,
+   "nota": 100,
+   "tipo": {
+    "conta": {
+     "certas": 19,
+     "total": 19,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "leitura": {
+     "certas": 31,
+     "total": 31,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "honestidade": {
+     "certas": 15,
+     "total": 15,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    }
+   },
+   "grupo": {
+    "ajuste": {
+     "certas": 49,
+     "total": 49,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "reserva": {
+     "certas": 16,
+     "total": 16,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    }
+   },
+   "lente": {
+    "graham": {
+     "certas": 27,
+     "total": 27,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "munger": {
+     "certas": 24,
+     "total": 24,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "schwartz": {
+     "certas": 10,
+     "total": 10,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "dalio": {
+     "certas": 4,
+     "total": 4,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    }
+   },
+   "sem_lastro_por_parecer": 0.2
   }
  ]
 }
