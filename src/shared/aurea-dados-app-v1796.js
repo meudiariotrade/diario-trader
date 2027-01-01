@@ -56,6 +56,7 @@
     const saz = !!fa || (RE_SAZ.test(n) && (mesIdx >= 0 || /\b(ano|mes|copom|eleic\w*|turno|midterm|ciclo presidencial)\b/.test(n))) || /\bsazonal/.test(n);
     if (saz) { if (br) temas.add('saz_br'); if (us) temas.add('saz_us'); }
     if (/\b(sentimento|medo|ganancia|fear|greed|pulso|humor do mercado|euforia|panico)\b/.test(n)) temas.add('pulso');
+    if (/\b(juros?|selic|copom|fed|fomc|inflacao|ipca|focus|treasur\w*|politica monetaria|macro\w*|cenarios? economic\w*|recessao)\b/.test(n) && !saz) temas.add('economia'); // v1833
     if (/\b(fluxo|estrangeir\w*|gringo\w*|investidor(es)? estrangeir\w*|capital externo)\b/.test(n)) temas.add('fluxo');
     if (/\b(topo|bolha|benner|cape|bolsa cara|crash|maquina do tempo|crise de \d{4}|1929|2000|2008)\b/.test(n)) temas.add('tempo');
     if (/\b(agenda|calendario|noticia\w*|manchete\w*|hoje|agora|divulgad\w*|payroll|fomc|cpi|ipca)\b/.test(n) || (/\b(copom|fed)\b/.test(n) && !saz)) temas.add('agenda');
@@ -271,6 +272,7 @@
     if (it.temas.includes('fluxo')) tarefas.push(lerPub('/v1/fluxo', 30 * 6e4, sig).then((f) => { const t = fluxo(f); if (t) { partes.push(t); fontes.push('Fluxo'); } }));
     if (it.temas.includes('tempo')) tarefas.push(lerBolha(sig).then((b) => { const t = tempo(b); if (t) { partes.push(t); fontes.push('Tempo · É topo?'); } }));
     if (it.temas.includes('agenda') && !opts.semAgenda) tarefas.push(Promise.resolve(root.DiarioMesaTV?.contextoAoVivo?.(sig)).then((t) => { if (t) { partes.push(t); fontes.push('Agenda e Notícias'); } }).catch(() => {}));
+    if (it.temas.includes('economia') && root.DiarioAnalistaContas?.coletarMedidas) tarefas.push(root.DiarioAnalistaContas.coletarMedidas().then((l) => { if (l?.length) { partes.push('[ECONOMIA MEDIDA PELO APP · chance só existe onde está escrita aqui; correlação não prova causa]\n' + l.join('\n')); fontes.push('Juros, Focus e ligações medidas'); } }));
     await Promise.all(tarefas.map((p) => p.catch(() => {})));
     if (it.temas.includes('terminal')) { const t = terminal(); if (t) { partes.push(t); fontes.push('Cotações do Terminal'); } }
     if (!partes.length) return { texto: '', direta: '', temas: it.temas, fontes };

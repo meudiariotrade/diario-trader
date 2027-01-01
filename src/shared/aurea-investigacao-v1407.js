@@ -1845,6 +1845,9 @@
         fontes1826 = await CF.juntar({ ids, pergunta: pg + ' ' + finalistasPayload.map((f) => f.ticker).join(' '), empresas, setor });
       }
     } catch { fontes1826 = null; }
+    /* v1833: juro real, Focus, chance no preço do mercado e ligações medidas, para Schwartz e Dalio. */
+    let medidas1833 = [];
+    try { medidas1833 = (await w.DiarioAnalistaContas?.coletarMedidas?.()) || []; } catch {}
     try {
       const r = await fetch(SCREENERS_BASE + '/v1/aurea-investigacao', {
         method: 'POST',
@@ -1868,7 +1871,7 @@
           ...(fontes1826 && Object.keys(fontes1826.biblioteca || {}).length ? { biblioteca: fontes1826.biblioteca } : {}),
           ...(fontes1826?.opinioes?.empresas?.length || fontes1826?.opinioes?.focus ? { opinioes: fontes1826.opinioes } : {}),
           ...(lerResumoCarteira() ? { carteira: lerResumoCarteira() } : {}),
-          ...(opts.contexto_macro || coletarContextoMacroLocal() ? { contexto_macro: opts.contexto_macro || coletarContextoMacroLocal() } : {}),
+          ...(opts.contexto_macro || coletarContextoMacroLocal() || medidas1833.length ? { contexto_macro: { ...(opts.contexto_macro || coletarContextoMacroLocal() || {}), ...(medidas1833.length ? { medidas: medidas1833 } : {}) } } : {}),
           ...(opts.revisao && dossie.tese_original
             ? {
                 tese_anterior: {
@@ -2232,9 +2235,11 @@
                 ${p.lacunas?.length ? `<div style="font-size:11px;color:var(--gf-amb-tx,#fbbf24);margin-top:3px"><b>Lacunas:</b> ${p.lacunas.map(esc).join(' · ')}</div>` : ''}
                 ${p.livros_citados?.length ? `<div style="font-size:11px;opacity:.85;margin-top:3px"><b>Livros:</b> ${p.livros_citados.map((l) => esc(l.obra + (l.capitulo ? ' · ' + l.capitulo : '') + (l.ideia ? ': ' + l.ideia : ''))).join(' · ')}</div>` : ''}
                 ${p.postura ? `<div style="font-size:11px;opacity:.85;margin-top:3px"><b>Postura:</b> ${esc({ favoravel: 'favorável à tese', neutra: 'neutra', desfavoravel: 'contrária à tese' }[p.postura] || p.postura)}${p.ativos?.length ? ' · ' + esc(p.ativos.join(', ')) : ''}</div>` : ''}
+                ${previsoesHtmlV1833(p)}
               </div>`
             )
             .join('')}
+          ${revisaoHtmlV1833(deb)}
           ${faltaramHtmlV1831(deb)}
           ${
             deb.contestacao_munger
@@ -2920,6 +2925,17 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     const linhas = seloConselhoTextoV1831(deb);
     if (!linhas.length) return '';
     return `<div role="status" style="padding:8px 12px;border-radius:10px;border:1px solid var(--gf-bd,rgba(128,128,128,.3));font-size:12px;line-height:1.45;color:var(--gf-tx2,inherit)">${linhas.map(esc).join('<br>')}</div>`;
+  }
+  /* v1833: o que cada conselheiro espera, até quando e o que provaria que errou; e a frase que contradiz a conta do app. */
+  const ESPERA_V1833 = { acima_do_ibov: 'render mais que o Ibovespa', abaixo_do_ibov: 'render menos que o Ibovespa', sem_vantagem: 'nenhuma vantagem clara contra o Ibovespa' };
+  function previsoesHtmlV1833(p) {
+    const l = (p?.previsoes || []).filter((x) => ESPERA_V1833[x.espera]);
+    return (l.length ? `<div style="font-size:12px;margin-top:6px;line-height:1.45"><b>O que espera</b>${l.map((x) => `<div style="margin-top:3px">${esc(x.ticker)}: ${ESPERA_V1833[x.espera]}${x.espera === 'sem_vantagem' ? '' : ` em ${x.prazo_pregoes === 20 ? '20' : '60'} pregões`}.${x.porque ? ' ' + esc(x.porque) : ''}${x.confirma ? ` <b>Confirma:</b> ${esc(x.confirma)}` : ''}${x.invalida ? ` <b>Errou se:</b> ${esc(x.invalida)}` : ''}</div>`).join('')}</div>` : '')
+      + (p?.revisao?.length ? `<div style="font-size:12px;margin-top:6px;line-height:1.45;color:var(--gf-amb-tx,#fbbf24)"><b>Revisão do app:</b> ${p.revisao.map(esc).join(' ')}</div>` : '');
+  }
+  function revisaoHtmlV1833(deb) {
+    const l = deb?.revisao || [];
+    return l.length ? `<div style="padding:10px 12px;border-radius:10px;border:1px solid var(--gf-bd,rgba(255,255,255,.12));font-size:12px;line-height:1.45"><b>Revisão da Áurea</b>${l.map((x) => `<div style="margin-top:3px"><b>${esc(x.conselheiro)}:</b> ${esc(x.erro)}${x.certo ? ' O certo: ' + esc(x.certo) : ''}</div>`).join('')}</div>` : '';
   }
   function faltaramHtmlV1831(deb) {
     const f = Array.isArray(deb?.conselheiros_sem_resposta) ? deb.conselheiros_sem_resposta : [];

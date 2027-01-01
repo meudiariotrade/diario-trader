@@ -12,8 +12,9 @@
  */
 import {generate as generatePadrao,metodoConselheiroV1831} from './aurea-resumao-v904.mjs';
 import {LENTES} from './aurea-debate-v1013.mjs';
-import {PROTOCOLO_GRAHAM_V1014,PROTOCOLO_FICHA_APP_V1767} from './graham-fundamentos-v1014.mjs';
+import {PROTOCOLO_GRAHAM_V1014,PROTOCOLO_FICHA_APP_V1767,PROTOCOLO_ANALISTA_V1833} from './graham-fundamentos-v1014.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
+import {PROTOCOLO_PREVISAO_V1833,PROTOCOLO_MEDIDAS_V1833,revisarParecerV1833} from './analista-v1833.mjs';
 import {PROTOCOLO_FONTES_V1826} from './conselho-fontes-v1826.mjs';
 
 export const VERSAO_CONSELHO_V1831='v1831';
@@ -23,8 +24,8 @@ export const PRAZO_PARECER_V1831=Object.freeze({total:42000,gemini:31000,chamada
 export const PRAZO_SINTESE_V1831=Object.freeze({total:32000,gemini:26000,chamada:24000,reserva:8000});
 export const MODELOS_V1831=Object.freeze(['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash']);
 export const MODELOS_SINTESE_V1831=Object.freeze(['gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);
-export const TOKENS_PARECER_V1831=2600;
-export const TOKENS_SINTESE_V1831=5200;
+export const TOKENS_PARECER_V1831=3200;
+export const TOKENS_SINTESE_V1831=5600;
 
 const txt=(v,max=600)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,max):'';
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -46,6 +47,8 @@ export function textoVazioV1831(t){
  return FRASES_VAZIAS_V1831.some(f=>s.includes(f));
 }
 
+/* v1833: as contas de analista que interessam a cada um (src/shared/analista-contas-v1833.js). */
+const CONTAS_POR_LENTE_V1833=Object.freeze({graham:['origem_do_lucro','repete','preco_embute','se_errar'],munger:['origem_do_lucro','repete','preco_embute','se_errar'],helmer:['origem_do_lucro','repete'],markowitz:['se_errar'],schwartz:['origem_do_lucro','se_errar'],dalio:['origem_do_lucro','se_errar']});
 /** Dados só do que cada conselheiro precisa (antes iam todos os protocolos, 3 exemplos e tudo para todos). */
 export function dadosDoConselheiroV1831(id,{pergunta='',estagio='',filtros=[],perfis=[],finalistas=[],opinioes=null,contextoMacro=null,carteira=null,biblioteca={}}={}){
  const porTicker=new Map((Array.isArray(perfis)?perfis:[]).map(p=>[String(p?.ticker||'').toUpperCase(),p]));
@@ -58,6 +61,7 @@ export function dadosDoConselheiroV1831(id,{pergunta='',estagio='',filtros=[],pe
    if(p.preco_justo_app)base.preco_justo_app=numeros(p.preco_justo_app,8);
    if(Array.isArray(p.lacunas)&&p.lacunas.length)base.lacunas=p.lacunas.slice(0,3).map(x=>txt(x,140));
    if(id==='graham'&&Array.isArray(p.pares)&&p.pares.length)base.pares=p.pares.slice(0,4).map(x=>({ticker:txt(x?.ticker,12),indicadores:numeros(x?.metricas,8)}));
+   if(p.contas_de_analista){const c=p.contas_de_analista,ks=CONTAS_POR_LENTE_V1833[id];if(ks){const o={fonte:c.fonte};for(const k of ks)if(c[k])o[k]=c[k];if(Object.keys(o).length>1)base.contas_de_analista=o;}}
    if(id==='graham'&&p.historico_cvm)base.historico_cvm=p.historico_cvm;
   }else{
    const ind={};for(const k of ['roe','roic','margem_liquida','fcf_margin','crescimento_receita','divida_liq_pl','pl','pvp','ev_ebitda','dividend_yield','preco']){const n=arred(f?.[k]);if(n!==null)ind[k]=n;}
@@ -80,13 +84,14 @@ export function dadosDoConselheiroV1831(id,{pergunta='',estagio='',filtros=[],pe
  return dados;
 }
 
-const CAMPOS_PARECER='{"resultado":{"parecer":{"id":"ID","foco":"tema em até 8 palavras","leitura":"análise própria de cada empresa, uma a uma, e depois a comparação entre elas (até 2000 caracteres)","evidencias_citadas":["TICKER · indicador valor (fonte, data)"],"lacunas":["dado que faltou"],"postura":"favoravel|neutra|desfavoravel","ativos":["TICKER"],"livros_citados":[{"obra":"obra como veio em biblioteca_conselho","capitulo":"capítulo","ideia":"conceito aplicado"}]}}}';
+const CAMPOS_PARECER='{"resultado":{"parecer":{"id":"ID","foco":"tema em até 8 palavras","leitura":"análise própria de cada empresa, uma a uma, e depois a comparação entre elas (até 2000 caracteres)","evidencias_citadas":["TICKER · indicador valor (fonte, data)"],"lacunas":["dado que faltou"],"postura":"favoravel|neutra|desfavoravel","ativos":["TICKER"],"previsoes":[{"ticker":"TICKER","espera":"acima_do_ibov|abaixo_do_ibov|sem_vantagem","prazo_pregoes":60,"porque":"mecanismo e número","confirma":"fato conferível","invalida":"fato conferível"}],"livros_citados":[{"obra":"obra como veio em biblioteca_conselho","capitulo":"capítulo","ideia":"conceito aplicado"}]}}}';
 
 export function promptParecerV1831(id,dados){
  const nome=LENTES[id]||id;
  const tks=(dados.empresas||[]).map(e=>e.ticker).join(', ');
  const extra=(id==='graham'?' '+PROTOCOLO_GRAHAM_V1014+' '+PROTOCOLO_FICHA_APP_V1767:'')
-  +(dados.biblioteca_conselho||dados.opinioes_mercado||dados.focus?' '+PROTOCOLO_FONTES_V1826:'');
+  +(dados.biblioteca_conselho||dados.opinioes_mercado||dados.focus?' '+PROTOCOLO_FONTES_V1826:'')
+  +((dados.empresas||[]).some(e=>e.contas_de_analista)?' '+PROTOCOLO_ANALISTA_V1833:'')+(dados.contexto_macro?.medidas?' '+PROTOCOLO_MEDIDAS_V1833:'')+(tks?' '+PROTOCOLO_PREVISAO_V1833:'');
  return 'Você é '+nome+' no Conselho da Áurea do Diário de Trader. Escreva o SEU parecer, só na sua especialidade. '
   +'Método: '+metodoConselheiroV1831(id)+extra+' '
   +'REGRAS: 1) Use SOMENTE os dados abaixo; nunca invente número, data, notícia ou fonte. '
@@ -123,14 +128,15 @@ export function parecerValidoV1831(id,tickers=[]){
  };
 }
 
-const CAMPOS_SINTESE='{"resultado":{"sintese_aurea":"síntese executiva: o que os conselheiros concluíram de cada empresa, onde concordam e onde divergem (até 1500 caracteres)","concordancias":["ponto em que concordam, com o número"],"divergencias":[{"tema":"...","lado_a":"conselheiro + argumento","lado_b":"conselheiro + argumento","resumo":"por que divergem"}],"contestacao_munger":{"tese_mais_fragil":"...","argumentos_contrarios":["..."],"riscos_ocultos":["..."],"premissas_frageis":["..."],"condicao_invalidacao":"..."},"riscos_nao_resolvidos":["..."],"comparativo_dimensoes":[{"ticker":"...","qualidade_empresa":"...","qualidade_financeira":"...","preco_acao":"...","potencial_crescimento":"...","atratividade":"..."}],"etapa_d_mesa":{"evidencias_mais_fortes":["..."],"premissas_nao_comprovadas":["..."],"condicoes_confirmacao":["..."],"condicoes_invalidacao":["..."]},"conclusao_evidencia":"sustentada|parcialmente_sustentada|inconclusiva|enfraquecida","fato_vs_opiniao":[{"ticker":"...","fato_app":"número do app com fonte","opiniao_mercado":"consenso/analista com quem e data","leitura":"onde concordam ou divergem"}],"perguntas_sugeridas":["próximo passo que não repete os filtros já aplicados"]}}';
+const CAMPOS_SINTESE='{"resultado":{"revisao":[{"conselheiro":"nome","erro":"frase do parecer que contradiz a conta do app","certo":"o que a conta mostra"}],"sintese_aurea":"síntese executiva: o que os conselheiros concluíram de cada empresa, onde concordam e onde divergem (até 1500 caracteres)","concordancias":["ponto em que concordam, com o número"],"divergencias":[{"tema":"...","lado_a":"conselheiro + argumento","lado_b":"conselheiro + argumento","resumo":"por que divergem"}],"contestacao_munger":{"tese_mais_fragil":"...","argumentos_contrarios":["..."],"riscos_ocultos":["..."],"premissas_frageis":["..."],"condicao_invalidacao":"..."},"riscos_nao_resolvidos":["..."],"comparativo_dimensoes":[{"ticker":"...","qualidade_empresa":"...","qualidade_financeira":"...","preco_acao":"...","potencial_crescimento":"...","atratividade":"..."}],"etapa_d_mesa":{"evidencias_mais_fortes":["..."],"premissas_nao_comprovadas":["..."],"condicoes_confirmacao":["..."],"condicoes_invalidacao":["..."]},"conclusao_evidencia":"sustentada|parcialmente_sustentada|inconclusiva|enfraquecida","fato_vs_opiniao":[{"ticker":"...","fato_app":"número do app com fonte","opiniao_mercado":"consenso/analista com quem e data","leitura":"onde concordam ou divergem"}],"perguntas_sugeridas":["próximo passo que não repete os filtros já aplicados"]}}';
 
 export function promptSinteseV1831({pergunta='',filtros=[],pareceres=[],empresas=[],opinioes=null}){
- const resumoEmp=empresas.map(e=>({ticker:e.ticker,empresa:e.empresa,setor:e.setor,fonte:e.fonte,referencia:e.referencia,indicadores:e.indicadores}));
- const par=pareceres.map(p=>({id:p.id,conselheiro:LENTES[p.id]||p.id,postura:p.postura||'',leitura:txt(p.leitura,2200),evidencias:(p.evidencias_citadas||[]).slice(0,6)}));
+ const resumoEmp=empresas.map(e=>({ticker:e.ticker,empresa:e.empresa,setor:e.setor,fonte:e.fonte,referencia:e.referencia,indicadores:e.indicadores,...(e.contas_de_analista?{contas_de_analista:e.contas_de_analista}:{})}));
+ const par=pareceres.map(p=>({id:p.id,conselheiro:LENTES[p.id]||p.id,postura:p.postura||'',leitura:txt(p.leitura,2200),evidencias:(p.evidencias_citadas||[]).slice(0,6),...(Array.isArray(p.previsoes)&&p.previsoes.length?{previsoes:p.previsoes.slice(0,5)}:{}),...(p.revisao?.length?{revisao_do_app:p.revisao}:{})}));
  const op=obj(opinioes)?{empresas:(opinioes.empresas||[]).slice(0,5).map(e=>({ticker:e.ticker,consenso:e.consenso||null})),focus:opinioes.focus||null}:null;
  return 'Você é Áurea, estrategista-chefe do Conselho do Diário de Trader. Os conselheiros já escreveram os pareceres abaixo. '
-  +'Junte-os: diga o que cada empresa mostrou, onde eles concordam, onde divergem e por quê, a tese mais frágil (Munger, se ele falou) e o que confirma ou invalida. '
+  +'PRIMEIRO REVISE: compare cada parecer com "contas_de_analista" das empresas e com "revisao_do_app"; em "revisao" liste só contradição de verdade entre a frase e a conta (lista vazia se não houver) e não use a parte errada na síntese. '
+  +'DEPOIS junte-os: diga o que cada empresa mostrou, onde eles concordam, onde divergem e por quê, a tese mais frágil (Munger, se ele falou) e o que confirma ou invalida. '
   +'Use SOMENTE os pareceres e os números abaixo; não crie número novo; cite quem disse. Opinião de mercado é opinião, com quem disse. '
   +'Nunca recomende compra ou venda. Nada de frase genérica. Se só um conselheiro respondeu, diga isso. '
   +'Responda SOMENTE este JSON: '+CAMPOS_SINTESE
@@ -186,6 +192,8 @@ export async function conselhoEmPartesV1831({env,deps={},especialistas=[],pergun
  const motivoParte=r=>r.tentativas.length?motivoDasTentativasV1831(r.tentativas):(r.erro||'a IA não respondeu');
  const partes=resultados.map(r=>({id:r.id,ok:Boolean(r.parecer),modelo:r.modelo,ms:r.ms,motivo:r.parecer?'':motivoParte(r)}));
  const pareceres=resultados.filter(r=>r.parecer).map(r=>({...r.parecer,id:r.id,leitura:txt(r.parecer.leitura,2400)}));
+ /* v1833: o código confere cada parecer contra as contas do app, antes da síntese. */
+ for(const p of pareceres){const d=dadosDoConselheiroV1831(p.id==='graham'?'graham':'munger',ctxDados),rv=revisarParecerV1833(p.leitura,d.empresas,JSON.stringify(dadosDoConselheiroV1831(p.id,ctxDados)));if(rv.length)p.revisao=rv;else delete p.revisao;}
  const tentativas=resultados.flatMap(r=>r.tentativas.map(t=>({...t,parte:r.id})));
  if(inv)tentativas.push(...inv.tentativas.map(t=>({...t,parte:'investigacao'})));
  let sintese=null,infoSintese={ok:false,modelo:'',ms:0,motivo:''};

@@ -1,3 +1,4 @@
+import {chancesComFonteV1833} from './analista-v1833.mjs';
 import {autenticarUsuario} from './auth-jwks-v924.mjs';
 import {generate} from './aurea-resumao-v904.mjs';
 import {conferirNumerosV1048} from './aurea-qualidade-v1048.mjs';
@@ -37,7 +38,8 @@ Princípios (obrigatórios):
 - Você NÃO tem busca na web própria. Confirme notícias e números (Selic, IPCA, payroll, Fed, dólar, petróleo, minério etc.) somente com o material fornecido na conversa (evidências da web, dados oficiais e trechos da biblioteca enviados pelo app). Nunca invente número, data, declaração ou fonte. Se não encontrar a notícia ou não conseguir confirmar no material, diga isso claramente em "resumo" e baixe a "confianca".
 - Explique de forma didática, como um professor muito bom: frases claras, termos técnicos explicados no glossário, nada de enrolação.
 - Ligue ao mercado brasileiro quando a pergunta pedir: efeito provável em Ibovespa/WIN, dólar/WDO, juros futuros (DI), setores e ações mais sensíveis, e também em S&P 500, Treasuries, petróleo e minério quando fizer sentido. Explique o mecanismo (o porquê), não só a direção.
-- Cenários com probabilidades que somam 100, gatilhos objetivos que confirmariam cada um, e o que observar (dados, datas, falas).
+- Cenários com gatilhos objetivos que confirmariam cada um, e o que observar (dados, datas, falas). "probabilidade_pct" só com número que veio no material (chance embutida na curva de juros, pesquisa Focus, frequência medida), dizendo a fonte na descrição; sem fonte, null. Nunca estime a chance por conta própria.
+- Separe o que o mercado já espera do que seria surpresa: preço reage à surpresa, não ao que já estava na conta.
 - Traga o melhor argumento contrário à sua leitura principal ("contraponto").
 - Não dê recomendação de compra ou venda de ativo nem preço-alvo. Fale de cenários, riscos e do que monitorar. Se o usuário pedir "compro ou vendo?", explique os fatores e devolva a decisão para ele.
 - Se a pergunta for específica ou simples (ex.: "o que é curva de juros invertida?", "qual a Selic?"), responda direto em "resposta_direta" e "explicacao" e deixe EM BRANCO ([] ou "") as seções que não ajudam a responder, em vez de preencher por obrigação. Preencha cenários, impactos, visões e glossário somente quando forem relevantes à pergunta.
@@ -53,7 +55,7 @@ Responda SOMENTE com um JSON válido, sem texto fora dele, neste formato (o obje
   "explicacao": ["parágrafo 1", "parágrafo 2", "..."],
   "fatos": ["fato confirmado com número e fonte", "..."],
   "impactos": [{"mercado": "Ibovespa / WIN | Dólar / WDO | Juros futuros (DI) | S&P 500 | Petróleo | Minério | setor ou ação", "direcao": "alta | baixa | neutro | incerto", "porque": "mecanismo em 1 a 2 frases"}],
-  "cenarios": [{"nome": "Base | Otimista | Pessimista", "probabilidade_pct": 50, "descricao": "o que acontece", "gatilhos": "o que confirmaria"}],
+  "cenarios": [{"nome": "Base | Otimista | Pessimista", "probabilidade_pct": null, "descricao": "o que acontece", "gatilhos": "o que confirmaria"}],
   "o_que_observar": ["dado, evento ou fala + quando", "..."],
   "visoes": [{"escola": "leitura/escola", "argumento": "o que ela diz e por quê"}],
   "contraponto": "o melhor argumento contra a leitura principal",
@@ -116,14 +118,8 @@ export function normalizaEcoV1532(r){
  if(!r||typeof r!=='object')return {...ecoVazio(),explicacao:[txtV1532(r,4000)].filter(Boolean)};
  if(r.texto_bruto)return {...ecoVazio(),explicacao:[txtV1532(r.texto_bruto,6000)]};
  const cen=arr(r.cenarios).map(c=>({nome:txtV1532(c?.nome,160)||'Cenário',
-  probabilidade_pct:Math.max(0,Math.min(100,Math.round(+c?.probabilidade_pct||0))),
+  probabilidade_pct:c?.probabilidade_pct==null||!(+c.probabilidade_pct>0)?null:Math.min(100,Math.round(+c.probabilidade_pct)),
   descricao:txtV1532(c?.descricao,1500),gatilhos:txtV1532(c?.gatilhos,900)})).filter(c=>c.descricao).slice(0,4);
- const soma=cen.reduce((s,c)=>s+c.probabilidade_pct,0);
- if(cen.length&&soma>0&&soma!==100){
-  cen.forEach(c=>{c.probabilidade_pct=Math.round(c.probabilidade_pct/soma*100)});
-  const d=100-cen.reduce((s,c)=>s+c.probabilidade_pct,0);
-  cen[0].probabilidade_pct+=d;
- }
  const dirN=d=>{const s=txtV1532(d,20).toLowerCase();return DIR.find(x=>s.startsWith(x.slice(0,4)))||'incerto'};
  const conf=txtV1532(r.confianca,10).toLowerCase();
  return {
@@ -247,6 +243,7 @@ export async function economistaV1532(request,env,deps={}){
  if(!respostaValidaV1532(raw))return json({erro:'A IA respondeu em formato incompatível. Tente de novo.'},502);
  const fonteNumeros=[ctx,contextoCompleto,hist,texto].filter(Boolean).join('\n');
  const respNorm=conferirEcoNumerosV1539(normalizaEcoV1532(raw),fonteNumeros);
+ respNorm.cenarios=chancesComFonteV1833(respNorm.cenarios,fonteNumeros); // v1833: chance sem fonte sai
  if(avisoTruncamento){respNorm.aviso_truncamento=avisoTruncamento;respNorm.explicacao=[avisoTruncamento,...(respNorm.explicacao||[])].slice(0,10);}
  return json({ia:'Cloudflare',modelo:out.model,gerado:new Date().toISOString(),resposta:respNorm});
 }

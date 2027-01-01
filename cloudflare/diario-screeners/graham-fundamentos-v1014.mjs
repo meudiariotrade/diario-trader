@@ -450,6 +450,9 @@ export const PROTOCOLO_GRAHAM_V1014='Graham deve formar tese própria e condicio
 const FICHA_CAMPOS_V1767=['preco_referencia','pl','pvp','ev_ebitda','roe','roic','margem_ebitda','margem_liquida','div_liq_ebitda','fcf_yield','dividend_yield','dividendo_pago','payout_implicito','revenue_growth_yoy','eps_growth_yoy','lpa','vpa','valor_mercado_brl'];
 const FICHA_PJ_V1767=['justo','graham','bazin','gordon','yield_bazin_pct','margem_pct'];
 const okNum1767=(v,lim=1e14)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<lim?v:null;
+/* v1833: contas de analista que o app faz dos trimestres da CVM (src/shared/analista-contas-v1833.js). Só frases prontas. */
+export const CAMPOS_ANALISTA_V1833=Object.freeze(['fonte','origem_do_lucro','repete','preco_embute','se_errar']);
+export const PROTOCOLO_ANALISTA_V1833='CONTAS DE ANALISTA: "contas_de_analista" traz contas do app, já feitas com os trimestres da CVM; use-as antes dos múltiplos e não recalcule. Raciocine nesta ordem: 1) de onde veio a mudança do lucro; 2) o que dela deve se repetir; 3) o que o preço de hoje já conta; 4) o que precisa ser verdade para o preço estar certo; 5) quanto o lucro muda se essa premissa falhar. Quando o lucro de 12 meses está longe do normal ou veio de fora da operação, diga que P/L e ROE ficam distorcidos e para que lado. Conclua só o que as contas sustentam e diga o que as derrubaria.';
 export function normalizarFichaAppV1767(arr,max=3){
  const out=new Map();
  for(const x of (Array.isArray(arr)?arr:[]).slice(0,Math.max(1,Math.min(5,Number(max)||3)))){
@@ -458,7 +461,8 @@ export function normalizarFichaAppV1767(arr,max=3){
   if(!(ind.preco_referencia>0))continue;
   const pj={};for(const k of FICHA_PJ_V1767){const v=okNum1767(x?.preco_justo?.[k],1e7);if(v!==null)pj[k]=v;}
   const amostra={};for(const [k,a] of Object.entries(obj1767(x?.amostra)?x.amostra:{}))if(FICHA_CAMPOS_V1767.includes(k)&&okNum1767(a?.mediana)!==null&&Number.isInteger(a?.n)&&a.n>=3&&a.n<=400)amostra[k]={mediana:a.mediana,n:a.n};
-  out.set(tk,{ticker:tk,setor:txt(x?.setor,80),balanco:date(x?.balanco),nota:okNum1767(x?.nota,101),colhido_em:txt(x?.colhido_em,40),indicadores:ind,preco_justo:Object.keys(pj).length?pj:null,amostra});
+  const an={};if(obj1767(x?.analista))for(const k of CAMPOS_ANALISTA_V1833){const v=txt(x.analista[k],900);if(v)an[k]=v;}
+  out.set(tk,{ticker:tk,...(an.origem_do_lucro?{analista:an}:{}),setor:txt(x?.setor,80),balanco:date(x?.balanco),nota:okNum1767(x?.nota,101),colhido_em:txt(x?.colhido_em,40),indicadores:ind,preco_justo:Object.keys(pj).length?pj:null,amostra});
  }
  return out;
 }
@@ -474,7 +478,7 @@ export function aplicarFichaAppV1767(perfis,fichaApp,max=3){
   const dados=(p.dados||[]).filter(d=>!ids.has(d.id)).concat(Object.entries(f.indicadores).map(([id,valor])=>({id,valor,data:f.balanco||null,fonte,periodo:id==='preco_referencia'?'agora':id==='valor_mercado_brl'?'preço único':'12 meses',aplicavel:true,utilizavel:!multiples.has(id)||valor>0})));
   const valuationInput={...p.valuationInput};for(const k of ['preco_referencia','lpa','vpa','pl','pvp','dividend_yield'])if(Object.hasOwn(f.indicadores,k))valuationInput[k]=f.indicadores[k];
   const lacunas=(p.lacunas||[]).filter(l=>!(Object.keys(f.amostra).length&&/^Amostra comparável insuficiente|^Setor com poucas empresas/.test(l))&&!/^Data dos indicadores do provedor/.test(l));
-  const novo={...p,setor:f.setor||p.setor,metricas,dados,valuationInput,lacunas,defasado:false,fonte_app_v1767:true,snapshot_atualizado_em:f.colhido_em||p.snapshot_atualizado_em||p.data,referencia_indicadores:f.balanco||p.referencia_indicadores,...(f.preco_justo?{preco_justo_app:f.preco_justo}:{}),...(Object.keys(f.amostra).length?{amostra_app:f.amostra}:{}),...(f.nota!==null?{nota_app:f.nota}:{})};
+  const novo={...p,setor:f.setor||p.setor,metricas,dados,valuationInput,lacunas,defasado:false,fonte_app_v1767:true,snapshot_atualizado_em:f.colhido_em||p.snapshot_atualizado_em||p.data,referencia_indicadores:f.balanco||p.referencia_indicadores,...(f.preco_justo?{preco_justo_app:f.preco_justo}:{}),...(Object.keys(f.amostra).length?{amostra_app:f.amostra}:{}),...(f.nota!==null?{nota_app:f.nota}:{}),...(f.analista?{contas_de_analista:f.analista}:{})};
   const vc=calcularValuationCenariosV1549(novo);if(vc)novo.valuation_cenarios=vc;else delete novo.valuation_cenarios;
   return novo;
  });

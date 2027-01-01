@@ -94,11 +94,19 @@ function gerar(B, extra) {
   return { prova: { versao: 1832, base: B.em, casos: casos.map((c) => ({ ...c, questoes: c.questoes.map(({ id, pergunta, opcoes }) => ({ id, pergunta, opcoes })) })) },
     gabarito: { versao: 1832, base: B.em, casos: Object.fromEntries(casos.map((c) => [c.id, { grupo: c.grupo, lente: c.lente, q: Object.fromEntries(c.questoes.map((q) => [q.id, [q.certa, q.tipo]])) }])) } };
 }
-module.exports = { gerar, partes, origem, juro1, arq };
+/** v1833: o que o app passou a mandar junto (contas de analista e medidas de economia), feito do mesmo retrato. */
+function contas(B) {
+  const C = require('../src/shared/analista-contas-v1833.js'), ke = B.cdi + 0.1 + 3.5, L = B.ligacoes || [];
+  return (tipo, t, a) => {
+    if (tipo === 'macro') return { medidas: C.medidas({ selic: B.cdi + 0.1, ipcaEsperado: B.focus27.v, ipcaEm: B.focus27.data, ligacoes: L }) };
+    const x = C.frases(C.analisar({ tri: a.tri, cap: a.m.valor_mercado_brl, fcfYield: a.m.fcf_yield, ke, inflacao: B.focus27.v, roe: a.m.roe })); return x ? { contas_de_analista: x } : {};
+  };
+}
+module.exports = { contas, gerar, partes, origem, juro1, arq };
 if (require.main === module) {
   fs.mkdirSync(P, { recursive: true });
   if (process.argv.includes('--nova-base') || !fs.existsSync(arq)) fs.writeFileSync(arq, JSON.stringify(novaBase()) + '\n');
-  const { prova, gabarito } = gerar(JSON.parse(fs.readFileSync(arq, 'utf8')));
+  const base = JSON.parse(fs.readFileSync(arq, 'utf8')), { prova, gabarito } = gerar(base, contas(base));
   fs.writeFileSync(path.join(P, 'prova.json'), JSON.stringify(prova) + '\n'); fs.writeFileSync(path.join(P, 'gabarito.json'), JSON.stringify(gabarito, null, 1) + '\n');
   const t = Object.values(gabarito.casos).flatMap((c) => Object.values(c.q)), n = (k) => t.filter((x) => x[1] === k).length;
   console.log(prova.casos.length, 'casos,', t.length, 'questões: conta', n('conta'), '· leitura', n('leitura'), '· honestidade', n('honestidade'), '· letras', t.map((x) => x[0]).join(''));

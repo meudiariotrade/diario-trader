@@ -45,11 +45,14 @@
       for (const k of CHAVES) { const v = pares.map((p) => num(C.valor(p, k))).filter((x) => x != null && (!['pl', 'pvp', 'ev_ebitda'].includes(k) || x > 0)).sort((a, b) => a - b); if (v.length >= 3) amostra[k] = { mediana: r2(v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2), n: v.length }; }
       const rel = (w.DiarioCvmReleases?.itens?.[t]?.releases || []).slice(0, 3).map((x) => ({ data: String(x.data || '').slice(0, 10), titulo: String(x.titulo || '').slice(0, 160) })).filter((x) => x.titulo);
       const F = r.raw?.fiscal || null;
+      /* v1833: contas de analista (origem do lucro, o que o preço embute, quanto muda se errar), dos trimestres da CVM. */
+      let analista = null;
+      try { const A = w.DiarioAnalistaContas, FCs = w.DiarioFichasCompletas; if (A && FCs) { await tempo(FCs.carregar?.('br'), ms); analista = A.analisar({ tri: FCs.empresaBr?.(t)?.tri, cap: num(r.cap), fcfYield: num(r.raw?.fcf_yield), ke: num(r.valDin?.keNominalPct), inflacao: num(D?.macro?.focus12m?.()?.v), roe: num(r.raw?.roe), banco: !!r.isBanco || /segur|previd/i.test(String(r.segmento || '')) }); } } catch { analista = null; }
       return {
         v: VERSAO, ticker: t, mercado: 'BR', moeda: 'BRL', empresa: r.empresa || '', setor: setorPT(r.setor), segmento: r.segmento || '',
         preco: r2(r.preco), cap: r2(r.cap), precoFonte: r.precoFonte || 'Screener', precoEm: r.precoEm || null,
         balanco: F?.ate || null, coleta: String(r.raw?.fundamentais_em || '').slice(0, 10) || null,
-        nota: num(r.nota) != null ? Math.round(r.nota * 25) : null, banco: !!r.isBanco,
+        nota: num(r.nota) != null ? Math.round(r.nota * 25) : null, banco: !!r.isBanco, analista,
         itens, amostra, nPares: pares.length, documentos: rel,
         precoJusto: pj ? { justo: r2(pj.justo), graham: r2(pj.graham), bazin: r2(pj.bazin), gordon: r2(pj.gordon), pvpJustificado: r2(pj.precoJustoPB), margem: r2(pj.margemSeguranca), upside: r2(pj.upside), metodo: pj.metodo || null, yieldBazin: r2(r.valDin?.yieldBazinPct), ke: r2(r.valDin?.keNominalPct), motivo: pj.motivoIndisponivel || null } : null,
         colhido: new Date().toISOString(),
@@ -89,6 +92,7 @@
       else if (pj.motivo) L.push('Preço justo do app: indisponível (' + pj.motivo + ').');
     }
     if (f.documentos?.length) L.push('Últimos documentos da empresa na CVM: ' + f.documentos.map((d) => dt(d.data) + ' ' + d.titulo).join(' | ') + '.');
+    if (f.analista && w.DiarioAnalistaContas) L.push(w.DiarioAnalistaContas.texto(f.analista, f.ticker));
     if (cmp) L.push(cmp.base ? textoBase(cmp, f) : textoComparacao(cmp, f));
     return L.join('\n');
   }
@@ -101,7 +105,7 @@
     if (f.preco != null) ind.preco_referencia = f.preco;
     if (f.cap != null && f.mercado === 'BR') ind.valor_mercado_brl = f.cap;
     const dyp = valorDe(f, 'dyPago'); if (dyp != null) ind.dividendo_pago = dyp;
-    return { ticker: f.ticker, mercado: f.mercado, setor: f.setor || '', balanco: f.balanco || null, nota: f.nota, indicadores: ind, amostra: Object.fromEntries(Object.entries(f.amostra || {}).flatMap(([k, a]) => (SERV[k] ? [[SERV[k], a]] : []))), preco_justo: f.precoJusto ? { justo: f.precoJusto.justo, graham: f.precoJusto.graham, bazin: f.precoJusto.bazin, gordon: f.precoJusto.gordon, yield_bazin_pct: f.precoJusto.yieldBazin, margem_pct: f.precoJusto.margem } : null, colhido_em: f.colhido };
+    return { ticker: f.ticker, mercado: f.mercado, setor: f.setor || '', balanco: f.balanco || null, nota: f.nota, indicadores: ind, amostra: Object.fromEntries(Object.entries(f.amostra || {}).flatMap(([k, a]) => (SERV[k] ? [[SERV[k], a]] : []))), preco_justo: f.precoJusto ? { justo: f.precoJusto.justo, graham: f.precoJusto.graham, bazin: f.precoJusto.bazin, gordon: f.precoJusto.gordon, yield_bazin_pct: f.precoJusto.yieldBazin, margem_pct: f.precoJusto.margem } : null, ...(f.analista && w.DiarioAnalistaContas ? { analista: w.DiarioAnalistaContas.frases(f.analista) } : {}), colhido_em: f.colhido };
   }
 
   /* ---------- último relatório (no aparelho; só números e o veredito) ---------- */
