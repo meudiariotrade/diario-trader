@@ -60,7 +60,7 @@
 
   function analisarSkew(series, spot, taxaAnual, dataRefIso) {
     if (!Array.isArray(series) || !(spot > 0)) return { vencimentos: [], smile: [], termStructure: [] };
-    const r = fin(taxaAnual) ? taxaAnual : 0.1375;
+    const r = fin(taxaAnual) ? taxaAnual : 0;
     const refMs = dataRefIso ? Date.parse(String(dataRefIso).slice(0, 10) + 'T12:00:00Z') : Date.now();
     const porVenc = new Map();
     for (const s of series) {
@@ -617,7 +617,8 @@
       await Promise.all([
         api.ensureOpcoesB3(t),
         api.isBRTicker(t) ? api.ensureB3Quotes([t]) : Promise.resolve(),
-        api.ensureJuros()
+        api.ensureJuros(),
+        pubJson(api, 'macro-fiscal.json').catch(() => null)
       ]);
     },
     render(api) {
@@ -628,8 +629,10 @@
         return tela(tit, 'Volatilidade Implícita (B3)', vazio('Sem grade de opções da B3 para ' + E(t) + '. Tente PETR4 SKEW, VALE3 SKEW, ITUB4 SKEW ou BOVA11 SKEW.'));
       }
       const spot = api.b3Quote(t)?.px || g.spot;
-      const selicVal = api.num(root.DiarioDados?.macro?.selic?.()?.v) || api.num(api.state.cache.juros?.selic?.v) || 13.75;
-      const res = analisarSkew(g.series, spot, selicVal / 100, g.data);
+      const selicVal = api.num(root.DiarioDados?.macro?.selic?.()?.v)
+        ?? api.num(api.state.cache.juros?.selic?.v)
+        ?? api.num(CACHE['macro-fiscal.json']?.brasil?.selic_meta?.valor);
+      const res = analisarSkew(g.series, spot, (selicVal ?? 0) / 100, g.data);
       if (!res.vencimentos.length) {
         return tela(tit, 'Volatilidade Implícita (B3)', vazio('Não há contratos com liquidez e preço válidos para calcular IV implícita em ' + E(t) + '.'));
       }
@@ -661,7 +664,7 @@
         ['IV ATM (' + atual.dias + 'd)', atual.ivAtm != null ? N(atual.ivAtm, 1) + '%' : '—', 'Venc. ' + dia(atual.venc)],
         ['Skew OTM (Put − Call)', atual.skewOtm != null ? S(atual.skewOtm, 1, ' pts') : '—', atual.skewOtm > 2 ? 'Proteção cara (medo)' : atual.skewOtm < -2 ? 'Call mais cara' : 'Equilibrado', atual.skewOtm > 2 ? 'dn' : atual.skewOtm < -2 ? 'up' : ''],
         ['Estrutura a Termo', estTag, res.estrutura ? `Front ${N(res.estrutura.front.ivAtm, 1)}% → Back ${N(res.estrutura.back.ivAtm, 1)}%` : 'Poucos vencimentos'],
-        ['Taxa Livre de Risco', N(selicVal, 2) + '%', 'Selic anual (BS)']
+        ['Taxa Livre de Risco', selicVal != null ? N(selicVal, 2) + '%' : '—', 'Selic anual (BS)']
       ]);
 
       const seletor = `<div class="bbg30-bar"><label for="bbg30-skew-venc">Vencimento<select id="bbg30-skew-venc">${res.vencimentos.map((v) => `<option value="${E(v.venc)}"${v.venc === atual.venc ? ' selected' : ''}>${dia(v.venc)} (${v.dias}d · IV ATM ${v.ivAtm != null ? N(v.ivAtm, 1) + '%' : '—'})</option>`).join('')}</select></label></div>`;
