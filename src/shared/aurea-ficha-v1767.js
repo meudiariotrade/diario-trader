@@ -28,6 +28,17 @@
 
   function tempo(p, ms, valor = null) { return Promise.race([Promise.resolve(p).catch(() => valor), new Promise((ok) => setTimeout(() => ok(valor), ms))]); }
 
+  /* v1839: bancos, seguradoras, EUA e o efeito medido do dólar e das commodities (src/shared/analista-setores-v1839.js). Um pedido de cada por sessão. */
+  let sens = null;
+  const lerSens = () => (sens ||= (async () => { try { const r = await w.fetch('./dados-publicos/sensibilidade-ativos.json', { credentials: 'omit' }); if (r.ok) { const j = await r.json(); if (j?.ativos) return j; } } catch {} setTimeout(() => { sens = null; }, 60000); return null; })());
+  async function contasSetor(t, mk, atual, x, ms) {
+    const S = w.DiarioAnalistaSetores; if (!S) return atual; let a = atual;
+    try { const [guia, j] = await Promise.all([a ? null : tempo(w.DiarioGuiaSetor?.carregar?.(mk === 'US' ? 'eua' : 'br'), ms), tempo(lerSens(), 5000)]);
+      if (!a && guia) a = S.analisar({ ...x, guia: mk === 'US' ? guia.tickers?.[t] : guia.empresas?.[guia.tickers?.[t]] });
+      const c = S.cambio(j, t, mk); if (c) a = a ? { ...a, cambio: c } : { v: S.VERSAO, fonte: 'Conta do app', cambio: c }; } catch {}
+    return a;
+  }
+
   /** A foto do ativo como a ficha mostra agora. null quando o app não tem o ativo. */
   async function foto(tk, o = {}) {
     const t = String(tk || '').trim().toUpperCase(); if (!t) return null;
@@ -48,6 +59,7 @@
       /* v1833: contas de analista (origem do lucro, o que o preço embute, quanto muda se errar), dos trimestres da CVM. */
       let analista = null;
       try { const A = w.DiarioAnalistaContas, FCs = w.DiarioFichasCompletas; if (A && FCs) { await tempo(FCs.carregar?.('br'), ms); analista = A.analisar({ tri: FCs.empresaBr?.(t)?.tri, cap: num(r.cap), fcfYield: num(r.raw?.fcf_yield), ke: num(r.valDin?.keNominalPct), inflacao: num(D?.macro?.focus12m?.()?.v), roe: num(r.raw?.roe), banco: !!r.isBanco || /segur|previd/i.test(String(r.segmento || '')) }); } } catch { analista = null; }
+      analista = await contasSetor(t, 'BR', analista, { tri: w.DiarioFichasCompletas?.empresaBr?.(t)?.tri, cap: num(r.cap), ke: num(r.valDin?.keNominalPct), inflacao: num(D?.macro?.focus12m?.()?.v), roe: num(r.raw?.roe) }, ms);
       return {
         v: VERSAO, ticker: t, mercado: 'BR', moeda: 'BRL', empresa: r.empresa || '', setor: setorPT(r.setor), segmento: r.segmento || '',
         preco: r2(r.preco), cap: r2(r.cap), precoFonte: r.precoFonte || 'Screener', precoEm: r.precoEm || null,
@@ -63,7 +75,9 @@
       let px = null; try { px = D?.px?.(t, 'US', r.preco_referencia) || null; } catch {}
       const base = px && px !== num(r.preco_referencia) && D?.reprecificar ? (() => { const c = { ...r }; try { D.reprecificar(c, px); c.preco_referencia = px; } catch {} return c; })() : r;
       const itens = C.ficha(base).flatMap((g) => g.itens.filter((x) => x.v != null).map((x) => ({ k: x.k, grupo: g.nome, nome: x.nome, v: r2(x.v), texto: x.texto, u: x.u })));
-      return { v: VERSAO, ticker: t, mercado: 'US', moeda: 'USD', empresa: r.empresa || '', setor: r.setor || '', segmento: '', preco: r2(num(base.preco_referencia)), precoFonte: px ? 'Preço único do app' : 'Rankings EUA', precoEm: null, balanco: r.fiscal?.ate || null, coleta: String(r.fundamentais_em || '').slice(0, 10) || null, nota: num(r.score_quant_us ?? r.score_total), banco: false, itens, amostra: {}, nPares: 0, documentos: [], precoJusto: num(r.preco_justo) ? { justo: r2(r.preco_justo) } : null, colhido: new Date().toISOString() };
+      const s12 = D?._cache?.sec12?.empresas?.[t] || null, jur = num(D?.macro?.us10y?.()?.v), P = w.DiarioPrecoJustoEUA?.PREMISSAS, pxU = num(base.preco_referencia), ac = num(s12?.acoes);
+      const analista = await contasSetor(t, 'US', null, { us: true, sec: s12, tri: s12?.tri, cap: num(base.valor_mercado) ?? num(base.market_cap) ?? (pxU > 0 && ac > 0 ? pxU * ac : null), ke: jur != null && P ? jur + P.premio : null, inflacao: w.DiarioAnalistaSetores?.META_FED, roe: num(base.roe) }, ms);
+      return { v: VERSAO, ticker: t, mercado: 'US', analista, moeda: 'USD', empresa: r.empresa || '', setor: r.setor || '', segmento: '', preco: r2(num(base.preco_referencia)), precoFonte: px ? 'Preço único do app' : 'Rankings EUA', precoEm: null, balanco: r.fiscal?.ate || null, coleta: String(r.fundamentais_em || '').slice(0, 10) || null, nota: num(r.score_quant_us ?? r.score_total), banco: false, itens, amostra: {}, nPares: 0, documentos: [], precoJusto: num(r.preco_justo) ? { justo: r2(r.preco_justo) } : null, colhido: new Date().toISOString() };
     }
     return null;
   }

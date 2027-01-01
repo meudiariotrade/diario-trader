@@ -451,18 +451,20 @@ const FICHA_CAMPOS_V1767=['preco_referencia','pl','pvp','ev_ebitda','roe','roic'
 const FICHA_PJ_V1767=['justo','graham','bazin','gordon','yield_bazin_pct','margem_pct'];
 const okNum1767=(v,lim=1e14)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<lim?v:null;
 /* v1833: contas de analista que o app faz dos trimestres da CVM (src/shared/analista-contas-v1833.js). Só frases prontas. */
-export const CAMPOS_ANALISTA_V1833=Object.freeze(['fonte','origem_do_lucro','repete','preco_embute','se_errar']);
-export const PROTOCOLO_ANALISTA_V1833='CONTAS DE ANALISTA: "contas_de_analista" traz contas do app, já feitas com os trimestres da CVM; use-as antes dos múltiplos e não recalcule. Raciocine nesta ordem: 1) de onde veio a mudança do lucro; 2) o que dela deve se repetir; 3) o que o preço de hoje já conta; 4) o que precisa ser verdade para o preço estar certo; 5) quanto o lucro muda se essa premissa falhar. Quando o lucro de 12 meses está longe do normal ou veio de fora da operação, diga que P/L e ROE ficam distorcidos e para que lado. Conclua só o que as contas sustentam e diga o que as derrubaria.';
+export const CAMPOS_ANALISTA_V1833=Object.freeze(['fonte','origem_do_lucro','repete','preco_embute','se_errar','cambio']);
+export const PROTOCOLO_ANALISTA_V1833='CONTAS DE ANALISTA: "contas_de_analista" traz contas do app, já feitas com os trimestres da CVM; use-as antes dos múltiplos e não recalcule. Raciocine nesta ordem: 1) de onde veio a mudança do lucro; 2) o que dela deve se repetir; 3) o que o preço de hoje já conta; 4) o que precisa ser verdade para o preço estar certo; 5) quanto o lucro muda se essa premissa falhar. Quando o lucro de 12 meses está longe do normal ou veio de fora da operação, diga que P/L e ROE ficam distorcidos e para que lado. Conclua só o que as contas sustentam e diga o que as derrubaria. "cambio" é o efeito medido do dólar e das commodities no preço da ação: use só o que está medido e, quando disser que não há ligação firme, não suponha uma.';
 export function normalizarFichaAppV1767(arr,max=3){
  const out=new Map();
  for(const x of (Array.isArray(arr)?arr:[]).slice(0,Math.max(1,Math.min(5,Number(max)||3)))){
+  const us=txt(x?.ticker,12).toUpperCase();
+  if(x?.mercado==='US'&&/^[A-Z][A-Z.]{0,5}$/.test(us)&&obj1767(x?.analista)){const an={};for(const k of CAMPOS_ANALISTA_V1833){const v=txt(x.analista[k],900);if(v)an[k]=v;}if(an.origem_do_lucro||an.cambio)out.set(us,{ticker:us,soContas:true,analista:an});continue;} // v1839: nos EUA entram só as contas de analista; os indicadores seguem os do servidor
   const tk=txt(x?.ticker,12).toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(tk)||x?.mercado!=='BR')continue;
   const ind={};for(const k of FICHA_CAMPOS_V1767){const v=okNum1767(x?.indicadores?.[k]);if(v!==null)ind[k]=v;}
   if(!(ind.preco_referencia>0))continue;
   const pj={};for(const k of FICHA_PJ_V1767){const v=okNum1767(x?.preco_justo?.[k],1e7);if(v!==null)pj[k]=v;}
   const amostra={};for(const [k,a] of Object.entries(obj1767(x?.amostra)?x.amostra:{}))if(FICHA_CAMPOS_V1767.includes(k)&&okNum1767(a?.mediana)!==null&&Number.isInteger(a?.n)&&a.n>=3&&a.n<=400)amostra[k]={mediana:a.mediana,n:a.n};
   const an={};if(obj1767(x?.analista))for(const k of CAMPOS_ANALISTA_V1833){const v=txt(x.analista[k],900);if(v)an[k]=v;}
-  out.set(tk,{ticker:tk,...(an.origem_do_lucro?{analista:an}:{}),setor:txt(x?.setor,80),balanco:date(x?.balanco),nota:okNum1767(x?.nota,101),colhido_em:txt(x?.colhido_em,40),indicadores:ind,preco_justo:Object.keys(pj).length?pj:null,amostra});
+  out.set(tk,{ticker:tk,...(an.origem_do_lucro||an.cambio?{analista:an}:{}),setor:txt(x?.setor,80),balanco:date(x?.balanco),nota:okNum1767(x?.nota,101),colhido_em:txt(x?.colhido_em,40),indicadores:ind,preco_justo:Object.keys(pj).length?pj:null,amostra});
  }
  return out;
 }
@@ -471,6 +473,7 @@ export function aplicarFichaAppV1767(perfis,fichaApp,max=3){
  const F=fichaApp instanceof Map?fichaApp:normalizarFichaAppV1767(fichaApp,max);
  if(!F.size||!Array.isArray(perfis))return perfis;
  return perfis.map(p=>{
+  const fu=p&&p.market==='US'?F.get(p.ticker):null;if(fu?.soContas)return {...p,contas_de_analista:fu.analista};
   const f=p&&p.market==='BR'&&p.classe!=='FII'?F.get(p.ticker):null;if(!f)return p;
   const fonte='Ficha do app · base única (CVM, 12 meses'+(f.balanco?' até '+f.balanco:'')+'; preço único)';
   const metricas={...p.metricas,...f.indicadores};

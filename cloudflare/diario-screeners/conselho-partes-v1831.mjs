@@ -48,7 +48,7 @@ export function textoVazioV1831(t){
 }
 
 /* v1833: as contas de analista que interessam a cada um (src/shared/analista-contas-v1833.js). */
-const CONTAS_POR_LENTE_V1833=Object.freeze({graham:['origem_do_lucro','repete','preco_embute','se_errar'],munger:['origem_do_lucro','repete','preco_embute','se_errar'],helmer:['origem_do_lucro','repete'],markowitz:['se_errar'],schwartz:['origem_do_lucro','se_errar'],dalio:['origem_do_lucro','se_errar']});
+const CONTAS_POR_LENTE_V1833=Object.freeze({graham:['origem_do_lucro','repete','preco_embute','se_errar'],munger:['origem_do_lucro','repete','preco_embute','se_errar'],helmer:['origem_do_lucro','repete'],markowitz:['se_errar','cambio'],schwartz:['origem_do_lucro','se_errar','cambio'],dalio:['origem_do_lucro','se_errar','cambio']});
 /** Dados só do que cada conselheiro precisa (antes iam todos os protocolos, 3 exemplos e tudo para todos). */
 export function dadosDoConselheiroV1831(id,{pergunta='',estagio='',filtros=[],perfis=[],finalistas=[],opinioes=null,contextoMacro=null,carteira=null,biblioteca={}}={}){
  const porTicker=new Map((Array.isArray(perfis)?perfis:[]).map(p=>[String(p?.ticker||'').toUpperCase(),p]));
