@@ -1,6 +1,6 @@
 {
   "versao": "v1579",
-  "atualizado_em": "2027-01-01T02:44:31.122Z",
+  "atualizado_em": "2027-01-02T02:41:47.797Z",
   "fonte": "Estudo Histórico P/L Ibovespa (1994–2026) + Atualização Diária Automática",
   "topo_historico": {
     "data": "2026-10-09",
@@ -276,6 +276,16 @@
     },
     {
       "d": "2026-12-31",
+      "ibov": 162859,
+      "pl_cheio": 7.73,
+      "pl_ex": 8.5,
+      "ey": 12.94,
+      "selic": 13.75,
+      "ntnb": 7.35,
+      "erp": 5.59
+    },
+    {
+      "d": "2027-01-01",
       "ibov": 162859,
       "pl_cheio": 7.73,
       "pl_ex": 8.5,
