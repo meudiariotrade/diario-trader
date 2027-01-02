@@ -1,6 +1,6 @@
 {
   "versao": "v1555",
-  "atualizado_em": "2027-01-02T00:14:44.311Z",
+  "atualizado_em": "2027-01-02T03:08:03.941Z",
   "regras_integridade": [
     "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
     "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
@@ -8,7 +8,7 @@
   ],
   "total_commodities": 18,
   "total_com_cotacao": 16,
-  "total_com_cftc": 10,
+  "total_com_cftc": 12,
   "painel_macro": {
     "dxy": {
       "valor": 107.44,
@@ -46,7 +46,7 @@
       "pib": 4.5,
       "pib_per": "2026",
       "pib_fonte": "FMI (anual)",
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "Macro Global (BIS/FMI · dados-publicos/macro-global.json)"
     }
   },
@@ -212,7 +212,24 @@
         "var_anterior": -1.52,
         "var_anterior_pct": -1.84
       },
-      "cftc": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-28",
+        "contrato_cftc": "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE",
+        "open_interest": 1840127,
+        "oi_var_sem": 13192,
+        "mm_long": 144387,
+        "mm_short": 145240,
+        "mm_net": -853,
+        "mm_net_var_sem": -10533,
+        "prod_net": 395202,
+        "swap_net": -432019,
+        "mm_net_pct_52s": 6,
+        "mm_net_min_52s": -7675,
+        "mm_net_max_52s": 111731,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [
@@ -586,7 +603,24 @@
         "var_anterior": -1399.42,
         "var_anterior_pct": -9.65
       },
-      "cftc": null,
+      "cftc": {
+        "fonte": "CFTC Disaggregated Futures-Only COT",
+        "data": "2026-12-28",
+        "contrato_cftc": "COPPER- #1 - COMMODITY EXCHANGE INC.",
+        "open_interest": 301636,
+        "oi_var_sem": 5101,
+        "mm_long": 53260,
+        "mm_short": 23692,
+        "mm_net": 29568,
+        "mm_net_var_sem": 5437,
+        "prod_net": -22154,
+        "swap_net": 4005,
+        "mm_net_pct_52s": 15,
+        "mm_net_min_52s": 18341,
+        "mm_net_max_52s": 82522,
+        "amostra_semanas": 52,
+        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
+      },
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [],
