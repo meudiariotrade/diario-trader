@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "atualizado_em": "2027-01-01T18:30:18.471Z",
+  "atualizado_em": "2027-01-02T02:40:01.736Z",
   "nota": "Estrutura oficial de prestação de contas Pré-Reunião × Pós-Reunião (zero Supabase). Nenhuma previsão passada foi fabricada: só entra no placar o que for travado antes da divulgação oficial.",
   "bancos": [
     {
@@ -57,7 +57,7 @@
         "gatilhos": "Inflação abaixo de 4,5% abriria espaço para corte. Atividade ou emprego fraco pesaria mais, porque o juro já está bem acima da inflação",
         "tom": "duro com a inflação",
         "fonte": "Curva de DI da B3",
-        "travadoEm": "2027-01-01T18:30:18.467Z"
+        "travadoEm": "2027-01-02T02:40:01.733Z"
       }
     },
     {
@@ -72,7 +72,7 @@
         "gatilhos": "Inflação abaixo de 2,5% abriria espaço para corte. Atividade ou salários fortes pesariam mais, porque o juro está perto da inflação",
         "tom": "duro com a inflação",
         "fonte": "Futuros de fed funds (CBOT)",
-        "travadoEm": "2027-01-01T18:30:18.467Z"
+        "travadoEm": "2027-01-02T02:40:01.733Z"
       }
     }
   ],
@@ -698,7 +698,7 @@
   "taxas_hoje": {
     "FOMC": {
       "v": 4.25,
-      "em": "2026-12-31"
+      "em": "2027-01-01"
     },
     "BCE": {
       "v": 2.75,
