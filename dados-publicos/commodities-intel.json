@@ -1,6 +1,6 @@
 {
   "versao": "v1555",
-  "atualizado_em": "2027-01-01T03:20:42.580Z",
+  "atualizado_em": "2027-01-02T00:14:44.311Z",
   "regras_integridade": [
     "Preço futuro e preço físico/spot são exibidos em blocos separados com tipo_mercado explícito.",
     "Contratos de Chicago (CBOT/CME/NYMEX/COMEX), NY (ICEUS), Londres (ICEEUR), Singapura (SGX), Dalian (DCE) e B3 nunca são misturados como equivalentes.",
@@ -8,24 +8,24 @@
   ],
   "total_commodities": 18,
   "total_com_cotacao": 16,
-  "total_com_cftc": 12,
+  "total_com_cftc": 10,
   "painel_macro": {
     "dxy": {
       "valor": 107.44,
       "var_pct": 0.43,
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (TVC:DXY)"
     },
     "usd_brl": {
       "valor": 5.7164,
       "var_pct": 0,
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (FX_IDC:USDBRL)"
     },
     "us10y": {
       "valor": 5.2,
       "var_pct": 2.44,
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (TVC:US10Y)"
     },
     "juro_real_eua": {
@@ -58,7 +58,7 @@
       "valor": 9.46,
       "unidade": "US$/barril",
       "moeda": "USD",
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (ICEEUR vs NYMEX)",
       "nota": "Diferença entre petróleo marítimo global (Londres) e referência interior dos EUA (Cushing).",
       "ids": [
@@ -73,7 +73,7 @@
       "valor": 84.68,
       "unidade": "oz Prata / oz Ouro",
       "moeda": "Adimensional (ambos US$/oz)",
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (Spot Global)",
       "nota": "Quantas onças de prata compram 1 onça de ouro. Acima de 80 historicamente indica prata barata frente ao ouro.",
       "ids": [
@@ -88,7 +88,7 @@
       "valor": 2.87,
       "unidade": "razão ¢/bu ÷ ¢/bu",
       "moeda": "Adimensional (ambos CBOT USD)",
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (CBOT)",
       "nota": "Referência clássica de competição por área plantada nos EUA (acima de ~2,5 tende a favorecer soja; abaixo de ~2,2 favorece milho).",
       "ids": [
@@ -103,7 +103,7 @@
       "valor": 1.24,
       "unidade": "razão ¢/bu ÷ ¢/bu",
       "moeda": "Adimensional (ambos CBOT USD)",
-      "data": "2027-01-01",
+      "data": "2027-01-02",
       "fonte": "TradingView (CBOT)",
       "nota": "Mede a competitividade do trigo frente ao milho na ração animal (mesma bolsa CBOT e mesma unidade ¢/bu).",
       "ids": [
@@ -134,7 +134,7 @@
         "max_dia": 90.42,
         "min_dia": 85.56,
         "volume": 295301,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -197,7 +197,7 @@
         "max_dia": 81.64,
         "min_dia": 77.19,
         "volume": 193945,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -212,24 +212,7 @@
         "var_anterior": -1.52,
         "var_anterior_pct": -1.84
       },
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-28",
-        "contrato_cftc": "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE",
-        "open_interest": 1840127,
-        "oi_var_sem": 13192,
-        "mm_long": 144387,
-        "mm_short": 145240,
-        "mm_net": -853,
-        "mm_net_var_sem": -10533,
-        "prod_net": 395202,
-        "swap_net": -432019,
-        "mm_net_pct_52s": 6,
-        "mm_net_min_52s": -7675,
-        "mm_net_max_52s": 111731,
-        "amostra_semanas": 52,
-        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
-      },
+      "cftc": null,
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [
@@ -277,7 +260,7 @@
         "max_dia": 2.786,
         "min_dia": 2.601,
         "volume": 102821,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -456,7 +439,7 @@
         "max_dia": 3594.26,
         "min_dia": 3509.25,
         "volume": 0,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -525,7 +508,7 @@
         "max_dia": 43.212,
         "min_dia": 40.1477,
         "volume": 0,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -588,7 +571,7 @@
         "max_dia": 6.4965,
         "min_dia": 5.4845,
         "volume": 163202,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -603,24 +586,7 @@
         "var_anterior": -1399.42,
         "var_anterior_pct": -9.65
       },
-      "cftc": {
-        "fonte": "CFTC Disaggregated Futures-Only COT",
-        "data": "2026-12-28",
-        "contrato_cftc": "COPPER- #1 - COMMODITY EXCHANGE INC.",
-        "open_interest": 301636,
-        "oi_var_sem": 5101,
-        "mm_long": 53260,
-        "mm_short": 23692,
-        "mm_net": 29568,
-        "mm_net_var_sem": 5437,
-        "prod_net": -22154,
-        "swap_net": 4005,
-        "mm_net_pct_52s": 15,
-        "mm_net_min_52s": 18341,
-        "mm_net_max_52s": 82522,
-        "amostra_semanas": 52,
-        "leitura": "Fundos muito vendidos / leves (extremo inferior 52 sem)"
-      },
+      "cftc": null,
       "cftc_nota": null,
       "eia_indicadores": [],
       "irmas": [],
@@ -665,7 +631,7 @@
         "max_dia": 445.25,
         "min_dia": 441.25,
         "volume": 84151,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -753,7 +719,7 @@
         "max_dia": 67.81,
         "min_dia": 67.81,
         "volume": 2,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -804,7 +770,7 @@
         "max_dia": 554,
         "min_dia": 542.5,
         "volume": 40701,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -884,7 +850,7 @@
         "max_dia": 1274.25,
         "min_dia": 1259,
         "volume": 76444,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": {
@@ -968,7 +934,7 @@
         "max_dia": 284.85,
         "min_dia": 280.1,
         "volume": 8604,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1036,7 +1002,7 @@
         "max_dia": 354,
         "min_dia": 349.2,
         "volume": 154,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1081,7 +1047,7 @@
         "max_dia": 17.23,
         "min_dia": 16.85,
         "volume": 39829,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1142,7 +1108,7 @@
         "max_dia": 84.74,
         "min_dia": 83.5,
         "volume": 22128,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1208,7 +1174,7 @@
         "max_dia": 229.025,
         "min_dia": 227.825,
         "volume": 22031,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
@@ -1271,7 +1237,7 @@
         "max_dia": 413.95,
         "min_dia": 412.95,
         "volume": 6,
-        "data": "2027-01-01",
+        "data": "2027-01-02",
         "fonte": "TradingView Scanner"
       },
       "referencia_fisica_spot": null,
