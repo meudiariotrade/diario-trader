@@ -127,12 +127,13 @@ function aplicaTickers(text,tickers){
   for(const t of matches)tickers[t]=c;}
 }
 
+const {ultimosAnos,exercicioCheio}=require('./ano-cvm.cjs');
 async function main(){
- const agora=new Date(),fim=agora.getUTCFullYear()-1,inicio=fim-9,emps=new Map(),tickers={},falhas=[];
+ const agora=new Date(),fim=agora.getUTCFullYear()-1,inicio=fim-10/* v1842: um ano a mais, para ninguém ficar com 9 enquanto o balanço do ano que acabou não sai */,emps=new Map(),tickers={},falhas=[];
  const cad=await (await fetch('https://dados.cvm.gov.br/dados/CIA_ABERTA/CAD/DADOS/cad_cia_aberta.csv',{signal:AbortSignal.timeout(60_000)})).arrayBuffer();
  for(const r of linhas(new TextDecoder('windows-1252').decode(cad))){const c=cnpj(r.CNPJ_CIA);
   if(c.length===14&&/ATIVO/i.test(r.SIT||''))emps.set(c,{nome:String(r.DENOM_SOCIAL||'').trim().slice(0,120),setor:String(r.SETOR_ATIV||'').trim().slice(0,80),anos:{},grupo:{}})}
- for(const a of [fim+1,fim,fim-1]){try{aplicaTickers(await membro(BASE+'/FCA/DADOS/fca_cia_aberta_'+a+'.zip','fca_cia_aberta_valor_mobiliario_'+a+'.csv'),tickers)}catch(e){falhas.push('FCA '+a+': '+e.message)}}
+ for(const a of [fim+1,fim,fim-1,fim-2]){try{aplicaTickers(await membro(BASE+'/FCA/DADOS/fca_cia_aberta_'+a+'.zip','fca_cia_aberta_valor_mobiliario_'+a+'.csv'),tickers)}catch(e){falhas.push('FCA '+a+': '+e.message)}}
  for(let ano=inicio;ano<=fim;ano++){
   const url=BASE+'/DFP/DADOS/dfp_cia_aberta_'+ano+'.zip',arq=p=>'dfp_cia_aberta_'+p+'_'+ano+'.csv';
   for(const [g,fn] of [['con','DRE_con'],['ind','DRE_ind']]){try{aplicaDRE(await membro(url,arq(fn)),emps,ano,g)}catch(e){falhas.push(ano+' '+fn+': '+e.message)}}
@@ -146,11 +147,12 @@ async function main(){
  const empresas={};
  for(const [c,e] of emps){const anos={};
   for(const [a,v] of Object.entries(e.anos))if(v.rec!=null||v.luc!=null||v.pl!=null)anos[a]=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(x)]));
-  if(Object.keys(anos).length>=2)empresas[c]={n:e.nome,s:e.setor,a:anos}}
+  if(Object.keys(anos).length>=2)empresas[c]={n:e.nome,s:e.setor,a:ultimosAnos(anos,10)}}
+ const cheio=exercicioCheio(Object.values(empresas).map(e=>Object.keys(e.a)))||fim;
  for(const [tk,cn] of Object.entries(FALLBACK_TICKERS_CVM))if(!tickers[tk]&&empresas[cn])tickers[tk]=cn;
  const usados=Object.fromEntries(Object.entries(tickers).filter(([,c])=>empresas[c]));
  if(Object.keys(empresas).length<150||Object.keys(usados).length<150)throw Error('Histórico incompleto: '+Object.keys(empresas).length+' empresas, '+Object.keys(usados).length+' tickers. '+falhas.slice(0,5).join(' | '));
- const out={versao:1,gerado_em:agora.toISOString(),exercicios:[inicio,fim],fonte:'CVM · DFP (DRE, BPA, BPP, DFC, composição do capital) + FCA (códigos de negociação) + cadastro',
+ const out={versao:1,gerado_em:agora.toISOString(),exercicios:[cheio-9,cheio],fonte:'CVM · DFP (DRE, BPA, BPP, DFC, composição do capital) + FCA (códigos de negociação) + cadastro',
   unidade:'reais (escala MIL convertida)',campos:{rec:'receita 3.01',luc:'lucro 3.11',at:'ativo total',cx:'caixa + aplicações (1.01.01/1.01.02)',pl:'patrimônio líquido',div:'empréstimos e financiamentos (2.01.04 + 2.02.01)',ebit:'resultado antes do resultado financeiro e dos tributos (DRE 3.05)',da:'depreciação, amortização e exaustão (ajustes do DFC 6.01.01)',dvd:'dividendos e JCP pagos (DFC 6.03)',fco:'caixa líquido das atividades operacionais (DFC 6.01)',vgiro:'variações nos ativos e passivos dentro do FCO (DFC 6.01.02)',capex:'aquisição de imobilizado e intangível (DFC 6.02, contas-folha)',imob:'imobilizado (BPA 1.02.03)',receb:'contas a receber (BPA 1.01.03)',estoq:'estoques (BPA 1.01.04)',forn:'fornecedores (BPP 2.01.02)',acoes:'ações em circulação (total − tesouraria)',cpv:'custo das vendas (DRE 3.02)',ir:'imposto de renda e contribuição social (DRE 3.08)',lucc:'lucro do controlador',ac:'ativo circulante (BPA 1.01)',pc:'passivo circulante (BPP 2.01)',pnc:'passivo não circulante (BPP 2.02)',plm:'patrimônio dos não controladores',fci:'caixa de investimento (DFC 6.02)',fcn:'caixa de financiamento (DFC 6.03)'},
   advertencias:falhas.slice(0,40),tickers:usados,empresas};
  fs.writeFileSync(OUT,JSON.stringify(out));
