@@ -232,16 +232,19 @@ function comZeros(x, ks) { if (!x) return; for (const p of [x.atual, x.anterior]
 const reapresentado = (novo, velho) => (novo != null && velho != null && Math.abs(velho) > 0 ? Math.round((novo / velho - 1) * 1000) / 10 : null);
 
 async function main() {
-  const ano = new Date().getUTCFullYear(), advert = [];
+  const advert = [];
   const pega = async (a, tipo, sufixo) => { const t = tipo.toLowerCase(); return membro(BASE + '/' + tipo + '/DADOS/' + t + '_cia_aberta_' + a + '.zip', t + '_cia_aberta_' + (sufixo ? sufixo + '_' : '') + a + '.csv'); };
   const docs = { ITR: new Map(), DFP: new Map() }, fl = { ITR: new Map(), DFP: new Map() }, sd = { ITR: new Map(), DFP: new Map() }, velho = new Map();
-  for (const tipo of ['DFP', 'ITR']) for (const a of [ano, ano - 1]) {
-    try { ultimosDocs(await pega(a, tipo, ''), docs[tipo], tipo, tipo + a); } catch (e) { advert.push(tipo + ' ' + a + ' índice: ' + e.message); }
+  // v1842: em janeiro o "ano corrente" da CVM ainda é o anterior; sem isso faltava o balanço anual fechado para a conta de 12 meses.
+  const ano = await require('./ano-cvm.cjs').anoCorrenteCvm(async (a) => ultimosDocs(await pega(a, 'ITR', '')).size), civil = new Date().getUTCFullYear(), ANOS = [...new Set([civil, ano, ano - 1])];
+  console.log('ano corrente da CVM', ano);
+  for (const tipo of ['DFP', 'ITR']) for (const a of ANOS) {
+    try { ultimosDocs(await pega(a, tipo, ''), docs[tipo], tipo, tipo + a); } catch (e) { if (!(a > ano && /404/.test(e.message))) advert.push(tipo + ' ' + a + ' índice: ' + e.message); }
   }
-  for (const tipo of ['DFP', 'ITR']) for (const a of [ano, ano - 1]) {
+  for (const tipo of ['DFP', 'ITR']) for (const a of ANOS) {
     const arq = tipo + a; if (![...docs[tipo].values()].some((d) => d.arquivo === arq)) continue;
     for (const g of ['con', 'ind']) {
-      const le = async (suf, fn) => { try { fn(await pega(a, tipo, suf + '_' + g)); } catch (e) { if (!(tipo === 'DFP' && a === ano)) advert.push(arq + ' ' + suf + '_' + g + ': ' + e.message); } };
+      const le = async (suf, fn) => { try { fn(await pega(a, tipo, suf + '_' + g)); } catch (e) { if (!(tipo === 'DFP' && a >= ano)) advert.push(arq + ' ' + suf + '_' + g + ': ' + e.message); } };
       const dre = new Map(), dfc = new Map();
       await le('DRE', (t) => fluxos(t, docs[tipo], arq, g, contaDre, dre));
       const fz = new Map(); for (const m of ['DFC_MI', 'DFC_MD']) await le(m, (t) => { fluxos(t, docs[tipo], arq, g, contaDfc, dfc); fechamentoFco(t, docs[tipo], arq, fz); });

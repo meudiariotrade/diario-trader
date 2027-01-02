@@ -2,7 +2,7 @@
 // Dados oficiais CVM: uma coleta semanal no GitHub Actions (não trafega ZIP via Supabase).
 // Seleciona só as contas 3.01 / 3.11 do documento ITR/DFP mais recente com CNPJ e versão coincidentes.
 const fs=require('node:fs'),path=require('node:path'),{inflateRawSync}=require('node:zlib');
-const ANO=new Date().getUTCFullYear();
+let ANO=new Date().getUTCFullYear();
 const DATA_DIR=path.resolve(__dirname,'../dados-publicos');
 const MAX_ZIP_MEMBER=25_000_000, MAX_CSV=150_000_000;
 const DATA_BASE='https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC';
@@ -167,6 +167,8 @@ function applyStatement(documents,kind,part,rows,year=ANO){
 }
 
 async function run(){
+ /* v1842: enquanto o ITR do ano novo não tem companhias suficientes, vale o ano anterior (o arquivo de 2027 nem existia em janeiro). */
+ ANO=await require('./ano-cvm.cjs').anoCorrenteCvm(async a=>new Set(csvRecords((await member('itr','',a)).body).map(x=>cnpj(x.CNPJ_CIA))).size);
  const docs=new Map(),sources=[],prepared=[];
  for(const kind of ['itr','dfp']){
   const archive=await member(kind,'');

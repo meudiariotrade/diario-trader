@@ -1,8 +1,9 @@
 'use strict';
 // v772 — Catálogo compacto CNPJ ↔ razão social CVM, filtrado aos documentos ITR/DFP.
 const fs=require('node:fs'),path=require('node:path');
-const year=new Date().getUTCFullYear();
 const dir=path.resolve(__dirname,'../dados-publicos');
+/* v1842: o ano do último arquivo de provas gravado, não o do calendário. */
+const civil=new Date().getUTCFullYear(),year=[civil,civil-1].find(a=>fs.existsSync(path.join(dir,'cvm-dre-'+a+'.json')))||civil;
 const source='https://dados.cvm.gov.br/dados/CIA_ABERTA/CAD/DADOS/cad_cia_aberta.csv';
 function csvSplit(line){const out=[];let s='',quoted=false;
  for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){
