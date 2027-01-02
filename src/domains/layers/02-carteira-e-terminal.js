@@ -6677,6 +6677,7 @@ try {
             !n.contains(a.target) &&
             !a.target.closest?.("#economista-flutuante .wf-chat-launcher") &&
             !a.target.closest?.("#liv-lightbox") &&
+            !a.target.closest?.("a[download]") && // v1846: o link do PDF fica fora do painel e fechava a conversa
             (f(), c());
         },
         !0,

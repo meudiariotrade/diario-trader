@@ -22491,6 +22491,7 @@ function mergeInV1427(e) {
     del: t,
     ops: unionU(e.ops, S.ops, t),
     lanc: unionU(e.lanc, S.lanc, t),
+    ana: unionU(e.ana, S.ana, t), // v1846: análises salvas da Áurea
     mesaTr: unionU(e.mesaTr, S.mesaTr, t),
     olho: unionU(e.olho, S.olho, t),
     olR: ((e.olRu || 0) > (S.olRu || 0) ? e.olR : S.olR) || e.olR,
@@ -41327,6 +41328,7 @@ function alAbHtml(e) {
   <div class="sm mut" style="margin-bottom:8px">Horário de Brasília. Nova York abre às 9h30 de lá e o app acompanha o horário de verão americano sozinho${t ? `: a partir de ${t.d.slice(8, 10)}/${t.d.slice(5, 7)} passa para <b>${t.b}</b>` : ""}. Sem aviso em fim de semana e feriado da bolsa. Em dia de turno, o aviso lembra que é para não operar.</div>
   ${e("trv", "🔒 Lembrete de 15 em 15 min quando o dia travar")}<div class="sm mut" style="margin-bottom:8px">Do momento em que bater a regra do dia até as 22h. Se entrar trade depois da trava, chega um alerta em até 5 minutos.</div>
   ${e("tr", "🎯 Stop e alvo dos trades abertos")}<div class="sm mut" style="margin-bottom:8px">Confere a cada 5 minutos no pregão, com o preço do Profit ou, sem ele, a cotação pública (WIN e WDO só com o Profit ligado). Avisa uma vez por nível. Não substitui a ordem de stop na corretora.</div>
+  ${e("ana", "🔖 Análises salvas da Áurea")}<div class="sm mut" style="margin-bottom:8px">Depois do pregão, avisa quando uma análise salva aciona, chega a um alvo ou bate no stop, e como ela está um mês depois.</div>
   ${e("stp", "🛑 Fiscal do stop (Exness)")}<div class="sm mut" style="margin-bottom:8px">Avisa em até 5 minutos se você afastar ou tirar o stop, ou se a posição ficar 2 minutos sem stop. Precisa da ponte da Exness ligada no PC, onde a mesma mensagem aparece na hora.</div>
   ${e("avi", "✈️ Aviões militares e tensão no mundo")}<div class="sm mut" style="margin-bottom:8px">Avisa quando aparece avião militar novo em volta de Cuba, quando um de ataque, vigilância ou reabastecimento sai da Flórida para o sul e quando outra região passa do normal. Também avisa salto nas apostas de ataque, aviso novo de espaço aéreo e dois ou mais sinais juntos na mesma região. Das 23h às 7h, só o que for forte.</div>
   ${e("pt", "🔌 Ponte do Profit parada no pregão")}<div class="sm mut" style="margin-bottom:8px">Avisa se a ponte estava enviando e ficou 10 minutos sem mandar cotação. Em dia de turno, não avisa.</div>`;
@@ -46157,6 +46159,7 @@ async function ecoPergunta(e, opt) {
   if(ECO.owner!==syncOwner())ecoLimpa();
   if(e.length<3||ECO.busy)return;
   if(!opt.imagem&&!opt.rota&&opt.debate!==true){
+    const salvas=window.DiarioAnalisesSalvas?.interpretar?.(opt.pergunta||e);if(salvas){ECO.rascunho="";window.DiarioAnalisesSalvas.abrir(salvas.tk,opt.pergunta||e);return;} // v1846
     if(window.DiarioMeusTrades?.interpretar?.(opt.pergunta||e)?.tipo==="opcao")await op43Espera();
     let meu=null;try{meu=aureaMeusTradesV1838(opt.pergunta||e);}catch(x){console.error(x);}
     if(meu){ECO.err="";ECO.rascunho="";ECO.l.push({id:Date.now().toString(36),q:opt.pergunta||e,em:new Date().toISOString(),r:meu,por:"meus-trades",modo:"objetivo",motivo:"calculado no aparelho",tickers:[],privado:true,livros:false});ECO.l=ECO.l.slice(-20);ecoPaint();return;}
@@ -46361,7 +46364,7 @@ const ECO_DIR = {
 };
 function ecoResp(e) {
   if (e.falhou) return `<div class="card eco-it" data-eco-id="${esc(e.id)}" data-eco-falhou="1"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><p class="eco-p" role="note"><b>Sem resposta:</b> ${esc(e.r?.resumo || "a IA não respondeu.")} Envie de novo para tentar.</p><div class="eco-ac"><span class="sm mut">${esc(new Date(e.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span><span><button class="btn s" data-eco="del" data-v="${esc(e.id)}" aria-label="Apagar">🗑</button></span></div></div>`; // v1806
-  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${e.r.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(e.r.leitura_tecnica_v1845) : ""}${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
+  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${e.r.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(e.r.leitura_tecnica_v1845, e.r) : ""}${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
   const t = e.r || {},
     a = (o) =>
       o && o.length
@@ -46370,8 +46373,9 @@ function ecoResp(e) {
   return `<div class="card eco-it" data-eco-id="${esc(e.id)}">
   <div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div>
   <div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(t.titulo || "Resposta")}</b><span class="eco-cf ${t.confianca === "alta" ? "g" : t.confianca === "média" ? "am" : "r"}">confiança ${esc(t.confianca || "–")}</span></div>
+  ${t.analises_salvas_v1846 && window.DiarioAnalisesSalvas ? window.DiarioAnalisesSalvas.htmlLista(t.analises_salvas_v1846.tk) : ""}
   ${t.resposta_direta ? `<div class="eco-direta" role="note" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm" style="letter-spacing:.04em;text-transform:uppercase">Resposta direta</b><div style="margin-top:4px">${esc(t.resposta_direta)}</div></div>` : ""}
-  ${t.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(t.leitura_tecnica_v1845) : ""}
+  ${t.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(t.leitura_tecnica_v1845, t) : ""}
   ${t.resumo ? `<div class="eco-res">${esc(t.resumo)}</div>` : ""}
   ${(t.explicacao || []).map((o) => `<p class="eco-p">${esc(o)}</p>`).join("")}
   ${t.fatos && t.fatos.length ? `<h3>Fatos confirmados</h3>${a(t.fatos)}` : ""}
@@ -50046,6 +50050,7 @@ const DG = {
     em: 0,
   },
   DG_NOME = {
+    ana: "Análises salvas",
     giro: "Giro (todos)",
     "giro:pre": "Giro pré-abertura",
     "giro:meio": "Giro meio do pregão",
@@ -50136,7 +50141,7 @@ function dgCorpo() {
   <div style="display:grid;grid-template-columns:22px 1fr;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd,#f4f3f1)"><span>${t.erro ? "❌" : a ? "✅" : "⚠️"}</span><span><b>IA do Google (Gemini)</b><div class="sm mut">${t.erro ? esc(t.erro) : `Teste: ${esc(t.teste || "—")} (${((t.ms || 0) / 1e3).toFixed(1).replace(".", ",")}s) · principal ${esc(t.principal || "—")} · Giro e resumos ${esc(t.giro || "—")} · reservas ${esc((t.reservas || []).join(", ") || "—")}`}</div></span></div>
   ${DG.uso ? `<div class="sm" style="margin-top:8px">🤖 Uso da IA hoje: <b>${DG.uso.ilimitado ? "Sem limite diário do aplicativo" : DG.uso.hoje + " de " + DG.uso.limite}</b> análises${DG.uso.dono ? "" : " (limite definido pelo dono do app)"}.</div>` : ""}
   <div style="margin-top:10px"><b class="sm">📬 Últimos avisos enviados para os seus aparelhos</b>${DG.ult && DG.ult.erro ? `<div class="sm am">${esc(DG.ult.erro)}</div>` : `<div class="sm mut">${(DG.ult && DG.ult.aparelhos) || 0} aparelho(s) inscrito(s). Mostra os últimos 3 dias; sem data, nenhum motivo para avisar.</div>`}
-  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "stp", "avi", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${["m", "n", "ab", "ev", "trv", "tr", "ol", "opc", "alpx", "ponte", "ana", "stp", "avi", "bal", "coach", "rel", "sem"].map((r) => `<span style="background:rgba(127,127,127,0.1);border-radius:8px;padding:3px 8px;font-size:12px">${DG_NOME[r]}: <b class="${n[r] === s ? "g" : ""}">${o(n[r])}</b></span>`).join("")}</div></div>
   <div class="sm mut" style="margin-top:6px">Testado às ${new Date(DG.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Se alguma fonte ficar com ❌ por mais de um dia, me mande um print.</div>`;
 }
 {
@@ -50457,6 +50462,7 @@ try {
     let e = 0;
     (NP.on.coach === void 0 && ((NP.on.coach = !0), (e = 1)),
     NP.on.stp === void 0 && ((NP.on.stp = !0), (e = 1)),
+    NP.on.ana === void 0 && ((NP.on.ana = !0), (e = 1)),
     NP.on.avi === void 0 && ((NP.on.avi = !0), (e = 1)),
       NP.on.rel === void 0 && ((NP.on.rel = !0), (e = 1)),
       e && ls.set("diario-np", NP));
@@ -50686,6 +50692,13 @@ async function relIA(e) {
       ((GO.r = null),
         e && setTimeout(() => e.scrollIntoView({ behavior: "smooth" }), 200));
     }));
+/* v1846: o aviso de análise salva abre a Áurea já na lista. */
+GOR.ana = () => {
+  GO.r = null;
+  const p = document.querySelector("#wf-chat-panel");
+  p?.hidden && document.querySelector(".wf-chat-launcher")?.click();
+  setTimeout(() => window.DiarioAnalisesSalvas?.abrir(), 300);
+};
 const COR_APP = () => {
   try {
     return ls.get("diario-cor") === "verde" ? "verde" : "aurora";
@@ -71710,6 +71723,9 @@ function semResPush() {
     const t = e.apply(this, arguments);
     try {
       t.semres = semResPush();
+    } catch {}
+    try {
+      t.ana = window.DiarioAnalisesSalvas?.paraAviso?.() || []; // v1846: só os níveis das análises em aberto
     } catch {}
     return t;
   };

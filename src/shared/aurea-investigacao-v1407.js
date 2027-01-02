@@ -2233,7 +2233,7 @@
             <p style="margin:0;font-size:13px;line-height:1.5">${esc(deb.sintese_aurea)}</p>
           </div>
           ${seloConselhoHtmlV1831(deb)}
-          ${(() => { try { return w.DiarioLeituraTecnica?.html?.(deb.leitura_tecnica_v1845) || ''; } catch { return ''; } })()}
+          ${(() => { try { return w.DiarioLeituraTecnica?.html?.(deb.leitura_tecnica_v1845, deb) || ''; } catch { return ''; } })()}
           ${(deb.pareceres || [])
             .map(
               (p) => `<div style="padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid rgba(255,255,255,.1)">
@@ -2797,6 +2797,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
     const low = q.toLowerCase();
     // v1798: pergunta de sazonalidade com janela (últimos pregões do ano, um mês, Copom, eleição) é dos dados do app, não triagem de empresas.
     if (sazonalComJanela(q)) return false;
+    if (w.DiarioAnalisesSalvas?.interpretar?.(q)) return false; // v1846
     if (w.DiarioMeusTrades?.interpretar?.(q)) return false; // v1838: trades do dono e checagem de risco são calculados no aparelho
 
     // v1543: Não intercepta ticker B3 explícito em qualquer caixa (ex.: PETR4, bbas3) ou "ticker: AAPL"

@@ -298,6 +298,7 @@ function alAbHtml(e) {
   <div class="sm mut" style="margin-bottom:8px">Horário de Brasília. Nova York abre às 9h30 de lá e o app acompanha o horário de verão americano sozinho${t ? `: a partir de ${t.d.slice(8, 10)}/${t.d.slice(5, 7)} passa para <b>${t.b}</b>` : ""}. Sem aviso em fim de semana e feriado da bolsa. Em dia de turno, o aviso lembra que é para não operar.</div>
   ${e("trv", "🔒 Lembrete de 15 em 15 min quando o dia travar")}<div class="sm mut" style="margin-bottom:8px">Do momento em que bater a regra do dia até as 22h. Se entrar trade depois da trava, chega um alerta em até 5 minutos.</div>
   ${e("tr", "🎯 Stop e alvo dos trades abertos")}<div class="sm mut" style="margin-bottom:8px">Confere a cada 5 minutos no pregão, com o preço do Profit ou, sem ele, a cotação pública (WIN e WDO só com o Profit ligado). Avisa uma vez por nível. Não substitui a ordem de stop na corretora.</div>
+  ${e("ana", "🔖 Análises salvas da Áurea")}<div class="sm mut" style="margin-bottom:8px">Depois do pregão, avisa quando uma análise salva aciona, chega a um alvo ou bate no stop, e como ela está um mês depois.</div>
   ${e("stp", "🛑 Fiscal do stop (Exness)")}<div class="sm mut" style="margin-bottom:8px">Avisa em até 5 minutos se você afastar ou tirar o stop, ou se a posição ficar 2 minutos sem stop. Precisa da ponte da Exness ligada no PC, onde a mesma mensagem aparece na hora.</div>
   ${e("avi", "✈️ Aviões militares e tensão no mundo")}<div class="sm mut" style="margin-bottom:8px">Avisa quando aparece avião militar novo em volta de Cuba, quando um de ataque, vigilância ou reabastecimento sai da Flórida para o sul e quando outra região passa do normal. Também avisa salto nas apostas de ataque, aviso novo de espaço aéreo e dois ou mais sinais juntos na mesma região. Das 23h às 7h, só o que for forte.</div>
   ${e("pt", "🔌 Ponte do Profit parada no pregão")}<div class="sm mut" style="margin-bottom:8px">Avisa se a ponte estava enviando e ficou 10 minutos sem mandar cotação. Em dia de turno, não avisa.</div>`;
@@ -5128,6 +5129,7 @@ async function ecoPergunta(e, opt) {
   if(ECO.owner!==syncOwner())ecoLimpa();
   if(e.length<3||ECO.busy)return;
   if(!opt.imagem&&!opt.rota&&opt.debate!==true){
+    const salvas=window.DiarioAnalisesSalvas?.interpretar?.(opt.pergunta||e);if(salvas){ECO.rascunho="";window.DiarioAnalisesSalvas.abrir(salvas.tk,opt.pergunta||e);return;} // v1846
     if(window.DiarioMeusTrades?.interpretar?.(opt.pergunta||e)?.tipo==="opcao")await op43Espera();
     let meu=null;try{meu=aureaMeusTradesV1838(opt.pergunta||e);}catch(x){console.error(x);}
     if(meu){ECO.err="";ECO.rascunho="";ECO.l.push({id:Date.now().toString(36),q:opt.pergunta||e,em:new Date().toISOString(),r:meu,por:"meus-trades",modo:"objetivo",motivo:"calculado no aparelho",tickers:[],privado:true,livros:false});ECO.l=ECO.l.slice(-20);ecoPaint();return;}
@@ -5332,7 +5334,7 @@ const ECO_DIR = {
 };
 function ecoResp(e) {
   if (e.falhou) return `<div class="card eco-it" data-eco-id="${esc(e.id)}" data-eco-falhou="1"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><p class="eco-p" role="note"><b>Sem resposta:</b> ${esc(e.r?.resumo || "a IA não respondeu.")} Envie de novo para tentar.</p><div class="eco-ac"><span class="sm mut">${esc(new Date(e.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span><span><button class="btn s" data-eco="del" data-v="${esc(e.id)}" aria-label="Apagar">🗑</button></span></div></div>`; // v1806
-  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${e.r.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(e.r.leitura_tecnica_v1845) : ""}${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
+  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${e.r.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(e.r.leitura_tecnica_v1845, e.r) : ""}${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
   const t = e.r || {},
     a = (o) =>
       o && o.length
@@ -5341,8 +5343,9 @@ function ecoResp(e) {
   return `<div class="card eco-it" data-eco-id="${esc(e.id)}">
   <div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div>
   <div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(t.titulo || "Resposta")}</b><span class="eco-cf ${t.confianca === "alta" ? "g" : t.confianca === "média" ? "am" : "r"}">confiança ${esc(t.confianca || "–")}</span></div>
+  ${t.analises_salvas_v1846 && window.DiarioAnalisesSalvas ? window.DiarioAnalisesSalvas.htmlLista(t.analises_salvas_v1846.tk) : ""}
   ${t.resposta_direta ? `<div class="eco-direta" role="note" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm" style="letter-spacing:.04em;text-transform:uppercase">Resposta direta</b><div style="margin-top:4px">${esc(t.resposta_direta)}</div></div>` : ""}
-  ${t.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(t.leitura_tecnica_v1845) : ""}
+  ${t.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(t.leitura_tecnica_v1845, t) : ""}
   ${t.resumo ? `<div class="eco-res">${esc(t.resumo)}</div>` : ""}
   ${(t.explicacao || []).map((o) => `<p class="eco-p">${esc(o)}</p>`).join("")}
   ${t.fatos && t.fatos.length ? `<h3>Fatos confirmados</h3>${a(t.fatos)}` : ""}

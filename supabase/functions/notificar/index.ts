@@ -1,7 +1,7 @@
 import { entregar, retentar } from './entrega.ts';
 import { dispararNoticias, coletarNoticias } from './noticias-urgentes.ts';
 import { conferirAlertas } from './alertas-preco.ts';
-import { avisosVivos, naHora } from './avisos-vivos.ts';
+import { avisosVivos, limpaAna, naHora } from './avisos-vivos.ts';
 /** Calendário B3: fins de semana, feriados fixos, móveis e encerramentos de fim de ano. */
 export function b3SemPregao(dia: string): boolean {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))return true;
@@ -1157,13 +1157,13 @@ function limpaPrefs(p: any): Prefs {
     lead: Number.isInteger(+p.lead) && +p.lead >= 1 && +p.lead <= 60 ? +p.lead : 5,
     cur: cur.length ? cur : ['USD'],
     imp: p.imp === 'med' ? 'med' : 'high',
-    on: { m: p.on?.m !== false, n: p.on?.n !== false, ev: p.on?.ev !== false, sem: p.on?.sem !== false, ab: p.on?.ab !== false, tr: p.on?.tr !== false, trv: p.on?.trv !== false, ol: p.on?.ol !== false, br: p.on?.br !== false, bal: p.on?.bal !== false, giro: p.on?.giro !== false, coach: p.on?.coach !== false, rel: p.on?.rel !== false, opc: p.on?.opc !== false, opciv: p.on?.opciv !== false, ir: p.on?.ir !== false, ewz: p.on?.ewz === true, pt: p.on?.pt !== false, lemb: p.on?.lemb !== false, jr: p.on?.jr !== false, pl: p.on?.pl !== false, kw: p.on?.kw !== false, urg: p.on?.urg !== false, res: p.on?.res !== false, intel: p.on?.intel === true, avi: p.on?.avi !== false, stp: p.on?.stp !== false },
+    on: { m: p.on?.m !== false, n: p.on?.n !== false, ev: p.on?.ev !== false, sem: p.on?.sem !== false, ab: p.on?.ab !== false, tr: p.on?.tr !== false, trv: p.on?.trv !== false, ol: p.on?.ol !== false, br: p.on?.br !== false, bal: p.on?.bal !== false, giro: p.on?.giro !== false, coach: p.on?.coach !== false, rel: p.on?.rel !== false, opc: p.on?.opc !== false, opciv: p.on?.opciv !== false, ir: p.on?.ir !== false, ewz: p.on?.ewz === true, pt: p.on?.pt !== false, lemb: p.on?.lemb !== false, jr: p.on?.jr !== false, pl: p.on?.pl !== false, kw: p.on?.kw !== false, urg: p.on?.urg !== false, res: p.on?.res !== false, intel: p.on?.intel === true, avi: p.on?.avi !== false, stp: p.on?.stp !== false, ana: p.on?.ana !== false },
     kw: (Array.isArray(p.kw) ? p.kw : []).map((x: unknown) => String(x || '').trim().slice(0, 30)).filter((x: string) => x.length >= 2).slice(0, 12),
     bal: hhmm(p.bal) ? p.bal : '07:00',
     br: hhmm(p.br) ? p.br : '09:30',
     turno: limpaTurno(p.turno), copom: p.copom !== false, semana: limpaSemana(p.semana), semres: limpaSemana(p.semres),
     mk: (Array.isArray(p.mk) ? p.mk : ['b3', 'ny', 'tk']).filter((x: string) => ['b3', 'ny', 'tk'].includes(x)) as Mk[],
-    abertos: limpaAbertos(p.abertos), trava: limpaTrava(p.trava), olho: limpaOlho(p.olho), alpx: limpaAlpx(p.alpx), en: limpaEn(p.en), opc: limpaOpc(p.opc), opa: limpaOpa(p.opa), ivh: limpaIvh(p.ivh), darf: limpaDarf(p.darf), scan: limpaScan(p.scan), estudo: limpaEstudo(p.estudo), lemb: limpaLemb(p.lemb), alc: limpaAlc(p.alc), ats: [...new Set<string>((Array.isArray(p.ats) ? p.ats : []).map((x: unknown) => String(x || '').toUpperCase()).filter((x: string) => /^[A-Z0-9.]{2,12}$/.test(x)))].slice(0, 80), dqp: p.dqp === true, pano: limpaPano(p.pano), intelAtivos: [...new Set((Array.isArray(p.intelAtivos) ? p.intelAtivos : []).map((v: unknown) => String(v || '').toUpperCase().trim()).filter((v: string) => /^[A-Z0-9.^_-]{2,24}$/.test(v)))].slice(0,40),
+    abertos: limpaAbertos(p.abertos), ana: limpaAna(p.ana), trava: limpaTrava(p.trava), olho: limpaOlho(p.olho), alpx: limpaAlpx(p.alpx), en: limpaEn(p.en), opc: limpaOpc(p.opc), opa: limpaOpa(p.opa), ivh: limpaIvh(p.ivh), darf: limpaDarf(p.darf), scan: limpaScan(p.scan), estudo: limpaEstudo(p.estudo), lemb: limpaLemb(p.lemb), alc: limpaAlc(p.alc), ats: [...new Set<string>((Array.isArray(p.ats) ? p.ats : []).map((x: unknown) => String(x || '').toUpperCase()).filter((x: string) => /^[A-Z0-9.]{2,12}$/.test(x)))].slice(0, 80), dqp: p.dqp === true, pano: limpaPano(p.pano), intelAtivos: [...new Set((Array.isArray(p.intelAtivos) ? p.intelAtivos : []).map((v: unknown) => String(v || '').toUpperCase().trim()).filter((v: string) => /^[A-Z0-9.^_-]{2,24}$/.test(v)))].slice(0,40),
   };
 }
 

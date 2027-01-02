@@ -3538,7 +3538,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         const resumoLimpo = txtAureaV1421(E.resumo);
         const expLimpa = (Array.isArray(E.explicacao) ? E.explicacao : E.explicacao ? [E.explicacao] : []).map((u) => txtAureaV1421(u)).filter(Boolean);
         const resumoFinal = resumoLimpo || (!expLimpa.length && (String(E.resumo||"").trim()==="[object Object]" || (Array.isArray(E.explicacao)&&E.explicacao.some((u)=>String(u||"").trim()==="[object Object]"))) ? "A resposta estruturada voltou em formato incompatível do servidor. Reenvie a pergunta ou especifique um critério/ticker (ex.: empresas com receita crescente ou VALE3)." : "");
-        return `<article class="wf-chat-message" data-aurea-message="${s(String(M.id||""))}"><p class="wf-chat-question">${s(M.q)}</p>${graficosAureaV1011(M,E)}${aureaAcao(M)}${mudancasAureaV1767(E)}${vereditoAureaV1048(E,M)}${revisaoAureaV1050(E)}${dossieAureaV1048(E)}${E.revisao_v1050?'<details class="wf-chat-parecer"><summary>Leitura visual inicial</summary>':''}<h3>${s(tituloLimpo)}</h3>${diretaAureaV1800(E)}${E.leitura_tecnica_v1845&&window.DiarioLeituraTecnica?window.DiarioLeituraTecnica.html(E.leitura_tecnica_v1845):""}${resumoFinal?`<p>${s(resumoFinal)}</p>`:""}${expLimpa.map((u) => `<p>${s(u)}</p>`).join("")}${estruturaAureaV1007(E)}${M.por === "conselho"&&E.revisao_v1050 ? (E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("")+'</details>' : ""}${comparacaoAureaV1011(E)}${graficosAutomaticosLivermoreV1061(M,E)}
+        return `<article class="wf-chat-message" data-aurea-message="${s(String(M.id||""))}"><p class="wf-chat-question">${s(M.q)}</p>${graficosAureaV1011(M,E)}${aureaAcao(M)}${mudancasAureaV1767(E)}${vereditoAureaV1048(E,M)}${revisaoAureaV1050(E)}${dossieAureaV1048(E)}${E.revisao_v1050?'<details class="wf-chat-parecer"><summary>Leitura visual inicial</summary>':''}<h3>${s(tituloLimpo)}</h3>${diretaAureaV1800(E)}${E.leitura_tecnica_v1845&&window.DiarioLeituraTecnica?window.DiarioLeituraTecnica.html(E.leitura_tecnica_v1845,E):""}${E.analises_salvas_v1846&&window.DiarioAnalisesSalvas?window.DiarioAnalisesSalvas.htmlLista(E.analises_salvas_v1846.tk):""}${resumoFinal?`<p>${s(resumoFinal)}</p>`:""}${expLimpa.map((u) => `<p>${s(u)}</p>`).join("")}${estruturaAureaV1007(E)}${M.por === "conselho"&&E.revisao_v1050 ? (E.visoes || []).map(v=>`<section class="wf-chat-parecer"><b>${s(v.escola)}</b><p style="white-space:pre-line">${s(v.argumento)}</p></section>`).join("")+'</details>' : ""}${comparacaoAureaV1011(E)}${graficosAutomaticosLivermoreV1061(M,E)}
       ${N("Fatos relevantes", E.fatos, true)}
       ${N(
         "Impactos descritos",
@@ -3569,7 +3569,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
           P = O.querySelector('[type="submit"]'),
           m = ECO.l.length
             ? ECO.l.map(e).join("")
-            : '<div class="wf-chat-empty"><b>O que vamos analisar hoje?</b><p>Envie uma pergunta, uma tese ou até três gráficos. A Áurea organiza os pareceres do Conselho; para fundamentos, indique o ticker (ex.: VALE3 ou ticker: AAPL).</p><p>O histórico é apagado ao fechar esta conversa.</p></div>';
+            : '<div class="wf-chat-empty"><b>O que vamos analisar hoje?</b><p>Envie uma pergunta, uma tese ou até três gráficos. A Áurea organiza os pareceres do Conselho; para fundamentos, indique o ticker (ex.: VALE3 ou ticker: AAPL).</p><p>O histórico é apagado ao fechar esta conversa. As análises que você salvar ficam.</p>'+(window.DiarioAnalisesSalvas?.resumoVazio?.()||"")+'</div>';
         if (m !== o) {
           const q = M.scrollTop,
             H = M.scrollHeight - M.clientHeight - q < 40;
@@ -3668,7 +3668,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
       }
       function B(M) {
         const estava=l;
-        l=M;O.hidden=!M;
+        l=M;O.hidden=!M;if(M)window.DiarioAnalisesSalvas?.conferir?.().then(z=>z&&i()); // v1846
         if(M){
           if(!estava){
             window.visualViewport?.addEventListener("resize",ajustarViewport);
@@ -3693,7 +3693,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
         ((r = document.createElement("div")),
           (r.id = "economista-flutuante"),
           (r.innerHTML = `<button type="button" class="wf-chat-launcher" aria-label="Abrir Áurea" aria-expanded="false" aria-controls="wf-chat-panel"><span aria-hidden="true">✦</span></button>
-      <aside id="wf-chat-panel" class="wf-chat-panel" aria-label="Conversa com a Áurea" hidden><header><div><b>✦ Áurea</b><small>Estrategista-chefe · O Conselho</small></div><div class="wf-chat-head-actions"><button type="button" data-chat-clear aria-label="Limpar conversa" title="Limpar conversa"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button><button type="button" data-chat-close aria-label="Fechar conversa">×</button></div></header>
+      <aside id="wf-chat-panel" class="wf-chat-panel" aria-label="Conversa com a Áurea" hidden><header><div><b>✦ Áurea</b><small>Estrategista-chefe · O Conselho</small></div><div class="wf-chat-head-actions"><button type="button" data-ana-abrir="1" aria-label="Análises salvas" title="Análises salvas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button><button type="button" data-chat-clear aria-label="Limpar conversa" title="Limpar conversa"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button><button type="button" data-chat-close aria-label="Fechar conversa">×</button></div></header>
       <div class="wf-chat-history" aria-label="Histórico da conversa"></div><div class="wf-chat-status" role="status" aria-live="polite"></div>
       <form><details class="wf-chat-options"><summary aria-label="Opções da análise"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--bg)"/><circle cx="15" cy="17" r="2" fill="var(--bg)"/></svg><span>Opções da análise</span><small data-chat-option-count>Nenhuma ativa</small><svg class="wf-chat-options-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></summary><div class="wf-chat-options-body"><label class="wf-chat-context-label"><input type="checkbox" name="context"> Incluir contexto público da tela (inclui referências da grade de opções, quando disponíveis)</label><pre class="wf-chat-context" hidden></pre><label class="wf-chat-context-label"><input type="checkbox" name="privateContext"> Autorizar resumo da carteira ou histórico operacional ao conselheiro (sem notas/fotos)</label><label class="wf-chat-context-label"><input type="checkbox" name="bookContext"${(window.DiarioConselhoFontes?.usarLivros?.()??(()=>{try{return localStorage.getItem("diario-conselho-livros-v1826")!=="0"}catch{return true}})())?" checked":""}> Aplicar livros (o Conselho lê os cursos do app e até 2 trechos curtos dos seus livros; os arquivos ficam no aparelho; fica ligado até você desligar)</label><label class="wf-chat-context-label"><input type="checkbox" name="debateContext"> Debate do Conselho (duas rodadas de IA; sem carteira ou histórico privado)</label><small>Imagens são processadas pelos provedores de IA; não envie dados sensíveis. O histórico é apagado ao fechar.</small></div></details>
       <div class="wf-chat-attachment" hidden><div class="wf-chat-attachment-row"><b data-chat-count>0/3 gráficos</b><div data-chat-previews></div></div></div>
@@ -3751,7 +3751,7 @@ Não foram anexados saldos, posições, plano ou textos do diário.`
             E.preventDefault();
             const u=O.querySelector("textarea"),P=u.value.trim(),anexo=imagemChat,geracao=ECO.geracao;
             if((P.length<3&&!anexo)||ECO.busy||carregandoImagem)return;
-            if(window.DIARIO_DEMO&&!(P&&!anexo&&window.DiarioMeusTrades?.interpretar(P))){ECO.err="Demonstração: a consulta externa está desativada.";i();return;}
+            if(window.DIARIO_DEMO&&!(P&&!anexo&&(window.DiarioMeusTrades?.interpretar(P)||window.DiarioAnalisesSalvas?.interpretar(P)))){ECO.err="Demonstração: a consulta externa está desativada.";i();return;}
             const pergunta=P||(anexo.length>1?"Compare os gráficos anexados com o Conselho.":"Analise esta imagem com o Conselho.");
             const m=pergunta+(O.querySelector('[name="context"]').checked?"\n\nContexto autorizado:\n"+F():"");
             O.querySelector(".wf-chat-options").open=false;
@@ -28891,6 +28891,7 @@ try {
             !n.contains(a.target) &&
             !a.target.closest?.("#economista-flutuante .wf-chat-launcher") &&
             !a.target.closest?.("#liv-lightbox") &&
+            !a.target.closest?.("a[download]") && // v1846: o link do PDF fica fora do painel e fechava a conversa
             (f(), c());
         },
         !0,

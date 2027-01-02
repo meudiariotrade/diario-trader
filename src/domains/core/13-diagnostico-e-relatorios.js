@@ -1439,6 +1439,9 @@ function semResPush() {
     try {
       t.semres = semResPush();
     } catch {}
+    try {
+      t.ana = window.DiarioAnalisesSalvas?.paraAviso?.() || []; // v1846: só os níveis das análises em aberto
+    } catch {}
     return t;
   };
 }

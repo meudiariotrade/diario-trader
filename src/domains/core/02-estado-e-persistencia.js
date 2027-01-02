@@ -2535,6 +2535,7 @@ function mergeInV1427(e) {
     del: t,
     ops: unionU(e.ops, S.ops, t),
     lanc: unionU(e.lanc, S.lanc, t),
+    ana: unionU(e.ana, S.ana, t), // v1846: análises salvas da Áurea
     mesaTr: unionU(e.mesaTr, S.mesaTr, t),
     olho: unionU(e.olho, S.olho, t),
     olR: ((e.olRu || 0) > (S.olRu || 0) ? e.olR : S.olR) || e.olR,

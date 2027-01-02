@@ -25,6 +25,7 @@ import { segredoV1041 } from './segredos-v1041.mjs';
 import { atenderInsidersV1064 } from './insiders-d1-v1064.mjs';
 import { atenderAtalhosV1065 } from './atalhos-d1-v1065.mjs';
 import { atenderProfitV1245 } from './profit-cloudflare-v1245.mjs';
+import '../../src/shared/acompanha-analise-v1846.js'; // usado por avisos-vivos.ts (globalThis.DiarioAcompanhaAnalise)
 import { envComVault } from '../../supabase/functions/_shared/ai-router.ts';
 
 const FUNCOES = Object.freeze({

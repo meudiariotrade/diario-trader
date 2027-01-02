@@ -34,6 +34,13 @@
       ((GO.r = null),
         e && setTimeout(() => e.scrollIntoView({ behavior: "smooth" }), 200));
     }));
+/* v1846: o aviso de análise salva abre a Áurea já na lista. */
+GOR.ana = () => {
+  GO.r = null;
+  const p = document.querySelector("#wf-chat-panel");
+  p?.hidden && document.querySelector(".wf-chat-launcher")?.click();
+  setTimeout(() => window.DiarioAnalisesSalvas?.abrir(), 300);
+};
 const COR_APP = () => {
   try {
     return ls.get("diario-cor") === "verde" ? "verde" : "aurora";

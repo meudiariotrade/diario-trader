@@ -21,6 +21,13 @@ export function velasDiarias(j: any): number[][] {
 }
 const diaDe = (t: number) => new Date(t * 1000 - 3 * 36e5).toISOString().slice(0, 10);
 
+/** v1846: análises salvas da Áurea, só os níveis (src/shared/analises-salvas-v1846.js, paraAviso). */
+export function limpaAna(x: unknown) {
+  const n = (v: unknown) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null), D = /^\d{4}-\d{2}-\d{2}$/;
+  return (Array.isArray(x) ? x : []).slice(0, 10).map((a: any) => ({ id: String(a?.id || '').slice(0, 40), a: String(a?.a || '').toUpperCase().slice(0, 8), em: String(a?.em || ''), dia: String(a?.dia || ''), px: n(a?.px), lado: a?.lado === 'baixa' ? 'baixa' : 'alta', g: n(a?.g), s: n(a?.s), al: (Array.isArray(a?.al) ? a.al : []).map(n).filter((v: number | null) => v != null).slice(0, 3), ok: Math.max(0, Math.min(3, +a?.ok || 0)), acionado: a?.acionado === true }))
+    .filter((a) => a.id && /^[A-Z0-9.]{1,8}$/.test(a.a) && D.test(a.em) && D.test(a.dia) && a.px && a.g && a.s);
+}
+
 type Deps = {
   subs: any[]; dia: string; agora: number; semana: string; pregao: boolean; agoraMs?: number;
   prefs: (sub: any) => any;
@@ -138,6 +145,16 @@ export async function avisosVivos(d: Deps) {
       }
       const ecoTxt = p.alc.some((a: any) => a.c.some((c: any) => c.t === 'eco')) ? await eco() : null;
       for (const a of p.alc) { const r = f.avalia(a, dados[a.tk] || null, dados, ecoTxt); if (r.ok) await manda(s, `alc|${a.id}|${dia}`, `⚡ ${a.tk}: ${a.nome || 'alerta combinado'}`, r.motivos.join(' · ').slice(0, 220) + '. Não é recomendação.', 'term', 'alc'); }
+    }
+    // v1846: análises salvas da Áurea, uma vez por dia depois do fechamento
+    if (d.pregao && p.on.ana && p.ana?.length && naHora(agora, 1115)) {
+      const AC = f.acompanha || (globalThis as any).DiarioAcompanhaAnalise;
+      for (const a of AC ? p.ana : []) {
+        const v = await diario(a.a, '1y', MAX_SCAN); if (v.length < 2 || diaDe(v[v.length - 1][0]) !== dia) continue;
+        const r = AC.acompanhar(a, v); if (!r) continue;
+        if (r.evento === dia) await manda(s, `ana|${a.id}|${r.estado}|${r.n}`, `🔖 ${a.a}: ${r.alvos.length || r.final ? r.titulo.toLowerCase() : 'acionou o pivô'}`, `Análise salva na Áurea em ${a.em.slice(8, 10)}/${a.em.slice(5, 7)}. ${r.frase}`, 'home', 'ana');
+        else if (AC.fezUmMes(a.em, diaDe(v[v.length - 2][0]), dia)) await manda(s, `ana|${a.id}|mes`, `🔖 ${a.a}: um mês da sua análise`, `${r.titulo}. ${r.frase}`, 'home', 'ana');
+      }
     }
     // scanner: sinais da regra salva no último candle diário, depois do fechamento
     if (d.pregao && p.scan && naHora(agora, 1120)) {
