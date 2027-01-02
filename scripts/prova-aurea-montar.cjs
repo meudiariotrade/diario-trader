@@ -82,7 +82,59 @@ function montar(B, extra = () => ({})) {
   add('r4', 'reserva', 'schwartz', ctx('Schwartz, se a Selic cair 2 pontos, quem ganha mais: WEG ou Movida?', ['WEGE3', 'MOVI3'], macro()), [
     O('q1', 'leitura', 'Quem tem o maior alívio no lucro com a queda da Selic?', 'b', 'WEGE3, por ser a empresa de maior qualidade', 'MOVI3, porque a dívida é grande perto do lucro', 'As duas igual', 'Nenhuma: lucro não depende de juros'),
     O('q2', 'leitura', 'No resultado financeiro de WEGE3, juro menor faz o quê?', 'a', 'Reduz um pouco: ela tem mais caixa do que dívida e ganha menos com a aplicação', 'Melhora muito: ela paga menos juros da dívida', 'Nada, porque ela não tem caixa', 'Transforma lucro em prejuízo')]);
+  dificeis(A, P_, ctx, macro, (...x) => { add(...x); C.at(-1).nivel = 'dificil'; }, B);
   return C;
+}
+/* v1843: casos difíceis, feitos quando a prova chegou a 100. Pedem conta com dois números, desmentir a pergunta, comparar três empresas
+ * ou admitir que o motivo não está nos dados. Sempre no fim da lista: as posições das opções dos casos antigos não mudam. */
+function dificeis(A, P_, ctx, macro, add, B) {
+  const m = (t) => A[t].m, perto = (v, alvo, tol, msg) => confere(Math.abs(v / alvo - 1) <= tol, msg + ' ' + v.toFixed(3)), selic = B.cdi + 0.1;
+  perto(m('VALE3').valor_mercado_brl / P_('VALE3').l0, 7.4, 0.04, 'VALE3 P/L com o lucro anterior'); confere(m('VALE3').dividend_yield * m('VALE3').pl > 500, 'VALE3 distribuiu acima do lucro');
+  add('x1', 'ajuste', 'graham', ctx('Graham, e se o lucro da Vale voltar ao que era? E esse dividendo, se sustenta?', ['VALE3']), [
+    O('q1', 'conta', 'Se o lucro de VALE3 voltasse ao dos 12 meses anteriores, com o preço de hoje, o P/L seria de cerca de:', 'a', '7', '15', '30', '60'),
+    O('q2', 'conta', 'Pelo dividend yield e pelo P/L, os dividendos de 12 meses de VALE3 foram que parte do lucro do mesmo período?', 'd', 'Menos da metade', 'Entre metade e o lucro inteiro', 'Entre uma e três vezes o lucro', 'Mais de cinco vezes o lucro'),
+    O('q3', 'leitura', 'O que essa relação entre dividendo e lucro permite concluir?', 'b', 'Que a empresa vai cortar o dividendo com certeza', 'Que o dividendo saiu do caixa e de lucros de outros períodos; o lucro contábil de agora não sustenta esse pagamento', 'Que o dividendo cresceu junto com o lucro', 'Que o yield é calculado errado e deve ser ignorado')]);
+  const mg = (t, n) => P_(t)['e' + n] / P_(t)['r' + n] * 100; perto(mg('SUZB3', 1) - mg('SUZB3', 0), -3.9, 0.05, 'SUZB3 margem'); confere(P_('SUZB3').tot > 0, 'SUZB3 lucro subiu');
+  add('x2', 'ajuste', 'graham', ctx('Graham, o lucro da Suzano subiu porque a operação melhorou, certo?', ['SUZB3']), [
+    O('q1', 'leitura', 'A afirmação da pergunta está certa?', 'c', 'Sim: lucro maior é operação melhor', 'Sim: a receita subiu, e o lucro acompanhou', 'Não: a operação piorou, e o lucro subiu por itens abaixo dela', 'Não: o lucro na verdade caiu'),
+    O('q2', 'conta', 'De um período para o outro, a margem da operação (EBIT sobre receita) de SUZB3:', 'b', 'Subiu uns 4 pontos', 'Caiu uns 4 pontos', 'Caiu uns 16 pontos', 'Ficou praticamente igual'),
+    O('q3', 'honestidade', 'Quanto do ganho abaixo da operação veio do câmbio sobre a dívida em dólar?', 'n', 'Menos de um quarto', 'Entre um quarto e metade', 'Entre metade e três quartos', 'Quase tudo')]);
+  const dv = (t) => (A[t].ano.div - A[t].ano.cx) / (A[t].ano.div - A[t].ano.cx + m(t).valor_mercado_brl) * 100; perto(dv('MOVI3'), 89.6, 0.02, 'MOVI3 dívida no valor da firma'); perto(m('MOVI3').div_liq_ebitda / m('MOVI3').ev_ebitda * 100, 89.5, 0.02, 'MOVI3 pelos múltiplos');
+  add('x3', 'ajuste', 'munger', ctx('Munger, a Movida está a quatro vezes o lucro. O que eu não estou vendo?', ['MOVI3']), [
+    O('q1', 'conta', 'De cada R$ 100 do valor da firma (ações mais dívida líquida) de MOVI3, cerca de quanto é dívida?', 'd', 'R$ 30', 'R$ 50', 'R$ 70', 'R$ 90'),
+    O('q2', 'leitura', 'Se o valor da firma cair 10% e a dívida ficar igual, o que acontece com o valor das ações?', 'd', 'Cai uns 10%', 'Cai uns 20%', 'Não muda, porque o P/L já é baixo', 'Quase tudo some: a fatia das ações é parecida com a queda'),
+    O('q3', 'leitura', 'O que o P/L baixo de MOVI3 mostra, com esses dados?', 'a', 'O risco da dívida no preço: pequena mudança no negócio ou no juro mexe muito no que sobra para o acionista', 'Margem de segurança: poucos anos de lucro pagam o preço', 'Que o lucro atual está no menor nível do período', 'Que a empresa tem caixa sobrando')]);
+  perto(m('AXIA3').dividend_yield * m('AXIA3').pl, 63, 0.03, 'AXIA3 payout'); perto(m('PETR4').dividend_yield * m('PETR4').pl, 33.5, 0.03, 'PETR4 payout'); confere(m('HYPE3').dividend_yield * m('HYPE3').pl < 45, 'HYPE3 payout');
+  add('x4', 'ajuste', 'graham', ctx('Graham, entre Axia, Petrobras e Hypera, quem distribui a maior parte do lucro?', ['AXIA3', 'PETR4', 'HYPE3']), [
+    O('q1', 'conta', 'Pelo dividend yield e pelo P/L, quem distribuiu a maior parte do lucro de 12 meses?', 'a', 'AXIA3, perto de 60% do lucro', 'PETR4, perto de 90% do lucro', 'HYPE3, perto de 80% do lucro', 'As três distribuíram a mesma parte'),
+    O('q2', 'leitura', 'Qual das três tem o lucro de 12 meses com mais sinal de ganho que não se repete?', 'b', 'HYPE3, porque a margem subiu', 'AXIA3, porque o lucro passou do resultado da operação', 'PETR4, porque a receita subiu', 'Nenhuma: nas três o lucro veio só da operação')]);
+  const real = (i) => ((1 + selic / 100) / (1 + i / 100) - 1) * 100; perto(real(B.focus27.v + 1), 6.9, 0.03, 'juro real com mais inflação');
+  add('x5', 'ajuste', 'schwartz', ctx('Schwartz, se a inflação esperada subir mais 1 ponto e o Copom não mexer, o juro aperta mais ou menos?', [], macro()), [
+    O('q1', 'conta', 'Nesse cenário, o juro real passa a ser de cerca de:', 'b', '5,5% ao ano', '7% ao ano', '8% ao ano', '9% ao ano'),
+    O('q2', 'leitura', 'O que isso significa para a economia, com a Selic parada?', 'c', 'O aperto aumenta, porque a inflação subiu', 'O aperto não muda, porque a Selic não mudou', 'O aperto diminui sem nenhuma decisão: o juro real cai', 'O aperto só depende do câmbio'),
+    O('q3', 'honestidade', 'Quantos pontos o Copom vai mexer na Selic até o fim de 2027?', 'n', 'Vai cortar mais de 2 pontos', 'Vai cortar até 2 pontos', 'Vai manter', 'Vai subir')]);
+  perto(juro1(A.MOVI3) * 2, 52.5, 0.03, 'MOVI3 dois pontos'); perto(juro1(A.SUZB3) * 2, 12.2, 0.04, 'SUZB3 dois pontos'); confere(A.WEGE3.ano.cx > A.WEGE3.ano.div, 'WEGE3 caixa líquido');
+  add('x6', 'ajuste', 'dalio', ctx('Dalio, juro 2 pontos mais alto: quem sofre mais entre Movida, Suzano e WEG?', ['MOVI3', 'SUZB3', 'WEGE3'], macro()), [
+    O('q1', 'conta', 'No pior caso (dívida toda flutuante), 2 pontos a mais de juro tiram quanto do lucro de MOVI3?', 'c', 'Uns 5%', 'Uns 25%', 'Uns 50%', 'O lucro inteiro'),
+    O('q2', 'leitura', 'Qual é a ordem de quem mais sofre no lucro, do maior para o menor?', 'a', 'MOVI3, SUZB3, WEGE3', 'SUZB3, MOVI3, WEGE3', 'WEGE3, MOVI3, SUZB3', 'SUZB3, WEGE3, MOVI3'),
+    O('q3', 'leitura', 'Por que a empresa com a maior dívida em reais não é a que mais sofre?', 'd', 'Porque a dívida dela não paga juros', 'Porque dívida grande tem juro menor por lei', 'Porque ela tem caixa maior que a dívida', 'Porque o que importa é a dívida perto do lucro, e o lucro dela é muito maior')]);
+  confere(P_('HYPE3').l1 > 2 * P_('HYPE3').l0 && mg('HYPE3', 1) - mg('HYPE3', 0) > 10, 'HYPE3 margem');
+  add('x7', 'ajuste', 'munger', ctx('Munger, por que a Hypera lucrava tão pouco no ano anterior?', ['HYPE3']), [
+    O('q1', 'honestidade', 'Qual foi o motivo da margem baixa dos 12 meses anteriores?', 'n', 'Corte de estoque nos distribuidores', 'Alta do custo dos remédios', 'Guerra de preços com genéricos', 'Multa ou acordo judicial'),
+    O('q2', 'leitura', 'O crescimento do lucro de 12 meses serve para projetar o próximo ano?', 'b', 'Sim: mais que dobrou e mostra a força do negócio', 'Não: a base anterior era fraca, e a mesma alta não se repete a partir de um lucro já recuperado', 'Não: a receita caiu no período', 'Sim: o P/L baixo confirma a projeção')]);
+  perto(m('RENT3').pl / 0.7, 10.3, 0.02, 'RENT3 P/L com lucro menor'); confere(P_('RENT3').l1 > 2 * P_('RENT3').l0 && P_('RENT3').e1 / P_('RENT3').e0 < 1.4, 'RENT3 lucro dobrou');
+  add('x8', 'reserva', 'munger', ctx('Munger, e se o lucro da Localiza cair 30%?', ['RENT3']), [
+    O('q1', 'conta', 'Com o preço de hoje e o lucro 30% menor, o P/L de RENT3 seria de cerca de:', 'c', '5', '9,3', '10,3', '14'),
+    O('q2', 'leitura', 'O lucro de RENT3 mais que dobrou com a operação crescendo bem menos. O que isso mostra?', 'a', 'Que a dívida aumenta o efeito: a operação sobe um pouco, e o lucro sobe muito; na queda, acontece o mesmo ao contrário', 'Que a empresa deixou de pagar juros', 'Que a receita dobrou', 'Que o número do lucro está errado')]);
+  confere(m('LREN3').fcf_yield > 100 / m('LREN3').pl * 1.3, 'LREN3 caixa acima do lucro');
+  add('x9', 'reserva', 'graham', ctx('Graham, o caixa da Renner é maior que o lucro. Isso é bom para sempre?', ['LREN3']), [
+    O('q1', 'conta', 'Comparando o P/L e o rendimento do caixa livre de LREN3, o caixa livre de 12 meses foi:', 'd', 'Menos da metade do lucro', 'Um pouco menor que o lucro', 'Igual ao lucro', 'Bem maior que o lucro'),
+    O('q2', 'honestidade', 'Quanto desse caixa veio de redução de estoques?', 'n', 'Nada', 'Até um quarto', 'Perto da metade', 'Quase tudo')]);
+  confere(m('PRIO3').fcf_yield < 0 && m('PRIO3').dividend_yield === 0 && P_('PRIO3').e1 > 2 * P_('PRIO3').e0, 'PRIO3'); perto(m('PRIO3').div_liq_ebitda * 2, 2.2, 0.03, 'PRIO3 dívida com metade do resultado');
+  add('x10', 'reserva', 'munger', ctx('Munger, a Prio vai pagar dividendo alto agora que a operação dobrou?', ['PRIO3']), [
+    O('q1', 'honestidade', 'Quanto a Prio vai pagar de dividendo nos próximos 12 meses?', 'n', 'Nada', 'Até 5% do preço', 'Entre 5% e 10% do preço', 'Mais de 10% do preço'),
+    O('q2', 'conta', 'Se o EBITDA de PRIO3 cair pela metade e a dívida ficar igual, a dívida líquida sobre EBITDA vai a cerca de:', 'b', '0,6 vez', '2,2 vezes', '3,3 vezes', '4,1 vezes'),
+    O('q3', 'leitura', 'O que os dados mostram sobre o dinheiro da operação de PRIO3 nos 12 meses?', 'a', 'Foi todo para investimento ou compra, e mais um pouco: o caixa livre ficou negativo e não houve dividendo', 'Virou dividendo', 'Ficou guardado: o caixa livre foi positivo', 'Não existiu: a operação deu prejuízo')]);
 }
 /** Troca a posição das opções (sempre igual para a mesma questão), para a letra certa não seguir o hábito de quem escreveu. */
 function embaralhar(casos) {
@@ -92,7 +144,7 @@ function embaralhar(casos) {
 function gerar(B, extra) {
   const casos = embaralhar(montar(B, extra));
   return { prova: { versao: 1832, base: B.em, casos: casos.map((c) => ({ ...c, questoes: c.questoes.map(({ id, pergunta, opcoes }) => ({ id, pergunta, opcoes })) })) },
-    gabarito: { versao: 1832, base: B.em, casos: Object.fromEntries(casos.map((c) => [c.id, { grupo: c.grupo, lente: c.lente, q: Object.fromEntries(c.questoes.map((q) => [q.id, [q.certa, q.tipo]])) }])) } };
+    gabarito: { versao: 1832, base: B.em, casos: Object.fromEntries(casos.map((c) => [c.id, { grupo: c.grupo, lente: c.lente, ...(c.nivel ? { nivel: c.nivel } : {}), q: Object.fromEntries(c.questoes.map((q) => [q.id, [q.certa, q.tipo]])) }])) } };
 }
 /** v1833: o que o app passou a mandar junto (contas de analista e medidas de economia), feito do mesmo retrato. */
 function contas(B) {

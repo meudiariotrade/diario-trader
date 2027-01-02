@@ -52834,7 +52834,19 @@ async function gerarVideoNaPonte(){
 }
 function lesson(l){const idx=T.lessons.indexOf(l),r=record(l);const previewSvg=window.AulaAnimada?.palcoVetorial?window.AulaAnimada.palcoVetorial(l.title,step):T.chart(l,step);return `<header class="tp-head"><button type="button" data-tp-action="catalog">← Todas as lições</button><button type="button" class="tp-del" data-tp-del="${E(l.id)}">Apagar aula</button><span>ANÁLISE TÉCNICA NA PRÁTICA · ${idx+1}/${T.lessons.length}</span><h2 tabindex="-1" id="tp-title">${E(l.title)}</h2><p>${l.minutes||3} min de leitura · ${E(T.modules.find(m=>m.id===l.module).reference)}</p></header><div class="tp-class ${visual?'tp-visual':''}"><div class="tp-main"><p class="tp-summary">${E(l.summary)}</p><div class="tp-controls"><button type="button" class="tp-pri" data-tp-action="listen" ${loading?'disabled':''}>${loading?'Preparando…':playing?'Reiniciar etapa':visual?'Ouvir etapa':'▶ Ouvir Aula'}</button><button type="button" data-tp-action="pause" ${!playing&&!loading?'disabled':''}>Pausar</button><button type="button" data-tp-action="visual">${visual?'Voltar à abertura':'Explorar o exemplo'}</button></div><p class="tp-status" role="status" aria-live="polite">${E(status)}</p>${visual?`${player(l)}<details class="tp-script"><summary>Texto completo da etapa</summary><p>${E(l.stages[step])}</p></details>`:`<div class="tp-open-stage"><div class="tp-chart">${previewSvg}</div><p class="tp-intro">Ouça a explicação com etapas sincronizadas ou explore o palco interativo no seu ritmo. Os níveis de preço são didáticos e não representam uma operação em andamento.</p></div>`}</div>${visual?'':mentor()}</div>${visual?quiz(l):''}<div class="tp-footer"><button type="button" data-tp-lesson="${T.lessons[Math.max(0,idx-1)].id}" ${idx===0?'disabled':''}>← Lição anterior</button><button type="button" data-tp-lesson="${T.lessons[Math.min(T.lessons.length-1,idx+1)].id}" ${idx===T.lessons.length-1?'disabled':''}>Próxima lição →</button></div>${bridgeDetails()}<p class="tp-note">${l.pdf?'Aula gerada a partir do PDF selecionado. Confira o conteúdo com o material original.':'Exemplo autoral hipotético, inspirado em conceitos clássicos. Não reproduz uma página do livro.'} ${!storageOK?'O navegador bloqueou o armazenamento: progresso somente nesta sessão.':''}</p>`;}
 function markup(){readOwner();const pdfControls=T.pdfControls?.()||'',voiceControls=T.voiceControls?.()||'';const l=T.lessons.find(l=>l.id===selected&&l.pdf);return `<section id="tp-root" class="tp-root ${visual&&l?'tp-is-visual':''}" aria-label="Aulas geradas pelo Mentor 3D">${l?lesson(l)+voiceControls+pdfControls:pdfControls+catalog()+voiceControls}</section>`;}
+/* v1843: carga que termina no meio do toque trocava o botão debaixo do dedo, e o toque se perdia. O desenho espera soltar.
+   Quem estava digitando continua no mesmo campo, no mesmo ponto do texto. */
+let apertado=false,pendente=null;
+const soltar=()=>{apertado=false;const f=pendente;pendente=null;if(f&&!disposed)paint(f.focus);};
+document.addEventListener('pointerdown',e=>{apertado=!!e.target.closest?.('#tp-root');},true);
+document.addEventListener('click',()=>{apertado=false;if(pendente)setTimeout(soltar,0);},true);
+for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{if(apertado)setTimeout(soltar,0);},true);
+window.addEventListener('blur',()=>{if(apertado)soltar();});
+const campoEm=root=>{const el=document.activeElement;if(!el||!root.contains(el)||!el.matches('input,textarea,select')||el.type==='file')return null;const at=[...el.attributes].find(x=>x.name.startsWith('data-tp-'));if(!at)return null;let ini=null,fim=null;try{ini=el.selectionStart;fim=el.selectionEnd;}catch{}return {sel:'#tp-root ['+at.name+(at.value?'="'+CSS.escape(at.value)+'"':'')+']',valor:el.value,ini,fim};};
+const campoVolta=c=>{const el=c&&document.querySelector(c.sel);if(!el||el.disabled)return;if(el.value!==c.valor&&el.type!=='checkbox'&&el.tagName!=='SELECT')el.value=c.valor;el.focus({preventScroll:true});if(c.ini!=null)try{el.setSelectionRange(c.ini,c.fim);}catch{}};
 function paint(focus=false){const root=document.getElementById('tp-root');if(!root||!active())return;
+ if(apertado){pendente={focus:focus||!!pendente?.focus};return;}
+ pendente=null;const campo=focus?null:campoEm(root);
  // Conserva o elemento <video> com seus buffers ao atualizar controles,
  // evitando repetir os downloads de vários MB a cada repaint.
  const oldPlayer=root.querySelector('[data-tp-film-player]');
@@ -52845,6 +52857,7 @@ function paint(focus=false){const root=document.getElementById('tp-root');if(!ro
  root.outerHTML=markup();
  const novoPdf=oldPdf?.files?.length&&document.querySelector('#tp-root [data-tp-pdf-file]');if(novoPdf){oldPdf.disabled=novoPdf.disabled;novoPdf.replaceWith(oldPdf);}
  if(keepPlayer)document.querySelector('#tp-root [data-tp-film-player]')?.replaceWith(oldPlayer);
+ campoVolta(campo);
  // v862: em tela cheia o quadro vai para o <body>, acima do topo e da barra inferior do app.
  document.getElementById('tp-fs-host')?.remove();
  if(telaCheia){const pl=document.querySelector('#tp-root .tp-player');if(pl){const h=document.createElement('div');h.id='tp-fs-host';h.appendChild(pl);document.body.appendChild(h)}}

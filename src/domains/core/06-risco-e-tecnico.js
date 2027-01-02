@@ -809,6 +809,15 @@ function semPush() {
     corpo: n.length > 240 ? n.slice(0, 237) + "…" : n,
   };
 }
+/* v1843: leitura da Áurea na Revisão da semana e no resumo de sexta (contas em revisao-semana-v1843.js). */
+function semAurea(de, ate) {
+  try {
+    const R = window.DiarioRevisaoSemana, a = R && aureaSemanaV1843(de, ate);
+    return a && a.n ? R.html(a) : "";
+  } catch (e) {
+    return (console.error(e), "");
+  }
+}
 const semPassos = (e, t) => {
   const a = [
     ["Stop e limites", !!t.g_stop],
@@ -879,7 +888,7 @@ ${m(4, "Concluir")}
         ["m1", "Mês passado"],
       ],
       RP,
-    )}</select></label><div class="mut sm" style="margin-bottom:10px">${fmtD(o)} a ${fmtD(s)}</div>${semCard(i, n, r)}<h2>Calendário</h2>${cal()}`;
+    )}</select></label><div class="mut sm" style="margin-bottom:10px">${fmtD(o)} a ${fmtD(s)}</div>${semAurea(o, s)}${semCard(i, n, r)}<h2>Calendário</h2>${cal()}`;
   }),
     document.addEventListener("click", (o) => {
       var s, n, r, i;
@@ -957,6 +966,7 @@ function semAviso() {
         R.melhor && R.dias[R.melhor] > 0 ? `Melhor dia: <b>${dn(R.melhor)}</b> (${brl(R.dias[R.melhor])})` : "",
         R.pior && R.dias[R.pior] < 0 ? `Pior dia: <b>${dn(R.pior)}</b> (${brl(R.dias[R.pior])})` : "",
         R.erro ? `Erro que mais pesou: <b>${esc(R.erro[0])}</b> (${R.erro[1].n}x · ${brl(R.erro[1].v)})` : "",
+        ...(() => { try { const a = aureaSemanaV1843(o, s); if (!a || !a.n) return []; const f = window.DiarioRevisaoSemana.frases(a); return [esc(f.fora), `Foco da próxima semana: <b>${esc(f.foco)}</b>`]; } catch { return []; } })(),
       ].filter(Boolean);
     app.insertAdjacentHTML(
       "afterbegin",
