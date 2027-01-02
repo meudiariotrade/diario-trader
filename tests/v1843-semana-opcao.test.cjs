@@ -34,7 +34,7 @@ test('trava tem ganho e perda com teto; vendida sem cobertura não', () => {
   assert.doesNotMatch(JSON.stringify(O.responder({}, [{ nome: 'X', x: t }])).replace(/não diz a chance/, ''), /chance|probabilidade/);
 });
 test('prova: casos difíceis no fim, com nota própria, e os antigos iguais', async () => {
-  const P = require('../cloudflare/diario-screeners/prova/prova.json'), G = require('../cloudflare/diario-screeners/prova/gabarito.json'), { corrigir } = await import('../scripts/prova-aurea.mjs'); assert.equal(P.casos.length, 24); assert.deepEqual(P.casos.slice(14).map((c) => c.nivel), Array(10).fill('dificil'));
+  const P = require('../cloudflare/diario-screeners/prova/prova.json'), G = require('../cloudflare/diario-screeners/prova/gabarito.json'), { corrigir } = await import('../scripts/prova-aurea.mjs'); assert.equal(P.casos.length, 32); assert.deepEqual(P.casos.slice(24).map((c) => c.nivel), Array(8).fill('tecnica')); assert.deepEqual(P.casos.slice(14, 24).map((c) => c.nivel), Array(10).fill('dificil'));
   const c = corrigir(G, P.casos.map((x) => ({ caso: x.id, prova: Object.fromEntries(Object.entries(G.casos[x.id].q).map(([q, [l]]) => [q, G.casos[x.id].nivel ? 'n' : l])) }))); assert.equal(c.nivel.base.nota, 100); assert.ok(c.nivel.dificil.nota < 30, 'marcar "n" em tudo não pode render nota');
 });
 test('no app: cartão da semana, leitura da opção e o toque no Mentor', { timeout: 120000 }, async () => withApp(async (b, base) => {
