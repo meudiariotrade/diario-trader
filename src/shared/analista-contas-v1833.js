@@ -7,6 +7,8 @@
  *  3) embute: valor da empresa se o lucro só acompanhar a inflação (lucro ÷ retorno exigido real) contra o preço de hoje. O que sobra é aposta em
  *     crescimento; o que falta é queda que o mercado já desconta.
  *  4) erro: quanto 1 ponto de juro na dívida líquida e 1 ponto de margem tiram do lucro (imposto de 34%). O juro é o teto: supõe toda a dívida flutuante.
+ *  5) e se (v1844): contas de dois números que a IA errava: P/L se o lucro mudar, parte do lucro que virou dividendo, quanto da empresa é dívida,
+ *     juro 2 e 3 pontos maior e a margem da operação antes e agora. Entram em qualquer empresa por comHipoteses; peça sem base fica de fora.
  * Banco e seguradora têm conta própria (EBIT e dívida líquida não servem para eles), e a empresa dos EUA sai da SEC: analista-setores-v1839.js. */
 (function (root, factory) {
   const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; if (root) root.DiarioAnalistaContas = api;
@@ -36,7 +38,7 @@
     const parelho = P[1][1] * s > 0 && P[0][1] / P[1][1] < 1.25, pct = (a, b) => (b > 0 ? r1((a / b - 1) * 100) : null);
     const op = pct(E1, E0), lu = pct(L1, L0);
     const frase = rotulo + ': ' + din(L0) + ' → ' + din(L1) + ' (' + sg(tot) + '). Receita ' + sg(rec) + '; margem da operação ' + sg(mar) + '; abaixo da operação ' + sg(fora) + '. O que mais pesou: ' + (parelho ? P[0][0] + ' e ' + P[1][0] + ', em partes parecidas' : P[0][0]) + '. Receita ' + din(R0) + ' → ' + din(R1) + '; resultado da operação (EBIT) ' + din(E0) + ' → ' + din(E1) + (op != null ? ' (' + (op > 0 ? '+' : '') + nf(op) + '%)' : '') + '.';
-    return { ate, lucro_antes_mi: mi(L0), lucro_agora_mi: mi(L1), efeito_receita_mi: mi(rec), efeito_margem_mi: mi(mar), efeito_abaixo_da_operacao_mi: mi(fora), ebit_variacao_pct: op, lucro_variacao_pct: lu, principal: parelho ? P[0][0] + ' e ' + P[1][0] : P[0][0], frase, _: { R1, E1, L1 } };
+    return { ate, lucro_antes_mi: mi(L0), lucro_agora_mi: mi(L1), efeito_receita_mi: mi(rec), efeito_margem_mi: mi(mar), efeito_abaixo_da_operacao_mi: mi(fora), ebit_variacao_pct: op, lucro_variacao_pct: lu, margem_operacao_antes_pct: r1((E0 / R0) * 100), margem_operacao_agora_pct: r1((E1 / R1) * 100), principal: parelho ? P[0][0] + ' e ' + P[1][0] : P[0][0], frase, _: { R1, E1, L1 } };
   }
   function repete(T, o, fcf) {
     const { R1, E1, L1 } = o._, F = [], out = {};
@@ -81,10 +83,21 @@
     const limpa = (x) => { if (!x) return null; const { _, _n, ...r } = x; return r; };
     return { v: VERSAO, fonte: 'Conta do app · CVM, 12 meses até ' + o.ate, origem_do_lucro: limpa(o), repete: limpa(rp), preco_embute: em, se_errar: er };
   }
+  /** a: resultado de analisar() ou das contas por setor; x: {cap, pl, dy} da mesma ficha. Devolve a mesma conta com `e_se`. */
+  function comHipoteses(a, x = {}) {
+    if (!a) return a; const F = [], out = {}, o = a.origem_do_lucro || {}, s = a.se_errar || {}, cap = num(x.cap), pl = num(x.pl), dy = num(x.dy), doze = /^Lucro de 12 meses:/.test(o.frase || ''), L1 = doze ? num(o.lucro_agora_mi) : null, L0 = doze ? num(o.lucro_antes_mi) : null, vezes = (v) => nf(v, v < 100 ? 1 : 0), m0 = num(o.margem_operacao_antes_pct), m1 = num(o.margem_operacao_agora_pct);
+    if (m0 != null && m1 != null) { const d = r1(m1 - m0); out.margem_mudou_pontos = d; F.push('Margem da operação (EBIT ÷ receita): ' + nf(m0) + '% → ' + nf(m1) + '% (' + (d > 0 ? '+' : d < 0 ? '−' : '') + nf(Math.abs(d)) + ' ponto' + (Math.abs(d) >= 2 ? 's' : '') + ').'); }
+    const P = []; if (cap > 0 && L0 > 0 && L1 != null && Math.abs(L1 / L0 - 1) > 0.1) { out.pl_com_lucro_anterior = r1(cap / 1e6 / L0); P.push('se o lucro voltar ao dos 12 meses anteriores, o P/L vai a cerca de ' + vezes(cap / 1e6 / L0)); }
+    if (pl > 0 && pl < 100) { out.pl_lucro_menos_20 = r1(pl / 0.8); out.pl_lucro_mais_20 = r1(pl / 1.2); P.push('se cair 20%, a ' + vezes(pl / 0.8), 'se subir 20%, a ' + vezes(pl / 1.2)); } if (P.length) F.push('Com o preço de hoje' + (pl > 0 ? ' (P/L de ' + vezes(pl) + ')' : '') + ': ' + P.join('; ') + '.');
+    if (pl > 0 && dy > 0) { const q = pl * dy; out.dividendo_sobre_lucro_pct = r1(q); F.push('Dividendos de 12 meses ÷ lucro de 12 meses: cerca de ' + nf(q, 0) + '%' + (q > 110 ? '. Pagou mais do que lucrou: a diferença saiu do caixa ou de lucros de outros períodos.' : '.')); }
+    const dl = num(s.divida_liquida_mi); if (dl > 0 && cap > 0) { const q = dl / (dl + cap / 1e6) * 100, c = Math.min(100, 10 / (1 - q / 100)); out.divida_no_valor_da_firma_pct = r1(q); out.acoes_se_firma_cair_10_pct = r1(-c); F.push('Valor da firma (ações + dívida líquida): de cada R$ 100, R$ ' + nf(q, 0) + ' são dívida. Se ele cair 10% com a mesma dívida, as ações caem ' + (c >= 100 ? 'quase tudo' : 'cerca de ' + nf(c, 0) + '%') + '.'); }
+    const j = num(s.juro_1pp_pct_do_lucro); if (j > 0) { out.juro_2pp_pct_do_lucro = r1(j * 2); F.push('Juro maior, no pior caso (toda a dívida flutuante): 2 pontos tiram ' + nf(Math.min(100, j * 2), 0) + '% do lucro' + (/normal/.test(s.lucro_usado || '') ? ' normal' : '') + '; 3 pontos, ' + nf(Math.min(100, j * 3), 0) + '%.'); }
+    return F.length ? { ...a, e_se: { ...out, frase: F.join(' ') } } : a;
+  }
   /** O mesmo bloco em texto, para o chat. */
-  function texto(a, tk) { if (!a) return ''; return ['[CONTAS DE ANALISTA · ' + tk + ' · ' + a.fonte + ' · não recalcule]', a.origem_do_lucro && 'De onde veio o lucro: ' + a.origem_do_lucro.frase, a.repete && 'Dá para repetir? ' + a.repete.frase, a.preco_embute && 'O que o preço embute: ' + a.preco_embute.frase, a.se_errar && 'Quanto muda se errar: ' + a.se_errar.frase, a.cambio && 'Dólar e commodities: ' + a.cambio.frase].filter(Boolean).join('\n'); }
+  function texto(a, tk) { if (!a) return ''; return ['[CONTAS DE ANALISTA · ' + tk + ' · ' + a.fonte + ' · não recalcule]', a.origem_do_lucro && 'De onde veio o lucro: ' + a.origem_do_lucro.frase, a.repete && 'Dá para repetir? ' + a.repete.frase, a.preco_embute && 'O que o preço embute: ' + a.preco_embute.frase, a.se_errar && 'Quanto muda se errar: ' + a.se_errar.frase, a.e_se && 'E se (contas prontas; para outro tamanho, parta delas e mostre a conta): ' + a.e_se.frase, a.cambio && 'Dólar e commodities: ' + a.cambio.frase].filter(Boolean).join('\n'); }
   /** Só as frases: o que vai para os conselheiros. */
-  const frases = (a) => (a ? { fonte: a.fonte, ...(a.origem_do_lucro ? { origem_do_lucro: a.origem_do_lucro.frase } : {}), ...(a.repete ? { repete: a.repete.frase } : {}), ...(a.preco_embute ? { preco_embute: a.preco_embute.frase } : {}), ...(a.se_errar ? { se_errar: a.se_errar.frase } : {}), ...(a.cambio ? { cambio: a.cambio.frase } : {}) } : null);
+  const frases = (a) => (a ? { fonte: a.fonte, ...(a.origem_do_lucro ? { origem_do_lucro: a.origem_do_lucro.frase } : {}), ...(a.repete ? { repete: a.repete.frase } : {}), ...(a.preco_embute ? { preco_embute: a.preco_embute.frase } : {}), ...(a.se_errar ? { se_errar: a.se_errar.frase } : {}), ...(a.e_se ? { e_se: a.e_se.frase } : {}), ...(a.cambio ? { cambio: a.cambio.frase } : {}) } : null);
 
   /* ---------- medidas de economia: chance só quando vem do preço do mercado, ligação só com a frequência medida ---------- */
   const dia = (s) => String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4);
@@ -115,5 +128,5 @@
   }
   /** Peças para as contas por setor; comMoeda troca o símbolo só enquanto f roda. */
   const pecas = Object.freeze({ num, r1, nf, din, sg, dt, mi, soma, seguidos, mediana, origemDe, embute, comMoeda: (m, f) => { const a = moeda; moeda = m; try { return f(); } finally { moeda = a; } } });
-  return Object.freeze({ VERSAO, LIGACOES, pecas, coletarMedidas, analisar, texto, frases, medidas, crescimentoEmbutido });
+  return Object.freeze({ VERSAO, LIGACOES, pecas, coletarMedidas, analisar, comHipoteses, texto, frases, medidas, crescimentoEmbutido });
 });

@@ -151,7 +151,7 @@ function contas(B) {
   const C = require('../src/shared/analista-contas-v1833.js'), ke = B.cdi + 0.1 + 3.5, L = B.ligacoes || [];
   return (tipo, t, a) => {
     if (tipo === 'macro') return { medidas: C.medidas({ selic: B.cdi + 0.1, ipcaEsperado: B.focus27.v, ipcaEm: B.focus27.data, ligacoes: L }) };
-    const x = C.frases(C.analisar({ tri: a.tri, cap: a.m.valor_mercado_brl, fcfYield: a.m.fcf_yield, ke, inflacao: B.focus27.v, roe: a.m.roe })); return x ? { contas_de_analista: x } : {};
+    const x = C.frases(C.comHipoteses(C.analisar({ tri: a.tri, cap: a.m.valor_mercado_brl, fcfYield: a.m.fcf_yield, ke, inflacao: B.focus27.v, roe: a.m.roe }), { cap: a.m.valor_mercado_brl, pl: a.m.pl, dy: a.m.dividend_yield })); return x ? { contas_de_analista: x } : {};
   };
 }
 module.exports = { contas, gerar, partes, origem, juro1, arq };
