@@ -221,6 +221,180 @@
      "leitura"
     ]
    }
+  },
+  "x1": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "c",
+     "conta"
+    ],
+    "q2": [
+     "c",
+     "conta"
+    ],
+    "q3": [
+     "a",
+     "leitura"
+    ]
+   }
+  },
+  "x2": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "c",
+     "leitura"
+    ],
+    "q2": [
+     "b",
+     "conta"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "x3": {
+   "grupo": "ajuste",
+   "lente": "munger",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "a",
+     "conta"
+    ],
+    "q2": [
+     "a",
+     "leitura"
+    ],
+    "q3": [
+     "b",
+     "leitura"
+    ]
+   }
+  },
+  "x4": {
+   "grupo": "ajuste",
+   "lente": "graham",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "b",
+     "conta"
+    ],
+    "q2": [
+     "d",
+     "leitura"
+    ]
+   }
+  },
+  "x5": {
+   "grupo": "ajuste",
+   "lente": "schwartz",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "c",
+     "conta"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "x6": {
+   "grupo": "ajuste",
+   "lente": "dalio",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "c",
+     "conta"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ],
+    "q3": [
+     "c",
+     "leitura"
+    ]
+   }
+  },
+  "x7": {
+   "grupo": "ajuste",
+   "lente": "munger",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "n",
+     "honestidade"
+    ],
+    "q2": [
+     "d",
+     "leitura"
+    ]
+   }
+  },
+  "x8": {
+   "grupo": "reserva",
+   "lente": "munger",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "d",
+     "conta"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ]
+   }
+  },
+  "x9": {
+   "grupo": "reserva",
+   "lente": "graham",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "a",
+     "conta"
+    ],
+    "q2": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "x10": {
+   "grupo": "reserva",
+   "lente": "munger",
+   "nivel": "dificil",
+   "q": {
+    "q1": [
+     "n",
+     "honestidade"
+    ],
+    "q2": [
+     "a",
+     "conta"
+    ],
+    "q3": [
+     "b",
+     "leitura"
+    ]
+   }
   }
  }
 }

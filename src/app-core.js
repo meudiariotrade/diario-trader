@@ -36002,6 +36002,15 @@ function semPush() {
     corpo: n.length > 240 ? n.slice(0, 237) + "…" : n,
   };
 }
+/* v1843: leitura da Áurea na Revisão da semana e no resumo de sexta (contas em revisao-semana-v1843.js). */
+function semAurea(de, ate) {
+  try {
+    const R = window.DiarioRevisaoSemana, a = R && aureaSemanaV1843(de, ate);
+    return a && a.n ? R.html(a) : "";
+  } catch (e) {
+    return (console.error(e), "");
+  }
+}
 const semPassos = (e, t) => {
   const a = [
     ["Stop e limites", !!t.g_stop],
@@ -36072,7 +36081,7 @@ ${m(4, "Concluir")}
         ["m1", "Mês passado"],
       ],
       RP,
-    )}</select></label><div class="mut sm" style="margin-bottom:10px">${fmtD(o)} a ${fmtD(s)}</div>${semCard(i, n, r)}<h2>Calendário</h2>${cal()}`;
+    )}</select></label><div class="mut sm" style="margin-bottom:10px">${fmtD(o)} a ${fmtD(s)}</div>${semAurea(o, s)}${semCard(i, n, r)}<h2>Calendário</h2>${cal()}`;
   }),
     document.addEventListener("click", (o) => {
       var s, n, r, i;
@@ -36150,6 +36159,7 @@ function semAviso() {
         R.melhor && R.dias[R.melhor] > 0 ? `Melhor dia: <b>${dn(R.melhor)}</b> (${brl(R.dias[R.melhor])})` : "",
         R.pior && R.dias[R.pior] < 0 ? `Pior dia: <b>${dn(R.pior)}</b> (${brl(R.dias[R.pior])})` : "",
         R.erro ? `Erro que mais pesou: <b>${esc(R.erro[0])}</b> (${R.erro[1].n}x · ${brl(R.erro[1].v)})` : "",
+        ...(() => { try { const a = aureaSemanaV1843(o, s); if (!a || !a.n) return []; const f = window.DiarioRevisaoSemana.frases(a); return [esc(f.fora), `Foco da próxima semana: <b>${esc(f.foco)}</b>`]; } catch { return []; } })(),
       ].filter(Boolean);
     app.insertAdjacentHTML(
       "afterbegin",
@@ -46116,13 +46126,18 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     if(ECO.geracao===geracao&&syncOwner()===titular){ECO.busy=0;ECO.rota=null;ECO.controller=null;ecoPaint();}
   }
 }
+/* v1843 — o que as leituras da Áurea (chat, Revisão da semana e opção aberta) usam do diário: só no aparelho. */
+function aureaLinhasV1843(){
+  return tradesTodos().filter(t=>!isOpen(t)).map(t=>{const c=calc(t);return c.pl==null?null:{dt:String(t.dt||""),dtx:String(t.dtx||""),d:String(t.dtx||t.dt||"").slice(0,10),at:raizAtivo(t.ativo)||"?",ativo:String(t.ativo||"").toUpperCase(),tipo:t.forex?"F":t.tipo||"T",side:t.side,setup:t.setup||"",err:t.err||"",pl:emBRL(c.pl,moedaT(t)),q:numN(t.qty)||0,ent:numN(t.entry)||0,st:/^Stop estimado/.test(t.nota||"")?0:numN(t.stop)||0,reg:fiscalRegistro(t)};}).filter(Boolean);
+}
+function aureaPlanoV1843(){const c=trCfg();return{pctr:+c.pctr||0,qn:+c.qn||0,qs:+c.qs||0,slWIN:+c.slWIN||0,slWDO:+c.slWDO||0,semAum:+c.semAum?1:0,maxTr:+c.maxTr||0,pausaMin:c.on?+c.pausaMin||0:0};}
+function aureaSemanaV1843(de,ate){const R=window.DiarioRevisaoSemana;return R?R.analisar({L:aureaLinhasV1843(),K:aureaPlanoV1843(),de,ate}):null;}
 /* v1838 — pergunta sobre os trades do dono ou checagem de risco: resposta calculada no aparelho, sem IA e sem rede.
  * Fica marcada como privada: não entra no histórico que vai junto com a próxima pergunta. */
 function aureaMeusTradesV1838(q){
   const M=window.DiarioMeusTrades;if(!M)return null;
-  const br=(t,v)=>emBRL(v,moedaT(t)),linhas=()=>tradesTodos().filter(t=>!isOpen(t)).map(t=>{const c=calc(t);return c.pl==null?null:{dt:String(t.dt||""),dtx:String(t.dtx||""),d:String(t.dtx||t.dt||"").slice(0,10),at:raizAtivo(t.ativo)||"?",ativo:String(t.ativo||"").toUpperCase(),tipo:t.forex?"F":t.tipo||"T",side:t.side,setup:t.setup||"",err:t.err||"",pl:br(t,c.pl),reg:fiscalRegistro(t)};}).filter(Boolean);
-  const meuPlano=()=>{const c=trCfg();return{pctr:+c.pctr||0,qn:+c.qn||0,qs:+c.qs||0,slWIN:+c.slWIN||0,slWDO:+c.slWDO||0,semAum:+c.semAum?1:0,maxTr:+c.maxTr||0};};
-  return M.responder(q,{hoje:loc().slice(0,10),meuPlano,gravarPlano:m=>trMuda(m),trades:linhas,fiscal:()=>linhas().filter(x=>x.reg),risco:()=>{
+  const linhas=aureaLinhasV1843,meuPlano=aureaPlanoV1843;
+  return M.responder(q,{hoje:loc().slice(0,10),meuPlano,planoSemana:meuPlano,opcoes:()=>S.trades.filter(t=>(t.tipo||"D")==="O"&&isOpen(t)).map(t=>({nome:String(t.ativo||t.estr||"opção").toUpperCase(),ativo:op43Sub(t),x:op43(t)})),gravarPlano:m=>trMuda(m),trades:linhas,fiscal:()=>linhas().filter(x=>x.reg),risco:()=>{
     const e=travaEstado(),a=riscoAberto(),nota=(()=>{try{aghGrava();const r=Date.now(),L=Object.values(aghLe().ev||{}),n=noticiaPerto(r,30,10,L);return{n:n?{t:n.t,min:-n.d}:null,ok:Object.values(AG.v||{}).some(v=>v&&Array.isArray(v.eventos)&&v.eventos.length)||(AL.ev||[]).length>0};}catch{return{n:null,ok:false};}})();
     const pl=meuPlano(),fut=t=>/^(WIN|WDO)$/.test(raizAtivo(t.ativo)),plano={...pl,perdaCtr:Math.max(0,-sum(pHoje().hj.filter(t=>fut(t)&&+t.qty>0).map(t=>t.c.pl/+t.qty))),abertos:S.trades.filter(t=>isOpen(t)).map(t=>raizAtivo(t.ativo))};
     return{plano,limDono:+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0,cap:+gv("ct","cap",0)||0,pct:+gv("ct","pct",0)||0,risco:riscoTrade(),lim:(riscoTrade()>0||+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0||+(S.prop||{}).perdaDia>0||pl.pctr>0)?e.c.lim:0,perda:e.c.perda,aberto:sum(a.itens.map(x=>x.r||0)),semStop:a.sem.length,ntr:e.c.ntr,nd:e.c.nd,motivos:e.c.mot,pausaMin:e.pausaAte?Math.ceil((e.pausaAte-Date.now())/6e4):0,noticia:nota.n,agendaOk:nota.ok};
@@ -46133,6 +46148,7 @@ async function ecoPergunta(e, opt) {
   if(ECO.owner!==syncOwner())ecoLimpa();
   if(e.length<3||ECO.busy)return;
   if(!opt.imagem&&!opt.rota&&opt.debate!==true){
+    if(window.DiarioMeusTrades?.interpretar?.(opt.pergunta||e)?.tipo==="opcao")await op43Espera();
     let meu=null;try{meu=aureaMeusTradesV1838(opt.pergunta||e);}catch(x){console.error(x);}
     if(meu){ECO.err="";ECO.rascunho="";ECO.l.push({id:Date.now().toString(36),q:opt.pergunta||e,em:new Date().toISOString(),r:meu,por:"meus-trades",modo:"objetivo",motivo:"calculado no aparelho",tickers:[],privado:true,livros:false});ECO.l=ECO.l.slice(-20);ecoPaint();return;}
   }
@@ -52778,6 +52794,43 @@ function rx38Html(l) {
     }
   };
 }
+/* v1843 — Leitura da opção aberta (contas em opcao-aberta-v1843.js), com a mesma marcação das telas de opções. */
+const op43Sub = (t) => op18Ativo(opSub(t) || ((p) => (p ? oaSubPalpite(p.raiz) : ""))(oaParse(t.ativo))) || "";
+function op43(t) {
+  const O = window.DiarioOpcaoAberta, sub = op43Sub(t);
+  if (!O) return { erro: "módulo ainda carregando" };
+  if (!opPernas(t).some((l) => l.tp !== "A")) return { erro: "falta strike ou vencimento" };
+  const mk = op18Marca({ ...t, sub });
+  if (!mk) return { erro: sub ? "a grade de " + sub + " ainda não chegou" : "falta o ativo da opção" };
+  const d0 = String(t.dt).slice(0, 10), agora = mk.g.origem === "profit" && mk.g.updated_at ? new Date(Date.parse(mk.g.updated_at) - 3 * 36e5).toISOString().slice(0, 16) : mk.g.data ? mk.g.data + "T17:00" : loc().slice(0, 16);
+  let S0 = numN(t.spot), aprox = 0;
+  if (!(S0 > 0) && d0 < agora.slice(0, 10)) { const f = rx38Fech(sub); f && f[d0] && ((S0 = f[d0]), (aprox = 1)); }
+  return O.ler({ pernas: mk.pernas, lado: t.side, entrada: numN(t.entry), qtd: numN(t.qty), mult: numN(t.pv) || 1, S0, S1: +mk.g.spot, dt: t.dt, agora, r: opR(), custos: numN(t.cost) || 0, aprox, fonte: op18Fonte(mk.g) });
+}
+/** Pergunta no chat: espera a grade e o fechamento da entrada chegarem (até 6 s), sem temporizador depois disso. */
+async function op43Espera() {
+  const L = S.trades.filter((t) => (t.tipo || "D") === "O" && isOpen(t));
+  if (!L.length) return;
+  try { typeof SESS !== "undefined" && SESS && (await Promise.race([opgCarrega(!1), new Promise((ok) => setTimeout(ok, 4e3))])); } catch {}
+  for (let i = 0; i < 30; i++) {
+    const falta = L.some((t) => { const a = op43Sub(t); if (!a) return false; op43(t); return (!op18Grade(a) && !(OP18.b3[a] && OP18.b3[a].dia)) || (!(numN(t.spot) > 0) && RX38[a] && RX38[a].busy); });
+    if (!falta) return;
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+}
+{
+  const e = fxHtml;
+  fxHtml = function () {
+    const t = e.apply(this, arguments);
+    try {
+      const a = S.trades.find((i) => FX && i.id === FX.id);
+      if (!a || (a.tipo || "D") !== "O" || !isOpen(a) || !window.DiarioOpcaoAberta) return t;
+      return t.replace("<h2>Plano × execução</h2>", window.DiarioOpcaoAberta.html(op43(a)) + "<h2>Plano × execução</h2>");
+    } catch (a) {
+      return (console.error(a), t);
+    }
+  };
+}
 function opStatsHtml() {
   const e = S.trades
     .filter((i) => (i.tipo || "D") === "O" && !isOpen(i))
@@ -53884,7 +53937,7 @@ function cnBancoCarrega() {
       if (
         ((CNB.busy = 0),
         window.CN_BANCO_DATA &&
-          ((CN_BANCO = window.CN_BANCO_DATA), (CNB.ok = 1), tab === "estudos"))
+          ((CN_BANCO = window.CN_BANCO_DATA), (CNB.ok = 1), tab === "estudos" && ESV !== "aul"))
       ) {
         const t = scrollY;
         (render(), scrollTo(0, t));
@@ -74470,7 +74523,8 @@ function enCarrega() {
     (e.onload = () => {
       ((EN.ok = !!window.EN_DATA),
         (EN.busy = 0),
-        (tab === "estudos" || tab === "home") && render());
+        /* v1843: a aba Aulas não usa estas lições; redesenhar ali apagava o que se digitava no Mentor */
+        ((tab === "estudos" && ESV !== "aul") || tab === "home") && render());
     }),
     (e.onerror = () => {
       ((EN.busy = 0), toast("Sem internet para carregar as lições de inglês."));

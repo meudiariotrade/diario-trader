@@ -93,7 +93,9 @@
     /* A 1ª pergunta sempre parte da agenda econômica (compromisso do navegacao-simples). */
     if (h < 9) return ['Como interpretar a agenda econômica de hoje?', 'Plano do pregão WIN e WDO hoje', 'Em que horário eu mais perco?', 'Riscos do dia para o meu plano @plano'];
     if (h < 17) return ['O que da agenda econômica ainda pode mexer no pregão?', 'Posso operar agora?', 'Qual é o meu plano?', 'Vou comprar WIN a 130.500, stop 130.300, 2 contratos', 'Como está meu dia? @hoje', 'Analise meu último trade @trade'];
-    return ['O que a agenda econômica de amanhã pode trazer?', 'Revise meus trades de hoje @hoje', 'Quanto me custou tirar o stop este mês?', 'Qual setup meu dá dinheiro?', 'O que aprendi com meu último trade? @trade'];
+    var d = new Date().getDay(); /* v1843: de sexta à noite a domingo, a revisão da semana vem primeiro */
+    if (d === 5 || d === 6 || d === 0) return ['O que a agenda econômica da semana pode trazer?', 'Como foi minha semana?', 'Como estão minhas opções abertas?', 'Qual setup meu dá dinheiro?', 'Quanto me custou tirar o stop este mês?'];
+    return ['O que a agenda econômica de amanhã pode trazer?', 'Revise meus trades de hoje @hoje', 'Como estão minhas opções abertas?', 'Quanto me custou tirar o stop este mês?', 'Qual setup meu dá dinheiro?', 'O que aprendi com meu último trade? @trade'];
   }
   /* Usa a caixa "Você pode começar por aqui" que já existe (navegacao-simples) e troca as perguntas
    * fixas pelas do horário, sem criar uma segunda fileira. */

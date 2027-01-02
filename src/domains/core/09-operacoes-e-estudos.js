@@ -2154,6 +2154,43 @@ function rx38Html(l) {
     }
   };
 }
+/* v1843 — Leitura da opção aberta (contas em opcao-aberta-v1843.js), com a mesma marcação das telas de opções. */
+const op43Sub = (t) => op18Ativo(opSub(t) || ((p) => (p ? oaSubPalpite(p.raiz) : ""))(oaParse(t.ativo))) || "";
+function op43(t) {
+  const O = window.DiarioOpcaoAberta, sub = op43Sub(t);
+  if (!O) return { erro: "módulo ainda carregando" };
+  if (!opPernas(t).some((l) => l.tp !== "A")) return { erro: "falta strike ou vencimento" };
+  const mk = op18Marca({ ...t, sub });
+  if (!mk) return { erro: sub ? "a grade de " + sub + " ainda não chegou" : "falta o ativo da opção" };
+  const d0 = String(t.dt).slice(0, 10), agora = mk.g.origem === "profit" && mk.g.updated_at ? new Date(Date.parse(mk.g.updated_at) - 3 * 36e5).toISOString().slice(0, 16) : mk.g.data ? mk.g.data + "T17:00" : loc().slice(0, 16);
+  let S0 = numN(t.spot), aprox = 0;
+  if (!(S0 > 0) && d0 < agora.slice(0, 10)) { const f = rx38Fech(sub); f && f[d0] && ((S0 = f[d0]), (aprox = 1)); }
+  return O.ler({ pernas: mk.pernas, lado: t.side, entrada: numN(t.entry), qtd: numN(t.qty), mult: numN(t.pv) || 1, S0, S1: +mk.g.spot, dt: t.dt, agora, r: opR(), custos: numN(t.cost) || 0, aprox, fonte: op18Fonte(mk.g) });
+}
+/** Pergunta no chat: espera a grade e o fechamento da entrada chegarem (até 6 s), sem temporizador depois disso. */
+async function op43Espera() {
+  const L = S.trades.filter((t) => (t.tipo || "D") === "O" && isOpen(t));
+  if (!L.length) return;
+  try { typeof SESS !== "undefined" && SESS && (await Promise.race([opgCarrega(!1), new Promise((ok) => setTimeout(ok, 4e3))])); } catch {}
+  for (let i = 0; i < 30; i++) {
+    const falta = L.some((t) => { const a = op43Sub(t); if (!a) return false; op43(t); return (!op18Grade(a) && !(OP18.b3[a] && OP18.b3[a].dia)) || (!(numN(t.spot) > 0) && RX38[a] && RX38[a].busy); });
+    if (!falta) return;
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+}
+{
+  const e = fxHtml;
+  fxHtml = function () {
+    const t = e.apply(this, arguments);
+    try {
+      const a = S.trades.find((i) => FX && i.id === FX.id);
+      if (!a || (a.tipo || "D") !== "O" || !isOpen(a) || !window.DiarioOpcaoAberta) return t;
+      return t.replace("<h2>Plano × execução</h2>", window.DiarioOpcaoAberta.html(op43(a)) + "<h2>Plano × execução</h2>");
+    } catch (a) {
+      return (console.error(a), t);
+    }
+  };
+}
 function opStatsHtml() {
   const e = S.trades
     .filter((i) => (i.tipo || "D") === "O" && !isOpen(i))
@@ -3260,7 +3297,7 @@ function cnBancoCarrega() {
       if (
         ((CNB.busy = 0),
         window.CN_BANCO_DATA &&
-          ((CN_BANCO = window.CN_BANCO_DATA), (CNB.ok = 1), tab === "estudos"))
+          ((CN_BANCO = window.CN_BANCO_DATA), (CNB.ok = 1), tab === "estudos" && ESV !== "aul"))
       ) {
         const t = scrollY;
         (render(), scrollTo(0, t));

@@ -4263,7 +4263,8 @@ function enCarrega() {
     (e.onload = () => {
       ((EN.ok = !!window.EN_DATA),
         (EN.busy = 0),
-        (tab === "estudos" || tab === "home") && render());
+        /* v1843: a aba Aulas não usa estas lições; redesenhar ali apagava o que se digitava no Mentor */
+        ((tab === "estudos" && ESV !== "aul") || tab === "home") && render());
     }),
     (e.onerror = () => {
       ((EN.busy = 0), toast("Sem internet para carregar as lições de inglês."));

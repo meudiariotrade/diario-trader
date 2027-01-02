@@ -5097,13 +5097,18 @@ async function aureaConselhoMultiV1530(e,opt,ids){
     if(ECO.geracao===geracao&&syncOwner()===titular){ECO.busy=0;ECO.rota=null;ECO.controller=null;ecoPaint();}
   }
 }
+/* v1843 — o que as leituras da Áurea (chat, Revisão da semana e opção aberta) usam do diário: só no aparelho. */
+function aureaLinhasV1843(){
+  return tradesTodos().filter(t=>!isOpen(t)).map(t=>{const c=calc(t);return c.pl==null?null:{dt:String(t.dt||""),dtx:String(t.dtx||""),d:String(t.dtx||t.dt||"").slice(0,10),at:raizAtivo(t.ativo)||"?",ativo:String(t.ativo||"").toUpperCase(),tipo:t.forex?"F":t.tipo||"T",side:t.side,setup:t.setup||"",err:t.err||"",pl:emBRL(c.pl,moedaT(t)),q:numN(t.qty)||0,ent:numN(t.entry)||0,st:/^Stop estimado/.test(t.nota||"")?0:numN(t.stop)||0,reg:fiscalRegistro(t)};}).filter(Boolean);
+}
+function aureaPlanoV1843(){const c=trCfg();return{pctr:+c.pctr||0,qn:+c.qn||0,qs:+c.qs||0,slWIN:+c.slWIN||0,slWDO:+c.slWDO||0,semAum:+c.semAum?1:0,maxTr:+c.maxTr||0,pausaMin:c.on?+c.pausaMin||0:0};}
+function aureaSemanaV1843(de,ate){const R=window.DiarioRevisaoSemana;return R?R.analisar({L:aureaLinhasV1843(),K:aureaPlanoV1843(),de,ate}):null;}
 /* v1838 — pergunta sobre os trades do dono ou checagem de risco: resposta calculada no aparelho, sem IA e sem rede.
  * Fica marcada como privada: não entra no histórico que vai junto com a próxima pergunta. */
 function aureaMeusTradesV1838(q){
   const M=window.DiarioMeusTrades;if(!M)return null;
-  const br=(t,v)=>emBRL(v,moedaT(t)),linhas=()=>tradesTodos().filter(t=>!isOpen(t)).map(t=>{const c=calc(t);return c.pl==null?null:{dt:String(t.dt||""),dtx:String(t.dtx||""),d:String(t.dtx||t.dt||"").slice(0,10),at:raizAtivo(t.ativo)||"?",ativo:String(t.ativo||"").toUpperCase(),tipo:t.forex?"F":t.tipo||"T",side:t.side,setup:t.setup||"",err:t.err||"",pl:br(t,c.pl),reg:fiscalRegistro(t)};}).filter(Boolean);
-  const meuPlano=()=>{const c=trCfg();return{pctr:+c.pctr||0,qn:+c.qn||0,qs:+c.qs||0,slWIN:+c.slWIN||0,slWDO:+c.slWDO||0,semAum:+c.semAum?1:0,maxTr:+c.maxTr||0};};
-  return M.responder(q,{hoje:loc().slice(0,10),meuPlano,gravarPlano:m=>trMuda(m),trades:linhas,fiscal:()=>linhas().filter(x=>x.reg),risco:()=>{
+  const linhas=aureaLinhasV1843,meuPlano=aureaPlanoV1843;
+  return M.responder(q,{hoje:loc().slice(0,10),meuPlano,planoSemana:meuPlano,opcoes:()=>S.trades.filter(t=>(t.tipo||"D")==="O"&&isOpen(t)).map(t=>({nome:String(t.ativo||t.estr||"opção").toUpperCase(),ativo:op43Sub(t),x:op43(t)})),gravarPlano:m=>trMuda(m),trades:linhas,fiscal:()=>linhas().filter(x=>x.reg),risco:()=>{
     const e=travaEstado(),a=riscoAberto(),nota=(()=>{try{aghGrava();const r=Date.now(),L=Object.values(aghLe().ev||{}),n=noticiaPerto(r,30,10,L);return{n:n?{t:n.t,min:-n.d}:null,ok:Object.values(AG.v||{}).some(v=>v&&Array.isArray(v.eventos)&&v.eventos.length)||(AL.ev||[]).length>0};}catch{return{n:null,ok:false};}})();
     const pl=meuPlano(),fut=t=>/^(WIN|WDO)$/.test(raizAtivo(t.ativo)),plano={...pl,perdaCtr:Math.max(0,-sum(pHoje().hj.filter(t=>fut(t)&&+t.qty>0).map(t=>t.c.pl/+t.qty))),abertos:S.trades.filter(t=>isOpen(t)).map(t=>raizAtivo(t.ativo))};
     return{plano,limDono:+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0,cap:+gv("ct","cap",0)||0,pct:+gv("ct","pct",0)||0,risco:riscoTrade(),lim:(riscoTrade()>0||+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0||+(S.prop||{}).perdaDia>0||pl.pctr>0)?e.c.lim:0,perda:e.c.perda,aberto:sum(a.itens.map(x=>x.r||0)),semStop:a.sem.length,ntr:e.c.ntr,nd:e.c.nd,motivos:e.c.mot,pausaMin:e.pausaAte?Math.ceil((e.pausaAte-Date.now())/6e4):0,noticia:nota.n,agendaOk:nota.ok};
@@ -5114,6 +5119,7 @@ async function ecoPergunta(e, opt) {
   if(ECO.owner!==syncOwner())ecoLimpa();
   if(e.length<3||ECO.busy)return;
   if(!opt.imagem&&!opt.rota&&opt.debate!==true){
+    if(window.DiarioMeusTrades?.interpretar?.(opt.pergunta||e)?.tipo==="opcao")await op43Espera();
     let meu=null;try{meu=aureaMeusTradesV1838(opt.pergunta||e);}catch(x){console.error(x);}
     if(meu){ECO.err="";ECO.rascunho="";ECO.l.push({id:Date.now().toString(36),q:opt.pergunta||e,em:new Date().toISOString(),r:meu,por:"meus-trades",modo:"objetivo",motivo:"calculado no aparelho",tickers:[],privado:true,livros:false});ECO.l=ECO.l.slice(-20);ecoPaint();return;}
   }

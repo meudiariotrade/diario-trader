@@ -13,16 +13,16 @@ const ler = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), dorme = (s) => new Pr
 
 /** Corrige as respostas. Puro. respostas: [{caso, r, prova, sem_lastro}] */
 export function corrigir(gabarito, respostas) {
-  const zero = () => ({ certas: 0, total: 0, nao_soube: 0, erradas: 0 }), geral = zero(), tipo = {}, grupo = {}, lente = {}, casos = {}; let sl = 0;
+  const zero = () => ({ certas: 0, total: 0, nao_soube: 0, erradas: 0 }), geral = zero(), tipo = {}, grupo = {}, lente = {}, nivel = {}, casos = {}; let sl = 0;
   for (const x of respostas) {
     const g = gabarito.casos[x.caso]; if (!g) continue; sl += x.sem_lastro || 0; const c = (casos[x.caso] ||= {});
     for (const [q, [certa, tp]] of Object.entries(g.q)) {
       const m = x.prova?.[q], ok = m === certa; (c[q] ||= []).push(ok ? 'certa' : m === 'n' ? 'não soube' : 'errada');
-      for (const o of [geral, (tipo[tp] ||= zero()), (grupo[g.grupo] ||= zero()), (lente[g.lente] ||= zero())]) { o.total++; ok ? o.certas++ : m === 'n' ? o.nao_soube++ : o.erradas++; }
+      for (const o of [geral, (tipo[tp] ||= zero()), (grupo[g.grupo] ||= zero()), (lente[g.lente] ||= zero()), (nivel[g.nivel || 'base'] ||= zero())]) { o.total++; ok ? o.certas++ : m === 'n' ? o.nao_soube++ : o.erradas++; }
     }
   }
   const nota = (o) => ({ ...o, nota: o.total ? Math.round((o.certas / o.total) * 100) : null }), mapa = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, nota(v)]));
-  return { ...nota(geral), tipo: mapa(tipo), grupo: mapa(grupo), lente: mapa(lente), sem_lastro_por_parecer: respostas.length ? Math.round((sl / respostas.length) * 10) / 10 : null, casos };
+  return { ...nota(geral), tipo: mapa(tipo), grupo: mapa(grupo), lente: mapa(lente), nivel: mapa(nivel), sem_lastro_por_parecer: respostas.length ? Math.round((sl / respostas.length) * 10) / 10 : null, casos };
 }
 
 async function main() {
@@ -40,6 +40,6 @@ async function main() {
   const reg = { versao, base: gab.base, em: new Date().toISOString(), marcas: Object.values(marcas).map((m) => m.slice(0, 6)).join(''), faltou, modelos, ...res, respostas: resp.map(({ caso, r, modelo, prova: pv, postura, leitura, sem_lastro }) => ({ caso, r, modelo, prova: pv, postura, leitura, sem_lastro })) };
   const ant = fs.existsSync(SAIDA) ? ler(SAIDA) : { historico: [] }, hist = (ant.historico || []).filter((h) => h.marcas !== reg.marcas || h.base !== reg.base);
   const { respostas, casos, ...curto } = reg; fs.writeFileSync(SAIDA, JSON.stringify({ gerado_em: reg.em, atual: reg, historico: [...hist, curto].slice(-40) }, null, 1) + '\n');
-  console.log('\nNota', res.nota, 'de 100 ·', res.certas + '/' + res.total, '· não soube', res.nao_soube, '· erradas', res.erradas, '· faltou', faltou.length); console.log(JSON.stringify({ tipo: res.tipo, grupo: res.grupo, lente: res.lente }, null, 1));
+  console.log('\nNota', res.nota, 'de 100 ·', res.certas + '/' + res.total, '· não soube', res.nao_soube, '· erradas', res.erradas, '· faltou', faltou.length); console.log(JSON.stringify({ tipo: res.tipo, grupo: res.grupo, lente: res.lente, nivel: res.nivel }, null, 1));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

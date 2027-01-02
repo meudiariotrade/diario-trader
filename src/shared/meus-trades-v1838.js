@@ -10,7 +10,7 @@
   const PONTO = { WIN: 0.2, IND: 1, WDO: 10, DOL: 50, BIT: 0.01 }, LOTE_ACAO = 1;
   const nrm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const soma = (a) => a.reduce((s, x) => s + x, 0), media = (a) => (a.length ? soma(a) / a.length : null);
-  const din = (v) => (v < 0 ? '-' : '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const din = (v) => (v < 0 ? '-' : '') + 'R$\u00a0' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cin = (v) => (Math.abs(v) < 0.005 ? 'R$ 0,00' : (v > 0 ? '+' : '') + din(v)), num = (v, c = 2) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: c });
   const pct = (v) => Math.round(v * 100) + '%', ops = (n) => n + (n === 1 ? ' operação' : ' operações');
   const dBr = (d) => String(d).slice(0, 10).split('-').reverse().join('/');
@@ -88,6 +88,9 @@
   /** null = a pergunta não é sobre os trades do dono; segue o caminho normal da Áurea. */
   function interpretar(q, hoje) {
     const n = nrm(q); if (n.length < 5 || n.length > 400 || /https?:/.test(n) || /^\s*@|\[/.test(n)) return null; // com dado colado (@trade, @hoje), a conversa segue com a Áurea
+    /* v1843: a semana inteira e a opção aberta têm leitura própria */
+    if (/\bminha(s)? semana\b|\b(revis\w+|resum\w+) (d?[ae] )?(minha )?semana\b|\bsemana de trades?\b/.test(n) && !/\b(planej\w+|organiz\w+|mercado|ibovespa|agenda)\b/.test(n)) return { tipo: 'semana', passada: /\b(passada|anterior|retrasada)\b/.test(n) };
+    if (/\b(opc(ao|oes)|call|put|calls|puts|trava|estrutura)\b|\b[a-z]{5}\d{2,3}(w\d)?\b/.test(n) && /\babert[ao]s?\b|\bminhas? (opc|call|put|trava|estrutura)|\bminhas? [a-z]{5}\d/.test(n) && !/\b(perdi|ganhei|ganho|perco|encerr\w+|fech\w+|diferenca|o que e|interesse)\b/.test(n) && (RE_EU.test(n) || /\babert/.test(n)) && !/\bopc(ao|oes) aberta?s? (d[aeo]|n[ao]) (b3|mercado|petr|vale)/.test(n)) return { tipo: 'opcao', cod: (String(q).toUpperCase().match(/\b[A-Z]{5}\d{2,3}(?:W\d)?\b/) || [])[0] || null, at: (String(q).toUpperCase().match(/\b[A-Z]{4}(?:3|4|5|6|11)\b/) || [])[0] || null };
     const g = lerPlano(q), p = plano(q);
     if (g && p.stop == null && p.pontos == null && !RE_RISCO.test(n)) return { tipo: 'plano', grava: g };
     if (/^(qual( e)?( o)? |mostr\w+( o)? |ver( o)? |como (esta|ficou)( o)? |o )?meu plano\b( gravado| de risco| por contrato)?[ ?.!]*$/.test(n)) return { tipo: 'plano' };
@@ -218,8 +221,10 @@
   function responder(q, fontes) {
     const it = interpretar(q, fontes.hoje); if (!it) return null;
     if (it.tipo === 'plano') return responderPlano(it, fontes);
+    if (it.tipo === 'semana') return root.DiarioRevisaoSemana ? root.DiarioRevisaoSemana.responder(it, fontes) : null;
+    if (it.tipo === 'opcao') return root.DiarioOpcaoAberta ? root.DiarioOpcaoAberta.responder(it, fontes.opcoes()) : null;
     if (it.tipo === 'risco') return responderRisco(it, fontes.risco(it.plano));
     it.quer = quer(q); return responderTrades(it, fontes.trades(), it.tema === 'stop' ? fontes.fiscal() : []);
   }
-  return Object.freeze({ MIN, numero, ativoDe, periodo, plano, lerPlano, EX_PLANO, interpretar, grupo, comparar, responderTrades, responderRisco, responder, quer });
+  return Object.freeze({ MIN, numero, ativoDe, periodo, plano, lerPlano, EX_PLANO, interpretar, grupo, comparar, responderTrades, responderRisco, responder, quer, util: Object.freeze({ soma, media, din, cin, num, pct, ops, dBr, somaDias, agrupar, linha, minutos, RESP, frasesPlano }) });
 });
