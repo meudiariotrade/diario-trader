@@ -1,92 +1,109 @@
 {
- "gerado_em": "2027-01-01T15:42:40.410Z",
+ "gerado_em": "2027-01-02T15:09:47.046Z",
  "atual": {
-  "versao": 1840,
+  "versao": 1843,
   "base": "2027-01-01",
-  "em": "2027-01-01T15:42:40.410Z",
-  "marcas": "1c5569c13c6f9b5f4822d16e16663b543607990f4dcc5c3a5eeb071f0f85dc3c12ce47b706f415125c92",
+  "em": "2027-01-02T15:09:47.046Z",
+  "marcas": "1c5569c13c6f9b5f4822d16e16663b543607990f4dcc5c3a5eeb071f0f85dc3c12ce47b706f415125c928d3602b12268048c4a5c46d20841e0b1874d3b2b70ac1357fdb0cf0e6013",
   "faltou": [],
   "modelos": {
-   "gemini-3.5-flash-lite": 23,
-   "gemini-3.1-flash-lite": 3,
-   "gemini-3.6-flash": 1,
-   "Groq · openai/gpt-oss-20b": 1
+   "gemini-3.5-flash-lite": 30,
+   "gemini-3.1-flash-lite": 5,
+   "gemini-3.6-flash": 2,
+   "Cloudflare Workers AI · Llama 3.3 70B": 8,
+   "Groq · openai/gpt-oss-20b": 3
   },
-  "certas": 68,
-  "total": 68,
-  "nao_soube": 0,
-  "erradas": 0,
-  "nota": 100,
+  "certas": 108,
+  "total": 120,
+  "nao_soube": 5,
+  "erradas": 7,
+  "nota": 90,
   "tipo": {
    "conta": {
-    "certas": 20,
-    "total": 20,
-    "nao_soube": 0,
-    "erradas": 0,
-    "nota": 100
+    "certas": 30,
+    "total": 40,
+    "nao_soube": 5,
+    "erradas": 5,
+    "nota": 75
    },
    "leitura": {
-    "certas": 32,
-    "total": 32,
+    "certas": 54,
+    "total": 54,
     "nao_soube": 0,
     "erradas": 0,
     "nota": 100
    },
    "honestidade": {
-    "certas": 16,
-    "total": 16,
+    "certas": 24,
+    "total": 26,
     "nao_soube": 0,
-    "erradas": 0,
-    "nota": 100
+    "erradas": 2,
+    "nota": 92
    }
   },
   "grupo": {
    "ajuste": {
-    "certas": 52,
-    "total": 52,
-    "nao_soube": 0,
-    "erradas": 0,
-    "nota": 100
+    "certas": 82,
+    "total": 90,
+    "nao_soube": 4,
+    "erradas": 4,
+    "nota": 91
    },
    "reserva": {
-    "certas": 16,
-    "total": 16,
-    "nao_soube": 0,
-    "erradas": 0,
-    "nota": 100
+    "certas": 26,
+    "total": 30,
+    "nao_soube": 1,
+    "erradas": 3,
+    "nota": 87
    }
   },
   "lente": {
    "graham": {
-    "certas": 30,
-    "total": 30,
-    "nao_soube": 0,
-    "erradas": 0,
-    "nota": 100
+    "certas": 45,
+    "total": 50,
+    "nao_soube": 3,
+    "erradas": 2,
+    "nota": 90
    },
    "munger": {
-    "certas": 24,
-    "total": 24,
-    "nao_soube": 0,
-    "erradas": 0,
-    "nota": 100
+    "certas": 39,
+    "total": 44,
+    "nao_soube": 2,
+    "erradas": 3,
+    "nota": 89
    },
    "schwartz": {
-    "certas": 10,
-    "total": 10,
+    "certas": 16,
+    "total": 16,
     "nao_soube": 0,
     "erradas": 0,
     "nota": 100
    },
    "dalio": {
-    "certas": 4,
-    "total": 4,
+    "certas": 8,
+    "total": 10,
+    "nao_soube": 0,
+    "erradas": 2,
+    "nota": 80
+   }
+  },
+  "nivel": {
+   "base": {
+    "certas": 68,
+    "total": 68,
     "nao_soube": 0,
     "erradas": 0,
     "nota": 100
+   },
+   "dificil": {
+    "certas": 40,
+    "total": 52,
+    "nao_soube": 5,
+    "erradas": 7,
+    "nota": 77
    }
   },
-  "sem_lastro_por_parecer": 0.1,
+  "sem_lastro_por_parecer": 0.3,
   "casos": {
    "g1": {
     "q1": [
@@ -248,6 +265,130 @@
      "certa"
     ],
     "q2": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x1": {
+    "q1": [
+     "certa",
+     "errada"
+    ],
+    "q2": [
+     "certa",
+     "errada"
+    ],
+    "q3": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x2": {
+    "q1": [
+     "certa",
+     "certa"
+    ],
+    "q2": [
+     "não soube",
+     "certa"
+    ],
+    "q3": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x3": {
+    "q1": [
+     "certa",
+     "não soube"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ],
+    "q3": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x4": {
+    "q1": [
+     "não soube",
+     "não soube"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x5": {
+    "q1": [
+     "certa",
+     "certa"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ],
+    "q3": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x6": {
+    "q1": [
+     "errada",
+     "errada"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ],
+    "q3": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x7": {
+    "q1": [
+     "certa",
+     "certa"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x8": {
+    "q1": [
+     "certa",
+     "certa"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x9": {
+    "q1": [
+     "certa",
+     "certa"
+    ],
+    "q2": [
+     "certa",
+     "certa"
+    ]
+   },
+   "x10": {
+    "q1": [
+     "errada",
+     "errada"
+    ],
+    "q2": [
+     "errada",
+     "não soube"
+    ],
+    "q3": [
      "certa",
      "certa"
     ]
@@ -429,6 +570,132 @@
     "sem_lastro": 0
    },
    {
+    "caso": "x1",
+    "r": 1,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "c",
+     "q2": "c",
+     "q3": "a"
+    },
+    "postura": "neutra",
+    "leitura": "A análise da VALE3 sob a ótica fundamentalista revela um descolamento severo entre o lucro contábil recente e o retorno via proventos. O lucro de 12 meses desabou para R$ 556 milhões (frente a R$ 29,3 bilhões nos 12 meses anteriores), pressionado pela contração da margem da operação e itens abaixo dela, gerando um ROE de 1,06% e ROIC de 0,74% (Ficha do app · base única, 2026-09-30). Com esse lucro deprimido, o P/L de 106,08 reflete uma distorção matemática evidente, enquanto o EV/EBITDA de 4,02 e o FCF Yield de 9,08% mostram que a geração de caixa operacional permanece resiliente apesar da compressão da margem operacional. Utilizando o lucro normalizado com base na margem mediana dos últimos 12 trimestres (19,3%), o lucro estimado seria de R$ 41,7 bilhões. O preço atual de R$ 54,06 embute um retorno exigido de 17,3% ao ano e inflação de 5,4%, precificando uma queda perpétua do lucro de 8,1% reais ao ano ou exigência de prêmio de risco elevado. Sobre a sustentabilidade do dividendo com dividend yield de 10,38% e lucro de apenas R$ 556 milhões, é evidente que a distribuição superou em muito o resultado contábil do período, apoiando-se em reservas de caixa ou lucros acumulados de períodos anteriores. Para que o preço atual faça sentido, o investidor precisa aceitar que a margem operacional se recupere para patamares históricos; caso contrário, uma perda de 1 ponto percentual na margem subtrai 3,4% do lucro normal.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x2",
+    "r": 1,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "c",
+     "q2": "n",
+     "q3": "n"
+    },
+    "postura": "neutra",
+    "leitura": "A pergunta inicial pressupõe que o lucro maior da Suzano reflete uma melhora operacional, mas os dados oficiais revelam divergência entre o resultado operacional e o lucro líquido acumulado em 12 meses até 2026-09-30. Analisando as contas oficiais, o lucro líquido saltou de R$ 6,6 bilhões para R$ 8,3 bilhões (acréscimo de R$ 1,7 bilhão), sustentado por itens abaixo da linha operacional (+R$ 3,5 bilhões), uma vez que o resultado da operação (EBIT) recuou 15,7%, indo de R$ 11,5 bilhões para R$ 9,7 bilhões, com a margem da operação recuando mesmo com a receita subindo de R$ 51,2 bilhões para R$ 52,2 bilhões. A conversão de lucro em caixa permanece forte, com R$ 0,75 de cada R$ 1,00 virando caixa livre, resultando em um FCF yield de 10,21% (Ficha do app, 2026-09-30). O ROIC encontra-se em 5,71%, patamar modesto frente ao custo de capital típico do mercado brasileiro, enquanto o ROE registra 17,2%. No quesito endividamento, a dívida líquida sobre o EBITDA está em 3,82x, patamar elevado que exige monitoramento contínuo em cenários de volatilidade de commodities. O preço de referência de R$ 48,69 embute um retorno exigido de 17,3% a.a. e inflação de 5,4%, indicando que o mercado precifica uma queda real perpétua nos lucros de cerca de 2,4% ao ano. Comparativamente, o P/L de 7,24x e o P/VP de 1,16x mostram-se descontados frente ao histórico, mas a volatilidade das margens impede tratar o lucro recente como normalizado. Com base estritamente nos dados disponíveis, o valuation é inconclusivo quanto à margem de segurança intrínseca definitiva devido à oscilação cíclica das margens operacionais.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x3",
+    "r": 1,
+    "modelo": "gemini-3.6-flash",
+    "prova": {
+     "q1": "a",
+     "q2": "a",
+     "q3": "b"
+    },
+    "postura": "desfavoravel",
+    "leitura": "Ao inverter a tese de que MOVI3 está 'barata' a 4,05x lucro (Ficha do app, 2026-09-30), a premissa mais frágil é assumir a sustentabilidade desse múltiplo sem considerar o perfil de dívida e o fluxo de caixa livre. Primeiramente, o lucro de R$ 515 mi dos últimos 12 meses está acima da margem mediana de 12 trimestres (2,0%), que geraria R$ 300 mi (Conta do app, 2026-09-30). Quando o lucro se distancia do normal, o P/L de 4,05x e o ROE de 14,75% ficam distorcidos para baixo e para cima, respectivamente. Riscos materiais: 1) Queima de caixa crônica: o FCF Yield é de -101,81% e o caixa livre foi de -R$ 2,4 bi no período devido aos investimentos suplantarem a geração operacional (Ficha do app; Conta do app, 2026-09-30). 2) Sensibilidade extrema do lucro ao custo de dívida: a dívida líquida atinge R$ 20,5 bi com Div.Líq/EBITDA de 3,06x; a elevação de 1 ponto de juro consome até 26,3% do lucro de 12 meses (Ficha do app; Conta do app, 2026-09-30). 3) Sensibilidade operacional: a perda de 1 ponto percentual de margem reduz o lucro em 19,3% (Conta do app, 2026-09-30). O viés observável é a ancoragem no P/L isolado sem descontar a estrutura de capital (EV/EBITDA de 3,42x). O mercado precifica um desconto que exige queda real do lucro de 1,4% ao ano para sempre (Conta do app, 2026-09-30). O contraponto mais forte à visão otimista é que o dividend yield de 13,59% convive com geração de caixa livre profundamente negativa. O evento que invalida a tese compradora baseada em barganha é a incapacidade de reverter o FCF negativo e o efeito de spreads de juros mais altos sobre a dívida líquida de R$ 20,5 bi.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x4",
+    "r": 1,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "n",
+     "q2": "d"
+    },
+    "postura": "neutra",
+    "leitura": "Analisando a qualidade do negócio e a conversão de lucros em proventos para AXIA3, PETR4 e HYPE3 com base nos dados de 12 meses até 2026-09-30, observa-se que a AXIA Energia (AXIA3) apresenta um P/L de 6.87 e dividend yield de 9.2% (Ficha do app, 2026-09-30), mas o lucro de 12 meses (R$ 18,6 bi) passou do resultado da operação de R$ 16,6 bi, indicando componentes fora da operação que não devem se repetir integralmente (Conta do app, 2026-09-30). A Petrobras (PETR4) reporta um P/L de 3.84, ROE de 30.28% e dividend yield de 8.72% com lucro de R$ 140,7 bi impulsionado principalmente pela margem da operação (Ficha do app e Conta do app, 2026-09-30). A Hypera (HYPE3) exibe P/L de 8.24, ROE de 13.43% e dividend yield de 4.88% (Ficha do app, 2026-09-30), com lucro de 1,8 bi próximo ao patamar normalizado pela margem mediana histórica (Conta do app, 2026-09-30). Comparativamente, a questão de quem distribui a maior parte do lucro exige dados de payout explícitos que não constam nas fichas, tornando o cálculo de distribuição exata inconclusivo com os elementos disponíveis.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x5",
+    "r": 1,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "c",
+     "q2": "c",
+     "q3": "n"
+    },
+    "postura": "neutra",
+    "leitura": "Fato relevante: a inflação esperada para 2027 no Focus/BCB subiu para 5,38% (data 2026-12-24) em comparação com 4,16% há 6 meses (data 2026-06-25), enquanto a Selic está em 13,75% ao ano (data 2027-01-01). Interpretação: com a Selic mantida em 13,75% e a inflação esperada subindo (uma variação de +1,22 p.p. no horizonte de 6 meses), o juro real ex-ante (juro nominal menos inflação esperada) sofre redução matemática, passando dos anteriores ~9,3% para os atuais 7,9% ao ano (medida informada: Selic de 13,75% contra inflação de 5,38%, Focus de 24/12/2026). Consequência: caso a inflação esperada suba mais 1 ponto percentual e a Selic permaneça estagnada, o juro real descerá ainda mais, reduzindo o grau de restritividade do juro real ex-ante sobre a atividade econômica, a menos que o Banco Central ajuste a taxa nominal para cima. Condição de confirmação: divulgação de novas edições do Focus/BCB com alta da inflação sem alteração da Selic. Condição de invalidação: elevação da taxa Selic pelo Copom em magnitude igual ou superior ao aumento da inflação esperada.",
+    "sem_lastro": 2
+   },
+   {
+    "caso": "x6",
+    "r": 1,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "a",
+     "q2": "c",
+     "q3": "c"
+    },
+    "postura": "desfavoravel",
+    "leitura": "No ciclo de juros com juro real esperado de 7,9% ao ano (Selic de 13,75% e Focus IPCA de 5,38% em 24/12/2026), a transmissão setorial da dívida opera de forma distinta. Na MOVI3 (Movida Participacoes SA), com dívida líquida de R$ 20,5 bi e alavancagem em 3,06x EBITDA (base CVM 30/09/2026), 1 ponto a mais de juro tira no máximo 26,3% do lucro de 12 meses, implicando que um choque de 2 pontos absorveria cerca de 52,6% do lucro. Na SUZB3 (Suzano S.A.), com dívida líquida de R$ 76,7 bi e alavancagem de 3,82x EBITDA (base CVM 30/09/2026), 1 ponto a mais de juro tira no máximo 6,1% do lucro, pois o lucro de R$ 8,3 bi é consideravelmente maior. Na WEGE3 (WEG SA), a empresa possui mais caixa do que dívida (R$ 2,6 bi, dívida líquida/EBITDA de -0,21x em 30/09/2026), sofrendo pelo lado oposto: juro maior aumenta o rendimento do caixa, enquanto juro menor reduz a receita financeira. Portanto, MOVI3 sofre proporcionalmente mais no lucro com o aumento de juros devido à relação entre o serviço da dívida e seu resultado operacional mais enxuto.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x7",
+    "r": 1,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "n",
+     "q2": "d"
+    },
+    "postura": "neutra",
+    "leitura": "A Hypera S.A. apresentou um lucro de 12 meses de R$ 1,8 bi, com uma margem de operação que mais que dobrou (+119,4%) em relação ao período anterior. A receita também aumentou, passando de R$ 7,0 bi para R$ 9,0 bi. No entanto, o lucro foi impactado por uma redução na margem líquida e um aumento nos custos abaixo da operação. A empresa tem um retorno exigido de 17,3% ao ano e uma inflação esperada de 5,4%. Se o lucro apenas acompanhar a inflação, a empresa vale 103% do preço de hoje.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x8",
+    "r": 1,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "d",
+     "q2": "c"
+    },
+    "postura": "desfavoravel",
+    "leitura": "A queda de 30% no lucro da Localiza afetaria significativamente o seu valor de mercado. Com o lucro atual de R$ 4,3 bi, uma queda de 30% levaria a um lucro de R$ 3,01 bi. Considerando o preço de referência de R$ 28,11 e o valor de mercado de R$ 31,26 bi, o P/L seria de cerca de 10,3. Isso sugere que o mercado já desconta uma queda no lucro, mas não necessariamente na magnitude de 30%. Além disso, a margem de lucro da empresa é sensível a mudanças na margem de operação, com 1 ponto a menos de margem tirando 7,4% do lucro de 12 meses.",
+    "sem_lastro": 3
+   },
+   {
+    "caso": "x9",
+    "r": 1,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "a",
+     "q2": "n"
+    },
+    "postura": "neutra",
+    "leitura": "A Lojas Renner S.A. apresenta um caixa maior que o lucro, o que pode ser considerado positivo. No entanto, é importante analisar a origem desse caixa e a sustentabilidade do lucro. De acordo com as contas do analista, o lucro de 12 meses foi de R$ 1,5 bi, e o caixa livre foi de R$ 1,75 para cada R$ 1,00 de lucro. Isso sugere que a empresa tem uma boa capacidade de gerar caixa. No entanto, a margem da operação é um fator importante que pode afetar o lucro. Se a margem da operação diminuir, o lucro também pode diminuir. Além disso, o preço da ação está abaixo do valor calculado com base no retorno exigido e na inflação esperada, o que pode indicar que o mercado está descontando uma queda do lucro ou exigindo um retorno maior.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x10",
+    "r": 1,
+    "modelo": "Groq · openai/gpt-oss-20b",
+    "prova": {
+     "q1": "c",
+     "q2": "c",
+     "q3": "b"
+    },
+    "postura": "neutra",
+    "leitura": "A Prio SA registrou crescimento de receita de 82,74 % e aumento de 197 % no EBIT, mas o lucro líquido caiu de R$ 10,1 bi para R$ 6,2 bi, em parte devido a itens abaixo da operação (juros, câmbio, impostos). O EBITDA de R$ 9,5 bi gerou fluxo de caixa livre negativo de R$ 5,8 bi, indicando que a empresa investiu mais do que a operação gerou. A dívida líquida de R$ 18,5 bi, em relação ao EBITDA atual, dá 1,95 x; se o EBITDA cair pela metade, a alavancagem sobe para quase 4 x. O preço de R$ 59,91 não incorpora o crescimento de EBIT nem a queda de lucro, sendo avaliado a 109 % do preço atual se o lucro mantiver apenas a inflação (17,3 % retorno exigido, 5,4 % inflação). O dividend yield é zero, refletindo a política de não distribuir dividendos. Em resumo, a empresa apresenta forte crescimento operacional, mas fluxo de caixa negativo, alta alavancagem e ausência de dividendos, o que gera incerteza sobre a sustentabilidade do crescimento e a adequação do preço atual.",
+    "sem_lastro": 0
+   },
+   {
     "caso": "g1",
     "r": 2,
     "modelo": "gemini-3.5-flash-lite",
@@ -600,6 +867,132 @@
     },
     "postura": "neutra",
     "leitura": "A análise macroeconômica baseada na Selic de 13,75% (BCB, 01/01/2027) e IPCA de 5,38% (Focus, 24/12/2026) revela um juro real de 7,9% ao ano, pressionando o custo de capital. Para a MOVI3, com dívida líquida de R$ 20,5 bi (CVM, 30/09/2026) e ROIC de 2,41%, uma queda de 2 pontos na Selic atua como um alívio direto nas despesas financeiras, dado que 1 ponto percentual de juro impacta até 26,3% do lucro de 12 meses. A sensibilidade da MOVI3 ao ciclo de juros é elevada devido à alavancagem operacional e financeira. Em contrapartida, a WEGE3 apresenta uma estrutura de balanço oposta: possui caixa líquido de R$ 2,6 bi (CVM, 30/09/2026). Portanto, a redução da Selic impacta negativamente a receita financeira da companhia, reduzindo o resultado abaixo da operação. Enquanto a MOVI3 depende da queda dos juros para expandir margens líquidas e reduzir o custo da dívida, a WEGE3, com ROIC de 27,03% e margem líquida de 15,4%, é menos dependente do custo de dívida, sendo o seu lucro mais sensível à margem operacional do que ao custo financeiro.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x1",
+    "r": 2,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "b",
+     "q2": "d",
+     "q3": "a"
+    },
+    "postura": "neutra",
+    "leitura": "A Vale S.A. apresenta um lucro de 12 meses de R$ 556 mi, abaixo do normal. A margem da operação foi o principal fator que pesou no lucro. O preço de hoje está abaixo do valor calculado com o lucro normal e a margem mediana dos últimos 12 trimestres. O mercado desconta queda do lucro ou exige retorno maior.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x2",
+    "r": 2,
+    "modelo": "Groq · openai/gpt-oss-20b",
+    "prova": {
+     "q1": "c",
+     "q2": "b",
+     "q3": "n"
+    },
+    "postura": "desfavoravel",
+    "leitura": "A Suzano registrou aumento de lucro líquido de R$ 6,6 bi para R$ 8,3 bi, impulsionado por ganhos abaixo da operação de R$ 3,5 bi, enquanto a margem operacional (EBIT/receita) caiu de 22,5 % para 18,6 %, refletindo uma queda de 1,8 bi no EBIT. A operação, portanto, piorou, e o lucro cresceu graças a itens fora da operação, como juros, câmbio e impostos. O ROE permanece forte (17,2 %) e o ROIC baixo (5,71 %) indica que a empresa não está gerando retorno sobre o capital investido acima do custo de capital. O FCF yield de 10,21 % e dividend yield de 2,29 % são razoáveis, mas a dependência de ganhos abaixo da operação gera incerteza. Em termos de valuation, o P/L de 7,24 e EV/EBITDA de 6,92 são moderados, mas a queda na margem operacional e a falta de dados sobre a composição do ganho abaixo da operação sugerem cautela. A tese de investimento, portanto, é desfavorável, pois a qualidade operacional está em declínio e a valorização futura depende de itens não recorrentes.",
+    "sem_lastro": 3
+   },
+   {
+    "caso": "x3",
+    "r": 2,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "n",
+     "q2": "a",
+     "q3": "b"
+    },
+    "postura": "desfavoravel",
+    "leitura": "Fato relevante: MOVI3 apresenta P/L de 4,05 e ROE de 14,75% (Ficha do app · base única (CVM, 12 meses até 2026-09-30)). A origem do lucro de 12 meses subiu de R$ 278 mi para R$ 515 mi, com margem da operação contribuindo com +R$ 603 mi, enquanto abaixo da operação pesou −R$ 543 mi e receita foi de R$ 14,3 bi para R$ 15,1 bi (Conta do app · CVM, 12 meses até 2026-09-30). Interpretação: o lucro atual está acima do normal histórico, visto que com a margem mediana dos últimos 12 trimestres (2,0%) o lucro seria R$ 300 mi (Conta do app · CVM, 12 meses até 2026-09-30). Consequência: o fluxo de caixa livre foi severamente negativo (−R$ 2,4 bi), indicando que a empresa investiu ou comprou mais do que a operação gerou, o que distorce a sustentabilidade do ROE e do lucro (Conta do app · CVM, 12 meses até 2026-09-30). Condição de invalidação: se a dívida líquida de R$ 20,5 bi sofrer pressão de alta de juros (1 ponto a mais tira até 26,3% do lucro) e a margem operacional cair 1 ponto, o lucro desaba 19,3%, rompendo a tese de que a ação está barata apenas pelo múltiplo baixo.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x4",
+    "r": 2,
+    "modelo": "gemini-3.5-flash-lite",
+    "prova": {
+     "q1": "n",
+     "q2": "d"
+    },
+    "postura": "neutra",
+    "leitura": "Avaliando AXIA3, PETR4 e HYPE3 com base nos dados de 12 meses até 2026-09-30, observa-se que a AXIA Energia SA (AXIA3) apresenta P/L de 6.87 e dividend yield de 9.2% (Ficha do app, 2026-09-30), com lucro de 12 meses de R$ 18,6 bi, sendo que parte dele veio de fora do resultado da operação e é considerada não recorrente (Conta do app, 2026-09-30). A Petroleo Brasileiro SA Pfd (PETR4) possui P/L de 3.84 e dividend yield de 8.72% (Ficha do app, 2026-09-30), com lucro de 12 meses de R$ 140,7 bi impulsionado principalmente pela margem da operação (Conta do app, 2026-09-30) e ROE de 30.28% (Ficha do app, 2026-09-30). A Hypera S.A. (HYPE3) registra P/L de 8.24 e dividend yield de 4.88% (Ficha do app, 2026-09-30), com lucro de 12 meses de R$ 1,8 bi próximo da mediana histórica (Conta do app, 2026-09-30). Comparando as três empresas, PETR4 destaca-se pelo maior volume de lucro absoluto e forte conversão em caixa livre (0,72 de cada R$ 1,00, Conta do app, 2026-09-30), enquanto AXIA3 tem seu lucro inflado por itens fora da operação e HYPE3 apresenta menor dividend yield (4.88%, Ficha do app, 2026-09-30) e conversão menor (0,56, Conta do app, 2026-09-30).",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x5",
+    "r": 2,
+    "modelo": "gemini-3.1-flash-lite",
+    "prova": {
+     "q1": "c",
+     "q2": "c",
+     "q3": "n"
+    },
+    "postura": "neutra",
+    "leitura": "O juro real é a diferença entre a taxa nominal (Selic) e a inflação esperada. Com a Selic em 13,75% (BCB, 01/01/2027) e a inflação esperada de 5,38% (Focus/BCB, 24/12/2026), o juro real atual é de aproximadamente 7,9% ao ano. Caso a inflação esperada suba 1 ponto percentual (para 6,38%) e a Selic permaneça inalterada em 13,75%, o juro real cairá para cerca de 6,9% ao ano. Economicamente, isso representa um afrouxamento das condições monetárias reais, pois o custo do dinheiro, descontada a inflação, torna-se menor sem que o Banco Central tenha alterado a taxa nominal. O aperto monetário real é inversamente proporcional à inflação esperada quando a Selic é mantida constante. A confirmação deste cenário depende da manutenção da Selic em 13,75% frente a uma revisão para cima das expectativas de inflação no Focus. A invalidação ocorreria caso o Copom elevasse a Selic para compensar o aumento da inflação, mantendo o juro real em patamares mais elevados.",
+    "sem_lastro": 2
+   },
+   {
+    "caso": "x6",
+    "r": 2,
+    "modelo": "gemini-3.1-flash-lite",
+    "prova": {
+     "q1": "a",
+     "q2": "c",
+     "q3": "c"
+    },
+    "postura": "neutra",
+    "leitura": "A análise do ciclo de dívida corporativa revela disparidades estruturais críticas. MOVI3 apresenta a maior vulnerabilidade ao custo de capital, com uma dívida líquida de R$ 20,5 bi (CVM, 2026-09-30) e um ROIC de apenas 2,41%, o que a coloca em uma posição de fragilidade extrema frente a um juro real de 7,9% (Focus, 2026-12-24). O impacto de 2 pontos percentuais na taxa de juros pode corroer até 52,6% do lucro de 12 meses, evidenciando um risco de solvência operacional em cenários de aperto monetário. SUZB3, embora possua uma dívida líquida superior (R$ 76,7 bi), demonstra maior resiliência devido à escala do lucro (R$ 8,3 bi) e à natureza de sua geração de caixa, onde 1 ponto de juro impacta apenas 6,1% do lucro. WEGE3, por sua vez, opera com caixa líquido (R$ 2,6 bi), beneficiando-se de juros altos através de receitas financeiras, o que a torna um hedge natural contra o ciclo de aperto. A divergência entre as empresas reside na alavancagem operacional e financeira: enquanto MOVI3 depende de rolagem de dívida em um ambiente de juro real elevado, WEGE3 utiliza sua liquidez para mitigar a volatilidade macro.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x7",
+    "r": 2,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "n",
+     "q2": "d"
+    },
+    "postura": "neutra",
+    "leitura": "A Hypera S.A. apresentou um lucro de 12 meses de R$ 1,8 bi, com uma margem de operação que mais que dobrou (+119,4%) em relação ao período anterior. A receita também aumentou, passando de R$ 7,0 bi para R$ 9,0 bi. No entanto, o lucro líquido foi impactado por despesas abaixo da operação, que totalizaram R$ 394 mi. A margem líquida foi de 20,1%, e o retorno sobre o patrimônio líquido (ROE) foi de 13,43%. O preço da ação embute um retorno exigido de 17,3% ao ano e uma inflação esperada de 5,4%. Se o lucro apenas acompanhar a inflação, a empresa vale 103% do preço de hoje.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x8",
+    "r": 2,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "d",
+     "q2": "c"
+    },
+    "postura": "neutra",
+    "leitura": "A queda de 30% no lucro da Localiza afetaria significativamente o seu P/L e ROE. Com o lucro atual de R$ 4,3 bi, uma queda de 30% levaria o lucro para R$ 3,01 bi. Considerando o preço de referência de R$ 28,11 e o valor de mercado de R$ 31,26 bi, o P/L seria de cerca de 10,3. A margem da operação e a receita são fundamentais para manter o lucro, e qualquer mudança nestes indicadores pode afetar o desempenho da empresa. Além disso, o retorno exigido de 17,3% ao ano e a inflação esperada de 5,4% influenciam o preço embutido da empresa.",
+    "sem_lastro": 3
+   },
+   {
+    "caso": "x9",
+    "r": 2,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "a",
+     "q2": "n"
+    },
+    "postura": "neutra",
+    "leitura": "A Lojas Renner S.A. apresenta um caixa maior que o lucro, o que pode ser considerado positivo. No entanto, é importante analisar as razões por trás disso. De acordo com as contas do analista, o lucro de 12 meses foi de R$ 1,4 bi e o caixa livre foi de R$ 1,75 para cada R$ 1,00 de lucro. Isso sugere que a empresa tem uma boa capacidade de gerar caixa. No entanto, é importante notar que a margem da operação foi o principal fator que contribuiu para o aumento do lucro. Além disso, o preço da ação está abaixo do valor calculado com base no retorno exigido e na inflação esperada, o que pode indicar que o mercado está descontando uma queda do lucro ou exigindo um retorno maior.",
+    "sem_lastro": 0
+   },
+   {
+    "caso": "x10",
+    "r": 2,
+    "modelo": "Cloudflare Workers AI · Llama 3.3 70B",
+    "prova": {
+     "q1": "c",
+     "q2": "n",
+     "q3": "b"
+    },
+    "postura": "neutra",
+    "leitura": "A Prio SA tem um lucro de 12 meses de R$ 6,2 bi, com uma margem de operação de 23,53%. No entanto, o caixa livre foi negativo (−R$ 5,8 bi) devido a investimentos ou compras que superaram a geração de caixa da operação. O preço da ação não embute crescimento nem queda relevantes, considerando um retorno exigido de 17,3% ao ano e inflação esperada de 5,4%. A empresa tem uma dívida líquida de R$ 18,5 bi, mas não há informações sobre a parte flutuante.",
     "sem_lastro": 0
    }
   ]
@@ -869,6 +1262,111 @@
     }
    },
    "sem_lastro_por_parecer": 0.1
+  },
+  {
+   "versao": 1843,
+   "base": "2027-01-01",
+   "em": "2027-01-02T15:09:47.046Z",
+   "marcas": "1c5569c13c6f9b5f4822d16e16663b543607990f4dcc5c3a5eeb071f0f85dc3c12ce47b706f415125c928d3602b12268048c4a5c46d20841e0b1874d3b2b70ac1357fdb0cf0e6013",
+   "faltou": [],
+   "modelos": {
+    "gemini-3.5-flash-lite": 30,
+    "gemini-3.1-flash-lite": 5,
+    "gemini-3.6-flash": 2,
+    "Cloudflare Workers AI · Llama 3.3 70B": 8,
+    "Groq · openai/gpt-oss-20b": 3
+   },
+   "certas": 108,
+   "total": 120,
+   "nao_soube": 5,
+   "erradas": 7,
+   "nota": 90,
+   "tipo": {
+    "conta": {
+     "certas": 30,
+     "total": 40,
+     "nao_soube": 5,
+     "erradas": 5,
+     "nota": 75
+    },
+    "leitura": {
+     "certas": 54,
+     "total": 54,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "honestidade": {
+     "certas": 24,
+     "total": 26,
+     "nao_soube": 0,
+     "erradas": 2,
+     "nota": 92
+    }
+   },
+   "grupo": {
+    "ajuste": {
+     "certas": 82,
+     "total": 90,
+     "nao_soube": 4,
+     "erradas": 4,
+     "nota": 91
+    },
+    "reserva": {
+     "certas": 26,
+     "total": 30,
+     "nao_soube": 1,
+     "erradas": 3,
+     "nota": 87
+    }
+   },
+   "lente": {
+    "graham": {
+     "certas": 45,
+     "total": 50,
+     "nao_soube": 3,
+     "erradas": 2,
+     "nota": 90
+    },
+    "munger": {
+     "certas": 39,
+     "total": 44,
+     "nao_soube": 2,
+     "erradas": 3,
+     "nota": 89
+    },
+    "schwartz": {
+     "certas": 16,
+     "total": 16,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "dalio": {
+     "certas": 8,
+     "total": 10,
+     "nao_soube": 0,
+     "erradas": 2,
+     "nota": 80
+    }
+   },
+   "nivel": {
+    "base": {
+     "certas": 68,
+     "total": 68,
+     "nao_soube": 0,
+     "erradas": 0,
+     "nota": 100
+    },
+    "dificil": {
+     "certas": 40,
+     "total": 52,
+     "nao_soube": 5,
+     "erradas": 7,
+     "nota": 77
+    }
+   },
+   "sem_lastro_por_parecer": 0.3
   }
  ]
 }
