@@ -6,7 +6,7 @@ import {semOrdemV1439} from './aurea-tese-v1439.mjs';
 import {normalizarPrevisoesV1833} from './analista-v1833.mjs';
 import {segundaRodadaV1840,historicoAcertoV1840} from './debate-v1840.mjs';
 import {generate} from './aurea-resumao-v904.mjs';
-import {chamarParte,dadosDoConselheiroV1831,MODELOS_SINTESE_V1831,conselhoEmPartesV1831,motivoDasTentativasV1831,registrarRodadaV1831,linhaRodadaV1831,VERSAO_CONSELHO_V1831} from './conselho-partes-v1831.mjs';
+import {chamarParte,dadosDoConselheiroV1831,MODELOS_SINTESE_V1831,conselhoEmPartesV1831,motivoDasTentativasV1831,registrarRodadaV1831,linhaRodadaV1831,normalizarTecnicaV1845,VERSAO_CONSELHO_V1831} from './conselho-partes-v1831.mjs';
 import {normalizarBibliotecaV1826,normalizarOpinioesV1826,normalizarLivrosCitadosV1826,normalizarPosturaV1826,normalizarFatoOpiniaoV1826,resumoFontesV1826,PROTOCOLO_FONTES_V1826,EXEMPLOS_CONSELHO_V1826} from './conselho-fontes-v1826.mjs';
 
 const ORIGIN='https://meudiariotrade.github.io';
@@ -370,7 +370,7 @@ function normalizarCarteiraV1513(raw){
 }
 
 /** Seleciona apenas especialistas relevantes para a pergunta, filtros e estágio (nunca todos sem necessidade). */
-export function selecionarEspecialistasV1407({pergunta='',filtros=[],estagio='triagem',finalistas=[],solicitados=[],carteira=null}={}){
+export function selecionarEspecialistasV1407({pergunta='',filtros=[],estagio='triagem',finalistas=[],solicitados=[],carteira=null,tecnica=false}={}){
  const escolhidos=new Set();
  const q=(String(pergunta)+' '+filtros.map(f=>f?.label||f?.campo||'').join(' ')).toLowerCase();
  const add=id=>{if(IDS_VALIDOS.includes(id))escolhidos.add(id)};
@@ -383,6 +383,7 @@ export function selecionarEspecialistasV1407({pergunta='',filtros=[],estagio='tr
  if(estagio==='debate'||estagio==='final'||estagio==='equity_research'||finalistas.length<=10||/risco|armadilha|contest|munger|duvid|pior|subestim|monetiz|capex|tese/i.test(q)){
   add('munger');
  }
+ if(tecnica)add('livermore'); // v1845: com o gráfico lido pelo app, ele sempre entra
  if(/vantag|fosso|moat|margem|poder|helmer|concorr|marca|escala|setor|qualidade|distribui|eficienc|monetiz|ia\b|intelig[eê]ncia/i.test(q)||estagio==='final'||estagio==='equity_research'){
   add('helmer');
  }
@@ -404,7 +405,7 @@ export function selecionarEspecialistasV1407({pergunta='',filtros=[],estagio='tr
 
  // Garante pelo menos 2 e no máximo 5 especialistas focados
  if(escolhidos.size<2)add('munger');
- return [...escolhidos].slice(0,5);
+ return [...escolhidos].slice(0,tecnica?6:5); // v1845: o Livermore não tira a vaga de ninguém
 }
 
 function normalizarDescobertasV1513(arr){
@@ -850,8 +851,9 @@ export async function investigacaoAureaV1407(request,env,deps={}){
   premissas:Array.isArray(body.tese_anterior.premissas)?body.tese_anterior.premissas.slice(0,6).map(x=>txt(x,220)):[]
  }:null;
 
+ const tecnica=normalizarTecnicaV1845(body?.leitura_tecnica);
  const especialistas=selecionarEspecialistasV1407({
-  pergunta,filtros,estagio,finalistas,solicitados:body?.especialistas,carteira
+  pergunta,filtros,estagio,finalistas,solicitados:body?.especialistas,carteira,tecnica:tecnica.length>0
  });
  /* v1826: livros de cada conselheiro escolhido e opiniões do mercado (consenso, CVM, manchetes, Focus), juntados no aparelho. */
  const bibTodas=normalizarBibliotecaV1826(body?.biblioteca);
@@ -934,7 +936,7 @@ export async function investigacaoAureaV1407(request,env,deps={}){
  let partes=null;
  try{
   partes=await conselhoEmPartesV1831({env,deps,especialistas:somente.length?somente:especialistas,pergunta,estagio,filtros,perfis:perfisResumo,finalistas,
-   opinioes,contextoMacro,carteira,biblioteca,historico:historicoAcertoV1840(body?.historico_acerto),sintetizar:!somente.length,investigacao:somente.length?null:{prompt:promptInv}});
+   opinioes,contextoMacro,carteira,biblioteca,tecnica,historico:historicoAcertoV1840(body?.historico_acerto),sintetizar:!somente.length,investigacao:somente.length?null:{prompt:promptInv}});
  }catch{partes=null;}
  const ms=Date.now()-inicio;
  const lidas=perfisResumo.length;

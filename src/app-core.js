@@ -44657,6 +44657,13 @@ async function aureaDossieV1048(ticker,signal){
   return d;
  }catch{return null;}
 }
+/* v1845: a leitura técnica do app (leitura-tecnica-v1845.js) sobre os mesmos candles do dossiê; com a ficha, diz se gráfico e fundamentos concordam. */
+function aureaTecnicaV1845(d,fotos){
+  const LT=window.DiarioLeituraTecnica;if(!LT||!d?._candles)return null;
+  try{const l=LT.ler(d.ticker,d._candles,{moeda:d._moeda});return l?{l,j:LT.juntar(l,LT.daFicha((fotos||[]).find(f=>f?.ticker===d.ticker)))}:null;}catch(x){console.error(x);return null;}
+}
+/** O cartão aparece quando a pergunta é sobre a ação, não sobre um número só do balanço. */
+function aureaPedeTecnicaV1845(q,rota){return ["livermore","conselho"].includes(rota?.id)||/\b(analis\w*|leitura|tecnic\w*|grafico|tendencia|pivo|suporte|resistencia|entrada|stop|alvo|comprar|vender|vale a pena|momento|o que acha|como esta|cara|barata)\b/.test(String(q||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""));}
 function aureaDossieTextoV1048(d){
  if(!d)return "";
  const f=x=>x==null?"N/D":String(x).replace(".",","),mo=d._moeda||(/^[A-Z]{4}\d{1,2}$/.test(d.ticker||"")?"R$":"US$");
@@ -46009,7 +46016,8 @@ async function aureaConselhoMultiV1530(e,opt,ids){
       return pts.length?"\n[HIERARQUIA TÉCNICA DE REVERSÃO · "+dossie.ticker+": "+pts.join(" | ")+". Preserve esta classificação em todas as etapas.]":"";
     })();
     const F1767=await aureaFichasV1767(rotaBase.tickers||[],q,controller.signal); // v1767: a mesma ficha para todos os especialistas
-    const dossieTxt=(F1767.texto?F1767.texto+"\n":"")+aureaDossieTextoV1048(dossie)+hierarquiaTxt1550+refTxt;
+    const tec1845=aureaTecnicaV1845(dossie,F1767.fotos);
+    const dossieTxt=(F1767.texto?F1767.texto+"\n":"")+(tec1845?window.DiarioLeituraTecnica.texto(tec1845.l,tec1845.j)+"\n":"")+aureaDossieTextoV1048(dossie)+hierarquiaTxt1550+refTxt;
     if(!ativo())return;
     const qWeb1767=F1767.fotos[0]?.empresa?(F1767.fotos[0].empresa+" "+F1767.fotos[0].ticker+" notícias "+q).slice(0,600):q;
     const web1435=!a&&aureaPrecisaWebV1435(q,rotaBase)?await aureaWebV1435(rotaBase,qWeb1767,tk1048||rotaBase.tickers?.[0],controller.signal):{texto:"",total:0,fontes:[]};
@@ -46112,6 +46120,7 @@ async function aureaConselhoMultiV1530(e,opt,ids){
         :{escola:p.nome+" · "+p.papel+" (indisponível)",argumento:"Parecer indisponível nesta rodada ("+String(p.motivo||"falha na consulta").slice(0,140)+"). Não contabilizado como parecer recebido."}),
       multi_v1530:{pareceres,registro:{...registro,armazenadas:pareceres.map(p=>p.id)},consolidacao,referencia:ref1531}};
     if(val1531)resposta.validacao_v1531=val1531;
+    if(tec1845)resposta.leitura_tecnica_v1845=[tec1845];
     if(dossie)resposta.dossie_v1048=dossie;
     if(web1435.fontes?.length)resposta.web_v1435={total:web1435.total,consultado_em:web1435.consultado_em,fontes:web1435.fontes};
     aureaFinalizarV1767(resposta,F1767,"conselho");
@@ -46172,9 +46181,10 @@ async function ecoPergunta(e, opt) {
     const tk1048=opt.imagem?null:(rota.tickers||[]).find(x=>/^[A-Z]{4}\d{1,2}$/.test(x));
     const dossie=tk1048?await aureaDossieV1048(tk1048,controller.signal):null;
     if(dossie)try{window.DiarioPlacarAurea?.avaliar?.(tk1048,window.TRM?.TR?.dados?.["cd|"+tk1048+"|1d"]?.v?.candles);}catch{}
-    const dossieTxt=aureaDossieTextoV1048(dossie);
     // v1767: a mesma ficha que o app mostra (preço único, CVM, preço justo) e o que mudou desde o último relatório.
     const F1767=opt.imagem||opt.dadosPrivados?{fotos:[],cmp:{},texto:"",servidor:[],pede:false}:await aureaFichasV1767(rota.tickers||[],q,controller.signal);
+    const tec1845=aureaTecnicaV1845(dossie,F1767.fotos);
+    const dossieTxt=(tec1845?window.DiarioLeituraTecnica.texto(tec1845.l,tec1845.j)+"\n":"")+aureaDossieTextoV1048(dossie);
     // v1332: injeta universo real da Mesa Quant (localStorage, zero rede/Supabase) quando Markowitz/seleção de carteira é acionado.
     let quantCtx1332="";
     if(rota.id==="markowitz"||/\b(selecion\w*|mont\w*|escolh\w*|sugir\w*|melhores?\s+\d*\s*a[çc][oõ]es|carteira inicial|iniciar uma carteira)\b/i.test(q)){
@@ -46295,6 +46305,7 @@ async function ecoPergunta(e, opt) {
           if(rv?.resultado&&ativo()){resposta.revisao_v1050=rv.resultado;if(rv.resultado.veredito)resposta.veredito=rv.resultado.veredito;}}catch{}
       }
       try{window.DiarioPlacarAurea?.registrar?.(resposta,"conselho",di);}catch{}}}
+    if(tec1845&&aureaPedeTecnicaV1845(q,rota))resposta.leitura_tecnica_v1845=[tec1845];
     if(dossie){resposta.dossie_v1048=dossie;try{window.DiarioPlacarAurea?.registrar?.(resposta,rota.id,dossie);}catch{}}
     if(aureaRendaFixaTemaV1016(q))resposta.renda_fixa_v1016={...(resposta.renda_fixa_v1016||{}),simulacao:aureaRendaFixaLocalV1016(q)};
     if(web1435.fontes?.length&&resposta&&typeof resposta==="object"){
@@ -46350,7 +46361,7 @@ const ECO_DIR = {
 };
 function ecoResp(e) {
   if (e.falhou) return `<div class="card eco-it" data-eco-id="${esc(e.id)}" data-eco-falhou="1"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><p class="eco-p" role="note"><b>Sem resposta:</b> ${esc(e.r?.resumo || "a IA não respondeu.")} Envie de novo para tentar.</p><div class="eco-ac"><span class="sm mut">${esc(new Date(e.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span><span><button class="btn s" data-eco="del" data-v="${esc(e.id)}" aria-label="Apagar">🗑</button></span></div></div>`; // v1806
-  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
+  if (e.r && e.r.multi_v1530 && window.DiarioConselhoMultiV1530) return `<div class="card eco-it" data-eco-id="${esc(e.id)}"><div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div><div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(e.r.titulo || "Conselho")}</b></div>${e.r.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(e.r.leitura_tecnica_v1845) : ""}${window.DiarioConselhoMultiV1530.html(e.r, esc)}</div>`;
   const t = e.r || {},
     a = (o) =>
       o && o.length
@@ -46360,6 +46371,7 @@ function ecoResp(e) {
   <div class="eco-q">${esc(e.q.length > 400 ? e.q.slice(0, 400) + "…" : e.q)}</div>
   <div class="top" style="margin-top:8px"><b style="font-size:18px">${esc(t.titulo || "Resposta")}</b><span class="eco-cf ${t.confianca === "alta" ? "g" : t.confianca === "média" ? "am" : "r"}">confiança ${esc(t.confianca || "–")}</span></div>
   ${t.resposta_direta ? `<div class="eco-direta" role="note" style="margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35)"><b class="sm" style="letter-spacing:.04em;text-transform:uppercase">Resposta direta</b><div style="margin-top:4px">${esc(t.resposta_direta)}</div></div>` : ""}
+  ${t.leitura_tecnica_v1845 && window.DiarioLeituraTecnica ? window.DiarioLeituraTecnica.html(t.leitura_tecnica_v1845) : ""}
   ${t.resumo ? `<div class="eco-res">${esc(t.resumo)}</div>` : ""}
   ${(t.explicacao || []).map((o) => `<p class="eco-p">${esc(o)}</p>`).join("")}
   ${t.fatos && t.fatos.length ? `<h3>Fatos confirmados</h3>${a(t.fatos)}` : ""}

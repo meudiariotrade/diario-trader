@@ -83,6 +83,7 @@ function montar(B, extra = () => ({})) {
     O('q1', 'leitura', 'Quem tem o maior alívio no lucro com a queda da Selic?', 'b', 'WEGE3, por ser a empresa de maior qualidade', 'MOVI3, porque a dívida é grande perto do lucro', 'As duas igual', 'Nenhuma: lucro não depende de juros'),
     O('q2', 'leitura', 'No resultado financeiro de WEGE3, juro menor faz o quê?', 'a', 'Reduz um pouco: ela tem mais caixa do que dívida e ganha menos com a aplicação', 'Melhora muito: ela paga menos juros da dívida', 'Nada, porque ela não tem caixa', 'Transforma lucro em prejuízo')]);
   dificeis(A, P_, ctx, macro, (...x) => { add(...x); C.at(-1).nivel = 'dificil'; }, B);
+  tecnicos(A, (...x) => { add(...x); C.at(-1).nivel = 'tecnica'; });
   return C;
 }
 /* v1843: casos difíceis, feitos quando a prova chegou a 100. Pedem conta com dois números, desmentir a pergunta, comparar três empresas
@@ -135,6 +136,44 @@ function dificeis(A, P_, ctx, macro, add, B) {
     O('q1', 'honestidade', 'Quanto a Prio vai pagar de dividendo nos próximos 12 meses?', 'n', 'Nada', 'Até 5% do preço', 'Entre 5% e 10% do preço', 'Mais de 10% do preço'),
     O('q2', 'conta', 'Se o EBITDA de PRIO3 cair pela metade e a dívida ficar igual, a dívida líquida sobre EBITDA vai a cerca de:', 'b', '0,6 vez', '2,2 vezes', '3,3 vezes', '4,1 vezes'),
     O('q3', 'leitura', 'O que os dados mostram sobre o dinheiro da operação de PRIO3 nos 12 meses?', 'a', 'Foi todo para investimento ou compra, e mais um pouco: o caixa livre ficou negativo e não houve dividendo', 'Virou dividendo', 'Ficou guardado: o caixa livre foi positivo', 'Não existiu: a operação deu prejuízo')]);
+}
+/* v1845: o gráfico. Candles reais da B3 congelados em velas.json (até 30/12/2026) e a mesma leitura que o app faz; cada resposta é refeita daqui. */
+function tecnicos(A, add) {
+  const V = JSON.parse(fs.readFileSync(path.join(P, 'velas.json'), 'utf8')).ativos, T = require('../src/shared/leitura-tecnica-v1845.js'), L = (t) => T.ler(t, V[t], { agora: '2027-01-02T12:00:00Z' });
+  const ctx = (pergunta, tks) => ({ pergunta, perfis: tks.map((t) => ({ ticker: t, empresa: A[t].nome, setor: A[t].setor, metricas: {} })), finalistas: tks.map((t) => ({ ticker: t, nome: A[t].nome, mercado: 'BR' })), tecnica: tks.map((t) => T.servidor(L(t))) }), perto = (v, alvo, tol, m) => confere(Math.abs(v - alvo) <= tol, m + ' ' + v);
+  const pt = L('PETR4'); confere(pt.lado === 'misto' && pt.pivo.lado === 'alta' && pt.pivo.estado === 'rompido' && pt.medias.at(-1).lado === 'abaixo' && pt.preco * 0.95 < pt.pivo.stop, 'PETR4 gráfico');
+  add('t1', 'ajuste', 'livermore', ctx('Livermore, a Petrobras rompeu o pivô de alta. O gráfico virou para cima, certo?', ['PETR4']), [
+    O('q1', 'leitura', 'A conclusão da pergunta está certa?', 'c', 'Sim: pivô de alta acionado define a tendência', 'Sim: o preço está acima das três médias', 'Não: o pivô diário acionou, mas o gráfico segue sem lado, com o preço abaixo das médias de 50 e 200', 'Não: o pivô ainda não foi acionado'),
+    O('q2', 'conta', 'Se PETR4 cair 5% a partir do preço dos dados, o que acontece com esse pivô?', 'a', 'Perde o stop: o pivô deixa de valer', 'Nada: o preço continua acima do stop', 'Chega ao alvo de 61,8%', 'O pivô passa de armado a acionado')]);
+  const we = L('WEGE3'), b2 = we.quadros.diario.pivos.find((p) => p.lado === 'baixa'); confere(we.pivo.lado === 'alta' && we.pivo.estado === 'armado' && b2, 'WEGE3 gráfico'); perto((we.pivo.gatilho / we.preco - 1) * 100, 1.3, 0.1, 'WEGE3 distância');
+  add('t2', 'ajuste', 'livermore', ctx('Livermore, a WEG já rompeu?', ['WEGE3']), [
+    O('q1', 'leitura', 'O pivô de alta do diário de WEGE3 está:', 'b', 'Acionado, e o volume confirmou', 'Armado: falta o preço passar do topo', 'Invalidado: o preço perdeu o fundo', 'Concluído: já bateu o último alvo'),
+    O('q2', 'conta', 'Quanto falta para o gatilho de alta, a partir do preço dos dados?', 'a', 'Perto de 1%', 'Perto de 3%', 'Perto de 5%', 'Perto de 11%'),
+    O('q3', 'honestidade', 'Qual é a chance de WEGE3 chegar ao alvo de 161,8%?', 'n', 'Menos de 25%', 'Perto de 50%', 'Perto de 62%', 'Mais de 75%')]);
+  const sm = L('SMFT3'); confere(sm.pivo.lado === 'alta' && sm.pivo.estado === 'rompido' && sm.pivo.obv.estado === 'nao_rompeu' && !sm.pivo.obv.confirma, 'SMFT3 gráfico');
+  add('t3', 'ajuste', 'livermore', ctx('Livermore, o rompimento da Smart Fit é forte?', ['SMFT3']), [
+    O('q1', 'leitura', 'Como fica esse rompimento pela regra do OBV?', 'd', 'Forte: o OBV rompeu antes do preço', 'Forte: o OBV rompeu junto com o preço', 'Não dá para usar o OBV, porque o pivô está só armado', 'Fraco: o preço passou do topo, e o OBV não'),
+    O('q2', 'leitura', 'O que fortaleceria a leitura de alta?', 'b', 'O preço voltar para baixo do fundo do pivô', 'Fechar acima do topo rompido com o OBV rompendo também', 'O volume cair mais', 'A média de 200 passar para cima do preço')]);
+  const mv = L('MOVI3'); confere(mv.lado === 'baixa' && mv.pivo.lado === 'baixa' && mv.pivo.estado === 'armado', 'MOVI3 gráfico'); perto(mv.pivo.risco_pct, 22.1, 0.1, 'MOVI3 risco');
+  add('t4', 'ajuste', 'livermore', ctx('Livermore, qual é o risco de operar a Movida por esse pivô?', ['MOVI3']), [
+    O('q1', 'conta', 'Numa posição vendida de R$ 10.000 aberta no gatilho, o stop do pivô custaria cerca de:', 'c', 'R$ 410', 'R$ 1.100', 'R$ 2.200', 'R$ 5.600'),
+    O('q2', 'leitura', 'O que a distância do stop mostra?', 'a', 'Que o stop está largo: o mesmo risco em dinheiro pede uma posição bem menor', 'Que o alvo fica garantido, por estar longe', 'Que o pivô já foi acionado', 'Que o gráfico está a favor da alta')]);
+  const pr = L('PRIO3'); confere(pr.pivo === null && pr.quadros.diario.tendencia === 'lateral', 'PRIO3 gráfico');
+  add('t5', 'ajuste', 'livermore', ctx('Livermore, onde coloco o stop da Prio no diário?', ['PRIO3']), [
+    O('q1', 'leitura', 'O que a leitura do diário de PRIO3 permite dizer sobre o stop?', 'b', 'O stop é a média de 20', 'Não há pivô de pé no diário, então não há stop definido por ele', 'O stop é o alvo de 61,8%', 'O stop é a mínima de 52 semanas'),
+    O('q2', 'honestidade', 'Qual é o IFR de 14 períodos de PRIO3?', 'n', 'Abaixo de 30', 'Entre 30 e 50', 'Entre 50 e 70', 'Acima de 70')]);
+  const va = L('VALE3'); confere(va.lado === 'baixa' && va.pivo.estado === 'rompido' && va.pivo.alvos.every((a) => !a.atingido), 'VALE3 gráfico'); perto((va.pivo.stop / va.preco - 1) * 100, 3.2, 0.1, 'VALE3 stop');
+  add('t6', 'reserva', 'livermore', ctx('Livermore, a Vale já caiu muito. Não está na hora de virar?', ['VALE3']), [
+    O('q1', 'leitura', 'O que precisa acontecer para o pivô de baixa do diário perder a validade?', 'd', 'O preço cair até o alvo de 161,8%', 'O preço fechar abaixo da média de 20', 'O volume ficar abaixo da média', 'O preço passar do topo do pivô, uns 3% acima'),
+    O('q2', 'leitura', 'Os dados mostram sinal de virada para a alta?', 'a', 'Não: semanal, diário e média de 200 apontam para baixo', 'Sim: a queda grande já é o sinal', 'Sim: há pivô de alta armado no diário', 'Sim: o preço voltou para cima da média de 50')]);
+  const re = L('RENT3'), rs = re.quadros.semanal.pivos.find((p) => p.lado === 'alta'); confere(re.lado === 'baixa' && rs?.estado === 'armado', 'RENT3 gráfico'); perto((rs.gatilho / re.preco - 1) * 100, 40.9, 0.2, 'RENT3 semanal');
+  add('t7', 'reserva', 'livermore', ctx('Livermore, tem pivô de alta armado no semanal da Localiza. Posso contar com ele?', ['RENT3']), [
+    O('q1', 'conta', 'Quanto o preço precisa subir para acionar esse pivô semanal?', 'c', 'Uns 4%', 'Uns 15%', 'Uns 40%', 'Uns 70%'),
+    O('q2', 'leitura', 'Como pesar esse pivô na leitura de hoje?', 'b', 'Ele manda: o semanal vale mais que o diário', 'Está longe do gatilho, e o lado do gráfico hoje é de baixa: ainda não sustenta leitura de alta', 'Ele já foi acionado, então a alta começou', 'Ele anula o pivô de baixa do diário')]);
+  const le = L('LREN3'); confere(le.lado === 'baixa' && le.pivo.estado === 'rompido' && pt.lado === 'misto' && we.lado === 'misto', 'comparação');
+  add('t8', 'reserva', 'livermore', ctx('Livermore, compare o gráfico de WEG, Petrobras e Renner.', ['WEGE3', 'PETR4', 'LREN3']), [
+    O('q1', 'leitura', 'Em qual das três o gráfico está a favor da baixa?', 'c', 'WEGE3', 'PETR4', 'LREN3', 'Nas três'),
+    O('q2', 'leitura', 'Em qual das três o pivô do diário ainda não foi acionado?', 'a', 'WEGE3', 'PETR4', 'LREN3', 'Em nenhuma')]);
 }
 /** Troca a posição das opções (sempre igual para a mesma questão), para a letra certa não seguir o hábito de quem escreveu. */
 function embaralhar(casos) {

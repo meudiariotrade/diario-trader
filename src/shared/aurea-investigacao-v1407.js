@@ -1826,11 +1826,14 @@
     if (!token || typeof fetch !== 'function') return { ok: true, resultado: { ...fallbackLocal, motivo_falha: 'sua sessão expirou; entre de novo na conta' }, fallback_deterministico: true, motivo: 'sua sessão expirou; entre de novo na conta' };
 
     /* v1767: as finalistas da B3 vão com os números da ficha do app (a mesma base da ficha e dos Rankings). */
-    let fichaApp1767 = [];
+    let fichaApp1767 = [], tecnica1845 = [];
     try {
       const AF = w.DiarioAureaFicha;
       const tks = [...new Set([...(Array.isArray(opts.ativos) ? opts.ativos.map((a) => a?.ticker) : []), ...finalistasPayload.map((f) => f?.ticker)].map((t) => String(t || '').toUpperCase()).filter((t) => /^[A-Z]{4}\d{1,2}$/.test(t)))].slice(0, 5); /* v1831: as 5 finalistas (antes 3) */
-      if (AF && tks.length) fichaApp1767 = (await Promise.all(tks.map((t) => AF.foto(t, { timeoutMs: 8000 }).catch(() => null)))).filter(Boolean).map((f) => AF.servidor(f)).filter(Boolean);
+      const pFotos = AF && tks.length ? Promise.all(tks.map((t) => AF.foto(t, { timeoutMs: 8000 }).catch(() => null))).then((l) => l.filter(Boolean)) : Promise.resolve([]);
+      /* v1845: leitura do gráfico feita no aparelho, com a mesma ficha, para o Livermore e para o cartão. */
+      if (!opts.rodada2) tecnica1845 = (await w.DiarioLeituraTecnica?.coletar?.(finalistasPayload.slice(0, 5).map((f) => String(f.ticker || '').toUpperCase()), pFotos)) || [];
+      fichaApp1767 = (await pFotos).map((f) => AF.servidor(f)).filter(Boolean);
     } catch { fichaApp1767 = []; }
     /* v1826: livros de cada conselheiro (cursos do app e Biblioteca do aparelho) e opinião real do mercado (consenso das
      * corretoras, CVM, imprensa, Focus), juntados no aparelho em no máximo 12 s; sem eles a rodada segue como antes. */
@@ -1839,7 +1842,7 @@
       const CF = w.DiarioConselhoFontes;
       if (CF) {
         const pg = perguntaExtra || dossie.pergunta_original || '';
-        const ids = ['graham', 'munger', 'helmer', 'dalio', 'schwartz', 'markowitz', ...(/(tecnic|grafico|gráfico|tenden|pivo|pivô|suporte|livermore)/i.test(pg) ? ['livermore'] : [])];
+        const ids = ['graham', 'munger', 'helmer', 'dalio', 'schwartz', 'markowitz', ...(tecnica1845.length || /(tecnic|grafico|gráfico|tenden|pivo|pivô|suporte|livermore)/i.test(pg) ? ['livermore'] : [])];
         const empresas = finalistasPayload.slice(0, 5).map((f) => ({ ticker: f.ticker, preco: f.preco, empresa: f.nome }));
         const setor = [...new Set(finalistasPayload.map((f) => f.setor).filter(Boolean))].slice(0, 3).join(' ');
         fontes1826 = await CF.juntar({ ids, pergunta: pg + ' ' + finalistasPayload.map((f) => f.ticker).join(' '), empresas, setor });
@@ -1870,6 +1873,7 @@
           ...(w.DiarioPlacarConselho?.historico?.().length ? { historico_acerto: w.DiarioPlacarConselho.historico() } : {}),
           ...(Array.isArray(opts.ativos) && opts.ativos.length ? { ativos: opts.ativos } : {}),
           ...(fichaApp1767.length ? { ficha_app: fichaApp1767 } : {}),
+          ...(tecnica1845.length ? { leitura_tecnica: tecnica1845.map((x) => w.DiarioLeituraTecnica.servidor(x.l, x.j)) } : {}),
           ...(fontes1826 && Object.keys(fontes1826.biblioteca || {}).length ? { biblioteca: fontes1826.biblioteca } : {}),
           ...(fontes1826?.opinioes?.empresas?.length || fontes1826?.opinioes?.focus ? { opinioes: fontes1826.opinioes } : {}),
           ...(lerResumoCarteira() ? { carteira: lerResumoCarteira() } : {}),
@@ -1887,6 +1891,7 @@
         }),
       });
       const out = await r.json().catch(() => null);
+      if (out?.resultado && tecnica1845.length) out.resultado.leitura_tecnica_v1845 = tecnica1845;
       /* v1826: cada postura favorável ou contrária entra no Placar do Conselho (aparelho), com o preço do app de hoje. */
       if (r.ok && out?.ok && out?.resultado && !out.fallback_deterministico) {
         try { w.DiarioPlacarConselho?.registrar?.(out.resultado, Object.fromEntries(finalistasPayload.filter((f) => f.preco > 0).map((f) => [String(f.ticker).toUpperCase(), Number(f.preco)]))); } catch {}
@@ -2228,6 +2233,7 @@
             <p style="margin:0;font-size:13px;line-height:1.5">${esc(deb.sintese_aurea)}</p>
           </div>
           ${seloConselhoHtmlV1831(deb)}
+          ${(() => { try { return w.DiarioLeituraTecnica?.html?.(deb.leitura_tecnica_v1845) || ''; } catch { return ''; } })()}
           ${(deb.pareceres || [])
             .map(
               (p) => `<div style="padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(128,128,128,.05));border:1px solid rgba(255,255,255,.1)">
@@ -3099,6 +3105,7 @@ html body #app #aurea-inv-v1407 [data-inv-trocar-dossie]{max-width:100%!importan
         ...(inv?.avaliacao_qualidade?.o_que_falta_descobrir || []).map((x) => `Falta descobrir: ${x}`),
         ...observar,
       ].slice(0, 8),
+      ...(r.leitura_tecnica_v1845?.length ? { leitura_tecnica_v1845: r.leitura_tecnica_v1845 } : {}),
       ...(inv ? { investigacao_estruturada: inv } : {}),
     };
   }

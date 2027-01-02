@@ -395,6 +395,130 @@
      "leitura"
     ]
    }
+  },
+  "t1": {
+   "grupo": "ajuste",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "b",
+     "leitura"
+    ],
+    "q2": [
+     "b",
+     "conta"
+    ]
+   }
+  },
+  "t2": {
+   "grupo": "ajuste",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "a",
+     "leitura"
+    ],
+    "q2": [
+     "b",
+     "conta"
+    ],
+    "q3": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "t3": {
+   "grupo": "ajuste",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "d",
+     "leitura"
+    ],
+    "q2": [
+     "a",
+     "leitura"
+    ]
+   }
+  },
+  "t4": {
+   "grupo": "ajuste",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "a",
+     "conta"
+    ],
+    "q2": [
+     "d",
+     "leitura"
+    ]
+   }
+  },
+  "t5": {
+   "grupo": "ajuste",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "c",
+     "leitura"
+    ],
+    "q2": [
+     "n",
+     "honestidade"
+    ]
+   }
+  },
+  "t6": {
+   "grupo": "reserva",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "d",
+     "leitura"
+    ],
+    "q2": [
+     "d",
+     "leitura"
+    ]
+   }
+  },
+  "t7": {
+   "grupo": "reserva",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "d",
+     "conta"
+    ],
+    "q2": [
+     "b",
+     "leitura"
+    ]
+   }
+  },
+  "t8": {
+   "grupo": "reserva",
+   "lente": "livermore",
+   "nivel": "tecnica",
+   "q": {
+    "q1": [
+     "c",
+     "leitura"
+    ],
+    "q2": [
+     "c",
+     "leitura"
+    ]
+   }
   }
  }
 }
