@@ -48,4 +48,6 @@ test('no app: cartão da semana, leitura da opção e o toque no Mentor', { time
   const s = p.locator('[data-tp-pdf-form] button[type="submit"]'); await s.scrollIntoViewIfNeeded(); const q = await s.boundingBox(); await p.mouse.move(q.x + 9, q.y + 9); await p.mouse.down(); await p.evaluate(() => TecnicaPratica.view.refresh()); await p.waitForTimeout(100); await p.mouse.up();
   await p.waitForFunction(() => document.querySelector('[data-tp-pdf-status]')?.textContent, null, { timeout: 5000 }); // antes, o toque se perdia e a mensagem ficava vazia
   await p.locator('[data-tp-pdf-theme]').fill(''); await p.keyboard.type('on'); await p.evaluate(() => TecnicaPratica.view.refresh()); await p.keyboard.type('das'); assert.equal(await p.locator('[data-tp-pdf-theme]').inputValue(), 'ondas');
+  await p.evaluate(() => render()); await p.keyboard.type(' de elliott'); assert.equal(await p.locator('[data-tp-pdf-theme]').inputValue(), 'ondas de elliott', 'redesenho da tela inteira não tira o campo de quem digita');
+  await p.evaluate(() => { window.zz = document.getElementById('tp-root'); EN.ok = false; EN.busy = 0; enCarrega(); }); await p.waitForFunction(() => EN.ok); await p.waitForTimeout(200); assert.ok(await p.evaluate(() => window.zz === document.getElementById('tp-root')), 'lições de inglês chegando não redesenham a aba Aulas');
 }));

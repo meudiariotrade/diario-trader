@@ -52836,16 +52836,16 @@ function lesson(l){const idx=T.lessons.indexOf(l),r=record(l);const previewSvg=w
 function markup(){readOwner();const pdfControls=T.pdfControls?.()||'',voiceControls=T.voiceControls?.()||'';const l=T.lessons.find(l=>l.id===selected&&l.pdf);return `<section id="tp-root" class="tp-root ${visual&&l?'tp-is-visual':''}" aria-label="Aulas geradas pelo Mentor 3D">${l?lesson(l)+voiceControls+pdfControls:pdfControls+catalog()+voiceControls}</section>`;}
 /* v1843: carga que termina no meio do toque trocava o botão debaixo do dedo, e o toque se perdia. O desenho espera soltar.
    Quem estava digitando continua no mesmo campo, no mesmo ponto do texto. */
-let apertado=false,pendente=null;
-const soltar=()=>{apertado=false;const f=pendente;pendente=null;if(f&&!disposed)paint(f.focus);};
+let apertado=false,pendente=null,soltando=0;
+const soltar=()=>{clearTimeout(soltando);apertado=false;const f=pendente;pendente=null;if(!f||disposed)return;if(f.tudo&&typeof render==='function')render();else paint(f.focus);};
 document.addEventListener('pointerdown',e=>{apertado=!!e.target.closest?.('#tp-root');},true);
 document.addEventListener('click',()=>{apertado=false;if(pendente)setTimeout(soltar,0);},true);
-for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{if(apertado)setTimeout(soltar,0);},true);
+for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{if(apertado){clearTimeout(soltando);soltando=setTimeout(soltar,120);}},true); // no iPhone o clique chega um pouco depois de soltar
 window.addEventListener('blur',()=>{if(apertado)soltar();});
 const campoEm=root=>{const el=document.activeElement;if(!el||!root.contains(el)||!el.matches('input,textarea,select')||el.type==='file')return null;const at=[...el.attributes].find(x=>x.name.startsWith('data-tp-'));if(!at)return null;let ini=null,fim=null;try{ini=el.selectionStart;fim=el.selectionEnd;}catch{}return {sel:'#tp-root ['+at.name+(at.value?'="'+CSS.escape(at.value)+'"':'')+']',valor:el.value,ini,fim};};
 const campoVolta=c=>{const el=c&&document.querySelector(c.sel);if(!el||el.disabled)return;if(el.value!==c.valor&&el.type!=='checkbox'&&el.tagName!=='SELECT')el.value=c.valor;el.focus({preventScroll:true});if(c.ini!=null)try{el.setSelectionRange(c.ini,c.fim);}catch{}};
 function paint(focus=false){const root=document.getElementById('tp-root');if(!root||!active())return;
- if(apertado){pendente={focus:focus||!!pendente?.focus};return;}
+ if(apertado){pendente={...pendente,focus:focus||!!pendente?.focus};return;}
  pendente=null;const campo=focus?null:campoEm(root);
  // Conserva o elemento <video> com seus buffers ao atualizar controles,
  // evitando repetir os downloads de vários MB a cada repaint.
@@ -53037,7 +53037,9 @@ function renderWithPlayback(){
   if(active()&&currentOwner()===owner&&document.getElementById('tp-root'))return;
   stop();
  }
- return previousRender?.apply(this,arguments);
+ const raiz=!disposed&&active()&&document.getElementById('tp-root');
+ if(raiz&&apertado&&currentOwner()===owner){pendente={...pendente,tudo:1};return;}
+ const campo=raiz?campoEm(raiz):null,r=previousRender?.apply(this,arguments);campoVolta(campo);return r;
 }
 if(previousRender)render=renderWithPlayback;
 T.view={markup,stop,refresh:paint,isMediaActive:()=>!!(playing||loading||film),dispose(){disposed=true;T.pdf?.dispose();stop();if(typeof render==='function'&&render===renderWithPlayback)render=previousRender;observer.disconnect();cancelAnimationFrame(dockFrame);window.removeEventListener('scroll',scheduleDock);window.removeEventListener('resize',scheduleDock);}};

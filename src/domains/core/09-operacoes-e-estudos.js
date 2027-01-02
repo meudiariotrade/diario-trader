@@ -3297,7 +3297,7 @@ function cnBancoCarrega() {
       if (
         ((CNB.busy = 0),
         window.CN_BANCO_DATA &&
-          ((CN_BANCO = window.CN_BANCO_DATA), (CNB.ok = 1), tab === "estudos"))
+          ((CN_BANCO = window.CN_BANCO_DATA), (CNB.ok = 1), tab === "estudos" && ESV !== "aul"))
       ) {
         const t = scrollY;
         (render(), scrollTo(0, t));
