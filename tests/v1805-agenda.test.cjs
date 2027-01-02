@@ -90,7 +90,9 @@ test('App e cards (/v1/agenda, gravado pelo cron): mesma tradução do Terminal'
   assert.equal(t('TJLP Long-Term Interest Rate'), 'TJLP (taxa de juros de longo prazo)');
 });
 
-test('reação do Ibovespa: evento renomeado herda o histórico do nome antigo', async () => {
+test('reação do Ibovespa: evento renomeado herda o histórico do nome antigo', async (t) => {
+  // v1841: a rotina só roda em dia útil; com a data de hoje, o teste falhava todo sábado e domingo e segurava a publicação.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-16T18:30:00-03:00') });
   const w = (await imp('cloudflare/diario-noticias/producao-snapshot-v894.mjs')).default;
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const kv = new Map([
