@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "gerado_em": "2027-01-01T18:14:39.190Z",
+  "gerado_em": "2027-01-02T02:43:09.093Z",
   "fonte": "Fallback CVM/B3 + snapshot anterior (Fundamentus HTTP 403) · referência NTN-B 7,3% a.a.",
   "fonte_aviso": "Fundamentus HTTP 403",
   "ntnb_ref": 7.35,
@@ -5355,10 +5355,10 @@
       "ticker": "VVRI11",
       "segmento": "Híbrido",
       "tipo": "Híbrido",
-      "cotacao": 6.24,
+      "cotacao": 10.94,
       "ffo_yield": 0.75,
-      "dy": 30.12,
-      "p_vp": 0.8075,
+      "dy": 17.18,
+      "p_vp": 1.4156,
       "valor_mercado": 206661000,
       "liquidez": 107803,
       "qtd_imoveis": 1,
@@ -5366,18 +5366,18 @@
       "aluguel_m2": 58.49,
       "cap_rate": 4.95,
       "vacancia": 100,
-      "score": 42,
-      "spread_ntnb": 22.77,
-      "selos": [
-        "Desconto raro"
-      ],
+      "score": 36,
+      "spread_ntnb": 9.83,
+      "selos": [],
       "alertas": [
-        "Possível Yield Trap (DY > 17,5%)",
+        "Negociado com ágio",
         "Liquidez baixa"
       ],
       "segmento_declarado": "Multicategoria",
       "vp_cota": 7.728,
-      "fonte_oficial": "CVM/B3"
+      "fonte_oficial": "CVM/B3",
+      "cotacao_snapshot": 6.24,
+      "cotacao_fonte": "Yahoo (conferência)"
     },
     {
       "ticker": "VIUR11",
