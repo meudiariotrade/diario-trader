@@ -25500,7 +25500,10 @@ try {
     ) {
       window.TraderUI.onRender("design-v402", {
         before: () => {
-          r.getElementById("app")?.removeAttribute("data-dt393-decorated");
+          const app = r.getElementById("app");
+          /* v1841: o Laboratório não é remontado na atualização (keepEco em render0); refazer a moldura em volta dele tirava o cursor do campo. */
+          if (tab === "estudos" && typeof ESV < "u" && ESV === "eco" && app?.querySelector(".eco-root")) return;
+          app?.removeAttribute("data-dt393-decorated");
         },
         after: () => {
           j();
@@ -46415,7 +46418,8 @@ function tabeco(){return '<nav class="eco-nav" aria-label="Ferramentas de econom
 function corpo(){return typeof L.views[S.tool]==='function'?L.views[S.tool]():'<p>Ferramenta indisponível.</p>';}
 /* v1840: antes de redesenhar, guarda o que está nos campos da ficha; sem isso o texto digitado podia sumir. */
 L.guardaCampos=()=>{const t=document.querySelector('#eco-body [data-uni-title]'),x=document.querySelector('#eco-body [data-uni-text]');if(t)S.uniTitle=t.value.slice(0,160);if(x)S.uniText=x.value.slice(0,60000);};
-L.paint=()=>{if(typeof tab==='undefined'||tab!=='estudos'||typeof ESV==='undefined'||ESV!=='eco')return;const e=document.getElementById('eco-body');if(!e)return;L.guardaCampos();document.querySelectorAll('.eco-nav [data-eco-tool]').forEach(btn=>btn.classList.toggle('on',btn.dataset.ecoTool===S.tool));e.innerHTML=corpo();};
+L.paint=()=>{if(typeof tab==='undefined'||tab!=='estudos'||typeof ESV==='undefined'||ESV!=='eco')return;const e=document.getElementById('eco-body');if(!e)return;L.guardaCampos();document.querySelectorAll('.eco-nav [data-eco-tool]').forEach(btn=>btn.classList.toggle('on',btn.dataset.ecoTool===S.tool));const at=document.activeElement,q=at&&e.contains(at)?(at.hasAttribute('data-uni-text')?'[data-uni-text]':at.hasAttribute('data-uni-title')?'[data-uni-title]':''):'',pos=q?[at.selectionStart,at.selectionEnd]:null;e.innerHTML=corpo();
+ if(q){const n=e.querySelector(q);if(n){n.focus({preventScroll:true});n.setSelectionRange(pos[0],pos[1]);}}};
 function viewEco(){
 L.guardaCampos();
 return '<h1>Estudos</h1><div class="eco-root"><header class="eco-head"><small>CIÊNCIAS ECONÔMICAS · FERRAMENTAS DIDÁTICAS</small><h2>Laboratório de Economia</h2><p>Quatorze ferramentas acadêmicas, sem alterações nas suas operações ou no banco de dados.</p></header>'+

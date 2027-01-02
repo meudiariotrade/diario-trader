@@ -25297,6 +25297,17 @@ function pCore(e, t) {
     l =
       r(s.perdaDia, limPerda(n)) ||
       +o.perdaDia ||
+      /* v1841: perda por contrato × o maior número de contratos de hoje (ou o normal do plano) */
+      (+s.pctr > 0
+        ? +s.pctr *
+          Math.max(
+            ...e
+              .filter((v) => /^(WIN|WDO)$/.test(raizAtivo(v.ativo)))
+              .map((v) => +v.qty || 0),
+            e.length ? 0 : +s.qn || 0,
+            1,
+          )
+        : 0) ||
       ((a("cap", 1e4) * a("pct", 2)) / 100) * i,
     d = Math.max(0, -t),
     c = e.slice().sort((v, g) => (v.dtx || v.dt).localeCompare(g.dtx || g.dt)),
@@ -39160,6 +39171,13 @@ const TR_PAD = {
   semStop: 1,
   lucro: 1,
   turno: 1,
+  /* v1841: plano por contrato (WIN e WDO); 0 = não definido */
+  pctr: 0,
+  qn: 0,
+  qs: 0,
+  slWIN: 0,
+  slWDO: 0,
+  semAum: 0,
 };
 function trCfg() {
   const e = S.ax || {},
@@ -39615,9 +39633,38 @@ function mentorHtml() {
   <details class="mt-reg"><summary class="sm"><b>⚙️ Regras da trava</b>${c ? ` <span class="am">(mudança vale a partir de ${c.desde.slice(8)}/${c.desde.slice(5, 7)})</span>` : ""}</summary>
     <div class="g2">${p("perdaDia", "Perda máxima do dia (R$)", money(s.lim).replace("R$", "").trim())}${p("meta", "Meta do dia (R$, para parar)", "opcional")}</div>
     <div class="g3">${p("maxTr", "Máx. de trades", "3")}${p("maxStops", "Stops seguidos", "2")}${p("pausaMin", "Pausa após stop (min)", "15")}</div>
+    <div class="sm" style="margin-top:10px"><b>Meu plano por contrato (WIN e WDO)</b></div>
+    <div class="g3">${p("pctr", "Perda do dia por contrato (R$)", "não definida")}${p("qn", "Contratos no dia normal", "não definido")}${p("qs", "Contratos com stop largo", "não definido")}</div>
+    <div class="g2">${p("slWIN", "Stop largo no WIN: acima de (pontos)", "não definido")}${p("slWDO", "Stop largo no WDO: acima de (pontos)", "não definido")}</div>
+    ${u("semAum", "Não aumentar contratos com o trade aberto")}
     ${u("on", "Trava ligada")}${u("semStop", "Travar com posição sem stop")}${u("chk", "Exigir o checklist de regras")}${u("lucro", "Parar se devolver metade do lucro do dia")}${u("turno", "Travar em dia de turno")}
     <div class="sm mut">Com o dia travado, afrouxar uma regra (subir limite, desligar a trava) só vale a partir de amanhã. Apertar vale na hora. Vale a regra mais rígida entre esta e o limite do dia preenchido abaixo.</div></details>
   <div class="sm mut" style="margin-top:6px">A trava bloqueia lançar trades no app. Ela não bloqueia a corretora: configure também o limite de perda diária na sua plataforma ou corretora, se ela oferecer.</div></div>`;
+}
+/* v1841: muda regras da trava. Com o dia travado, o que afrouxa só vale amanhã; o que aperta vale na hora. Devolve as adiadas. */
+const TR_TETO = ["perdaDia", "meta", "maxTr", "maxStops", "pctr", "qn", "qs", "slWIN", "slWDO"];
+function trMuda(m) {
+  const s = trCfg(),
+    trav = travaEstado().travado,
+    ja = {},
+    dep = {};
+  for (const [a, o] of Object.entries(m)) {
+    const af = TR_TETO.includes(a)
+      ? +s[a] > 0 && (o === 0 || o > +s[a])
+      : a === "pausaMin"
+        ? o < (+s.pausaMin || 0)
+        : s[a] && !o;
+    (af && trav ? dep : ja)[a] = o;
+  }
+  const x = S.ax ?? (S.ax = {});
+  if (Object.keys(dep).length)
+    x.travaNova = {
+      desde: diasMais(loc().slice(0, 10), 1),
+      cfg: { ...((x.travaNova && x.travaNova.cfg) || {}), ...dep },
+    };
+  if (Object.keys(ja).length) x.trava = { ...(x.trava || {}), ...ja };
+  save();
+  return Object.keys(dep);
 }
 document.addEventListener("change", (e) => {
   const t = e.target.closest && e.target.closest("[data-trc]");
@@ -39630,31 +39677,11 @@ document.addEventListener("change", (e) => {
           : 0
         : t.value === ""
           ? 0
-          : +t.value,
-    s = trCfg(),
-    n =
-      a === "perdaDia" || a === "meta" || a === "maxTr" || a === "maxStops"
-        ? +s[a] > 0 && (o === 0 || o > +s[a])
-        : a === "pausaMin"
-          ? o < (+s.pausaMin || 0)
-          : s[a] && !o,
-    r = travaEstado();
-  if (n && r.travado) {
-    const i = diasMais(loc().slice(0, 10), 1),
-      l = (S.ax.travaNova && S.ax.travaNova.cfg) || {};
-    ((S.ax.travaNova = { desde: i, cfg: { ...l, [a]: o } }),
-      save(),
-      window.toast &&
-        toast(
-          "Dia travado: essa mudança afrouxa a regra e só vale amanhã.",
-          4e3,
-        ),
-      render());
-    return;
-  }
-  (((S.ax ?? (S.ax = {})).trava = { ...((S.ax || {}).trava || {}), [a]: o }),
-    save(),
-    render());
+          : +t.value;
+  trMuda({ [a]: o }).length &&
+    window.toast &&
+    toast("Dia travado: essa mudança afrouxa a regra e só vale amanhã.", 4e3);
+  render();
 });
 {
   const e = vDia;
@@ -39837,6 +39864,7 @@ function travaPush() {
       n =
         +t.perdaDia ||
         +(S.prop || {}).perdaDia ||
+        (+t.pctr > 0 ? +t.pctr * (+t.qn || 1) : 0) ||
         ((o("cap", 1e4) * o("pct", 2)) / 100) * s;
     return {
       ...t,
@@ -46093,9 +46121,11 @@ async function aureaConselhoMultiV1530(e,opt,ids){
 function aureaMeusTradesV1838(q){
   const M=window.DiarioMeusTrades;if(!M)return null;
   const br=(t,v)=>emBRL(v,moedaT(t)),linhas=()=>tradesTodos().filter(t=>!isOpen(t)).map(t=>{const c=calc(t);return c.pl==null?null:{dt:String(t.dt||""),dtx:String(t.dtx||""),d:String(t.dtx||t.dt||"").slice(0,10),at:raizAtivo(t.ativo)||"?",ativo:String(t.ativo||"").toUpperCase(),tipo:t.forex?"F":t.tipo||"T",side:t.side,setup:t.setup||"",err:t.err||"",pl:br(t,c.pl),reg:fiscalRegistro(t)};}).filter(Boolean);
-  return M.responder(q,{hoje:loc().slice(0,10),trades:linhas,fiscal:()=>linhas().filter(x=>x.reg),risco:()=>{
+  const meuPlano=()=>{const c=trCfg();return{pctr:+c.pctr||0,qn:+c.qn||0,qs:+c.qs||0,slWIN:+c.slWIN||0,slWDO:+c.slWDO||0,semAum:+c.semAum?1:0,maxTr:+c.maxTr||0};};
+  return M.responder(q,{hoje:loc().slice(0,10),meuPlano,gravarPlano:m=>trMuda(m),trades:linhas,fiscal:()=>linhas().filter(x=>x.reg),risco:()=>{
     const e=travaEstado(),a=riscoAberto(),nota=(()=>{try{aghGrava();const r=Date.now(),L=Object.values(aghLe().ev||{}),n=noticiaPerto(r,30,10,L);return{n:n?{t:n.t,min:-n.d}:null,ok:Object.values(AG.v||{}).some(v=>v&&Array.isArray(v.eventos)&&v.eventos.length)||(AL.ev||[]).length>0};}catch{return{n:null,ok:false};}})();
-    return{cap:+gv("ct","cap",0)||0,pct:+gv("ct","pct",0)||0,risco:riscoTrade(),lim:(riscoTrade()>0||+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0||+(S.prop||{}).perdaDia>0)?e.c.lim:0,perda:e.c.perda,aberto:sum(a.itens.map(x=>x.r||0)),semStop:a.sem.length,ntr:e.c.ntr,nd:e.c.nd,motivos:e.c.mot,pausaMin:e.pausaAte?Math.ceil((e.pausaAte-Date.now())/6e4):0,noticia:nota.n,agendaOk:nota.ok};
+    const pl=meuPlano(),fut=t=>/^(WIN|WDO)$/.test(raizAtivo(t.ativo)),plano={...pl,perdaCtr:Math.max(0,-sum(pHoje().hj.filter(t=>fut(t)&&+t.qty>0).map(t=>t.c.pl/+t.qty))),abertos:S.trades.filter(t=>isOpen(t)).map(t=>raizAtivo(t.ativo))};
+    return{plano,limDono:+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0,cap:+gv("ct","cap",0)||0,pct:+gv("ct","pct",0)||0,risco:riscoTrade(),lim:(riscoTrade()>0||+e.cf.perdaDia>0||limPerda(S.days[loc().slice(0,10)]||{})>0||+(S.prop||{}).perdaDia>0||pl.pctr>0)?e.c.lim:0,perda:e.c.perda,aberto:sum(a.itens.map(x=>x.r||0)),semStop:a.sem.length,ntr:e.c.ntr,nd:e.c.nd,motivos:e.c.mot,pausaMin:e.pausaAte?Math.ceil((e.pausaAte-Date.now())/6e4):0,noticia:nota.n,agendaOk:nota.ok};
   }});
 }
 async function ecoPergunta(e, opt) {

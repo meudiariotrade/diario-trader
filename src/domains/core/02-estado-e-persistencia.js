@@ -5341,6 +5341,17 @@ function pCore(e, t) {
     l =
       r(s.perdaDia, limPerda(n)) ||
       +o.perdaDia ||
+      /* v1841: perda por contrato × o maior número de contratos de hoje (ou o normal do plano) */
+      (+s.pctr > 0
+        ? +s.pctr *
+          Math.max(
+            ...e
+              .filter((v) => /^(WIN|WDO)$/.test(raizAtivo(v.ativo)))
+              .map((v) => +v.qty || 0),
+            e.length ? 0 : +s.qn || 0,
+            1,
+          )
+        : 0) ||
       ((a("cap", 1e4) * a("pct", 2)) / 100) * i,
     d = Math.max(0, -t),
     c = e.slice().sort((v, g) => (v.dtx || v.dt).localeCompare(g.dtx || g.dt)),

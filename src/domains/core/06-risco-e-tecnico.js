@@ -3978,6 +3978,13 @@ const TR_PAD = {
   semStop: 1,
   lucro: 1,
   turno: 1,
+  /* v1841: plano por contrato (WIN e WDO); 0 = não definido */
+  pctr: 0,
+  qn: 0,
+  qs: 0,
+  slWIN: 0,
+  slWDO: 0,
+  semAum: 0,
 };
 function trCfg() {
   const e = S.ax || {},
@@ -4433,9 +4440,38 @@ function mentorHtml() {
   <details class="mt-reg"><summary class="sm"><b>⚙️ Regras da trava</b>${c ? ` <span class="am">(mudança vale a partir de ${c.desde.slice(8)}/${c.desde.slice(5, 7)})</span>` : ""}</summary>
     <div class="g2">${p("perdaDia", "Perda máxima do dia (R$)", money(s.lim).replace("R$", "").trim())}${p("meta", "Meta do dia (R$, para parar)", "opcional")}</div>
     <div class="g3">${p("maxTr", "Máx. de trades", "3")}${p("maxStops", "Stops seguidos", "2")}${p("pausaMin", "Pausa após stop (min)", "15")}</div>
+    <div class="sm" style="margin-top:10px"><b>Meu plano por contrato (WIN e WDO)</b></div>
+    <div class="g3">${p("pctr", "Perda do dia por contrato (R$)", "não definida")}${p("qn", "Contratos no dia normal", "não definido")}${p("qs", "Contratos com stop largo", "não definido")}</div>
+    <div class="g2">${p("slWIN", "Stop largo no WIN: acima de (pontos)", "não definido")}${p("slWDO", "Stop largo no WDO: acima de (pontos)", "não definido")}</div>
+    ${u("semAum", "Não aumentar contratos com o trade aberto")}
     ${u("on", "Trava ligada")}${u("semStop", "Travar com posição sem stop")}${u("chk", "Exigir o checklist de regras")}${u("lucro", "Parar se devolver metade do lucro do dia")}${u("turno", "Travar em dia de turno")}
     <div class="sm mut">Com o dia travado, afrouxar uma regra (subir limite, desligar a trava) só vale a partir de amanhã. Apertar vale na hora. Vale a regra mais rígida entre esta e o limite do dia preenchido abaixo.</div></details>
   <div class="sm mut" style="margin-top:6px">A trava bloqueia lançar trades no app. Ela não bloqueia a corretora: configure também o limite de perda diária na sua plataforma ou corretora, se ela oferecer.</div></div>`;
+}
+/* v1841: muda regras da trava. Com o dia travado, o que afrouxa só vale amanhã; o que aperta vale na hora. Devolve as adiadas. */
+const TR_TETO = ["perdaDia", "meta", "maxTr", "maxStops", "pctr", "qn", "qs", "slWIN", "slWDO"];
+function trMuda(m) {
+  const s = trCfg(),
+    trav = travaEstado().travado,
+    ja = {},
+    dep = {};
+  for (const [a, o] of Object.entries(m)) {
+    const af = TR_TETO.includes(a)
+      ? +s[a] > 0 && (o === 0 || o > +s[a])
+      : a === "pausaMin"
+        ? o < (+s.pausaMin || 0)
+        : s[a] && !o;
+    (af && trav ? dep : ja)[a] = o;
+  }
+  const x = S.ax ?? (S.ax = {});
+  if (Object.keys(dep).length)
+    x.travaNova = {
+      desde: diasMais(loc().slice(0, 10), 1),
+      cfg: { ...((x.travaNova && x.travaNova.cfg) || {}), ...dep },
+    };
+  if (Object.keys(ja).length) x.trava = { ...(x.trava || {}), ...ja };
+  save();
+  return Object.keys(dep);
 }
 document.addEventListener("change", (e) => {
   const t = e.target.closest && e.target.closest("[data-trc]");
@@ -4448,31 +4484,11 @@ document.addEventListener("change", (e) => {
           : 0
         : t.value === ""
           ? 0
-          : +t.value,
-    s = trCfg(),
-    n =
-      a === "perdaDia" || a === "meta" || a === "maxTr" || a === "maxStops"
-        ? +s[a] > 0 && (o === 0 || o > +s[a])
-        : a === "pausaMin"
-          ? o < (+s.pausaMin || 0)
-          : s[a] && !o,
-    r = travaEstado();
-  if (n && r.travado) {
-    const i = diasMais(loc().slice(0, 10), 1),
-      l = (S.ax.travaNova && S.ax.travaNova.cfg) || {};
-    ((S.ax.travaNova = { desde: i, cfg: { ...l, [a]: o } }),
-      save(),
-      window.toast &&
-        toast(
-          "Dia travado: essa mudança afrouxa a regra e só vale amanhã.",
-          4e3,
-        ),
-      render());
-    return;
-  }
-  (((S.ax ?? (S.ax = {})).trava = { ...((S.ax || {}).trava || {}), [a]: o }),
-    save(),
-    render());
+          : +t.value;
+  trMuda({ [a]: o }).length &&
+    window.toast &&
+    toast("Dia travado: essa mudança afrouxa a regra e só vale amanhã.", 4e3);
+  render();
 });
 {
   const e = vDia;
@@ -4655,6 +4671,7 @@ function travaPush() {
       n =
         +t.perdaDia ||
         +(S.prop || {}).perdaDia ||
+        (+t.pctr > 0 ? +t.pctr * (+t.qn || 1) : 0) ||
         ((o("cap", 1e4) * o("pct", 2)) / 100) * s;
     return {
       ...t,
